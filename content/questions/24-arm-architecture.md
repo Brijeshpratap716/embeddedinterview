@@ -2140,3 +2140,295 @@ Replacing a cached line to make space for another; dirty lines may require write
 
 Spatial locality means accessing nearby addresses; temporal locality means reusing recently accessed data.
 
+
+### Explain AMBA, AXI, AHB and APB bus architectures. {M}
+
+**AMBA (Advanced Microcontroller Bus Architecture)** is an open standard developed by Arm for communication between hardware components inside a System-on-Chip (SoC).
+
+It defines how the CPU, GPU, DMA, memory controller and peripherals communicate with each other.
+
+AMBA is a family of bus protocols, including:
+
+- **AXI:** Advanced eXtensible Interface.
+- **AHB:** Advanced High-performance Bus.
+- **APB:** Advanced Peripheral Bus.
+- **ACE:** AXI Coherency Extensions.
+- **CHI:** Coherent Hub Interface.
+
+#### 1. AMBA SoC architecture
+
+<figure style="max-width:560px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 420" width="100%" role="img" aria-label="Example AMBA SoC architecture" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="10" y="8" width="170" height="46" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="95" y="35" fill="#1e3a8a" font-size="14" font-weight="600">ARM CPU</text><path d="M95 54 V78" fill="none" stroke="#64748b" stroke-width="1.5" /><rect x="195" y="8" width="170" height="46" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="280" y="35" fill="#1e3a8a" font-size="14" font-weight="600">GPU</text><path d="M280 54 V78" fill="none" stroke="#64748b" stroke-width="1.5" /><rect x="380" y="8" width="170" height="46" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="465" y="35" fill="#1e3a8a" font-size="14" font-weight="600">DMA</text><path d="M465 54 V78" fill="none" stroke="#64748b" stroke-width="1.5" /><rect x="10" y="78" width="540" height="49" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="280" y="98" fill="#1e3a8a" font-size="14" font-weight="600">AXI Interconnect</text><text x="280" y="115" fill="#1e3a8a" font-size="12" font-weight="400">High-performance communication</text><path d="M100 127 V149 M390 127 V149" fill="none" stroke="#64748b" stroke-width="1.5" /><rect x="10" y="149" width="180" height="52" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="100" y="170.5" fill="#1e3a8a" font-size="14" font-weight="600">DDR Controller</text><text x="100" y="187.5" fill="#1e3a8a" font-size="12" font-weight="400">DRAM</text><rect x="230" y="149" width="320" height="52" rx="6" fill="#fef3c7" stroke="#d97706"/><text x="390" y="179" fill="#92400e" font-size="14" font-weight="600">AXI-to-AHB Bridge</text><path d="M390 201 V221" fill="none" stroke="#64748b" stroke-width="1.5" /><rect x="10" y="221" width="540" height="38" rx="6" fill="#fef3c7" stroke="#d97706"/><text x="280" y="244" fill="#92400e" font-size="14" font-weight="600">AHB Bus</text><path d="M100 259 V279 M390 259 V279" fill="none" stroke="#64748b" stroke-width="1.5" /><rect x="10" y="279" width="180" height="39" rx="6" fill="#fef3c7" stroke="#d97706"/><text x="100" y="302.5" fill="#92400e" font-size="14" font-weight="600">SRAM / Flash</text><rect x="230" y="279" width="320" height="39" rx="6" fill="#ccfbf1" stroke="#0d9488"/><text x="390" y="302.5" fill="#134e4a" font-size="14" font-weight="600">AHB-to-APB Bridge</text><path d="M390 318 V339" fill="none" stroke="#64748b" stroke-width="1.5" /><rect x="10" y="339" width="540" height="32" rx="6" fill="#ccfbf1" stroke="#0d9488"/><text x="280" y="359" fill="#134e4a" font-size="14" font-weight="600">APB Bus</text><path d="M55 371 V387" fill="none" stroke="#64748b" stroke-width="1.5" /><text x="55" y="404" font-size="14" fill="#334155" text-anchor="middle">UART</text><path d="M167 371 V387" fill="none" stroke="#64748b" stroke-width="1.5" /><text x="167" y="404" font-size="14" fill="#334155" text-anchor="middle">I2C</text><path d="M279 371 V387" fill="none" stroke="#64748b" stroke-width="1.5" /><text x="279" y="404" font-size="14" fill="#334155" text-anchor="middle">SPI</text><path d="M391 371 V387" fill="none" stroke="#64748b" stroke-width="1.5" /><text x="391" y="404" font-size="14" fill="#334155" text-anchor="middle">GPIO</text><path d="M503 371 V387" fill="none" stroke="#64748b" stroke-width="1.5" /><text x="503" y="404" font-size="14" fill="#334155" text-anchor="middle">Timer</text></svg><figcaption>Example SoC architecture. Actual bus connections depend on the SoC design.</figcaption></figure>
+
+| Protocol | Performance | Typical usage |
+|---|---|---|
+| AXI | Very high | CPU, GPU, DMA, DDR |
+| AHB | High | SRAM, Flash, microcontrollers |
+| APB | Low | UART, GPIO, I2C, timers |
+
+#### 2. AXI — Advanced eXtensible Interface
+
+AXI is a high-performance protocol designed for high-bandwidth, low-latency communication.
+
+It is commonly used between:
+
+- CPU and DDR controller.
+- GPU and memory.
+- DMA and memory.
+- Display controller and framebuffer.
+- High-performance hardware accelerators.
+
+##### AXI has five independent channels
+
+<figure style="max-width:560px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 275" width="100%" role="img" aria-label="AXI five independent channels and their directions" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="5" y="10" width="105" height="255" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="57.5" y="133" fill="#1e3a8a" font-size="14" font-weight="600">Master</text><text x="57.5" y="150" fill="#1e3a8a" font-size="12" font-weight="400">CPU</text><rect x="450" y="10" width="105" height="255" rx="6" fill="#ccfbf1" stroke="#0d9488"/><text x="502.5" y="133" fill="#134e4a" font-size="14" font-weight="600">Slave</text><text x="502.5" y="150" fill="#134e4a" font-size="12" font-weight="400">DDR Ctrl</text><text x="280" y="35" font-size="14" fill="#334155" text-anchor="middle">AW — Write address</text><path d="M118 45 H442 M435 40 L442 45 L435 50" fill="none" stroke="#d97706" stroke-width="1.5" /><text x="280" y="85" font-size="14" fill="#334155" text-anchor="middle">W — Write data</text><path d="M118 95 H442 M435 90 L442 95 L435 100" fill="none" stroke="#d97706" stroke-width="1.5" /><text x="280" y="135" font-size="14" fill="#334155" text-anchor="middle">B — Write response</text><path d="M118 145 H442 M125 140 L118 145 L125 150" fill="none" stroke="#d97706" stroke-width="1.5" /><text x="280" y="185" font-size="14" fill="#334155" text-anchor="middle">AR — Read address</text><path d="M118 195 H442 M435 190 L442 195 L435 200" fill="none" stroke="#3b82f6" stroke-width="1.5" /><text x="280" y="235" font-size="14" fill="#334155" text-anchor="middle">R — Read data</text><path d="M118 245 H442 M125 240 L118 245 L125 250" fill="none" stroke="#3b82f6" stroke-width="1.5" /></svg></figure>
+
+| Channel | Purpose |
+|---|---|
+| AW | Write address |
+| W | Write data |
+| B | Write response |
+| AR | Read address |
+| R | Read data and response |
+
+Each channel uses an independent `VALID` and `READY` handshake. A transfer occurs on a rising clock edge when both signals are asserted.
+
+##### Example: CPU reads from DDR
+
+```c
+uint32_t value = *ptr;
+```
+
+ARM assembly:
+
+```asm
+LDR W0, [X1]
+```
+
+Assuming a cache miss requiring an external AXI transaction:
+
+1. MMU translates the virtual address into a physical address.
+2. CPU memory subsystem generates an AXI read request.
+3. `ARADDR` contains the physical address.
+4. `ARVALID` is asserted.
+5. The receiving interface asserts `ARREADY`.
+6. The DDR controller retrieves the requested data.
+7. `RDATA` contains the returned data.
+8. `RVALID` and `RREADY` complete the data transfer.
+9. CPU receives the data and completes the load instruction.
+
+##### Example: AXI burst transfer
+
+Suppose a DMA controller reads 64 bytes using a 64-bit AXI data bus.
+
+```text
+Data bus width = 8 bytes
+Burst length   = 8 transfers
+
+ARLEN   = 7
+ARSIZE  = 3
+ARBURST = INCR
+```
+
+The starting address is transmitted once, followed by eight data transfers.
+
+<figure style="max-width:560px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 124" width="100%" role="img" aria-label="One starting address and eight AXI data beats" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="10" y="5" width="540" height="32" rx="6" fill="#f1f5f9" stroke="#64748b"/><text x="280" y="25" fill="#334155" font-size="14" font-weight="600">Starting address: 0x80000000</text><path d="M280 37 V52" fill="none" stroke="#64748b" stroke-width="1.5" /><rect x="10" y="53" width="64" height="38" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="42" y="76" fill="#1e3a8a" font-size="14" font-weight="600">D0</text><rect x="77.5" y="53" width="64" height="38" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="109.5" y="76" fill="#1e3a8a" font-size="14" font-weight="600">D1</text><rect x="145" y="53" width="64" height="38" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="177" y="76" fill="#1e3a8a" font-size="14" font-weight="600">D2</text><rect x="212.5" y="53" width="64" height="38" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="244.5" y="76" fill="#1e3a8a" font-size="14" font-weight="600">D3</text><rect x="280" y="53" width="64" height="38" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="312" y="76" fill="#1e3a8a" font-size="14" font-weight="600">D4</text><rect x="347.5" y="53" width="64" height="38" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="379.5" y="76" fill="#1e3a8a" font-size="14" font-weight="600">D5</text><rect x="415" y="53" width="64" height="38" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="447" y="76" fill="#1e3a8a" font-size="14" font-weight="600">D6</text><rect x="482.5" y="53" width="64" height="38" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="514.5" y="76" fill="#1e3a8a" font-size="14" font-weight="600">D7</text><text x="280" y="112" font-size="14" fill="#334155" text-anchor="middle">8 transfers × 8 bytes = 64 bytes</text></svg></figure>
+
+**Advantages of AXI:**
+
+- Independent read and write channels.
+- Multiple outstanding transactions.
+- Burst transfers.
+- Out-of-order completion where ordering rules permit.
+- High bandwidth and scalability.
+
+AXI4-Lite is a simplified AXI protocol commonly used for control register access without burst transfers.
+
+#### 3. AHB — Advanced High-performance Bus
+
+AHB is a high-performance pipelined bus commonly used in Cortex-M microcontrollers and embedded systems.
+
+Typical connections include CPU, DMA, SRAM, Flash and peripheral bridges.
+
+##### Important AHB signals
+
+| Signal | Purpose |
+|---|---|
+| `HADDR` | Address |
+| `HWRITE` | Read or write selection |
+| `HTRANS` | Transfer type |
+| `HSIZE` | Transfer size |
+| `HBURST` | Burst type |
+| `HWDATA` | Write data |
+| `HRDATA` | Read data |
+| `HREADY` | Transfer completion |
+| `HRESP` | Transfer response |
+
+##### How AHB pipelining works
+
+AHB overlaps the address phase of the next transaction with the data phase of the current transaction.
+
+<figure style="max-width:560px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 155" width="100%" role="img" aria-label="AHB overlapping address and data phases in four cycles" font-family="system-ui,sans-serif" text-anchor="middle"><text x="150" y="18" font-size="13" fill="#334155" text-anchor="middle">Cycle 1</text><path d="M94 25 V145" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3"/><text x="263" y="18" font-size="13" fill="#334155" text-anchor="middle">Cycle 2</text><path d="M207 25 V145" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3"/><text x="376" y="18" font-size="13" fill="#334155" text-anchor="middle">Cycle 3</text><path d="M320 25 V145" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3"/><text x="489" y="18" font-size="13" fill="#334155" text-anchor="middle">Cycle 4</text><path d="M433 25 V145" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3"/><text x="5" y="58" font-size="13" fill="#334155" text-anchor="start">Address</text><text x="5" y="114" font-size="13" fill="#334155" text-anchor="start">Data</text><rect x="95" y="35" width="110" height="40" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="150" y="59" fill="#1e3a8a" font-size="14" font-weight="600">A1</text><rect x="208" y="91" width="110" height="40" rx="6" fill="#ccfbf1" stroke="#0d9488"/><text x="263" y="115" fill="#134e4a" font-size="14" font-weight="600">D1</text><rect x="208" y="35" width="110" height="40" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="263" y="59" fill="#1e3a8a" font-size="14" font-weight="600">A2</text><rect x="321" y="91" width="110" height="40" rx="6" fill="#ccfbf1" stroke="#0d9488"/><text x="376" y="115" fill="#134e4a" font-size="14" font-weight="600">D2</text><rect x="321" y="35" width="110" height="40" rx="6" fill="#dbeafe" stroke="#3b82f6"/><text x="376" y="59" fill="#1e3a8a" font-size="14" font-weight="600">A3</text><rect x="434" y="91" width="110" height="40" rx="6" fill="#ccfbf1" stroke="#0d9488"/><text x="489" y="115" fill="#134e4a" font-size="14" font-weight="600">D3</text></svg><figcaption>Ideal pipelined transfer without wait states.</figcaption></figure>
+
+In cycle 2, the bus transfers data for address A1 while simultaneously transmitting address A2.
+
+If the slave is not ready, `HREADY` is deasserted, extending the transfer.
+
+AHB-Lite simplifies AHB by supporting a single master per bus interface.
+
+#### 4. APB — Advanced Peripheral Bus
+
+APB is a simple, low-power protocol designed primarily for accessing peripheral registers.
+
+It is commonly used for:
+
+- UART.
+- I2C and SPI controllers.
+- GPIO.
+- Timers.
+- Watchdog.
+- RTC.
+
+APB does not support pipelining or burst transactions.
+
+##### Important APB signals
+
+| Signal | Purpose |
+|---|---|
+| `PADDR` | Peripheral register address |
+| `PSEL` | Peripheral selection |
+| `PENABLE` | Access phase enable |
+| `PWRITE` | Read/write selection |
+| `PWDATA` | Write data |
+| `PRDATA` | Read data |
+| `PREADY` | Peripheral ready |
+| `PSLVERR` | Peripheral error response |
+
+##### APB transfer has two phases
+
+1. **Setup phase:** `PSEL = 1`, `PENABLE = 0`.
+2. **Access phase:** `PSEL = 1`, `PENABLE = 1`.
+
+The transfer completes when `PREADY` is asserted during the access phase.
+
+<figure style="max-width:560px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 254" width="100%" role="img" aria-label="APB setup and access phases with signal timing" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="225" y="5" width="135" height="224" fill="#fef3c7"/><rect x="360" y="5" width="135" height="224" fill="#ccfbf1"/><text x="157" y="19" font-size="14" fill="#334155" text-anchor="middle">Idle</text><text x="292" y="19" font-size="14" fill="#334155" text-anchor="middle">Setup</text><text x="427" y="19" font-size="14" fill="#334155" text-anchor="middle">Access</text><path d="M90 27 V229" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3"/><path d="M225 27 V229" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3"/><path d="M360 27 V229" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3"/><path d="M495 27 V229" fill="none" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="3 3"/><text x="5" y="45" font-size="12" fill="#334155" text-anchor="start">PCLK</text><path d="M90 45 H157 V29 H225 V45 H292 V29 H360 V45 H427 V29 H495 V45 H550" fill="none" stroke="#0d9488" stroke-width="1.5" /><text x="5" y="84" font-size="12" fill="#334155" text-anchor="start">PSEL</text><path d="M90 86 H225 V68 H495 V86 H550" fill="none" stroke="#0d9488" stroke-width="1.5" /><text x="5" y="123" font-size="12" fill="#334155" text-anchor="start">PENABLE</text><path d="M90 125 H360 V107 H495 V125 H550" fill="none" stroke="#0d9488" stroke-width="1.5" /><text x="5" y="162" font-size="12" fill="#334155" text-anchor="start">PREADY</text><path d="M90 164 H360 V146 H495 V164 H550" fill="none" stroke="#0d9488" stroke-width="1.5" /><text x="5" y="202" font-size="12" fill="#334155" text-anchor="start">PADDR</text><path d="M90 185 H218 L232 212 H488 L502 185 H550 M90 212 H218 L232 185 H488 L502 212 H550" fill="none" stroke="#64748b" stroke-width="1.5" /><text x="360" y="203" font-size="13" fill="#334155" text-anchor="middle">Valid address</text><text x="426" y="247" font-size="12" fill="#334155" text-anchor="middle">Transfer completes at phase end</text></svg></figure>
+
+Minimum transfer duration is two APB clock cycles. Additional wait states are possible.
+
+#### 5. Real-world example: CPU writes to a GPIO register
+
+Consider an embedded C program:
+
+```c
+#define GPIO_REG (*(volatile uint32_t *)0x40020014U)
+
+GPIO_REG = 0x20;
+```
+
+Representative ARM assembly:
+
+```asm
+LDR R0, =0x40020014
+MOV R1, #0x20
+STR R1, [R0]
+```
+
+Assuming the GPIO is connected through an APB bridge:
+
+<figure style="max-width:560px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 380" width="100%" role="img" aria-label="Illustrative GPIO register write through AMBA interconnect and bridges" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="65" y="5" width="430" height="46" rx="6" fill="#f1f5f9" stroke="#64748b"/><text x="280" y="23.5" fill="#334155" font-size="14" font-weight="600">CPU executes STR</text><text x="280" y="40.5" fill="#334155" font-size="12" font-weight="400">Address = 0x40020014, Data = 0x20</text><path d="M280 51 V68 M275 62 L280 68 L285 62" fill="none" stroke="#64748b" stroke-width="1.5" /><rect x="65" y="68" width="430" height="46" rx="6" fill="#f1f5f9" stroke="#64748b"/><text x="280" y="86.5" fill="#334155" font-size="14" font-weight="600">AXI interconnect</text><text x="280" y="103.5" fill="#334155" font-size="12" font-weight="400">Address decoding and routing</text><path d="M280 114 V131 M275 125 L280 131 L285 125" fill="none" stroke="#64748b" stroke-width="1.5" /><rect x="65" y="131" width="430" height="46" rx="6" fill="#f1f5f9" stroke="#64748b"/><text x="280" y="149.5" fill="#334155" font-size="14" font-weight="600">AXI-to-AHB bridge</text><text x="280" y="166.5" fill="#334155" font-size="12" font-weight="400">Protocol conversion</text><path d="M280 177 V194 M275 188 L280 194 L285 188" fill="none" stroke="#64748b" stroke-width="1.5" /><rect x="65" y="194" width="430" height="46" rx="6" fill="#f1f5f9" stroke="#64748b"/><text x="280" y="212.5" fill="#334155" font-size="14" font-weight="600">AHB-to-APB bridge</text><text x="280" y="229.5" fill="#334155" font-size="12" font-weight="400">Generates APB control signals</text><path d="M280 240 V257 M275 251 L280 257 L285 251" fill="none" stroke="#64748b" stroke-width="1.5" /><rect x="65" y="257" width="430" height="46" rx="6" fill="#f1f5f9" stroke="#64748b"/><text x="280" y="275.5" fill="#334155" font-size="14" font-weight="600">GPIO controller</text><text x="280" y="292.5" fill="#334155" font-size="12" font-weight="400">Updates output register</text><path d="M280 303 V320 M275 314 L280 320 L285 314" fill="none" stroke="#64748b" stroke-width="1.5" /><rect x="65" y="320" width="430" height="46" rx="6" fill="#f1f5f9" stroke="#64748b"/><text x="280" y="338.5" fill="#334155" font-size="14" font-weight="600">GPIO physical pin</text><text x="280" y="355.5" fill="#334155" font-size="12" font-weight="400">Output changes according to configuration</text></svg></figure>
+
+At the hardware level:
+
+1. CPU executes the `STR` instruction.
+2. The interconnect decodes the physical address.
+3. The appropriate bridge converts the transaction into APB signals.
+4. `PADDR = 0x40020014` (or the corresponding local peripheral address).
+5. `PWDATA = 0x20`.
+6. `PWRITE = 1`.
+7. `PSEL = 1`.
+8. `PENABLE = 1` in the next phase.
+9. GPIO controller accepts the data.
+10. `PREADY` completes the APB transaction.
+11. GPIO output register is updated.
+
+The addresses and bridge arrangement are illustrative and depend on the actual SoC memory map.
+
+#### 6. How AMBA supports ARM TrustZone
+
+This is particularly important in Secure Touch and Secure Display implementations.
+
+AXI contains protection signals:
+
+```text
+ARPROT[1] — Read security attribute
+AWPROT[1] — Write security attribute
+
+0 = Secure
+1 = Non-secure
+```
+
+For example, if the non-secure Linux kernel tries to access a protected I2C controller:
+
+```c
+value = readl(i2c_base + offset);
+```
+
+```asm
+LDR W0, [X1]
+```
+
+The transaction flows as:
+
+```text
+Non-secure CPU
+      ↓
+AXI read transaction
+ARPROT[1] = 1
+      ↓
+Hardware security controller
+      ↓
+Access denied to secure peripheral
+```
+
+The hardware firewall checks the security attribute and can reject unauthorized transactions.
+
+APB4 and later also support protection attributes through `PPROT`.
+
+**AMBA carries security attributes; the hardware access-control logic enforces security permissions.**
+
+#### 7. AXI vs AHB vs APB
+
+| Feature | AXI4 | AHB / AHB-Lite | APB |
+|---|---|---|---|
+| Performance | Very high | High | Low |
+| Complexity | High | Medium | Low |
+| Pipelining | Yes | Yes | No |
+| Burst transfer | Yes | Yes | No |
+| Independent read/write channels | Yes | No | No |
+| Multiple outstanding transactions | Yes | No, AXI-style | No |
+| Out-of-order completion | Supported | No | No |
+| Power/area overhead | Generally higher | Moderate | Generally lower |
+| Typical processor | Cortex-A | Cortex-M | Peripheral interfaces |
+| Typical usage | DDR, GPU, DMA | SRAM, Flash | GPIO, UART, I2C |
+
+#### 8. ACE and CHI
+
+Two additional AMBA protocols are important in multicore systems.
+
+| Protocol | Purpose |
+|---|---|
+| ACE | Extends AXI with hardware cache coherency support. |
+| CHI | Scalable, packet-based coherent communication for complex multicore SoCs. |
+
+Standard AXI alone does not provide full hardware cache coherency. ACE and CHI provide mechanisms for coherent transactions between processors and other participating components.
+
+#### 9. Important interview points
+
+- **AMBA:** Family of on-chip communication protocols.
+- **AXI:** Five independent channels for high-performance communication.
+- **AHB:** Overlapping address and data phases through pipelining.
+- **APB:** Simple two-phase peripheral register access.
+- **Bridge:** Converts one bus protocol into another.
+- **Interconnect:** Performs address decoding, transaction routing and arbitration.
+- **ACE/CHI:** Hardware cache coherency.
+
+**Official reference:** [Arm AMBA Protocol Specifications](https://www.arm.com/architecture/system-architectures/amba/amba-specifications).
+
