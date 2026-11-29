@@ -1306,6 +1306,328 @@ Early kernel assembly and architecture setup lead into start_kernel, which initi
 
 For debugging, isolate the last successful stage using serial logs, bootloader image/address checks, earlycon, device-tree validation, initcall diagnostics and root-filesystem checks.
 
+### Explain ARM Trusted Firmware (TF-A), including BL1, BL2, BL31, BL32 and BL33. {M}
+
+**Trusted Firmware-A (TF-A)** is an open-source implementation of secure boot firmware and runtime firmware for Arm A-profile processors, such as Cortex-A53, Cortex-A55, Cortex-A72 and Cortex-A78.
+
+It is responsible for:
+
+- Secure boot and authentication of firmware images when Trusted Board Boot is enabled.
+- Initializing essential hardware.
+- Configuring ARM TrustZone.
+- Switching between Secure and Non-secure worlds.
+- Handling Secure Monitor Calls (SMC).
+- Providing power management services through PSCI.
+
+#### 1. Complete TF-A boot flow
+
+<figure style="max-width:500px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 465" width="100%" role="img" aria-label="TF-A boot flow with optional secure payload and non-secure bootloader" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="115" y="5" width="270" height="47" rx="7" fill="#f1f5f9" stroke="#64748b"/><text x="250" y="23.5" fill="#334155" font-size="14" font-weight="600">Power ON / Reset</text><text x="250" y="41.5" fill="#334155" font-size="12" font-weight="400">CPU starts executing</text><path d="M250 52 V66 M245 60 L250 66 L255 60" fill="none" stroke="#64748b" stroke-width="1.5"/><rect x="115" y="67" width="270" height="52" rx="7" fill="#f1f5f9" stroke="#64748b"/><text x="250" y="88" fill="#334155" font-size="14" font-weight="600">BL1 — Boot ROM</text><text x="250" y="106" fill="#334155" font-size="12" font-weight="400">Secure EL3</text><path d="M250 119 V133 M245 127 L250 133 L255 127" fill="none" stroke="#64748b" stroke-width="1.5"/><rect x="115" y="134" width="270" height="52" rx="7" fill="#ccfbf1" stroke="#0d9488"/><text x="250" y="155" fill="#134e4a" font-size="14" font-weight="600">BL2 — Trusted Boot Loader</text><text x="250" y="173" fill="#134e4a" font-size="12" font-weight="400">Secure EL1</text><path d="M250 186 V200 M245 194 L250 200 L255 194" fill="none" stroke="#64748b" stroke-width="1.5"/><rect x="115" y="201" width="270" height="52" rx="7" fill="#ccfbf1" stroke="#0d9488"/><text x="250" y="222" fill="#134e4a" font-size="14" font-weight="600">BL31 — Runtime Firmware</text><text x="250" y="240" fill="#134e4a" font-size="12" font-weight="400">EL3 / Secure Monitor</text><path d="M250 253 V270 H125 V286 M250 270 H375 V286 M120 280 L125 286 L130 280 M370 280 L375 286 L380 280" fill="none" stroke="#64748b" stroke-width="1.5"/><rect x="10" y="287" width="230" height="66" rx="7" fill="#ccfbf1" stroke="#0d9488"/><text x="125" y="306" fill="#134e4a" font-size="14" font-weight="600">BL32 (Optional)</text><text x="125" y="324" fill="#134e4a" font-size="12" font-weight="400">OP-TEE / Trusted OS</text><text x="125" y="342" fill="#134e4a" font-size="12" font-weight="400">Secure EL1</text><rect x="260" y="287" width="230" height="66" rx="7" fill="#dbeafe" stroke="#3b82f6"/><text x="375" y="306" fill="#1e3a8a" font-size="14" font-weight="600">BL33</text><text x="375" y="324" fill="#1e3a8a" font-size="12" font-weight="400">U-Boot / UEFI</text><text x="375" y="342" fill="#1e3a8a" font-size="12" font-weight="400">Non-secure EL2 / EL1</text><path d="M375 353 V370 M370 364 L375 370 L380 364" fill="none" stroke="#64748b" stroke-width="1.5"/><rect x="260" y="371" width="230" height="50" rx="7" fill="#dbeafe" stroke="#3b82f6"/><text x="375" y="391" fill="#1e3a8a" font-size="14" font-weight="600">Linux / Android</text><text x="375" y="409" fill="#1e3a8a" font-size="12" font-weight="400">Normal World</text><rect x="91" y="439" width="12" height="12" fill="#ccfbf1" stroke="#0d9488"/><text x="150" y="450" fill="#0d9488" font-size="12">Secure world</text><rect x="269" y="439" width="12" height="12" fill="#dbeafe" stroke="#3b82f6"/><text x="341" y="450" fill="#3b82f6" font-size="12">Normal world</text></svg></figure>
+
+| Stage | Name | Typical exception level |
+|---|---|---|
+| BL1 | Trusted ROM Firmware | EL3 |
+| BL2 | Trusted Boot Firmware | Secure EL1 |
+| BL31 | EL3 Runtime Firmware | EL3 |
+| BL32 | Secure Payload / Trusted OS | Secure EL1 |
+| BL33 | Non-trusted Boot Firmware | Non-secure EL2/EL1 |
+
+This is the conventional AArch64 TF-A boot architecture. Actual boot stages may differ depending on the SoC.
+
+#### 2. BL1 – Boot Loader Stage 1
+
+BL1 is the first trusted firmware stage in the reference TF-A boot flow. It normally resides in ROM.
+
+**Responsibilities:**
+
+- Execute immediately after CPU reset.
+- Initialize stack, exception vectors and essential CPU registers.
+- Configure initial MMU and cache settings.
+- Initialize the boot storage interface.
+- Load BL2 into trusted SRAM.
+- Authenticate BL2 if secure boot is enabled.
+- Transfer execution to BL2.
+
+**Important source files:**
+
+```text
+bl1/aarch64/bl1_entrypoint.S
+bl1/bl1_main.c
+```
+
+**Function flow:**
+
+```text
+bl1_entrypoint()
+    └── bl1_main()
+          └── bl1_load_bl2()
+                └── load_auth_image()
+```
+
+BL1 normally transfers control from EL3 to Secure EL1 using the `ERET` instruction.
+
+#### 3. BL2 – Trusted Boot Firmware
+
+BL2 is responsible for loading the remaining firmware images from storage into their respective memory regions.
+
+**Responsibilities:**
+
+- Initialize DDR, if not already initialized by earlier firmware.
+- Initialize platform-specific hardware.
+- Load and authenticate BL31.
+- Load and authenticate BL32, if present.
+- Load and authenticate BL33.
+- Prepare entry-point addresses and processor state for the next stages.
+
+Typically, images are packaged inside a **Firmware Image Package (FIP)**.
+
+<figure style="max-width:520px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 230" width="100%" role="img" aria-label="BL2 loads and authenticates FIP images into respective memory regions" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="6" y="8" width="154" height="214" rx="7" fill="#f1f5f9" stroke="#64748b"/><text x="83" y="27" font-weight="600" font-size="14" fill="#334155">FIP (Storage)</text><rect x="15" y="38" width="136" height="34" rx="7" fill="#f1f5f9" stroke="#64748b"/><text x="83" y="59" fill="#334155" font-size="14" font-weight="600">BL31 binary</text><rect x="15" y="81" width="136" height="34" rx="7" fill="#f1f5f9" stroke="#64748b"/><text x="83" y="102" fill="#334155" font-size="14" font-weight="600">BL32 binary</text><rect x="15" y="124" width="136" height="34" rx="7" fill="#f1f5f9" stroke="#64748b"/><text x="83" y="145" fill="#334155" font-size="14" font-weight="600">BL33 binary</text><rect x="15" y="167" width="136" height="34" rx="7" fill="#f1f5f9" stroke="#64748b"/><text x="83" y="188" fill="#334155" font-size="14" font-weight="600">Certificates</text><path d="M160 115 H188 M182 110 L188 115 L182 120" fill="none" stroke="#64748b" stroke-width="1.5"/><rect x="189" y="89" width="100" height="52" rx="7" fill="#f1f5f9" stroke="#64748b"/><text x="239" y="110" fill="#334155" font-size="14" font-weight="600">BL2</text><text x="239" y="128" fill="#334155" font-size="12" font-weight="400">Load / verify</text><path d="M289 115 H305 V40 H329 M305 115 H329 M305 115 V190 H329" fill="none" stroke="#64748b" stroke-width="1.5"/><rect x="330" y="15" width="185" height="50" rx="7" fill="#ccfbf1" stroke="#0d9488"/><text x="422.5" y="35" fill="#134e4a" font-size="14" font-weight="600">BL31</text><text x="422.5" y="53" fill="#134e4a" font-size="12" font-weight="400">Trusted memory</text><rect x="330" y="90" width="185" height="50" rx="7" fill="#ccfbf1" stroke="#0d9488"/><text x="422.5" y="110" fill="#134e4a" font-size="14" font-weight="600">BL32</text><text x="422.5" y="128" fill="#134e4a" font-size="12" font-weight="400">Secure memory</text><rect x="330" y="165" width="185" height="50" rx="7" fill="#dbeafe" stroke="#3b82f6"/><text x="422.5" y="185" fill="#1e3a8a" font-size="14" font-weight="600">BL33</text><text x="422.5" y="203" fill="#1e3a8a" font-size="12" font-weight="400">Non-secure memory</text></svg></figure>
+
+**Important source files:**
+
+```text
+bl2/aarch64/bl2_entrypoint.S
+bl2/bl2_main.c
+bl2/bl2_image_load_v2.c
+```
+
+**Function flow:**
+
+```text
+bl2_entrypoint()
+    └── bl2_main()
+          ├── bl2_platform_setup()
+          └── bl2_load_images()
+                └── load_auth_image()
+```
+
+In the conventional Secure EL1 boot configuration, BL2 executes an `SMC` instruction to return to BL1, which then transfers control to BL31 at EL3. Some platforms execute BL2 directly at EL3 instead.
+
+#### 4. BL31 – EL3 Runtime Firmware
+
+BL31 is the **most important runtime component of TF-A**. Unlike the earlier boot stages, it remains available even after Linux boots.
+
+**Responsibilities:**
+
+- Implement the Secure Monitor.
+- Manage Secure and Non-secure world transitions.
+- Handle Secure Monitor Calls.
+- Initialize PSCI power management services.
+- Configure security-related CPU registers.
+- Initialize BL32, if present.
+- Transfer control to BL33.
+- Handle CPU hotplug, suspend, resume and system reset.
+
+**Important source files:**
+
+```text
+bl31/aarch64/bl31_entrypoint.S
+bl31/bl31_main.c
+bl31/aarch64/runtime_exceptions.S
+lib/psci/
+lib/el3_runtime/
+```
+
+**Function flow:**
+
+```text
+bl31_entrypoint()
+    └── bl31_main()
+          ├── bl31_platform_setup()
+          ├── runtime_svc_init()
+          └── bl31_prepare_next_image_entry()
+```
+
+Before transferring control to BL33, BL31 prepares the following ARM registers:
+
+| Register | Purpose |
+|---|---|
+| `SCR_EL3` | Security state and lower-level execution configuration |
+| `SPSR_EL3` | Target exception level and processor state |
+| `ELR_EL3` | Target instruction address |
+| `VBAR_EL3` | EL3 exception vector table address |
+
+Finally, it executes:
+
+```asm
+ERET
+```
+
+The CPU starts executing BL33 in the Non-secure world, normally at EL2 if available, otherwise EL1.
+
+#### 5. BL32 – Secure Payload
+
+BL32 is an optional secure firmware image, commonly a Trusted Execution Environment (TEE), such as **OP-TEE**.
+
+It typically executes at Secure EL1.
+
+**Responsibilities:**
+
+- Secure key management.
+- Cryptographic operations.
+- Secure storage.
+- Trusted application execution.
+- Protection of sensitive information.
+- Secure authentication.
+
+<figure style="max-width:500px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 246" width="100%" role="img" aria-label="Secure and normal worlds connected through EL3 Secure Monitor" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="5" y="5" width="239" height="164" rx="7" fill="#f0fdfa" stroke="#0d9488"/><rect x="256" y="5" width="239" height="164" rx="7" fill="#eff6ff" stroke="#3b82f6"/><text x="125" y="25" fill="#134e4a" font-size="14" font-weight="600">Secure World</text><text x="375" y="25" fill="#1e3a8a" font-size="14" font-weight="600">Normal World</text><rect x="15" y="34" width="219" height="50" rx="7" fill="#ccfbf1" stroke="#0d9488"/><text x="124.5" y="54" fill="#134e4a" font-size="14" font-weight="600">Trusted Application</text><text x="124.5" y="72" fill="#134e4a" font-size="12" font-weight="400">Secure EL0</text><rect x="266" y="34" width="219" height="50" rx="7" fill="#dbeafe" stroke="#3b82f6"/><text x="375.5" y="54" fill="#1e3a8a" font-size="14" font-weight="600">User Application</text><text x="375.5" y="72" fill="#1e3a8a" font-size="12" font-weight="400">Non-secure EL0</text><path d="M125 84 V101 M120 95 L125 101 L130 95" fill="none" stroke="#64748b" stroke-width="1.5"/><path d="M375 84 V101 M370 95 L375 101 L380 95" fill="none" stroke="#64748b" stroke-width="1.5"/><rect x="15" y="102" width="219" height="50" rx="7" fill="#ccfbf1" stroke="#0d9488"/><text x="124.5" y="122" fill="#134e4a" font-size="14" font-weight="600">OP-TEE (BL32)</text><text x="124.5" y="140" fill="#134e4a" font-size="12" font-weight="400">Secure EL1</text><rect x="266" y="102" width="219" height="50" rx="7" fill="#dbeafe" stroke="#3b82f6"/><text x="375.5" y="122" fill="#1e3a8a" font-size="14" font-weight="600">Linux Kernel</text><text x="375.5" y="140" fill="#1e3a8a" font-size="12" font-weight="400">Non-secure EL1</text><path d="M375 152 V194 M370 188 L375 194 L380 188" fill="none" stroke="#64748b" stroke-width="1.5"/><path d="M125 194 V152 M120 158 L125 152 L130 158" fill="none" stroke="#64748b" stroke-width="1.5"/><text x="405" y="182" fill="#64748b" font-size="12">SMC</text><rect x="15" y="195" width="470" height="45" rx="7" fill="#f1f5f9" stroke="#64748b"/><text x="250" y="212.5" fill="#334155" font-size="14" font-weight="600">BL31 — Secure Monitor</text><text x="250" y="230.5" fill="#334155" font-size="12" font-weight="400">EL3</text></svg></figure>
+
+For example, when a Linux application requests a secure cryptographic operation:
+
+```text
+User application
+    ↓
+Linux OP-TEE driver
+    ↓
+SMC instruction
+    ↓
+BL31 Secure Monitor (EL3)
+    ↓
+OP-TEE (Secure EL1)
+    ↓
+Trusted application
+    ↓
+Result returned to Linux
+```
+
+BL31 initializes BL32 before starting BL33 in the conventional boot flow.
+
+#### 6. BL33 – Non-trusted Firmware
+
+BL33 is normally U-Boot or UEFI firmware.
+
+Here, non-trusted means that it executes outside the TrustZone Secure world. It does not mean that its image cannot be authenticated.
+
+**Responsibilities:**
+
+- Initialize remaining hardware.
+- Initialize storage, USB, Ethernet and other peripherals.
+- Load the Linux kernel.
+- Load DTB and optional initramfs.
+- Pass boot arguments.
+- Transfer control to the Linux kernel.
+
+For U-Boot, a typical function flow is:
+
+```text
+_start
+    └── board_init_f()
+          └── Relocation
+                └── board_init_r()
+                      └── main_loop()
+                            └── boot command
+                                  └── Linux kernel
+```
+
+#### 7. How BL31 works after Linux boots
+
+Consider Linux starting another CPU core using PSCI.
+
+Linux issues the PSCI `CPU_ON` request using an SMC instruction when the platform uses the SMC conduit.
+
+```asm
+SMC #0
+```
+
+At the hardware level:
+
+1. CPU takes a synchronous exception to EL3.
+2. The return address is saved in `ELR_EL3`.
+3. Processor state is saved in `SPSR_EL3`.
+4. CPU jumps to the exception vector configured in `VBAR_EL3`.
+5. BL31 saves the required register context.
+6. The SMC handler identifies the requested PSCI function.
+7. PSCI and platform-specific power controller code power on the requested CPU.
+8. BL31 restores the caller's context.
+9. `ERET` returns execution to Linux.
+
+```text
+Linux kernel
+    └── PSCI CPU_ON
+          └── SMC #0
+                └── EL3 exception handler
+                      └── psci_smc_handler()
+                            └── psci_cpu_on()
+                                  └── Platform power controller
+```
+
+This is why BL31 remains necessary even after the boot process completes.
+
+#### 8. Secure boot chain of trust
+
+When Trusted Board Boot is enabled, firmware authentication establishes a chain of trust.
+
+<figure style="max-width:500px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 220" width="100%" role="img" aria-label="Hardware root of trust authenticates BL1 chain and subsequent firmware" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="95" y="5" width="310" height="42" rx="7" fill="#f1f5f9" stroke="#64748b"/><text x="250" y="21" fill="#334155" font-size="14" font-weight="600">Hardware Root of Trust</text><text x="250" y="39" fill="#334155" font-size="12" font-weight="400">Trusted root public key or hash</text><path d="M250 47 V60 M245 54 L250 60 L255 54" fill="none" stroke="#64748b" stroke-width="1.5"/><rect x="95" y="61" width="310" height="42" rx="7" fill="#f1f5f9" stroke="#64748b"/><text x="250" y="77" fill="#334155" font-size="14" font-weight="600">BL1</text><text x="250" y="95" fill="#334155" font-size="12" font-weight="400">Authenticates BL2</text><path d="M250 103 V116 M245 110 L250 116 L255 110" fill="none" stroke="#64748b" stroke-width="1.5"/><rect x="95" y="117" width="310" height="42" rx="7" fill="#f1f5f9" stroke="#64748b"/><text x="250" y="133" fill="#334155" font-size="14" font-weight="600">BL2</text><text x="250" y="151" fill="#334155" font-size="12" font-weight="400">Authenticates subsequent firmware</text><path d="M250 159 V172 H85 V187 M250 172 V187 M250 172 H415 V187" fill="none" stroke="#64748b" stroke-width="1.5"/><rect x="10" y="188" width="150" height="27" rx="7" fill="#ccfbf1" stroke="#0d9488"/><text x="85" y="205.5" fill="#134e4a" font-size="14" font-weight="600">BL31</text><rect x="175" y="188" width="150" height="27" rx="7" fill="#ccfbf1" stroke="#0d9488"/><text x="250" y="205.5" fill="#134e4a" font-size="14" font-weight="600">BL32</text><rect x="340" y="188" width="150" height="27" rx="7" fill="#ccfbf1" stroke="#0d9488"/><text x="415" y="205.5" fill="#134e4a" font-size="14" font-weight="600">BL33</text></svg></figure>
+
+The root key or its hash may be provisioned in OTP memory or eFuse, depending on the platform.
+
+Firmware certificates, digital signatures and cryptographic hashes are used to verify the authenticity and integrity of subsequent images. Authentication failure normally prevents the affected image from executing.
+
+#### 9. Real-world example: NXP i.MX8
+
+For **i.MX8 QM/QXP**, the simplified application processor boot flow is:
+
+```text
+Boot ROM / SoC boot firmware
+    ↓
+BL31 (ARM Trusted Firmware)
+    ↓
+BL33 (U-Boot)
+    ↓
+Linux kernel
+    ↓
+Root filesystem / init
+    ↓
+User applications
+```
+
+For **i.MX8M**, a common boot flow is:
+
+```text
+Boot ROM
+    ↓
+U-Boot SPL
+    ↓
+DDR initialization
+    ↓
+BL31 (ARM Trusted Firmware)
+    ↓
+BL33 (U-Boot)
+    ↓
+Linux kernel
+```
+
+Not every platform uses TF-A's own BL1 and BL2. SoC vendor firmware or U-Boot SPL can perform the equivalent responsibilities.
+
+#### 10. Important interview points
+
+| Question | Answer |
+|---|---|
+| Which stage executes first? | BL1 in the reference architecture |
+| Which stage loads other firmware? | BL2 |
+| Which stage implements Secure Monitor? | BL31 |
+| Which stage remains active after Linux boots? | BL31 |
+| Which stage implements OP-TEE? | BL32 |
+| Which stage is U-Boot? | BL33 |
+| Is BL32 mandatory? | No |
+| Which instruction requests an EL3 secure monitor service? | `SMC` |
+| Which instruction returns from EL3? | `ERET` |
+| Which register controls the lower-level security state? | `SCR_EL3` |
+| Which register contains the exception return address? | `ELR_EL3` |
+| Which register saves the previous processor state? | `SPSR_EL3` |
+| Which register holds the EL3 vector table address? | `VBAR_EL3` |
+| Who handles PSCI requests? | BL31 |
+
+**Easy way to remember:**
+
+- **BL1:** Start and verify.
+- **BL2:** Load and authenticate.
+- **BL31:** Monitor and manage.
+- **BL32:** Secure execution.
+- **BL33:** Boot the operating system.
+
+**Official reference:** [Trusted Firmware-A Firmware Design](https://trustedfirmware-a.readthedocs.io/en/latest/design/firmware-design.html).
+
+
 ### What are TTBR0_EL1, TTBR1_EL1, TCR_EL1 and MAIR_EL1? {H}
 **Short answer:** These registers configure stage-1 address translation for EL1 and EL0. TTBRs select translation-table roots, TCR controls translation parameters, and MAIR describes memory attribute encodings.
 
