@@ -201,6 +201,157 @@ Use alloc_chrdev_region, cdev_init/cdev_add and the appropriate class/device API
 
 **Interview takeaway:** File operations are callbacks, not direct userspace calls. Validate user requests, manage device lifetime and handle concurrency before adding real hardware access.
 
+### Explain ioctl in brief with complete flow. {M}
+
+**`ioctl()` (Input/Output Control)** is a system call used by userspace applications to perform device-specific operations that cannot be conveniently performed using normal `read()` and `write()` calls.
+
+Examples: configuring UART baud rate, setting display resolution, controlling GPIO and configuring camera parameters.
+
+#### 1. ioctl syntax
+
+```c
+int ioctl(int fd, unsigned long request, ...);
+```
+
+| Parameter | Purpose |
+|---|---|
+| `fd` | Device file descriptor |
+| `request` | Device-specific command |
+| `arg` | Optional value or userspace pointer |
+
+#### 2. Complete ioctl flow
+
+<figure style="max-width:680px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 686" width="100%" role="img" aria-label="Complete ioctl system call flow" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="12" y="4" width="456" height="49" rx="7" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="240" y="23" fill="currentColor" font-size="14" font-weight="600">Userspace Application</text><text x="240" y="40" fill="currentColor" font-size="11">ioctl(fd, cmd, &amp;data)</text><path d="M240 53 v15 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none"/><rect x="12" y="73" width="456" height="49" rx="7" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="240" y="92" fill="currentColor" font-size="14" font-weight="600">glibc</text><text x="240" y="109" fill="currentColor" font-size="11">ioctl() system call wrapper</text><path d="M240 122 v15 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none"/><rect x="12" y="142" width="456" height="49" rx="7" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="240" y="161" fill="currentColor" font-size="14" font-weight="600">ARM64: SVC #0</text><text x="240" y="178" fill="currentColor" font-size="11">CPU switches from EL0 to EL1</text><path d="M240 191 v15 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none"/><rect x="12" y="211" width="456" height="49" rx="7" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="240" y="230" fill="currentColor" font-size="14" font-weight="600">Kernel Exception Handler</text><text x="240" y="247" fill="currentColor" font-size="11">el0t_64_sync_handler()</text><path d="M240 260 v15 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none"/><rect x="12" y="280" width="456" height="49" rx="7" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="240" y="299" fill="currentColor" font-size="14" font-weight="600">System Call Handler</text><text x="240" y="316" fill="currentColor" font-size="11">el0_svc() → __arm64_sys_ioctl()</text><path d="M240 329 v15 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none"/><rect x="12" y="349" width="456" height="49" rx="7" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="240" y="368" fill="currentColor" font-size="14" font-weight="600">VFS Layer</text><text x="240" y="385" fill="currentColor" font-size="11">Resolve fd → struct file → do_vfs_ioctl()</text><path d="M240 398 v15 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none"/><rect x="12" y="418" width="456" height="49" rx="7" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="240" y="437" fill="currentColor" font-size="14" font-weight="600">Device Driver</text><text x="240" y="454" fill="currentColor" font-size="11">file-&gt;f_op-&gt;unlocked_ioctl()</text><path d="M240 467 v15 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none"/><rect x="12" y="487" width="456" height="49" rx="7" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="240" y="506" fill="currentColor" font-size="14" font-weight="600">Driver ioctl Handler</text><text x="240" y="523" fill="currentColor" font-size="11">Validate command and copy user data</text><path d="M240 536 v15 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none"/><rect x="12" y="556" width="456" height="49" rx="7" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="240" y="575" fill="currentColor" font-size="14" font-weight="600">Hardware</text><text x="240" y="592" fill="currentColor" font-size="11">Configure peripheral using readl() / writel() if needed</text><path d="M240 605 v15 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none"/><rect x="12" y="625" width="456" height="49" rx="7" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="240" y="644" fill="currentColor" font-size="14" font-weight="600">Return to Userspace</text><text x="240" y="661" fill="currentColor" font-size="11">Return result through X0; ERET to EL0</text></svg></figure>
+
+Exact internal function names may vary depending on the Linux kernel version.
+
+#### 3. Define ioctl commands
+
+A common header shared between userspace and the driver:
+
+```c
+#define MAGIC 'A'
+
+#define SET_VALUE _IOW(MAGIC, 1, int)
+#define GET_VALUE _IOR(MAGIC, 2, int)
+```
+
+| Macro | Purpose |
+|---|---|
+| `_IO()` | No data transfer |
+| `_IOW()` | Userspace to kernel |
+| `_IOR()` | Kernel to userspace |
+| `_IOWR()` | Bidirectional transfer |
+
+The command encodes direction, magic number, command number and data size. These macros do not automatically copy data.
+
+#### 4. Userspace application
+
+```c
+#include <stdio.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/ioctl.h>
+
+#define SET_VALUE _IOW('A', 1, int)
+#define GET_VALUE _IOR('A', 2, int)
+
+int main(void)
+{
+    int fd = open("/dev/mydevice", O_RDWR);
+    int value = 100;
+
+    if (fd < 0)
+        return 1;
+
+    ioctl(fd, SET_VALUE, &value);
+
+    value = 0;
+
+    ioctl(fd, GET_VALUE, &value);
+
+    printf("%d\n", value);
+
+    close(fd);
+    return 0;
+}
+```
+
+Expected output after successful operations: 100.
+
+Production applications should also check the return value of each `ioctl()`.
+
+#### 5. Kernel device driver
+
+```c
+#include <linux/fs.h>
+#include <linux/ioctl.h>
+#include <linux/uaccess.h>
+#include <linux/module.h>
+
+#define SET_VALUE _IOW('A', 1, int)
+#define GET_VALUE _IOR('A', 2, int)
+
+static int value;
+
+static long my_ioctl(struct file *file,
+                     unsigned int cmd,
+                     unsigned long arg)
+{
+    switch (cmd) {
+
+    case SET_VALUE:
+        if (copy_from_user(&value,
+                           (void __user *)arg,
+                           sizeof(value)))
+            return -EFAULT;
+        break;
+
+    case GET_VALUE:
+        if (copy_to_user((void __user *)arg,
+                         &value,
+                         sizeof(value)))
+            return -EFAULT;
+        break;
+
+    default:
+        return -ENOTTY;
+    }
+
+    return 0;
+}
+
+static const struct file_operations fops = {
+    .owner = THIS_MODULE,
+    .unlocked_ioctl = my_ioctl,
+};
+```
+
+This is the ioctl portion of a driver; device registration and synchronization for concurrent callers are omitted for brevity.
+
+#### 6. What happens at ARM64 register level?
+
+| Register | Value |
+|---|---|
+| X0 | File descriptor |
+| X1 | ioctl command |
+| X2 | Argument (value or pointer) |
+| X8 | System call number (`29` for AArch64 ioctl) |
+
+The CPU executes `SVC #0`, enters EL1, executes the kernel syscall handler and eventually returns to EL0 using `ERET`.
+
+#### 7. Important functions
+
+| Function | Purpose |
+|---|---|
+| `unlocked_ioctl()` | Device driver's ioctl callback |
+| `copy_from_user()` | Copies userspace data into kernel memory |
+| `copy_to_user()` | Copies kernel data into userspace memory |
+| `compat_ioctl()` | Supports compatible 32-bit applications on a 64-bit kernel |
+| `readl()` / `writel()` | Accesses hardware registers, when required |
+
+**Interview answer:** `ioctl()` provides a device-specific control interface between userspace and kernel drivers. The application invokes a system call, the VFS identifies the device using its file descriptor, and calls the driver's `unlocked_ioctl()` callback. The driver processes the command, safely transfers data using `copy_from_user()` or `copy_to_user()`, optionally configures hardware and returns the result.
+
 ### How do you implement ioctl in a character driver, with a complete example? {H}
 ioctl provides device-specific control commands that do not fit ordinary read/write semantics. The userspace and kernel sides share a command definition and a stable data layout.
 
