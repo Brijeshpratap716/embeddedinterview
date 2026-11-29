@@ -817,20 +817,14 @@ If the cores continuously update different variables in the same cache line, own
 
 Coherence of a location does not impose every desired ordering relationship across locations. Publishing a flag and associated data still requires release/acquire or another synchronization protocol. A C data race remains undefined even on coherent hardware. Non-coherent devices require a separate DMA ownership/cache-maintenance strategy.
 
-### What is a memory barrier? {M}
-**Short answer:** A barrier constrains memory ordering. On ARM, DMB orders relevant accesses, DSB also waits for required completion, and ISB synchronizes instruction execution after context changes.
+### Explain memory barrier in brief. {M}
+A **memory barrier** is a mechanism that enforces the required ordering or completion of memory operations on a CPU.
 
-<div style="max-width:660px;margin:12px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 100" width="100%" role="img" aria-label="Write data: 100 to DMB: Ordering to Write flag: 1" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="10" y="12" width="196.66666666666666" height="68" rx="9" fill="#dbeafe" stroke="#2563eb"/><text x="108.33333333333333" y="36" font-size="13" font-weight="600" fill="#172554">Write data</text><text x="108.33333333333333" y="56" font-size="11" fill="#334155">100</text><path d="M209.66666666666666 46 h18 m-6 -5 l6 5 -6 5" fill="none" stroke="#64748b" stroke-width="2"/><rect x="231.66666666666666" y="12" width="196.66666666666666" height="68" rx="9" fill="#dcfce7" stroke="#15803d"/><text x="330" y="36" font-size="13" font-weight="600" fill="#172554">DMB</text><text x="330" y="56" font-size="11" fill="#334155">Ordering</text><path d="M431.3333333333333 46 h18 m-6 -5 l6 5 -6 5" fill="none" stroke="#64748b" stroke-width="2"/><rect x="453.3333333333333" y="12" width="196.66666666666666" height="68" rx="9" fill="#dbeafe" stroke="#2563eb"/><text x="551.6666666666666" y="36" font-size="13" font-weight="600" fill="#172554">Write flag</text><text x="551.6666666666666" y="56" font-size="11" fill="#334155">1</text></svg></div>
+ARM uses a weakly ordered memory model, meaning memory reads and writes may become visible to other CPU cores in a different order than specified in the program.
 
-```asm
-STR W0, [X1]
-DMB ISHST
-STR W2, [X3]
-```
+#### 1. Without memory barrier
 
-**1. Without a memory barrier**
-
-Consider two CPU cores sharing data and flag, initially zero. The following is conceptual pseudocode, not safe portable C concurrency:
+Consider two CPU cores sharing `data` and `flag`, initially both zero.
 
 ```c
 // CPU Core 0
@@ -839,12 +833,23 @@ flag = 1;
 
 // CPU Core 1
 if (flag == 1)
-    value = data;
+    printf("%d", data);
 ```
 
-On weakly ordered ARM systems, Core 1 may observe flag = 1 before data = 100 and obtain the old value 0.
+Equivalent ARM instructions on Core 0:
 
-**2. With a memory barrier (Linux kernel)**
+```asm
+STR R0, [R1]    // Store data = 100
+STR R2, [R3]    // Store flag = 1
+```
+
+Due to weak memory ordering, Core 1 may observe `flag = 1` before `data = 100` becomes visible.
+
+Therefore, Core 1 could read `data = 0`.
+
+#### 2. With memory barrier
+
+In Linux kernel code:
 
 ```c
 // CPU Core 0
@@ -861,74 +866,72 @@ if (READ_ONCE(flag) == 1) {
 
 <div style="max-width:600px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 260" width="100%" role="img" aria-label="Producer writes data then write barrier then flag. Consumer reads flag then read barrier then data." font-family="system-ui,sans-serif" text-anchor="middle"><g fill="#dbeafe" stroke="#2563eb"><rect x="15" y="10" width="260" height="35" rx="6"/><rect x="325" y="10" width="260" height="35" rx="6"/></g><g fill="#172554" font-size="15" font-weight="600"><text x="145" y="33">CPU Core 0</text><text x="455" y="33">CPU Core 1</text></g><g fill="#dcfce7" stroke="#15803d"><rect x="15" y="60" width="260" height="40" rx="6"/><rect x="325" y="60" width="260" height="40" rx="6"/><rect x="15" y="190" width="260" height="40" rx="6"/><rect x="325" y="190" width="260" height="40" rx="6"/></g><g fill="#fef3c7" stroke="#a16207"><rect x="15" y="125" width="260" height="40" rx="6"/><rect x="325" y="125" width="260" height="40" rx="6"/></g><g fill="#172554" font-size="14"><text x="145" y="85">Write data = 100</text><text x="455" y="85">Read flag = 1</text><text x="145" y="150">Write barrier</text><text x="455" y="150">Read barrier</text><text x="145" y="215">Write flag = 1</text><text x="455" y="215">Read data = 100</text></g><g stroke="#64748b" stroke-width="2" fill="none"><path d="M145 100v25m-5-6 5 6 5-6 M145 165v25m-5-6 5 6 5-6 M455 100v25m-5-6 5 6 5-6 M455 165v25m-5-6 5 6 5-6"/></g></svg></div>
 
-When the consumer observes the published flag, the paired barriers ensure it can read the earlier data in this one-time publication example.
+Now, if Core 1 observes `flag = 1`, it is guaranteed to observe `data = 100`, assuming no other writes modify the shared variables.
 
-**3. ARM barrier instructions**
+#### 3. Types of memory barriers in ARM
 
-| Instruction | Purpose |
-|---|---|
-| DMB | Orders relevant memory accesses |
-| DSB | Also waits for required completion |
-| ISB | Synchronizes subsequent instruction execution after context changes |
+| Barrier | Full form | Purpose |
+|---|---|---|
+| `DMB` | Data Memory Barrier | Enforces memory access ordering. |
+| `DSB` | Data Synchronization Barrier | Waits for required preceding operations to complete. |
+| `ISB` | Instruction Synchronization Barrier | Synchronizes subsequent instruction execution with the updated execution context. |
 
-**4. Linux kernel APIs**
+**DMB — Data Memory Barrier**
+
+```asm
+STR R0, [R1]
+DMB ISH
+STR R2, [R3]
+```
+
+Ensures the required ordering of memory accesses within the inner-shareable domain.
+
+**Used in:** Multicore synchronization, shared memory and spinlocks.
+
+**DSB — Data Synchronization Barrier**
+
+```asm
+STR R0, [R1]
+DSB SY
+WFI
+```
+
+Ensures the preceding store completes before the CPU executes `WFI` (Wait For Interrupt).
+
+**Used in:** Peripheral configuration, cache maintenance, power management and TLB maintenance.
+
+**ISB — Instruction Synchronization Barrier**
+
+```asm
+MSR SCTLR_EL1, X0
+ISB
+```
+
+Ensures subsequent instructions execute using the updated processor configuration.
+
+**Used in:** MMU configuration, system register updates and execution context changes.
+
+#### 4. Linux kernel memory barrier APIs
 
 | API | Purpose |
 |---|---|
-| smp_rmb() | Orders reads |
-| smp_wmb() | Orders writes |
-| smp_mb() | Orders reads and writes |
-| barrier() | Compiler ordering only |
-| smp_store_release() | Store with release ordering |
-| smp_load_acquire() | Load with acquire ordering |
+| `smp_mb()` | Full SMP memory barrier |
+| `smp_rmb()` | Read memory barrier |
+| `smp_wmb()` | Write memory barrier |
+| `dma_rmb()` | DMA read ordering |
+| `dma_wmb()` | DMA write ordering |
+| `barrier()` | Compiler barrier only |
 
-**5. Coherency vs barrier**
+#### 5. Where are memory barriers used?
 
-| Cache coherency | Memory barrier |
-|---|---|
-| Consistency of cached copies | Ordering across memory accesses |
-| Usually hardware-managed | Explicit ordering where needed |
+- Multicore communication.
+- CPU and DMA shared memory.
+- Device drivers and MMIO registers.
+- Lock-free circular buffers.
+- Spinlocks and atomic operations.
+- MMU and cache configuration.
 
-**6. Simpler Linux publication pattern**
-
-```c
-// Producer: one-time publication
-WRITE_ONCE(data, 100);
-smp_store_release(&flag, 1);
-
-// Consumer
-if (smp_load_acquire(&flag))
-    value = READ_ONCE(data);
-```
-
-Release orders prior accesses before publication; acquire orders later accesses after observing it. Use C11 atomics in portable userspace code. A device ownership flag instead needs the DMA API and appropriate DMA/MMIO barriers.
-
-**Interview takeaway:** Barriers enforce memory ordering, not atomicity or automatic cache writeback. The barrier scope and memory type matter. [Linux memory barriers](https://docs.kernel.org/core-api/wrappers/memory-barriers.html).
-
-#### Choosing the correct barrier for a concrete situation
-
-| Situation | Relevant mechanism |
-|---|---|
-| Publish normal-memory data between CPU cores | Release/acquire or paired SMP barriers |
-| Publish a DMA descriptor before ownership | DMA ordering primitives plus required mapping/sync |
-| Complete specified cache maintenance before proceeding | Architecture-required DSB scope |
-| Change a system register affecting instruction execution | Required context synchronization, often ISB |
-
-The barrier domain matters: DMB ISH orders specified accesses for the inner-shareable domain, DMB ISHST restricts the ordering to the appropriate store class, and other scopes/variants serve different observers. DSB is not a universal instruction that flushes all caches or waits for every peripheral's internal operation; it waits for the operations required by its architectural type and scope. ISB synchronizes the instruction stream with context changes; it is not a substitute for data-memory ordering.
-
-A typical one-time Linux publication can also be written more directly:
-
-```c
-// Producer
-WRITE_ONCE(data, 100);
-smp_store_release(&flag, 1);
-
-// Consumer
-if (smp_load_acquire(&flag) == 1)
-    value = READ_ONCE(data);
-```
-
-Both sides must participate in the synchronization protocol; a producer barrier alone does not solve every consumer ordering issue. Use portable C11 atomic operations for userspace threads and Linux SMP/DMA/MMIO APIs for kernel code. Do not insert raw barriers blindly or rely on volatile for ordering.
+**Interview key point:** DMB ensures ordering, DSB ensures completion, and ISB synchronizes instruction execution. A memory barrier does not automatically flush the cache, and the `volatile` keyword is not a replacement for a memory barrier.
 
 ### What is acquire and release ordering? {M}
 **Short answer:** Release orders earlier accesses before publication; acquire orders later accesses after observing publication. Together they support safe producer-consumer communication.
