@@ -975,3 +975,115 @@ A spinning thread wastes CPU cycles and may wait while the lock owner is desched
 
 Shared memory often minimizes copying for large data transfers, but synchronization and workload determine actual performance.
 
+
+### Explain mutex, semaphore and spinlock in very brief. {M}
+
+Mutex, semaphore and spinlock are **synchronization mechanisms** used to control concurrent access to shared resources and prevent race conditions.
+
+#### 1. Mutex (Mutual Exclusion)
+
+A mutex allows only one thread to access a shared resource at a time.
+
+If another thread holds the mutex, the requesting thread normally goes to sleep until the mutex becomes available.
+
+```c
+mutex_lock(&lock);
+
+shared_data++;
+
+mutex_unlock(&lock);
+```
+
+<figure style="max-width:560px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 145" width="100%" role="img" aria-label="Thread 2 sleeps until thread 1 releases mutex" font-family="system-ui,sans-serif"><text x="5" y="34" text-anchor="start" font-size="14" fill="#334155">Thread 1</text><text x="5" y="90" text-anchor="start" font-size="14" fill="#334155">Thread 2</text><rect x="100" y="10" width="245" height="42" rx="6" fill="#dcfce7" stroke="#16a34a" /><text x="222.5" y="36" text-anchor="middle" font-size="14" fill="#166534">Critical section</text><rect x="130" y="66" width="215" height="42" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-dasharray="4 3"/><text x="237.5" y="92" text-anchor="middle" font-size="14" fill="#334155">Sleeping</text><rect x="345" y="66" width="210" height="42" rx="6" fill="#dcfce7" stroke="#16a34a" /><text x="450" y="92" text-anchor="middle" font-size="14" fill="#166534">Critical section</text><path d="M345 52 V66" stroke="#64748b" stroke-dasharray="3 2"/><text x="345" y="134" text-anchor="middle" font-size="13" fill="#334155">Thread 1 releases mutex</text></svg></figure>
+
+- Has ownership: the thread that acquires it must release it.
+- Can sleep.
+- Cannot be used in interrupt context.
+- Used for protecting shared data and resources in process context.
+
+#### 2. Semaphore
+
+A semaphore maintains a counter representing available resources or permits.
+
+```c
+struct semaphore sem;
+
+sema_init(&sem, 3);
+
+down(&sem);
+
+// Access resource
+
+up(&sem);
+```
+
+<figure style="max-width:560px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 155" width="100%" role="img" aria-label="Three semaphore permits are acquired; the fourth thread waits" font-family="system-ui,sans-serif"><rect x="5" y="7" width="178" height="77" rx="6" fill="#dcfce7" stroke="#16a34a"/><text x="94" y="28" text-anchor="middle" font-size="19" fill="#166534">✓</text><text x="94" y="49" text-anchor="middle" font-size="14" fill="#166534">Thread 1</text><text x="94" y="68" text-anchor="middle" font-size="12" fill="#166534">Resource acquired</text><rect x="191" y="7" width="178" height="77" rx="6" fill="#dcfce7" stroke="#16a34a"/><text x="280" y="28" text-anchor="middle" font-size="19" fill="#166534">✓</text><text x="280" y="49" text-anchor="middle" font-size="14" fill="#166534">Thread 2</text><text x="280" y="68" text-anchor="middle" font-size="12" fill="#166534">Resource acquired</text><rect x="377" y="7" width="178" height="77" rx="6" fill="#dcfce7" stroke="#16a34a"/><text x="466" y="28" text-anchor="middle" font-size="19" fill="#166534">✓</text><text x="466" y="49" text-anchor="middle" font-size="14" fill="#166534">Thread 3</text><text x="466" y="68" text-anchor="middle" font-size="12" fill="#166534">Resource acquired</text><rect x="5" y="94" width="550" height="54" rx="6" fill="#f1f5f9" stroke="#64748b"/><text x="280" y="116" text-anchor="middle" font-size="14" fill="#334155">Counter = 0</text><text x="280" y="136" text-anchor="middle" font-size="14" fill="#334155">Thread 4 waits</text></svg></figure>
+
+- `down()` decrements the counter when a permit is available; otherwise, it waits.
+- `up()` releases a permit and may wake a waiting thread.
+- **Binary semaphore:** Counter initialized to 1.
+- **Counting semaphore:** Counter initialized to N.
+- Has no ownership requirement.
+
+Used for resource management and synchronization.
+
+#### 3. Spinlock
+
+A spinlock continuously checks whether the lock is available instead of putting the requesting thread to sleep.
+
+```c
+spin_lock(&lock);
+
+shared_data++;
+
+spin_unlock(&lock);
+```
+
+<figure style="max-width:560px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 145" width="100%" role="img" aria-label="CPU 1 busy waits until CPU 0 releases spinlock" font-family="system-ui,sans-serif"><text x="5" y="34" text-anchor="start" font-size="14" fill="#334155">CPU 0</text><text x="5" y="90" text-anchor="start" font-size="14" fill="#334155">CPU 1</text><rect x="100" y="10" width="245" height="42" rx="6" fill="#dcfce7" stroke="#16a34a" /><text x="222.5" y="36" text-anchor="middle" font-size="14" fill="#166534">Critical section</text><rect x="130" y="66" width="215" height="42" rx="6" fill="#fef3c7" stroke="#d97706" /><text x="237.5" y="92" text-anchor="middle" font-size="14" fill="#92400e">Spinning (busy wait)</text><rect x="345" y="66" width="210" height="42" rx="6" fill="#dcfce7" stroke="#16a34a" /><text x="450" y="92" text-anchor="middle" font-size="14" fill="#166534">Critical section</text><path d="M345 52 V66" stroke="#64748b" stroke-dasharray="3 2"/><text x="345" y="134" text-anchor="middle" font-size="13" fill="#334155">CPU 0 releases lock</text></svg></figure>
+
+At the ARM hardware level, spinlocks can use atomic instructions such as:
+
+```asm
+LDAXR   // Exclusive load with acquire semantics
+STXR    // Exclusive store
+STLR    // Release lock
+```
+
+Processors supporting LSE may use other atomic instructions.
+
+- Does not sleep in a conventional non-RT Linux kernel.
+- Consumes CPU cycles while waiting.
+- Used for very short critical sections.
+- Can be used in interrupt context with appropriate IRQ handling.
+
+If the same lock is accessed from process and interrupt contexts:
+
+```c
+spin_lock_irqsave(&lock, flags);
+
+shared_data++;
+
+spin_unlock_irqrestore(&lock, flags);
+```
+
+#### 4. Mutex vs Semaphore vs Spinlock
+
+| Feature | Mutex | Semaphore | Spinlock |
+|---|---|---|---|
+| Waiting mechanism | Sleep | Sleep | Busy wait |
+| Ownership | Yes | No | Yes |
+| Concurrent holders | One | N permits | One |
+| CPU usage while waiting | Low | Low | High |
+| Interrupt context | No | `up()` only | Yes, with proper IRQ handling |
+| Critical section | Longer | Resource-dependent | Very short |
+| Can sleep while holding | Yes | Yes | No |
+| Main purpose | Mutual exclusion | Resource counting or signaling | Atomic-context protection |
+
+**Interview takeaway:**
+
+- **Mutex:** Sleep until exclusive access becomes available.
+- **Semaphore:** Allow up to N threads to access resources.
+- **Spinlock:** Keep checking until the lock becomes available.
+
+The spinlock behavior described above applies to conventional non-PREEMPT_RT Linux kernels; `raw_spinlock_t` preserves spinning semantics on PREEMPT_RT kernels as well.
+
