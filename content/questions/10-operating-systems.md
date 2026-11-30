@@ -34,24 +34,119 @@ A Linux read system call may proceed through VFS and a kernel driver without cro
 **Interview takeaway:** The distinction is service placement and protection boundaries, not whether the kernel supports modules. Performance and reliability depend on the actual design.
 
 ### What is the difference between a process and a thread? {E}
-A process is an execution environment with an address space and resources. A thread is a schedulable execution stream within that environment.
 
-| Process | Thread |
-|---|---|
-| Usually separate virtual address space | Shares process address space |
-| Resources such as file descriptors | Shares many process resources |
-| Communication often uses IPC | Can communicate through shared objects |
-| Own execution context | Own stack, registers and scheduling state |
+#### 1. Process
 
-#### 1. Example
+A **process is an instance of a program under execution**. It has its own virtual address space and system resources.
 
-Two threads in a process can access the same global variable. Each has its own stack and register state. Two ordinary processes have separate mappings, even if their virtual addresses happen to be identical.
+Each process has:
 
-#### 2. Linux implementation
+- Code (text segment).
+- Data and BSS segments.
+- Heap.
+- Stack.
+- Virtual address space and page tables.
+- Process ID (PID).
+- File descriptors.
 
-Linux represents schedulable tasks using task_struct. Threads created with suitable clone flags share resources such as memory mappings and file tables. The thread group provides process-level identity.
+In Linux, a process can be created using:
 
-**Interview takeaway:** Threads share memory, not a single execution context. Shared objects require synchronization; separate processes may also explicitly share memory.
+```c
+pid_t pid = fork();
+```
+
+Linux uses **Copy-on-Write (COW)** to avoid immediately copying all physical memory during `fork()`.
+
+#### 2. Thread
+
+A **thread is the smallest schedulable execution unit within a process**.
+
+Threads belonging to the same process share code, data, heap, virtual address space and file descriptors, but each thread has its own:
+
+- Stack.
+- CPU registers.
+- Program Counter (PC).
+- Stack Pointer (SP).
+- Thread ID (TID).
+- Thread-local storage (TLS).
+
+A POSIX thread can be created using:
+
+```c
+pthread_create(&tid, NULL, thread_function, NULL);
+```
+
+#### 3. Process and thread memory architecture
+
+<figure style="max-width:620px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 385" width="100%" role="img" aria-label="Two processes have independent address spaces; threads in each process share code, data, heap and file descriptors but have individual stacks and CPU contexts." font-family="system-ui,sans-serif"><rect x="5" y="5" width="300" height="338" rx="8" fill="#f8fafc" stroke="#64748b"/><text x="155" y="28" text-anchor="middle" font-size="16" fill="#334155" font-weight="600">Process 1</text><rect x="19" y="40" width="272" height="30" rx="5" fill="#dbeafe" stroke="#3b82f6"/><text x="155" y="60" text-anchor="middle" font-size="14" fill="#1e3a8a" font-weight="400">Code</text><rect x="19" y="75" width="272" height="30" rx="5" fill="#dbeafe" stroke="#3b82f6"/><text x="155" y="95" text-anchor="middle" font-size="14" fill="#1e3a8a" font-weight="400">Data / BSS</text><rect x="19" y="110" width="272" height="30" rx="5" fill="#dbeafe" stroke="#3b82f6"/><text x="155" y="130" text-anchor="middle" font-size="14" fill="#1e3a8a" font-weight="400">Heap</text><rect x="19" y="145" width="272" height="30" rx="5" fill="#dbeafe" stroke="#3b82f6"/><text x="155" y="165" text-anchor="middle" font-size="14" fill="#1e3a8a" font-weight="400">File descriptors</text><text x="155" y="192" text-anchor="middle" font-size="13" fill="#334155" font-weight="400">Shared by threads</text><rect x="19" y="205" width="134" height="125" rx="5" fill="#f0fdfa" stroke="#0d9488"/><text x="86" y="224" text-anchor="middle" font-size="13" fill="#134e4a" font-weight="600">Thread 1</text><rect x="26" y="235" width="120" height="23" rx="3" fill="#ccfbf1" stroke="#99f6e4"/><text x="86" y="251" text-anchor="middle" font-size="12" fill="#134e4a" font-weight="400">Stack</text><rect x="26" y="263" width="120" height="23" rx="3" fill="#ccfbf1" stroke="#99f6e4"/><text x="86" y="279" text-anchor="middle" font-size="12" fill="#134e4a" font-weight="400">Registers</text><rect x="26" y="291" width="120" height="23" rx="3" fill="#ccfbf1" stroke="#99f6e4"/><text x="86" y="307" text-anchor="middle" font-size="12" fill="#134e4a" font-weight="400">PC / SP</text><rect x="157" y="205" width="134" height="125" rx="5" fill="#f0fdfa" stroke="#0d9488"/><text x="224" y="224" text-anchor="middle" font-size="13" fill="#134e4a" font-weight="600">Thread 2</text><rect x="164" y="235" width="120" height="23" rx="3" fill="#ccfbf1" stroke="#99f6e4"/><text x="224" y="251" text-anchor="middle" font-size="12" fill="#134e4a" font-weight="400">Stack</text><rect x="164" y="263" width="120" height="23" rx="3" fill="#ccfbf1" stroke="#99f6e4"/><text x="224" y="279" text-anchor="middle" font-size="12" fill="#134e4a" font-weight="400">Registers</text><rect x="164" y="291" width="120" height="23" rx="3" fill="#ccfbf1" stroke="#99f6e4"/><text x="224" y="307" text-anchor="middle" font-size="12" fill="#134e4a" font-weight="400">PC / SP</text><rect x="315" y="5" width="300" height="338" rx="8" fill="#f8fafc" stroke="#64748b"/><text x="465" y="28" text-anchor="middle" font-size="16" fill="#334155" font-weight="600">Process 2</text><rect x="329" y="40" width="272" height="30" rx="5" fill="#dbeafe" stroke="#3b82f6"/><text x="465" y="60" text-anchor="middle" font-size="14" fill="#1e3a8a" font-weight="400">Code</text><rect x="329" y="75" width="272" height="30" rx="5" fill="#dbeafe" stroke="#3b82f6"/><text x="465" y="95" text-anchor="middle" font-size="14" fill="#1e3a8a" font-weight="400">Data / BSS</text><rect x="329" y="110" width="272" height="30" rx="5" fill="#dbeafe" stroke="#3b82f6"/><text x="465" y="130" text-anchor="middle" font-size="14" fill="#1e3a8a" font-weight="400">Heap</text><rect x="329" y="145" width="272" height="30" rx="5" fill="#dbeafe" stroke="#3b82f6"/><text x="465" y="165" text-anchor="middle" font-size="14" fill="#1e3a8a" font-weight="400">File descriptors</text><text x="465" y="192" text-anchor="middle" font-size="13" fill="#334155" font-weight="400">Shared by threads</text><rect x="329" y="205" width="134" height="125" rx="5" fill="#f0fdfa" stroke="#0d9488"/><text x="396" y="224" text-anchor="middle" font-size="13" fill="#134e4a" font-weight="600">Thread 1</text><rect x="336" y="235" width="120" height="23" rx="3" fill="#ccfbf1" stroke="#99f6e4"/><text x="396" y="251" text-anchor="middle" font-size="12" fill="#134e4a" font-weight="400">Stack</text><rect x="336" y="263" width="120" height="23" rx="3" fill="#ccfbf1" stroke="#99f6e4"/><text x="396" y="279" text-anchor="middle" font-size="12" fill="#134e4a" font-weight="400">Registers</text><rect x="336" y="291" width="120" height="23" rx="3" fill="#ccfbf1" stroke="#99f6e4"/><text x="396" y="307" text-anchor="middle" font-size="12" fill="#134e4a" font-weight="400">PC / SP</text><rect x="467" y="205" width="134" height="125" rx="5" fill="#f0fdfa" stroke="#0d9488"/><text x="534" y="224" text-anchor="middle" font-size="13" fill="#134e4a" font-weight="600">Thread 2</text><rect x="474" y="235" width="120" height="23" rx="3" fill="#ccfbf1" stroke="#99f6e4"/><text x="534" y="251" text-anchor="middle" font-size="12" fill="#134e4a" font-weight="400">Stack</text><rect x="474" y="263" width="120" height="23" rx="3" fill="#ccfbf1" stroke="#99f6e4"/><text x="534" y="279" text-anchor="middle" font-size="12" fill="#134e4a" font-weight="400">Registers</text><rect x="474" y="291" width="120" height="23" rx="3" fill="#ccfbf1" stroke="#99f6e4"/><text x="534" y="307" text-anchor="middle" font-size="12" fill="#134e4a" font-weight="400">PC / SP</text><rect x="115" y="359" width="14" height="14" rx="3" fill="#dbeafe" stroke="#3b82f6"/><text x="190" y="371" text-anchor="middle" font-size="12" fill="#334155" font-weight="400">Shared resources</text><rect x="315" y="359" width="14" height="14" rx="3" fill="#ccfbf1" stroke="#0d9488"/><text x="425" y="371" text-anchor="middle" font-size="12" fill="#334155" font-weight="400">Thread-specific resources</text></svg></figure>
+
+#### 4. How Linux implements processes and threads
+
+Linux represents both processes and threads using:
+
+```c
+struct task_struct;
+```
+
+Both are created through the kernel's task creation mechanism, using functions such as:
+
+```text
+fork() / pthread_create()
+         ↓
+clone() or clone3()
+         ↓
+kernel_clone()
+         ↓
+copy_process()
+         ↓
+wake_up_new_task()
+         ↓
+Scheduler
+```
+
+Threads share resources using clone flags such as:
+
+```c
+CLONE_VM       // Share virtual address space
+CLONE_FILES    // Share file descriptor table
+CLONE_FS       // Share filesystem information
+CLONE_SIGHAND  // Share signal handlers
+CLONE_THREAD   // Same thread group
+```
+
+#### 5. Process vs Thread
+
+| Feature | Process | Thread |
+|---|---|---|
+| Virtual address space | Independent | Shared |
+| Page tables | Generally separate | Shared |
+| Stack | Independent | Independent |
+| CPU registers | Independent | Independent |
+| Heap | Independent | Shared |
+| Communication | IPC | Shared memory |
+| Creation overhead | Higher | Lower |
+| Context switching | Generally slower | Generally faster |
+| Isolation | High | Low |
+| Synchronization | Required for shared resources | Mutex, semaphore, spinlock |
+
+#### 6. Context switching at ARM hardware level
+
+**Thread switching within the same process:**
+
+- Save and restore CPU register context.
+- Switch stack pointer.
+- Resume execution of the next thread.
+- User-space page tables generally remain unchanged.
+
+**Process switching:**
+
+- Save and restore CPU register context.
+- Switch stack pointer.
+- Switch virtual address space using `TTBR0_EL1` and ASID on ARM64, as required.
+- ASIDs allow existing TLB entries to be retained where appropriate.
+
+**Interview takeaway:** A process is a resource ownership and isolation unit, whereas a thread is an execution and scheduling unit. In Linux, the scheduler schedules individual tasks (threads), not entire processes.
+
 
 ### What are the states of a process, and how does a process move between them? {E}
 A process or thread moves between execution states according to scheduling, waiting and termination.
