@@ -502,7 +502,129 @@ void bubble(int a[], size_t n)
 **Interview takeaway:** Bubble sort is stable with strict greater-than swaps, and takes O(1) extra space. It is usually unsuitable for large arrays.
 
 ### How do you solve Two Sum (find two numbers that add up to a target)? {E}
-Two Sum asks for two distinct indices whose values sum to target. A hash table storing previously seen values and indices gives expected O(n) time and O(n) space. At index i, look up target−a[i] before inserting a[i].
+
+#### Two Sum using Hash Table in C
+
+**Problem:** Given an array of integers and a target, find the indices of two elements whose sum equals the target.
+
+**Example:**
+
+```text
+Input:  arr[] = {2, 7, 11, 15}, target = 9
+Output: 0, 1
+```
+
+#### C code — Hash table with linear probing
+
+```c
+#include <stdio.h>
+
+#define SIZE 1000
+
+typedef struct {
+    int key;
+    int index;
+    int used;
+} HashNode;
+
+HashNode table[SIZE] = {0};
+
+int hash(int key)
+{
+    return (unsigned int)key % SIZE;
+}
+
+void insert(int key, int index)
+{
+    int h = hash(key);
+
+    while (table[h].used) {
+        h = (h + 1) % SIZE;
+    }
+
+    table[h].key = key;
+    table[h].index = index;
+    table[h].used = 1;
+}
+
+int search(int key)
+{
+    int h = hash(key);
+
+    while (table[h].used) {
+        if (table[h].key == key)
+            return table[h].index;
+
+        h = (h + 1) % SIZE;
+    }
+
+    return -1;
+}
+
+int main()
+{
+    int arr[] = {2, 7, 11, 15};
+    int target = 9;
+    int n = sizeof(arr) / sizeof(arr[0]);
+
+    for (int i = 0; i < n; i++) {
+
+        int complement = target - arr[i];
+        int index = search(complement);
+
+        if (index != -1) {
+            printf("Indices: %d, %d\n", index, i);
+            return 0;
+        }
+
+        insert(arr[i], i);
+    }
+
+    printf("No pair found\n");
+
+    return 0;
+}
+```
+
+#### Dry run
+
+Array elements — Target = 9
+
+| Index | 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| Value | 2 | 7 | 11 | 15 |
+
+**Iteration 1: i = 0**
+
+`complement = 9 - 2 = 7`
+
+7 is not present. Insert 2 into the hash table.
+
+Hash table: 2 → 0
+
+**Iteration 2: i = 1**
+
+`complement = 9 - 7 = 2`
+
+2 is present at index 0.
+
+**Return indices: 0, 1**
+
+#### Complexity
+
+| Parameter | Complexity |
+|---|---|
+| Average time complexity | O(n) |
+| Worst-case time complexity | O(n²) |
+| Auxiliary space | O(n) with a proportionally sized hash table |
+| Hash table lookup (average) | O(1) |
+| Collision handling | Linear probing |
+
+**Note:** For simplicity, this implementation assumes fewer than 1,000 elements and no integer overflow in subtraction. A production implementation should handle a full hash table.
+
+**Interview key point:** Always search for the complement before inserting the current element to avoid using the same element twice.
+
+#### Follow-up: Two Sum using two pointers for sorted arrays
 
 For sorted input, two pointers give a simpler solution:
 
@@ -524,6 +646,7 @@ bool two_sum_sorted(const int32_t a[], size_t n,
 [2,7,11,15], target 9 gives indices 0 and 1. Use the hash method if original unsorted indices are required. Widen arithmetic to avoid signed overflow.
 
 **Complexity:** Sorted method O(n) time, O(1) space.
+
 
 ### How do you find the longest common prefix of a set of strings? {E}
 Compare each character of the first string against every other string until a mismatch or terminator.
