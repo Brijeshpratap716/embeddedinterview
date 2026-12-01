@@ -268,6 +268,141 @@ int64_t max_profit(const int32_t p[], size_t n)
 **Complexity:** O(n) time, O(1) space.
 
 ### How do you solve the trapping rain water problem? {H}
+
+Given an array representing the heights of bars, calculate how much rainwater can be trapped between them. Assume all heights are nonnegative and each bar has unit width.
+
+```text
+Input:  {4, 2, 0, 3, 2, 5}
+Output: 9 units
+```
+
+```text
+Height
+5 |           #
+4 | # ~ ~ ~ ~ #
+3 | # ~ ~ # ~ #
+2 | # # ~ # # #
+1 | # # ~ # # #
+  +------------
+    4 2 0 3 2 5   Bar heights
+    0 2 4 1 2 0   Trapped water
+
+# = bar, ~ = water
+Total = 0 + 2 + 4 + 1 + 2 + 0 = 9
+```
+
+#### 1. C program — Two pointers
+
+```c
+#include <stdio.h>
+
+int main()
+{
+    int arr[] = {4, 2, 0, 3, 2, 5};
+    int n = sizeof(arr) / sizeof(arr[0]);
+
+    int l = 0, r = n - 1;
+    int left_max = 0, right_max = 0;
+    int water = 0;
+
+    while (l < r)
+    {
+        if (arr[l] <= arr[r])
+        {
+            if (arr[l] >= left_max)
+                left_max = arr[l];
+            else
+                water += left_max - arr[l];
+
+            l++;
+        }
+        else
+        {
+            if (arr[r] >= right_max)
+                right_max = arr[r];
+            else
+                water += right_max - arr[r];
+
+            r--;
+        }
+    }
+
+    printf("Trapped water: %d", water);
+
+    return 0;
+}
+```
+
+**Output:**
+
+```text
+Trapped water: 9
+```
+
+#### 2. Important formula
+
+The water trapped at any index depends on the maximum height on its left and right sides, including the current bar in each maximum.
+
+```text
+water[i] = min(leftMax, rightMax) - arr[i]
+```
+
+For example, if the left maximum is 5, the right maximum is 6 and the current bar height is 2:
+
+```text
+water = min(5, 6) - 2 = 3
+```
+
+#### 3. Dry run
+
+Initially, `l = 0`, `r = 5`, `left_max = 0`, `right_max = 0` and `water = 0`.
+
+| l | r | arr[l] | left_max | Water added | Total |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 5 | 4 | 4 | 0 | 0 |
+| 1 | 5 | 2 | 4 | 2 | 2 |
+| 2 | 5 | 0 | 4 | 4 | 6 |
+| 3 | 5 | 3 | 4 | 1 | 7 |
+| 4 | 5 | 2 | 4 | 2 | 9 |
+
+At `l == r`, the loop stops. The total trapped water is 9 units.
+
+#### 4. Why move the smaller height pointer?
+
+```c
+if (arr[l] <= arr[r])
+```
+
+Water is limited by the shorter boundary. When processing the left side, the algorithm guarantees a sufficiently high boundary on the right. Therefore, we can calculate trapped water using `left_max`. Similarly, when processing the right side, we use `right_max`.
+
+More precisely, the larger current endpoint is always at least as high as every endpoint previously processed. Therefore, when the left endpoint is smaller, the right boundary is at least as high as the running left maximum after updating it, and vice versa. The final unprocessed bar is a global maximum and traps no water.
+
+#### 5. Variables
+
+| Variable | Purpose |
+|---|---|
+| `l` | Left pointer |
+| `r` | Right pointer |
+| `left_max` | Maximum height encountered from the left |
+| `right_max` | Maximum height encountered from the right |
+| `water` | Total trapped water |
+
+#### 6. Complexity
+
+| Parameter | Complexity |
+|---|---|
+| Time complexity | O(n) |
+| Auxiliary space | O(1) |
+| Number of traversals | 1 |
+| Extra array required | No |
+| Technique | Two pointers |
+
+**Interview key point:** Water is limited by the smaller of the two maximum boundary heights. Using two pointers, we can calculate trapped water in linear time and constant auxiliary space.
+
+**Note:** The simple example assumes the total fits in `int`. For large arrays, use the reusable function below with a wider accumulator.
+
+#### Reusable C function — Wider accumulator
+
 Water above index i equals min(max height to left, max height to right) − height[i]. Two pointers avoid allocating prefix and suffix arrays.
 
 ```c
