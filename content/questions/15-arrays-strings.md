@@ -514,6 +514,142 @@ Input:  arr[] = {2, 7, 11, 15}, target = 9
 Output: 0, 1
 ```
 
+#### Simple C code — Direct-address hash table
+
+The main idea is to check whether the required second number has already been encountered while traversing the array.
+
+```c
+#include <stdio.h>
+
+int main()
+{
+    int arr[] = {2, 7, 11, 15};
+    int target = 9;
+    int hash[100];
+
+    // Initialize hash table
+    for (int i = 0; i < 100; i++)
+        hash[i] = -1;
+
+    for (int i = 0; i < 4; i++) {
+        int rem = target - arr[i];
+
+        // Check if remaining value exists
+        if (rem >= 0 && rem < 100 && hash[rem] != -1) {
+            printf("%d, %d", hash[rem], i);
+            return 0;
+        }
+
+        // Store element's index
+        hash[arr[i]] = i;
+    }
+
+    return 0;
+}
+```
+
+**Output:**
+
+```text
+0, 1
+```
+
+**Step 1: Understand the formula**
+
+We need `arr[i] + arr[j] = target`. Rearranging gives `arr[j] = target - arr[i]`. The required second number is called the complement.
+
+**Step 2: Initialize the hash table**
+
+```c
+int hash[100];
+for (int i = 0; i < 100; i++)
+    hash[i] = -1;
+```
+
+Every location is initialized to -1, indicating that the corresponding number has not been encountered.
+
+**Step 3: First iteration (i = 0)**
+
+```c
+int rem = target - arr[i];
+// rem = 9 - 2 = 7
+```
+
+We need 7. But `hash[7] == -1`, meaning 7 has not been encountered yet. Store the current element's index:
+
+```c
+hash[arr[i]] = i;
+// Equivalent to hash[2] = 0;
+```
+
+| Hash table index | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Initial value | -1 | -1 | -1 | -1 | -1 | -1 | -1 | -1 | -1 | -1 |
+| After i = 0 | -1 | -1 | 0 | -1 | -1 | -1 | -1 | -1 | -1 | -1 |
+
+Number 2 is present at index 0 of the original array.
+
+**Step 4: Second iteration (i = 1)**
+
+```c
+// rem = 9 - 7 = 2
+if (rem >= 0 && rem < 100 && hash[rem] != -1)
+```
+
+Since `hash[2] = 0`, the condition becomes true. The two indices are:
+
+```c
+printf("%d, %d", hash[rem], i);
+// Equivalent to printf("%d, %d", 0, 1);
+```
+
+`arr[0] + arr[1] = 2 + 7 = 9`.
+
+| i | arr[i] | rem | hash[rem] | Action |
+|---|---|---|---|---|
+| 0 | 2 | 7 | -1 | Store hash[2] = 0 |
+| 1 | 7 | 2 | 0 | Pair found: indices 0, 1 |
+
+**Why do we store the index instead of the value?**
+
+The hash table's index represents the number itself, while the stored value represents its position in the original array.
+
+| Expression | Meaning |
+|---|---|
+| `hash[2] = 0` | Number 2 exists at index 0 |
+| `hash[7] = 1` | Number 7 exists at index 1 |
+| `hash[11] = 2` | Number 11 exists at index 2 |
+| `hash[15] = 3` | Number 15 exists at index 3 |
+
+The last three entries illustrate what would be stored if the loop continued.
+
+**Why do we check before inserting?**
+
+To prevent using the same element twice. For example, with `arr[] = {4, 3, 5}` and `target = 8`, inserting 4 before checking could incorrectly return index 0 twice.
+
+**Complexity:**
+
+| Approach | Time complexity |
+|---|---|
+| Nested loops | O(n²) |
+| Sorting + two pointers | O(n log n) |
+| Direct addressing (fixed range) | O(n) |
+| General hash table (average) | O(n) |
+
+Space complexity is O(1) for this fixed 100-entry table; more generally, direct addressing takes O(U) space for a key universe of size U, and a proportionally sized hash table takes O(n) space.
+
+**Remember these three lines for your interview:**
+
+```c
+int rem = target - arr[i];
+if (rem >= 0 && rem < 100 && hash[rem] != -1)
+    // Pair found (return the two indices here)
+    ;
+hash[arr[i]] = i;
+```
+
+**Note:** This simplified direct-addressing approach assumes every array element is between 0 and 99 and that subtraction does not overflow. A general hash table with collision handling is required for unrestricted integer keys; use widened arithmetic or explicit overflow checks for arbitrary integer inputs.
+
 #### C code — Hash table with linear probing
 
 ```c
