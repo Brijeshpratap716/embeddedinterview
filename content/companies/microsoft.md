@@ -36,6 +36,10 @@ One candidate who accepted an offer described four rounds: a phone or video scre
 - Describe a memory leak you tracked down and how you found it.
 - A palindrome problem; completing partially written code.
 
+## Top 100 Microsoft Coding Interview Questions
+
+Prepare with a dedicated [Top 100 Microsoft Coding Interview Questions](../../articles/microsoft-top-100-coding-interview-questions/) practice bank, organized into eight topics: arrays and matrices, strings, linked lists, stacks and queues, bit manipulation, trees and graphs, searching and dynamic programming, and C systems programming. Each question includes a suggested approach, and high-priority questions are marked with a star.
+
 ## Practice questions
 
 These are the questions Microsoft candidates most often report, or close variants of them. Each links to a full answer or a coding problem with tests on this site.
