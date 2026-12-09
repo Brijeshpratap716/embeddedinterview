@@ -3444,6 +3444,563 @@ Priority ceiling assigns each resource a predefined ceiling based on the highest
 - **Priority inheritance:** Controls priority-related interference.
 - **Priority ceiling:** Controls blocking and prevents unsafe resource acquisition patterns.
 
+### What is deadlock? What are its necessary conditions, and how can it be prevented? {M}
+
+#### What is deadlock in an RTOS?
+
+**Deadlock is a condition in which two or more tasks are permanently blocked because each task is waiting for a resource held by another task, and none of them can proceed.**
+
+A deadlock can also occur within a single task, such as when a task attempts to acquire a non-recursive mutex that it already owns and waits indefinitely.
+
+#### 1. Practical example of deadlock
+
+Consider two tasks accessing two shared hardware resources.
+
+| Resource | Protection mechanism |
+|---|---|
+| I2C controller | Mutex 1 |
+| SPI controller | Mutex 2 |
+
+Task A requires I2C followed by SPI, whereas Task B requires SPI followed by I2C.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 270" width="100%" role="img" aria-label="Task A and Task B each hold one mutex and request the other, creating deadlock"><defs><marker id="q15-dlwait" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="#dc2626"/></marker><marker id="q15-dlown" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="#16a34a"/></marker></defs><rect x="15" y="15" width="120" height="50" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="75" y="35" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Task A</text><text x="75" y="52" font-size="11" text-anchor="middle" fill="#dc2626">Blocked</text><rect x="215" y="15" width="120" height="50" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="275" y="35" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Task B</text><text x="275" y="52" font-size="11" text-anchor="middle" fill="#dc2626">Blocked</text><rect x="15" y="190" width="120" height="50" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="75" y="210" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Mutex 1</text><text x="75" y="226" font-size="10" text-anchor="middle" fill="currentColor">I2C controller</text><rect x="215" y="190" width="120" height="50" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="275" y="210" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Mutex 2</text><text x="275" y="226" font-size="10" text-anchor="middle" fill="currentColor">SPI controller</text><path d="M75 190 V66 M275 190 V66" stroke="#16a34a" fill="none" stroke-width="2" marker-end="url(#q15-dlown)"/><text x="66" y="130" font-size="10" text-anchor="end" fill="#16a34a">Owned</text><text x="284" y="130" font-size="10" text-anchor="start" fill="#16a34a">Owned</text><path d="M135 40 H160 V215 H214 M215 40 H190 V215 H136" stroke="#dc2626" fill="none" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#q15-dlwait)"/><text x="175" y="111" font-size="10" text-anchor="middle" fill="#dc2626">Waiting</text><text x="175" y="260" font-size="12" text-anchor="middle" fill="#dc2626" font-weight="bold">Circular dependency — Deadlock</text></svg></div><div style="display:flex;justify-content:center;gap:16px;flex-wrap:wrap;font-size:.85em"><span style="color:#16a34a">■ Resource ownership</span><span style="color:#dc2626">■ Resource request</span></div>
+
+##### Execution flow
+
+1. Task A acquires Mutex 1.
+2. Task B acquires Mutex 2.
+3. Task A attempts to acquire Mutex 2.
+4. Task A blocks because Task B owns Mutex 2.
+5. Task B attempts to acquire Mutex 1.
+6. Task B blocks because Task A owns Mutex 1.
+7. Neither task can release its existing mutex because both are blocked.
+
+Both tasks are now deadlocked.
+
+Other independent tasks may continue executing, so deadlock does not necessarily mean the entire RTOS has stopped.
+
+#### 2. What are the four necessary conditions for deadlock?
+
+The four necessary conditions for classical resource deadlock are called the **Coffman conditions**.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 244" width="100%" role="img" aria-label="Four Coffman conditions are necessary for classical resource deadlock"><rect x="7" y="8" width="160" height="48" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="87" y="27" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Mutual exclusion</text><text x="87" y="43" font-size="10" text-anchor="middle" fill="currentColor">Exclusive resource access</text><rect x="183" y="8" width="160" height="48" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="263" y="27" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Hold and wait</text><text x="263" y="43" font-size="10" text-anchor="middle" fill="currentColor">Hold one, request another</text><rect x="7" y="187" width="160" height="48" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="87" y="206" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">No preemption</text><text x="87" y="222" font-size="10" text-anchor="middle" fill="currentColor">No forced resource release</text><rect x="183" y="187" width="160" height="48" rx="5" fill="#dc2626" fill-opacity=".1" stroke="#dc2626"/><text x="263" y="206" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Circular wait</text><text x="263" y="222" font-size="10" text-anchor="middle" fill="currentColor">Cyclic dependency</text><path d="M87 56 V82 H145 V98 M263 56 V82 H205 V98 M87 187 V162 H145 V146 M263 187 V162 H205 V146" stroke="#8793a4" fill="none" stroke-width="1.5"/><rect x="108" y="98" width="134" height="48" rx="5" fill="#dc2626" fill-opacity=".1" stroke="#dc2626"/><text x="175" y="117" font-size="13" text-anchor="middle" fill="#dc2626" font-weight="bold">Deadlock possible</text><text x="175" y="133" font-size="10" text-anchor="middle" fill="currentColor">All four conditions</text></svg><div style="font-size:.85em">All four conditions must hold for classical resource deadlock to occur. Their presence does not necessarily guarantee that deadlock has already occurred.</div></div>
+
+##### A. Mutual exclusion
+
+At least one resource can be used by only one task at a time.
+
+**Example:** Only one task can own an I2C mutex at a given time.
+
+```text
+Task A → I2C mutex acquired
+Task B → Must wait
+```
+
+##### B. Hold and wait
+
+A task holds at least one resource while waiting to acquire another resource.
+
+```text
+Task A:
+    Holds Mutex 1
+    Waits for Mutex 2
+```
+
+##### C. No preemption
+
+A resource cannot be forcibly taken away from its owner. The owning task must release it voluntarily.
+
+For example, the RTOS cannot safely take an I2C mutex away from a task in the middle of a hardware transaction.
+
+**Resource preemption is different from CPU preemption.** A task can be preempted by the scheduler while still retaining its mutex.
+
+##### D. Circular wait
+
+A circular chain exists in which each task waits for a resource held by the next task.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 200" width="100%" role="img" aria-label="Three tasks form a circular wait A to B to C to A"><defs><marker id="q15-dlcycle" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="#dc2626"/></marker></defs><rect x="120" y="8" width="100" height="44" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="170" y="34" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Task A</text><rect x="225" y="135" width="100" height="44" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="275" y="161" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Task B</text><rect x="15" y="135" width="100" height="44" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="65" y="161" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Task C</text><path d="M220 35 Q290 45 275 134" stroke="#dc2626" fill="none" stroke-width="1.6" marker-end="url(#q15-dlcycle)"/><path d="M224 157 H116" stroke="#dc2626" fill="none" stroke-width="1.6" marker-end="url(#q15-dlcycle)"/><path d="M65 134 Q50 45 119 35" stroke="#dc2626" fill="none" stroke-width="1.6" marker-end="url(#q15-dlcycle)"/><text x="290" y="85" font-size="10" text-anchor="middle" fill="#dc2626">Waits for B</text><text x="170" y="148" font-size="10" text-anchor="middle" fill="#dc2626">Waits for C</text><text x="49" y="85" font-size="10" text-anchor="middle" fill="#dc2626">Waits for A</text><text x="170" y="100" font-size="12" text-anchor="middle" fill="#dc2626" font-weight="bold">Deadlock</text></svg><div style="font-size:.85em">Task A waits for B, Task B waits for C, and Task C waits for A.</div></div>
+
+#### 3. Interactive deadlock conditions demonstration
+
+Deadlock prevention works by ensuring that at least one of the four necessary conditions cannot occur.
+
+<div class="rtos-deadlock-demo" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label style="display:flex;align-items:flex-start;gap:9px;margin:10px 0"><input type="checkbox" data-dl-condition="0" checked><span><strong>Mutual exclusion</strong><br><span style="font-size:.9em">Resources require exclusive access.</span></span></label><label style="display:flex;align-items:flex-start;gap:9px;margin:10px 0"><input type="checkbox" data-dl-condition="1" checked><span><strong>Hold and wait</strong><br><span style="font-size:.9em">Tasks can hold resources while requesting others.</span></span></label><label style="display:flex;align-items:flex-start;gap:9px;margin:10px 0"><input type="checkbox" data-dl-condition="2" checked><span><strong>No preemption</strong><br><span style="font-size:.9em">Resources cannot be forcibly reclaimed.</span></span></label><label style="display:flex;align-items:flex-start;gap:9px;margin:10px 0"><input type="checkbox" data-dl-condition="3" checked><span><strong>Circular wait</strong><br><span style="font-size:.9em">Cyclic resource dependencies are permitted.</span></span></label><hr><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 75" width="100%" role="img" aria-label="Deadlock conditions"><g data-dl-box="0"><rect x="5" y="5" width="72" height="36" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="41" y="20" font-size="10" text-anchor="middle" fill="currentColor">Condition 1</text><text x="41" y="34" font-size="10" text-anchor="middle" fill="#dc2626" data-dl-state="1">Present</text></g><g data-dl-box="1"><rect x="87" y="5" width="72" height="36" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="123" y="20" font-size="10" text-anchor="middle" fill="currentColor">Condition 2</text><text x="123" y="34" font-size="10" text-anchor="middle" fill="#dc2626" data-dl-state="1">Present</text></g><g data-dl-box="2"><rect x="169" y="5" width="72" height="36" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="205" y="20" font-size="10" text-anchor="middle" fill="currentColor">Condition 3</text><text x="205" y="34" font-size="10" text-anchor="middle" fill="#dc2626" data-dl-state="1">Present</text></g><g data-dl-box="3"><rect x="251" y="5" width="72" height="36" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="287" y="20" font-size="10" text-anchor="middle" fill="currentColor">Condition 4</text><text x="287" y="34" font-size="10" text-anchor="middle" fill="#dc2626" data-dl-state="1">Present</text></g><text x="165" y="65" font-size="12" font-weight="bold" text-anchor="middle" fill="#dc2626" data-dl="title">Deadlock is possible</text></svg><p data-dl="status" aria-live="polite">All four necessary conditions are present. A deadlock may occur.</p><button type="button" data-dl="reset" style="padding:6px 12px;border:1px solid #8793a466;border-radius:5px">Reset conditions</button></div><script>(function(){document.querySelectorAll('.rtos-deadlock-demo').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var inputs=Array.from(root.querySelectorAll('[data-dl-condition]')),get=function(k){return root.querySelector('[data-dl="'+k+'"]');};function update(){var n=inputs.filter(function(e){return e.checked;}).length;root.querySelectorAll('[data-dl-box]').forEach(function(g,i){var on=inputs[i].checked,c=on?'#dc2626':'#16a34a';g.querySelector('rect').setAttribute('fill',c);g.querySelector('rect').setAttribute('stroke',c);var t=g.querySelector('[data-dl-state]');t.setAttribute('fill',c);t.textContent=on?'Present':'Broken';});get('title').textContent=n===4?'Deadlock is possible':'Classical resource deadlock prevented';get('title').setAttribute('fill',n===4?'#dc2626':'#16a34a');get('status').textContent=n===4?'All four necessary conditions are present. A deadlock may occur.':(4-n)+' necessary condition(s) eliminated. Classical resource deadlock cannot occur under this enforced model.';}root.addEventListener('change',update);get('reset').addEventListener('click',function(){inputs.forEach(function(e){e.checked=true;});update();});update();});})();</script>
+
+#### 4. FreeRTOS example: Incorrect implementation causing deadlock
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "semphr.h"
+
+SemaphoreHandle_t mutex1;
+SemaphoreHandle_t mutex2;
+
+void TaskA(void *pvParameters)
+{
+    while (1)
+    {
+        // Acquire first resource
+        xSemaphoreTake(mutex1, portMAX_DELAY);
+
+        // Simulate processing
+        vTaskDelay(pdMS_TO_TICKS(10));
+
+        // Wait for second resource
+        xSemaphoreTake(mutex2, portMAX_DELAY);
+
+        // Access both resources
+        process_resources();
+
+        // Release resources
+        xSemaphoreGive(mutex2);
+        xSemaphoreGive(mutex1);
+    }
+}
+
+void TaskB(void *pvParameters)
+{
+    while (1)
+    {
+        // Acquire second resource first
+        xSemaphoreTake(mutex2, portMAX_DELAY);
+
+        // Simulate processing
+        vTaskDelay(pdMS_TO_TICKS(10));
+
+        // Wait for first resource
+        xSemaphoreTake(mutex1, portMAX_DELAY);
+
+        // Access both resources
+        process_resources();
+
+        // Release resources
+        xSemaphoreGive(mutex1);
+        xSemaphoreGive(mutex2);
+    }
+}
+
+int main(void)
+{
+    mutex1 = xSemaphoreCreateMutex();
+    mutex2 = xSemaphoreCreateMutex();
+
+    xTaskCreate(TaskA, "TaskA",
+                256, NULL, 2, NULL);
+
+    xTaskCreate(TaskB, "TaskB",
+                256, NULL, 2, NULL);
+
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+Assuming both tasks acquire their first mutex before requesting the second, a deadlock occurs.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 184" width="100%" role="img" aria-label="Inconsistent mutex ordering leads both tasks to wait indefinitely"><text x="5" y="53" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Task A</text><text x="5" y="113" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Task B</text><rect x="62" y="35" width="76" height="30" rx="4" fill="#16a34a" /><text x="100" y="54" font-size="10" text-anchor="middle" fill="white">Lock M1</text><rect x="138" y="35" width="60" height="30" rx="4" fill="#8793a4" fill-opacity=".13" stroke="#8793a4"/><text x="168" y="54" font-size="10" text-anchor="middle" fill="currentColor">Delay</text><rect x="198" y="35" width="140" height="30" rx="4" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" stroke-dasharray="4 3"/><text x="268" y="54" font-size="10" text-anchor="middle" fill="#dc2626">Wait for M2</text><rect x="62" y="95" width="76" height="30" rx="4" fill="#3b82f6" /><text x="100" y="114" font-size="10" text-anchor="middle" fill="white">Lock M2</text><rect x="138" y="95" width="60" height="30" rx="4" fill="#8793a4" fill-opacity=".13" stroke="#8793a4"/><text x="168" y="114" font-size="10" text-anchor="middle" fill="currentColor">Delay</text><rect x="198" y="95" width="140" height="30" rx="4" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" stroke-dasharray="4 3"/><text x="268" y="114" font-size="10" text-anchor="middle" fill="#dc2626">Wait for M1</text><path d="M198 18 V139" stroke="#dc2626" fill="none" stroke-dasharray="3 3"/><text x="198" y="12" font-size="10" text-anchor="middle" fill="#dc2626">Circular wait begins</text><path d="M198 144 V153 H338 V144" stroke="#dc2626" fill="none" /><text x="268" y="168" font-size="11" text-anchor="middle" fill="#dc2626" font-weight="bold">Deadlocked</text><text x="175" y="182" font-size="9" text-anchor="middle" fill="currentColor">Logical execution sequence →</text></svg><div style="font-size:.85em">Illustrative task sequence showing how inconsistent mutex acquisition order creates deadlock.</div></div>
+
+In FreeRTOS, `portMAX_DELAY` provides an indefinite blocking wait when the applicable kernel configuration supports it.
+
+These examples assume successful mutex and task creation. Production code must check their return values.
+
+#### 5. How can deadlock be prevented?
+
+Deadlock prevention ensures that at least one Coffman condition is never satisfied.
+
+| Necessary condition | Prevention technique |
+|---|---|
+| Mutual exclusion | Use shareable resources or lock-free mechanisms where possible |
+| Hold and wait | Acquire all required resources atomically or release held resources before waiting |
+| No preemption | Safely reclaim or roll back resource ownership where supported |
+| Circular wait | Enforce a consistent global lock acquisition order |
+
+For embedded systems, **consistent lock ordering is one of the simplest and most practical deadlock prevention techniques.**
+
+#### 6. Deadlock prevention using lock ordering
+
+Assign a global order to all shared resources.
+
+| Resource | Lock order |
+|---|---:|
+| I2C mutex | 1 |
+| SPI mutex | 2 |
+| DMA mutex | 3 |
+| Logging mutex | 4 |
+
+Every task must acquire multiple mutexes in ascending order.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 192" width="100%" role="img" aria-label="Both tasks acquire mutex 1 before mutex 2"><text x="175" y="16" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Consistent resource acquisition order</text><text x="8" y="62" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Task A</text><rect x="68" y="36" width="115" height="43" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="125.5" y="53" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Mutex 1</text><text x="125.5" y="68" font-size="10" text-anchor="middle" fill="#16a34a">Acquire first</text><rect x="216" y="36" width="115" height="43" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="273.5" y="53" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Mutex 2</text><text x="273.5" y="68" font-size="10" text-anchor="middle" fill="#16a34a">Acquire second</text><path d="M183 57 H215 m-5-4 5 4-5 4" stroke="#16a34a" fill="none" stroke-width="1.6"/><text x="8" y="134" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Task B</text><rect x="68" y="108" width="115" height="43" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="125.5" y="125" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Mutex 1</text><text x="125.5" y="140" font-size="10" text-anchor="middle" fill="#16a34a">Acquire first</text><rect x="216" y="108" width="115" height="43" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="273.5" y="125" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Mutex 2</text><text x="273.5" y="140" font-size="10" text-anchor="middle" fill="#16a34a">Acquire second</text><path d="M183 129 H215 m-5-4 5 4-5 4" stroke="#16a34a" fill="none" stroke-width="1.6"/><text x="175" y="181" font-size="12" text-anchor="middle" fill="#16a34a" font-weight="bold">No circular wait</text></svg><div style="font-size:.85em">Both tasks follow the same global mutex acquisition order.</div></div>
+
+##### Correct FreeRTOS implementation
+
+```c
+void TaskA(void *pvParameters)
+{
+    while (1)
+    {
+        // Acquire resources in ascending order
+        xSemaphoreTake(mutex1, portMAX_DELAY);
+        xSemaphoreTake(mutex2, portMAX_DELAY);
+
+        // Access shared resources
+        process_resources();
+
+        // Release resources in reverse order
+        xSemaphoreGive(mutex2);
+        xSemaphoreGive(mutex1);
+
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
+void TaskB(void *pvParameters)
+{
+    while (1)
+    {
+        // Follow the same acquisition order
+        xSemaphoreTake(mutex1, portMAX_DELAY);
+        xSemaphoreTake(mutex2, portMAX_DELAY);
+
+        // Access shared resources
+        process_resources();
+
+        // Release resources in reverse order
+        xSemaphoreGive(mutex2);
+        xSemaphoreGive(mutex1);
+
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+```
+
+If Task A acquires Mutex 1 first, Task B cannot acquire Mutex 1 until Task A releases it.
+
+Task B therefore cannot acquire Mutex 2 while waiting for Mutex 1, eliminating the circular dependency in this example.
+
+Releasing locks in reverse order is a useful structured-locking practice, although consistent acquisition order is the key requirement for preventing circular wait.
+
+#### 7. Deadlock prevention using timeouts
+
+Instead of waiting indefinitely for a mutex, a task can use a finite timeout.
+
+If it fails to acquire the second mutex, it releases the first mutex and retries later or handles the failure.
+
+```c
+void ResourceTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Attempt to acquire first mutex
+        if (xSemaphoreTake(mutex1,
+                           pdMS_TO_TICKS(20)) == pdTRUE)
+        {
+            // Attempt to acquire second mutex
+            if (xSemaphoreTake(mutex2,
+                               pdMS_TO_TICKS(20)) == pdTRUE)
+            {
+                // Both resources acquired
+                process_resources();
+
+                // Release second mutex
+                xSemaphoreGive(mutex2);
+            }
+            else
+            {
+                // Second mutex acquisition failed
+                handle_timeout();
+            }
+
+            // Always release first mutex
+            xSemaphoreGive(mutex1);
+        }
+
+        // Wait before retrying
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+```
+
+##### Execution flow
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 303" width="100%" role="img" aria-label="After acquiring mutex 1, both success and timeout paths release it"><rect x="100" y="8" width="150" height="35" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="29" font-size="11" text-anchor="middle" fill="currentColor">Acquire Mutex 1</text><path d="M175 43 V58" stroke="currentColor" fill="none" /><path d="M175 58 L285 94 L175 130 L65 94 Z" stroke="#d97706" fill="#d97706" fill-opacity=".08"/><text x="175" y="90" font-size="11" text-anchor="middle" fill="currentColor">Acquire Mutex 2</text><text x="175" y="104" font-size="10" text-anchor="middle" fill="currentColor">within timeout?</text><path d="M65 94 H36 V151 M285 94 H314 V151" stroke="currentColor" fill="none" /><text x="47" y="85" font-size="10" text-anchor="start" fill="#16a34a">Yes</text><text x="300" y="85" font-size="10" text-anchor="start" fill="#dc2626">No</text><rect x="5" y="151" width="159" height="39" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="84.5" y="174" font-size="11" text-anchor="middle" fill="currentColor">Process resources</text><rect x="186" y="151" width="159" height="39" rx="5" fill="#dc2626" fill-opacity=".1" stroke="#dc2626"/><text x="265.5" y="174" font-size="11" text-anchor="middle" fill="currentColor">Handle timeout</text><path d="M84 190 V205 M266 190 V259 H250" stroke="currentColor" fill="none" /><rect x="5" y="205" width="159" height="32" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="84.5" y="225" font-size="11" text-anchor="middle" fill="currentColor">Release Mutex 2</text><path d="M84 237 V259 H100" stroke="currentColor" fill="none" /><rect x="100" y="246" width="150" height="27" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="263" font-size="11" text-anchor="middle" fill="currentColor">Release Mutex 1</text><path d="M175 273 V281" stroke="currentColor" fill="none" /><text x="175" y="295" font-size="11" text-anchor="middle" fill="currentColor">Retry later</text></svg><div style="font-size:.85em">After successfully acquiring Mutex 1, the task releases it whether acquisition of Mutex 2 succeeds or fails.</div></div>
+
+Timeouts can prevent a circular wait from persisting indefinitely if tasks correctly release resources after timeout.
+
+However, repeatedly retrying the same operations can introduce **livelock or starvation**. Controlled backoff, consistent lock ordering and proper recovery logic are important.
+
+#### 8. Deadlock prevention vs avoidance vs detection vs recovery
+
+These are four different strategies for handling deadlocks.
+
+| Strategy | Description | Example |
+|---|---|---|
+| Prevention | Eliminate at least one necessary condition | Global lock ordering |
+| Avoidance | Grant resource requests only when the resulting state is safe | Banker's algorithm |
+| Detection | Allow resource requests and detect deadlocks | Wait-for graph cycle detection |
+| Recovery | Resolve an existing deadlock | Controlled rollback or subsystem restart |
+
+##### Banker's algorithm
+
+Banker's algorithm is a deadlock avoidance algorithm that checks whether allocating a requested resource would leave the system in a safe state.
+
+It requires information about:
+
+- Available resources.
+- Currently allocated resources.
+- Maximum resource requirements.
+- Remaining resource requirements.
+
+It is less commonly used in small RTOS-based embedded systems because it requires advance knowledge of resource demands and introduces additional runtime overhead.
+
+Fixed lock ordering and carefully designed resource ownership are often simpler.
+
+#### 9. How can deadlock be detected internally?
+
+An RTOS or diagnostic tool can maintain a **wait-for graph**.
+
+Each node represents a task, and each directed edge represents a task waiting for another task to release a resource.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 175" width="100%" role="img" aria-label="Wait-for graph cycle A B C A"><defs><marker id="q15-dlgraph" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="#dc2626"/></marker></defs><circle cx="55" cy="55" r="28" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="55" y="59" font-size="14" text-anchor="middle" fill="currentColor" font-weight="bold">Task A</text><circle cx="175" cy="55" r="28" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="175" y="59" font-size="14" text-anchor="middle" fill="currentColor" font-weight="bold">Task B</text><circle cx="295" cy="55" r="28" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="295" y="59" font-size="14" text-anchor="middle" fill="currentColor" font-weight="bold">Task C</text><path d="M83 55 H146 M203 55 H266" stroke="#dc2626" fill="none" stroke-width="1.6" marker-end="url(#q15-dlgraph)"/><path d="M295 83 V120 H55 V84" stroke="#dc2626" fill="none" stroke-width="1.6" marker-end="url(#q15-dlgraph)"/><text x="115" y="45" font-size="9" text-anchor="middle" fill="#dc2626">Waits for</text><text x="235" y="45" font-size="9" text-anchor="middle" fill="#dc2626">Waits for</text><text x="175" y="113" font-size="10" text-anchor="middle" fill="#dc2626">Waits for A</text><text x="175" y="145" font-size="12" text-anchor="middle" fill="#dc2626" font-weight="bold">Cycle detected</text><text x="175" y="163" font-size="10" text-anchor="middle" fill="currentColor">A → B → C → A</text></svg></div>
+
+For single-instance resources with indefinite waits, a cycle in the wait-for graph indicates deadlock.
+
+For resources with multiple instances or alternative ways of satisfying requests, cycle detection alone may not be sufficient.
+
+##### Simplified deadlock detection algorithm in C
+
+The following implementation uses Depth-First Search (DFS) to detect a cycle in a directed wait-for graph.
+
+```c
+#include <stdio.h>
+#include <stdbool.h>
+
+#define MAX_TASKS 4
+
+// Task dependency graph
+int graph[MAX_TASKS][MAX_TASKS];
+
+// 0 = Unvisited
+// 1 = Currently being explored
+// 2 = Completely explored
+int state[MAX_TASKS];
+
+bool detectCycle(int task)
+{
+    // Mark task as currently being explored
+    state[task] = 1;
+
+    // Check all task dependencies
+    for (int next = 0; next < MAX_TASKS; next++)
+    {
+        // No dependency
+        if (!graph[task][next])
+        {
+            continue;
+        }
+
+        // Dependency points to an active DFS node
+        if (state[next] == 1)
+        {
+            return true;
+        }
+
+        // Explore unvisited dependent task
+        if (state[next] == 0 &&
+            detectCycle(next))
+        {
+            return true;
+        }
+    }
+
+    // Mark task as completely explored
+    state[task] = 2;
+
+    return false;
+}
+
+bool detectDeadlock(void)
+{
+    // Reset task visitation states
+    for (int i = 0; i < MAX_TASKS; i++)
+    {
+        state[i] = 0;
+    }
+
+    // Explore all tasks
+    for (int i = 0; i < MAX_TASKS; i++)
+    {
+        if (state[i] == 0 &&
+            detectCycle(i))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+int main(void)
+{
+    // Task 0 waits for Task 1
+    graph[0][1] = 1;
+
+    // Task 1 waits for Task 2
+    graph[1][2] = 1;
+
+    // Task 2 waits for Task 0
+    graph[2][0] = 1;
+
+    if (detectDeadlock())
+    {
+        printf("Deadlock detected\n");
+    }
+    else
+    {
+        printf("No deadlock\n");
+    }
+
+    return 0;
+}
+```
+
+**Output:**
+
+```text
+Deadlock detected
+```
+
+**Time complexity:** O(V²), because the implementation uses an adjacency matrix.
+
+**Auxiliary space complexity:** O(V), including DFS recursion and visitation state.
+
+**Graph storage complexity:** O(V²).
+
+Using an adjacency list, cycle detection can be performed in O(V + E) time, where V is the number of tasks and E is the number of waiting dependencies.
+
+This is a conceptual diagnostic algorithm. A real RTOS implementation must obtain a consistent snapshot of resource ownership and waiting relationships.
+
+#### 10. Does priority inheritance prevent deadlock?
+
+**No. Priority inheritance solves priority-related interference, not circular resource dependencies.**
+
+Consider two tasks:
+
+| Task | Base priority | Resource held | Waiting for |
+|---|---:|---|---|
+| Task A | 3 | Mutex 1 | Mutex 2 |
+| Task B | 1 | Mutex 2 | Mutex 1 |
+
+Priority inheritance may increase Task B's effective priority from 1 to 3.
+
+However, Task B is still blocked waiting for Mutex 1, and Task A is still blocked waiting for Mutex 2.
+
+Increasing priority cannot resolve the circular dependency.
+
+| Mechanism | Addresses priority inversion | Prevents deadlock |
+|---|---|---|
+| Priority inheritance | Yes, reduces interference | No |
+| Priority ceiling protocol | Yes | Yes, under classical assumptions |
+| Global lock ordering | Not directly | Yes, prevents circular wait |
+| Timeout with resource cleanup | Not directly | Can prevent indefinite resource waiting |
+
+#### 11. Deadlock vs Starvation vs Livelock
+
+| Feature | Deadlock | Starvation | Livelock |
+|---|---|---|---|
+| Task behavior | Permanently blocked | Repeatedly denied execution or resources | Active but unable to make useful progress |
+| CPU utilization | Deadlocked tasks consume no CPU while blocked | Other tasks may consume CPU | Affected tasks may continuously consume CPU |
+| Primary cause | Circular resource dependency | Unfair scheduling or allocation | Repeated conflicting actions |
+| System progress | Affected tasks cannot proceed | Other tasks continue | Affected tasks make no useful progress |
+| Solution | Lock ordering, resource acquisition protocols | Aging, fair allocation, bounded workloads | Backoff, coordination |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 215" width="100%" role="img" aria-label="Comparison of deadlock, starvation and livelock"><rect x="5" y="8" width="340" height="60" rx="5" fill="#dc2626" fill-opacity=".06" stroke="#dc2626" stroke-opacity=".6"/><text x="15" y="27" font-size="12" text-anchor="start" fill="#dc2626" font-weight="bold">Deadlock</text><text x="15" y="45" font-size="11" text-anchor="start" fill="currentColor">A waits for B; B waits for A</text><text x="335" y="27" font-size="10" text-anchor="end" fill="#dc2626">Blocked ↔ Blocked</text><rect x="5" y="78" width="340" height="60" rx="5" fill="#d97706" fill-opacity=".06" stroke="#d97706" stroke-opacity=".6"/><text x="15" y="97" font-size="12" text-anchor="start" fill="#d97706" font-weight="bold">Starvation</text><text x="15" y="115" font-size="11" text-anchor="start" fill="currentColor">A runs continuously; B never runs</text><text x="335" y="97" font-size="10" text-anchor="end" fill="#d97706">Running / Waiting</text><rect x="5" y="148" width="340" height="60" rx="5" fill="#3b82f6" fill-opacity=".06" stroke="#3b82f6" stroke-opacity=".6"/><text x="15" y="167" font-size="12" text-anchor="start" fill="#3b82f6" font-weight="bold">Livelock</text><text x="15" y="185" font-size="11" text-anchor="start" fill="currentColor">A and B keep retrying without progress</text><text x="335" y="167" font-size="10" text-anchor="end" fill="#3b82f6">Retry ↔ Retry</text></svg></div>
+
+#### 12. How do you debug deadlock in an embedded system?
+
+When an RTOS-based system appears to be stuck, the following debugging approach can be used.
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Halt the processor using a debugger</strong><div style="font-size:.9em">Use JTAG, SWD, GDB or Trace32.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Inspect all task states</strong><div style="font-size:.9em">Identify tasks blocked indefinitely.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Inspect task call stacks</strong><div style="font-size:.9em">Find the mutex or synchronization API where each task is waiting.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Identify mutex owners</strong><div style="font-size:.9em">Determine which task currently owns each resource.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Build resource dependency graph</strong><div style="font-size:.9em">Connect waiting tasks to resource owners.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">6</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Identify circular dependencies</strong><div style="font-size:.9em">Check whether tasks are waiting for each other.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">7</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Fix resource acquisition order</strong><div style="font-size:.9em">Enforce global lock ordering and verify cleanup paths.</div></div></div></div>
+
+Useful debugging tools and techniques include:
+
+- FreeRTOS task-aware debugging.
+- `uxTaskGetSystemState()`.
+- `xSemaphoreGetMutexHolder()`, when enabled.
+- SEGGER SystemView.
+- Percepio Tracealyzer.
+- Mutex acquisition and release logging.
+- Task execution and scheduling traces.
+- Watchdog-triggered diagnostic dumps.
+
+A watchdog reset may recover the system temporarily, but it does not eliminate the underlying deadlock.
+
+#### 13. Common deadlock prevention practices in production firmware
+
+- Always acquire multiple locks in a consistent global order.
+- Keep critical sections short.
+- Avoid blocking operations while holding mutexes whenever possible.
+- Avoid unnecessary nested mutex acquisition.
+- Use finite timeouts where appropriate.
+- Always release acquired resources on error paths.
+- Never forcibly release another task's mutex without a safe recovery protocol.
+- Avoid calling unknown callbacks while holding locks.
+- Use recursive mutexes only when genuinely required.
+- Perform lock dependency analysis during code reviews.
+- Use a dedicated resource-management task when appropriate.
+
+##### Dedicated resource-management task
+
+Instead of allowing multiple tasks to directly acquire several hardware mutexes, a dedicated driver task can manage the hardware resources.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 238" width="100%" role="img" aria-label="Application tasks submit requests to a dedicated driver task that controls I2C and SPI"><rect x="8" y="8" width="104" height="36" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="60" y="30" font-size="12" text-anchor="middle" fill="currentColor">Task A</text><path d="M60 44 V63 H175 V79" stroke="#8793a4" fill="none" /><rect x="123" y="8" width="104" height="36" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="30" font-size="12" text-anchor="middle" fill="currentColor">Task B</text><path d="M175 44 V63 H175 V79" stroke="#8793a4" fill="none" /><rect x="238" y="8" width="104" height="36" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="290" y="30" font-size="12" text-anchor="middle" fill="currentColor">Task C</text><path d="M290 44 V63 H175 V79" stroke="#8793a4" fill="none" /><rect x="90" y="79" width="170" height="36" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="175" y="101" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Request message queue</text><path d="M175 115 V137 m-4-5 4 5 4-5" stroke="#8793a4" fill="none" /><rect x="75" y="138" width="200" height="39" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="153" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Dedicated driver task</text><text x="175" y="168" font-size="10" text-anchor="middle" fill="#16a34a">Controls hardware access</text><path d="M175 177 V190 H85 V201 M175 190 H265 V201" stroke="#16a34a" fill="none" /><rect x="20" y="201" width="130" height="30" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><rect x="200" y="201" width="130" height="30" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="85" y="220" font-size="11" text-anchor="middle" fill="currentColor">I2C controller</text><text x="265" y="220" font-size="11" text-anchor="middle" fill="currentColor">SPI controller</text></svg><div style="font-size:.85em">Centralized hardware ownership can reduce nested mutex acquisition and simplify resource management.</div></div>
+
+Application tasks submit requests through a message queue, and the driver task processes them sequentially.
+
+This architecture can eliminate certain resource-locking dependencies, although the request and response mechanism must also be designed to avoid circular waits.
+
+#### 14. Frequently asked interview follow-up questions
+
+| Question | Answer |
+|---|---|
+| What are the four conditions for deadlock? | Mutual exclusion, hold and wait, no preemption and circular wait. |
+| Are all four conditions necessary? | Yes, for classical resource deadlock. |
+| Can deadlock occur on a single-core processor? | Yes. Multiple tasks can hold resources across context switches. |
+| Can a single task deadlock itself? | Yes, by waiting indefinitely on a non-recursive mutex it already owns. |
+| Can semaphores cause deadlock? | Yes, if tasks create circular waiting dependencies. |
+| Does priority inheritance prevent deadlock? | No. |
+| Does priority ceiling prevent deadlock? | Yes, under its classical assumptions and correct implementation. |
+| Can a recursive mutex prevent deadlock? | It can prevent self-deadlock caused by repeated acquisition of that mutex, but not general multi-task deadlock. |
+| Does increasing task priority solve deadlock? | No. Blocked tasks cannot execute simply because their priorities increase. |
+| Does a watchdog prevent deadlock? | No. It may provide recovery after detecting a system failure. |
+| What is the simplest way to prevent mutex deadlock? | Enforce a consistent global lock acquisition order. |
+| Does a timeout guarantee deadlock-free execution? | Not by itself. Correct cleanup and recovery are also required. |
+
+#### Interview-ready answer
+
+Deadlock is a condition in which two or more tasks are permanently blocked because each task is waiting for a resource held by another task.
+
+The four necessary conditions for classical deadlock are mutual exclusion, hold and wait, no preemption and circular wait. These are known as the Coffman conditions.
+
+Deadlock can be prevented by eliminating at least one of these conditions. In RTOS-based embedded systems, common techniques include consistent lock ordering, finite timeouts with proper resource cleanup, avoiding unnecessary nested locks and implementing appropriate priority ceiling protocols.
+
+**Remember:**
+
+```text
+Mutual Exclusion
+        +
+Hold and Wait
+        +
+No Preemption
+        +
+Circular Wait
+        =
+Deadlock Possible
+```
+
+**Break any one of the four necessary conditions, and classical resource deadlock is prevented.**
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
@@ -3517,43 +4074,6 @@ Properly configured ceiling protocols can bound blocking and prevent certain dea
 FreeRTOS mutexes implement a simplified priority-inheritance mechanism, not a general priority-ceiling protocol. Inspect the actual kernel's behavior for nested mutexes.
 
 **Interview takeaway:** Neither protocol removes the critical-section execution time. Choose a supported protocol and include blocking in schedulability analysis.
-
-### What is a deadlock and how do you prevent it? {M}
-Deadlock occurs when tasks wait indefinitely for resources that cannot become available because of their dependencies.
-
-#### 1. Example
-
-```text
-Task A owns lock X, waits for Y
-Task B owns lock Y, waits for X
-A --> Y --> B --> X --> A
-```
-
-Neither can proceed to release its held lock.
-
-#### 2. Four classical necessary conditions
-
-Mutual exclusion, hold-and-wait, no forced preemption of resources, and circular wait. Removing a necessary condition prevents that class of deadlock.
-
-#### 3. Prevention using lock ordering
-
-```c
-mutex_lock(&lock_x);
-mutex_lock(&lock_y);
-
-// Access both protected resources.
-
-mutex_unlock(&lock_y);
-mutex_unlock(&lock_x);
-```
-
-Every task needing both locks must acquire X before Y. Handle acquisition errors and release successfully acquired locks on every error path.
-
-#### 4. Other techniques
-
-Avoid nested locks when possible, do not hold locks across unrelated blocking operations, use a single owner task for a peripheral, and use timeout/recovery mechanisms with well-defined cleanup. A timeout can detect or break some waits but does not automatically restore consistency.
-
-**Interview takeaway:** Draw the resource dependency graph and eliminate cycles through a consistent locking design.
 
 ### What is a livelock and what is starvation? {M}
 Deadlock, livelock and starvation are different forms of failure to make useful progress.
