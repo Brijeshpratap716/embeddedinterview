@@ -4747,6 +4747,591 @@ Shared peripheral  → Mutex / Dedicated driver task
 
 **The fundamental rule is that every conflicting access to a shared resource must follow the same compatible synchronization or ownership protocol.**
 
+### What is a critical section? How can it be implemented in single-core and multicore systems? {M}
+
+#### What is a critical section in an RTOS?
+
+**A critical section is a region of code that accesses a shared resource and must be protected against concurrent access from other tasks, interrupts or processor cores to prevent race conditions and data corruption.**
+
+Critical sections are commonly used when accessing:
+
+- Shared global variables.
+- Hardware registers.
+- Shared memory.
+- Kernel data structures.
+- Linked lists and ring buffers.
+- Peripheral controllers.
+- Shared resource counters.
+
+The implementation of a critical section differs significantly between single-core and multicore systems.
+
+#### 1. Why do we need a critical section?
+
+Consider two tasks modifying a shared counter.
+
+```c
+uint32_t counter = 0;
+
+void TaskA(void)
+{
+    counter++;
+}
+
+void TaskB(void)
+{
+    counter++;
+}
+```
+
+The increment operation may involve three processor instructions:
+
+```asm
+LDR R0, [R1]    ; Read counter
+ADD R0, R0, #1  ; Increment value
+STR R0, [R1]    ; Write counter
+```
+
+If another task or interrupt modifies the counter between the load and store instructions, one increment may be lost.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 184" width="100%" role="img" aria-label="Without protection an interrupt can cause a lost update; with a critical section the read modify write sequence is protected"><text x="8" y="15" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Without protection</text><rect x="8" y="28" width="80" height="30" rx="4" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="48" y="47" font-size="11" text-anchor="middle" fill="currentColor">Read 0</text><rect x="92" y="28" width="80" height="30" rx="4" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="132" y="47" font-size="11" text-anchor="middle" fill="currentColor">Add 1</text><rect x="260" y="28" width="80" height="30" rx="4" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="300" y="47" font-size="11" text-anchor="middle" fill="currentColor">Write 1</text><rect x="176" y="28" width="80" height="30" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="216" y="40" font-size="10" text-anchor="middle" fill="#dc2626">Interrupt</text><text x="216" y="51" font-size="9" text-anchor="middle" fill="#dc2626">updates count</text><text x="175" y="77" font-size="11" text-anchor="middle" fill="#dc2626">Possible lost update</text><line x1="8" y1="90" x2="342" y2="90" stroke="currentColor" stroke-opacity=".15"/><text x="8" y="108" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">With critical section</text><rect x="8" y="119" width="334" height="43" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><rect x="19" y="128" width="96" height="25" rx="3" fill="#16a34a" /><text x="67" y="144" font-size="11" text-anchor="middle" fill="white">Read</text><rect x="127" y="128" width="96" height="25" rx="3" fill="#16a34a" /><text x="175" y="144" font-size="11" text-anchor="middle" fill="white">Modify</text><rect x="235" y="128" width="96" height="25" rx="3" fill="#16a34a" /><text x="283" y="144" font-size="11" text-anchor="middle" fill="white">Write</text><text x="175" y="179" font-size="11" text-anchor="middle" fill="#16a34a">Protected read-modify-write operation</text></svg></div>
+
+The entire read-modify-write sequence must be protected against conflicting access.
+
+#### 2. What are the requirements of a critical section?
+
+| Requirement | Explanation |
+|---|---|
+| Mutual exclusion | Only one participating execution context can enter the protected region at a time |
+| Progress | If the critical section is free, eligible requesting contexts should be able to enter |
+| Bounded waiting | A requesting context should not wait indefinitely, when guaranteed by the synchronization policy |
+
+These are the classical requirements of a critical-section solution. In real-time systems, bounded execution and blocking times are particularly important. Not every mutex or spinlock implementation guarantees bounded waiting automatically.
+
+A critical section should also be kept as short as possible.
+
+#### 3. Critical section implementation in single-core systems
+
+In a single-core processor, only one task can execute at a particular instant. However, its execution can be interrupted by:
+
+- A higher-priority task.
+- A timer interrupt.
+- A peripheral interrupt.
+- A scheduler-triggered context switch.
+
+Therefore, critical sections can be implemented by preventing the relevant execution contexts from interrupting the protected operation.
+
+##### Method 1: Interrupt masking
+
+Disable the relevant interrupts before entering the critical section and restore the previous interrupt state after completing it.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 215" width="100%" role="img" aria-label="Single-core critical section masks interrupts and handles pending interrupts after restoration"><text x="175" y="16" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Single-core critical section</text><rect x="10" y="52" width="85" height="43" rx="3" fill="#8793a4" fill-opacity=".13" stroke="#8793a4"/><text x="52.5" y="70" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Normal</text><text x="52.5" y="85" font-size="10" text-anchor="middle" fill="currentColor">Execution</text><rect x="95" y="52" width="160" height="43" rx="3" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/><text x="175" y="70" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Critical section</text><text x="175" y="85" font-size="10" text-anchor="middle" fill="currentColor">Read → Modify → Write</text><rect x="255" y="52" width="85" height="43" rx="3" fill="#8793a4" fill-opacity=".13" stroke="#8793a4"/><text x="297.5" y="70" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Normal</text><text x="297.5" y="85" font-size="10" text-anchor="middle" fill="currentColor">Execution</text><path d="M95 48 V31 M255 48 V31" stroke="currentColor" fill="none" /><text x="91" y="27" font-size="10" text-anchor="end" fill="currentColor">Mask IRQs</text><text x="259" y="27" font-size="10" text-anchor="start" fill="currentColor">Restore IRQs</text><path d="M155 135 V98" stroke="#dc2626" fill="none" stroke-width="2" stroke-dasharray="4 3"/><text x="155" y="148" font-size="10" text-anchor="middle" fill="#dc2626">Interrupt arrives</text><path d="M155 157 H275 V99 m-4 6 4-6 4 6" stroke="#d97706" fill="none" stroke-width="1.5"/><text x="215" y="173" font-size="10" text-anchor="middle" fill="#d97706">Interrupt remains pending</text><text x="175" y="194" font-size="11" text-anchor="middle" fill="#16a34a">Handled after interrupts are restored</text><text x="175" y="212" font-size="10" text-anchor="middle" fill="currentColor">Time →</text></svg><div style="font-size:.85em">Interrupts covered by the mask are prevented from interfering with the protected operation.</div></div>
+
+##### ARM Cortex-M implementation using CMSIS
+
+```c
+#include <stdint.h>
+
+volatile uint32_t counter = 0;
+
+void increment_counter(void)
+{
+    // Save previous interrupt mask
+    uint32_t primask = __get_PRIMASK();
+
+    // Disable configurable interrupts
+    __disable_irq();
+
+    // Critical section
+    counter++;
+
+    // Restore previous interrupt state
+    __set_PRIMASK(primask);
+}
+```
+
+Saving and restoring the previous interrupt state is important because interrupts might already have been disabled by the caller.
+
+Simply calling `__enable_irq()` at the end could accidentally enable interrupts inside an outer critical section.
+
+This is a low-level conceptual example. Inside an RTOS application, prefer the kernel's critical-section APIs.
+
+#### 4. ARM Cortex-M interrupt masking registers
+
+ARM Cortex-M processors provide different registers for controlling exception masking.
+
+| Register | Purpose |
+|---|---|
+| `PRIMASK` | Masks exceptions with configurable priority |
+| `BASEPRI` | Masks interrupts at or below a configured urgency threshold |
+| `FAULTMASK` | Masks all exceptions except NMI |
+
+Register availability depends on the Cortex-M architecture. For example, Cortex-M0/M0+ does not implement BASEPRI or FAULTMASK.
+
+##### How does BASEPRI work?
+
+Consider a Cortex-M processor with four implemented interrupt priority bits.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 242" width="100%" role="img" aria-label="BASEPRI logical threshold five, priorities zero through four not masked and five through fifteen masked"><rect x="45" y="10" width="110" height="12" rx="2" fill="#16a34a" fill-opacity=".23"/><text x="35" y="19" font-size="9" text-anchor="end" fill="currentColor">0</text><text x="100" y="19" font-size="9" text-anchor="middle" fill="currentColor">Priority 0</text><rect x="45" y="23" width="110" height="12" rx="2" fill="#16a34a" fill-opacity=".23"/><text x="35" y="32" font-size="9" text-anchor="end" fill="currentColor">1</text><text x="100" y="32" font-size="9" text-anchor="middle" fill="currentColor">Priority 1</text><rect x="45" y="36" width="110" height="12" rx="2" fill="#16a34a" fill-opacity=".23"/><text x="35" y="45" font-size="9" text-anchor="end" fill="currentColor">2</text><text x="100" y="45" font-size="9" text-anchor="middle" fill="currentColor">Priority 2</text><rect x="45" y="49" width="110" height="12" rx="2" fill="#16a34a" fill-opacity=".23"/><text x="35" y="58" font-size="9" text-anchor="end" fill="currentColor">3</text><text x="100" y="58" font-size="9" text-anchor="middle" fill="currentColor">Priority 3</text><rect x="45" y="62" width="110" height="12" rx="2" fill="#16a34a" fill-opacity=".23"/><text x="35" y="71" font-size="9" text-anchor="end" fill="currentColor">4</text><text x="100" y="71" font-size="9" text-anchor="middle" fill="currentColor">Priority 4</text><rect x="45" y="75" width="110" height="12" rx="2" fill="#d97706" fill-opacity=".23"/><text x="35" y="84" font-size="9" text-anchor="end" fill="currentColor">5</text><text x="100" y="84" font-size="9" text-anchor="middle" fill="currentColor">Priority 5</text><rect x="45" y="88" width="110" height="12" rx="2" fill="#d97706" fill-opacity=".23"/><text x="35" y="97" font-size="9" text-anchor="end" fill="currentColor">6</text><text x="100" y="97" font-size="9" text-anchor="middle" fill="currentColor">Priority 6</text><rect x="45" y="101" width="110" height="12" rx="2" fill="#d97706" fill-opacity=".23"/><text x="35" y="110" font-size="9" text-anchor="end" fill="currentColor">7</text><text x="100" y="110" font-size="9" text-anchor="middle" fill="currentColor">Priority 7</text><rect x="45" y="114" width="110" height="12" rx="2" fill="#d97706" fill-opacity=".23"/><text x="35" y="123" font-size="9" text-anchor="end" fill="currentColor">8</text><text x="100" y="123" font-size="9" text-anchor="middle" fill="currentColor">Priority 8</text><rect x="45" y="127" width="110" height="12" rx="2" fill="#d97706" fill-opacity=".23"/><text x="35" y="136" font-size="9" text-anchor="end" fill="currentColor">9</text><text x="100" y="136" font-size="9" text-anchor="middle" fill="currentColor">Priority 9</text><rect x="45" y="140" width="110" height="12" rx="2" fill="#d97706" fill-opacity=".23"/><text x="35" y="149" font-size="9" text-anchor="end" fill="currentColor">10</text><text x="100" y="149" font-size="9" text-anchor="middle" fill="currentColor">Priority 10</text><rect x="45" y="153" width="110" height="12" rx="2" fill="#d97706" fill-opacity=".23"/><text x="35" y="162" font-size="9" text-anchor="end" fill="currentColor">11</text><text x="100" y="162" font-size="9" text-anchor="middle" fill="currentColor">Priority 11</text><rect x="45" y="166" width="110" height="12" rx="2" fill="#d97706" fill-opacity=".23"/><text x="35" y="175" font-size="9" text-anchor="end" fill="currentColor">12</text><text x="100" y="175" font-size="9" text-anchor="middle" fill="currentColor">Priority 12</text><rect x="45" y="179" width="110" height="12" rx="2" fill="#d97706" fill-opacity=".23"/><text x="35" y="188" font-size="9" text-anchor="end" fill="currentColor">13</text><text x="100" y="188" font-size="9" text-anchor="middle" fill="currentColor">Priority 13</text><rect x="45" y="192" width="110" height="12" rx="2" fill="#d97706" fill-opacity=".23"/><text x="35" y="201" font-size="9" text-anchor="end" fill="currentColor">14</text><text x="100" y="201" font-size="9" text-anchor="middle" fill="currentColor">Priority 14</text><rect x="45" y="205" width="110" height="12" rx="2" fill="#d97706" fill-opacity=".23"/><text x="35" y="214" font-size="9" text-anchor="end" fill="currentColor">15</text><text x="100" y="214" font-size="9" text-anchor="middle" fill="currentColor">Priority 15</text><path d="M160 10 H170 V74 H160" stroke="#16a34a" fill="none" /><text x="180" y="35" font-size="11" text-anchor="start" fill="#16a34a" font-weight="bold">Not masked</text><text x="180" y="50" font-size="10" text-anchor="start" fill="currentColor">Higher urgency</text><path d="M160 75 H170 V217 H160" stroke="#d97706" fill="none" /><text x="180" y="133" font-size="11" text-anchor="start" fill="#d97706" font-weight="bold">Masked</text><text x="180" y="148" font-size="10" text-anchor="start" fill="currentColor">Lower urgency</text><path d="M40 75 H338" stroke="#dc2626" fill="none" stroke-dasharray="4 3"/><text x="338" y="69" font-size="10" text-anchor="end" fill="#dc2626">Threshold = 5</text><text x="175" y="238" font-size="10" text-anchor="middle" fill="currentColor">Lower numerical value = Higher interrupt urgency</text></svg><div style="font-size:.85em">Illustrative BASEPRI threshold of logical priority 5, corresponding to encoded BASEPRI value 0x50 with four implemented priority bits.</div></div>
+
+Higher-urgency interrupts remain enabled. This allows time-critical interrupt processing even while the RTOS protects its internal data structures.
+
+However, unmasked interrupts must not access data protected only by this interrupt mask.
+
+#### 5. Critical sections in single-core FreeRTOS
+
+FreeRTOS provides APIs for entering and exiting critical sections.
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include <stdint.h>
+
+uint32_t counter = 0;
+
+void increment_counter(void)
+{
+    // Enter critical section
+    taskENTER_CRITICAL();
+
+    // Protected operation
+    counter++;
+
+    // Exit critical section
+    taskEXIT_CRITICAL();
+}
+```
+
+On typical single-core Cortex-M3/M4/M7 FreeRTOS ports, these macros use interrupt priority masking through BASEPRI. Other ports may disable interrupts globally or use a different architecture-specific mechanism. [FreeRTOS taskENTER_CRITICAL documentation](https://www.freertos.org/Documentation/02-Kernel/04-API-references/04-RTOS-kernel-control/00-taskENTER_CRITICAL_taskEXIT_CRITICAL) · [FreeRTOS Cortex-M4F port](https://github.com/FreeRTOS/FreeRTOS-Kernel/tree/main/portable/GCC/ARM_CM4F)
+
+##### Nested critical sections
+
+FreeRTOS supports nested critical sections in task context.
+
+```c
+taskENTER_CRITICAL();      // Nesting count = 1
+
+    counter++;
+
+    taskENTER_CRITICAL();  // Nesting count = 2
+
+        shared_data++;
+
+    taskEXIT_CRITICAL();   // Nesting count = 1
+
+taskEXIT_CRITICAL();       // Nesting count = 0
+```
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 183" width="100%" role="img" aria-label="Nested critical sections maintain interrupt mask until outermost exit"><line x1="45" y1="120" x2="325" y2="120" stroke="currentColor" stroke-opacity=".15"/><text x="33" y="124" font-size="10" text-anchor="end" fill="currentColor">0</text><line x1="45" y1="78" x2="325" y2="78" stroke="currentColor" stroke-opacity=".15"/><text x="33" y="82" font-size="10" text-anchor="end" fill="currentColor">1</text><line x1="45" y1="36" x2="325" y2="36" stroke="currentColor" stroke-opacity=".15"/><text x="33" y="40" font-size="10" text-anchor="end" fill="currentColor">2</text><rect x="90" y="25" width="200" height="100" rx="0" fill="#16a34a" fill-opacity=".07"/><path d="M45 120 H90 V78 H145 V36 H230 V78 H290 V120 H325" stroke="#3b82f6" fill="none" stroke-width="2.5"/><text x="90" y="139" font-size="10" text-anchor="middle" fill="currentColor">Enter</text><text x="145" y="139" font-size="10" text-anchor="middle" fill="currentColor">Enter</text><text x="230" y="139" font-size="10" text-anchor="middle" fill="currentColor">Exit</text><text x="290" y="139" font-size="10" text-anchor="middle" fill="currentColor">Exit</text><path d="M90 148 V156 H290 V148" stroke="#16a34a" fill="none" /><text x="190" y="172" font-size="11" text-anchor="middle" fill="#16a34a">Relevant interrupts remain masked</text><text x="12" y="78" font-size="10" transform="rotate(-90 12 78)" text-anchor="middle" fill="currentColor">Nesting count</text></svg><div style="font-size:.85em">Normal interrupt handling resumes when the outermost critical section exits.</div></div>
+
+#### 6. Critical section inside an ISR
+
+The normal task-context critical-section APIs should not be called from an ISR.
+
+FreeRTOS provides interrupt-safe equivalents on supported ports.
+
+```c
+void USART1_IRQHandler(void)
+{
+    // Save current interrupt mask
+    UBaseType_t savedMask =
+        taskENTER_CRITICAL_FROM_ISR();
+
+    // Critical section
+    rxCount++;
+
+    // Restore previous interrupt mask
+    taskEXIT_CRITICAL_FROM_ISR(savedMask);
+}
+```
+
+The corresponding task can access the shared variable using:
+
+```c
+uint32_t read_and_reset_count(void)
+{
+    uint32_t count;
+
+    taskENTER_CRITICAL();
+
+    count = rxCount;
+    rxCount = 0;
+
+    taskEXIT_CRITICAL();
+
+    return count;
+}
+```
+
+Both execution contexts must use compatible protection, and the ISR must be covered by the applicable interrupt mask. [FreeRTOS kernel task API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/task.h)
+
+#### 7. Critical section using scheduler suspension
+
+Another method of protecting task-only data on a single-core system is temporarily suspending the scheduler.
+
+```c
+vTaskSuspendAll();
+
+// Critical section
+counter++;
+
+xTaskResumeAll();
+```
+
+This prevents another task from being scheduled during the protected operation, but interrupts can still execute.
+
+| Mechanism | Prevents task switching | Prevents relevant interrupts |
+|---|---|---|
+| Interrupt masking | Yes, with normal RTOS scheduling rules | Yes |
+| Scheduler suspension | Yes, on a single core | No |
+| Mutex | No | No |
+| Atomic operation | No | Protects the atomic operation itself |
+
+Scheduler suspension is not sufficient if an ISR also modifies the shared data. [FreeRTOS kernel task API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/task.h)
+
+Blocking APIs must not be called while the scheduler is suspended.
+
+#### 8. Why does interrupt masking fail in multicore systems?
+
+In a multicore system, multiple tasks can execute simultaneously on different processor cores.
+
+Disabling interrupts on CPU Core 0 does not disable execution on CPU Core 1.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 254" width="100%" role="img" aria-label="Local interrupt masking on core zero does not prevent core one from modifying shared memory"><rect x="10" y="10" width="150" height="60" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="85" y="31" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 0</text><text x="85" y="47" font-size="10" text-anchor="middle" fill="currentColor">Interrupts disabled</text><text x="85" y="60" font-size="10" text-anchor="middle" fill="#3b82f6">counter++</text><rect x="190" y="10" width="150" height="60" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="265" y="31" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 1</text><text x="265" y="47" font-size="10" text-anchor="middle" fill="currentColor">Still executing</text><text x="265" y="60" font-size="10" text-anchor="middle" fill="#d97706">counter++</text><path d="M85 70 V104 H145 V126 M265 70 V104 H205 V126" stroke="#dc2626" fill="none" stroke-width="1.6"/><rect x="85" y="126" width="180" height="50" rx="5" fill="#dc2626" fill-opacity=".1" stroke="#dc2626"/><text x="175" y="146" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Shared memory</text><text x="175" y="164" font-size="11" text-anchor="middle" fill="#dc2626">Concurrent modification</text><text x="175" y="196" font-size="12" text-anchor="middle" fill="#dc2626" font-weight="bold">Race condition still possible</text><rect x="20" y="211" width="310" height="32" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="175" y="231" font-size="11" text-anchor="middle" fill="currentColor">Interrupt masking is local to each CPU core</text></svg></div>
+
+Both CPU cores can still execute the following instructions simultaneously:
+
+```asm
+LDR R0, [R1]
+ADD R0, R0, #1
+STR R0, [R1]
+```
+
+Therefore, multicore systems require synchronization mechanisms that coordinate access across processor cores.
+
+#### 9. Critical section implementation in multicore systems
+
+Common mechanisms include:
+
+- Spinlocks.
+- SMP-aware mutexes.
+- Hardware atomic instructions.
+- Local interrupt masking combined with spinlocks.
+- Appropriate memory ordering and cache coherency.
+
+##### Spinlock-based critical section
+
+A spinlock is a locking mechanism in which a requesting execution context repeatedly checks the lock until it becomes available.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 260" width="100%" role="img" aria-label="Core zero owns shared atomic spinlock while core one spins"><rect x="10" y="10" width="150" height="55" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="85" y="31" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 0</text><text x="85" y="49" font-size="11" text-anchor="middle" fill="#16a34a">Acquired lock</text><rect x="190" y="10" width="150" height="55" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="265" y="31" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 1</text><text x="265" y="49" font-size="11" text-anchor="middle" fill="#d97706">Spinning — waiting</text><path d="M85 65 V89 H175 V105" stroke="#16a34a" fill="none" stroke-width="2"/><path d="M265 65 V89 H175 V105" stroke="#d97706" fill="none" stroke-dasharray="4 3"/><rect x="100" y="105" width="150" height="49" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="125" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Atomic spinlock</text><text x="175" y="141" font-size="11" text-anchor="middle" fill="currentColor">Lock = 1</text><path d="M175 154 V180 m-5-6 5 6 5-6" stroke="#16a34a" fill="none" stroke-width="2"/><rect x="75" y="181" width="200" height="47" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="200" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared critical section</text><text x="175" y="216" font-size="11" text-anchor="middle" fill="currentColor">Only Core 0 can enter</text><text x="175" y="251" font-size="10" text-anchor="middle" fill="currentColor">Core 1 waits until Core 0 releases the lock</text></svg></div>
+
+##### Spinlock implementation in C
+
+```c
+#include <stdatomic.h>
+#include <stdint.h>
+
+atomic_flag lock = ATOMIC_FLAG_INIT;
+
+uint32_t counter = 0;
+
+void spin_lock(void)
+{
+    // Atomically acquire the lock
+    while (atomic_flag_test_and_set_explicit(
+               &lock,
+               memory_order_acquire))
+    {
+        // Busy wait until lock becomes available
+    }
+}
+
+void spin_unlock(void)
+{
+    // Atomically release the lock
+    atomic_flag_clear_explicit(
+        &lock,
+        memory_order_release
+    );
+}
+
+void increment_counter(void)
+{
+    spin_lock();
+
+    // Critical section
+    counter++;
+
+    spin_unlock();
+}
+```
+
+The atomic test-and-set operation ensures that only one processor core can acquire the lock.
+
+This is a conceptual task-level spinlock. Production RTOS implementations must additionally account for preemption, interrupts and lock ownership rules.
+
+**Time complexity:** O(1) for uncontended acquisition and release. Contended acquisition depends on the waiting time.
+
+**Auxiliary space complexity:** O(1).
+
+#### 10. Interactive single-core vs multicore critical section demonstration
+
+Try allowing both CPU cores to access shared memory with different protection mechanisms.
+
+<div class="rtos-q17-core-demo" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label style="display:block;margin:6px 0"><input type="radio" name="q17-core-mode" value="none" > No protection</label><label style="display:block;margin:6px 0"><input type="radio" name="q17-core-mode" value="irq" > Local interrupt masking</label><label style="display:block;margin:6px 0"><input type="radio" name="q17-core-mode" value="spin" checked> Shared spinlock with local interrupt masking</label><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 180" width="100%" role="img" aria-label="Two core critical section simulator"><g data-cs-core="0"><rect x="8" y="7" width="150" height="58" rx="5" fill="#8793a4" fill-opacity=".12" stroke="#8793a4"/><text x="83" y="28" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 0</text><text x="83" y="45" font-size="10" text-anchor="middle" fill="currentColor" data-cs-core-status>Outside critical section</text><path d="M83 65 V83 H170 V112" stroke="#8793a4" fill="none" stroke-dasharray="4 3"/></g><g data-cs-core="1"><rect x="182" y="7" width="150" height="58" rx="5" fill="#8793a4" fill-opacity=".12" stroke="#8793a4"/><text x="257" y="28" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 1</text><text x="257" y="45" font-size="10" text-anchor="middle" fill="currentColor" data-cs-core-status>Outside critical section</text><path d="M257 65 V83 H170 V112" stroke="#8793a4" fill="none" stroke-dasharray="4 3"/></g><g data-cs="shared"><rect x="65" y="112" width="210" height="46" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="170" y="130" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared critical section</text><text x="170" y="146" font-size="11" text-anchor="middle" fill="currentColor" data-cs="count">0 core(s) accessing resource</text></g><text x="170" y="175" font-size="10" text-anchor="middle" fill="#16a34a" data-cs="verdict">No simultaneous access</text></svg><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" data-cs="button0" style="padding:6px;border:1px solid #8793a466;border-radius:5px">Enter — Core 0</button><button type="button" data-cs="button1" style="padding:6px;border:1px solid #8793a466;border-radius:5px">Enter — Core 1</button></div><p data-cs="message" aria-live="polite">Both cores are outside the critical section.</p><button type="button" data-cs="reset" style="padding:6px 12px;border:1px solid #8793a466;border-radius:5px">Reset demonstration</button><p style="font-size:.85em">Conceptual two-core simulation. Local interrupt masking alone cannot enforce cross-core mutual exclusion.</p></div><script>(function(){document.querySelectorAll('.rtos-q17-core-demo').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var owner=[false,false],msg='Both cores are outside the critical section.',get=function(k){return root.querySelector('[data-cs="'+k+'"]');};function update(){var both=owner.every(Boolean),n=owner.filter(Boolean).length;root.querySelectorAll('[data-cs-core]').forEach(function(g,i){var c=owner[i]?'#16a34a':'#8793a4',r=g.querySelector('rect'),p=g.querySelector('path'),t=g.querySelector('[data-cs-core-status]');r.setAttribute('fill',c);r.setAttribute('stroke',c);p.setAttribute('stroke',c);p.setAttribute('stroke-width',owner[i]?2:1);p.setAttribute('stroke-dasharray',owner[i]?'0':'4 3');t.textContent=owner[i]?'Inside critical section':'Outside critical section';t.setAttribute('fill',owner[i]?'#16a34a':'currentColor');get('button'+i).textContent=(owner[i]?'Exit':'Enter')+' — Core '+i;});var c=both?'#dc2626':'#16a34a',r=get('shared').querySelector('rect');r.setAttribute('fill',c);r.setAttribute('stroke',c);get('count').textContent=n+' core(s) accessing resource';get('count').setAttribute('fill',both?c:'currentColor');get('verdict').textContent=both?'Mutual exclusion violated':'No simultaneous access';get('verdict').setAttribute('fill',c);get('message').textContent=msg;get('message').style.color=both?'#dc2626':'';}function reset(){owner=[false,false];msg='Both cores are outside the critical section.';update();}[0,1].forEach(function(i){get('button'+i).addEventListener('click',function(){var mode=root.querySelector('input[type="radio"]:checked').value;if(!owner[i]&&mode==='spin'&&owner[1-i]){msg='Core '+i+' must wait: the other core owns the spinlock.';update();return;}msg=owner[i]?'Core '+i+' exited the critical section.':mode!=='spin'&&owner[1-i]?'Both cores entered! Mutual exclusion failed.':'Core '+i+' entered the critical section.';owner[i]=!owner[i];update();});});root.querySelectorAll('input[type="radio"]').forEach(function(e){e.addEventListener('change',reset);});get('reset').addEventListener('click',reset);update();});})();</script>
+
+#### 11. How do spinlocks work at the ARM processor level?
+
+ARM processors can implement atomic lock acquisition using exclusive load and store instructions.
+
+| Architecture | Instructions |
+|---|---|
+| AArch32 / supported Cortex-M | LDREX / STREX |
+| AArch64 | LDXR / STXR |
+| AArch64 with LSE | CAS, SWP and other atomic instructions |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 310" width="100%" role="img" aria-label="Exclusive load and store spinlock acquisition retries until lock is acquired"><rect x="75" y="8" width="200" height="39" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="23" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">LDREX / LDXR</text><text x="175" y="38" font-size="10" text-anchor="middle" fill="currentColor">Read lock value</text><path d="M175 47 V60" stroke="currentColor" fill="none" /><path d="M175 60 L270 90 L175 120 L80 90 Z" stroke="#d97706" fill="#d97706" fill-opacity=".08"/><text x="175" y="94" font-size="11" text-anchor="middle" fill="currentColor">Lock == 0?</text><path d="M80 90 H25 V27 H74" stroke="#dc2626" fill="none" /><text x="48" y="82" font-size="10" text-anchor="start" fill="#dc2626">No</text><path d="M175 120 V137" stroke="#16a34a" fill="none" /><text x="185" y="132" font-size="10" text-anchor="start" fill="#16a34a">Yes</text><rect x="75" y="137" width="200" height="39" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="152" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">STREX / STXR</text><text x="175" y="166" font-size="10" text-anchor="middle" fill="currentColor">Attempt to write lock = 1</text><path d="M175 176 V189" stroke="currentColor" fill="none" /><path d="M175 189 L270 219 L175 249 L80 219 Z" stroke="#d97706" fill="#d97706" fill-opacity=".08"/><text x="175" y="223" font-size="11" text-anchor="middle" fill="currentColor">Store success?</text><path d="M270 219 H325 V27 H276" stroke="#dc2626" fill="none" /><text x="293" y="211" font-size="10" text-anchor="start" fill="#dc2626">No</text><path d="M175 249 V264" stroke="#16a34a" fill="none" /><rect x="75" y="265" width="200" height="35" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="175" y="286" font-size="12" text-anchor="middle" fill="#16a34a" font-weight="bold">Lock acquired</text></svg><div style="font-size:.85em">If another processor modifies the reservation or the reservation is otherwise lost, the exclusive store can fail and must be retried.</div></div>
+
+##### Simplified Cortex-M spinlock using CMSIS
+
+```c
+#include <stdint.h>
+
+volatile uint32_t lock = 0;
+
+void spin_lock(void)
+{
+    uint32_t status;
+
+    do
+    {
+        // Wait until the lock appears available
+        while (__LDREXW(&lock) != 0)
+        {
+            __CLREX();
+        }
+
+        // Attempt exclusive store
+        status = __STREXW(1, &lock);
+
+    } while (status != 0);
+
+    // Acquire memory ordering
+    __DMB();
+}
+
+void spin_unlock(void)
+{
+    // Release memory ordering
+    __DMB();
+
+    // Release lock
+    lock = 0;
+}
+```
+
+This illustrates the hardware exclusive-access mechanism. It assumes suitably aligned, shareable normal memory, appropriate compiler semantics and hardware support for inter-core exclusive accesses.
+
+Not every Cortex-M processor or SoC supports the necessary multicore exclusive-monitor behavior. Use the RTOS-provided spinlock implementation or supported atomic primitives in production.
+
+#### 12. Why combine interrupt masking with a spinlock?
+
+Consider the following situation:
+
+1. Core 0 acquires a spinlock.
+2. Core 0 enters its critical section.
+3. An interrupt occurs on Core 0.
+4. The ISR attempts to acquire the same spinlock.
+5. The ISR continuously waits for the lock.
+6. The interrupted task cannot resume and release it.
+
+This creates a self-deadlock.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 210" width="100%" role="img" aria-label="ISR interrupts a task holding a spinlock and spins forever waiting for that same lock"><rect x="15" y="10" width="135" height="45" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="82.5" y="28" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task on Core 0</text><text x="82.5" y="43" font-size="10" text-anchor="middle" fill="currentColor">Owns spinlock</text><rect x="200" y="10" width="135" height="45" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="267.5" y="28" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">ISR on Core 0</text><text x="267.5" y="43" font-size="10" text-anchor="middle" fill="#dc2626">Waiting for lock</text><path d="M150 31 H199 m-5-4 5 4-5 4" stroke="#dc2626" fill="none" /><text x="175" y="23" font-size="9" text-anchor="middle" fill="#dc2626">IRQ</text><path d="M82 55 V94 H175 V110" stroke="#16a34a" fill="none" stroke-width="1.6"/><path d="M268 55 V94 H175 V110" stroke="#dc2626" fill="none" stroke-dasharray="4 3"/><rect x="100" y="110" width="150" height="43" rx="5" fill="#dc2626" fill-opacity=".1" stroke="#dc2626"/><text x="175" y="128" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Spinlock</text><text x="175" y="143" font-size="10" text-anchor="middle" fill="currentColor">Held by interrupted task</text><text x="175" y="180" font-size="13" text-anchor="middle" fill="#dc2626" font-weight="bold">Deadlock</text><text x="175" y="196" font-size="10" text-anchor="middle" fill="currentColor">ISR cannot complete; task cannot resume</text></svg></div>
+
+To avoid this problem, a multicore critical-section implementation may mask local interrupts before acquiring the spinlock.
+
+##### Correct execution flow
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Save local interrupt state</strong><div style="font-size:.9em">Preserve the previous interrupt mask.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Mask relevant local interrupts</strong><div style="font-size:.9em">Prevent an ISR from interrupting the lock owner and requesting the same lock.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Acquire shared spinlock</strong><div style="font-size:.9em">Use an atomic operation to establish cross-core exclusion.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Execute critical section</strong><div style="font-size:.9em">Access the shared resource.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Release shared spinlock</strong><div style="font-size:.9em">Make the resource available to other cores.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">6</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Restore local interrupt state</strong><div style="font-size:.9em">Resume normal interrupt handling.</div></div></div></div>
+
+The RTOS must also prevent unsafe task preemption or migration while the spinlock is held.
+
+#### 13. Multicore FreeRTOS example: ESP32
+
+ESP-IDF FreeRTOS uses spinlock-based critical sections to protect shared data across CPU cores.
+
+Its critical-section APIs accept a spinlock argument. [ESP-IDF FreeRTOS documentation](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/freertos_idf.html#critical-sections)
+
+```c
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include <stdint.h>
+
+static portMUX_TYPE counterLock =
+    portMUX_INITIALIZER_UNLOCKED;
+
+static uint32_t counter = 0;
+
+void increment_counter(void)
+{
+    // Mask relevant local interrupts
+    // and acquire shared spinlock
+    taskENTER_CRITICAL(&counterLock);
+
+    // Critical section
+    counter++;
+
+    // Release spinlock and restore interrupts
+    taskEXIT_CRITICAL(&counterLock);
+}
+```
+
+##### ISR version
+
+```c
+void peripheral_isr(void)
+{
+    taskENTER_CRITICAL_ISR(&counterLock);
+
+    counter++;
+
+    taskEXIT_CRITICAL_ISR(&counterLock);
+}
+```
+
+Both processor cores and eligible ISRs must use the same spinlock when accessing the shared counter.
+
+These signatures are specific to ESP-IDF FreeRTOS. Other FreeRTOS SMP ports may provide different APIs and internal locking mechanisms.
+
+#### 14. Role of memory barriers in multicore critical sections
+
+Modern processors may reorder memory accesses to improve performance.
+
+Therefore, acquiring a lock is not only about ensuring exclusive access. It must also provide the necessary memory-ordering guarantees.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 230" width="100%" role="img" aria-label="Writer releases lock with ordering and reader acquires lock before reading updated data"><text x="85" y="16" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Core 0 — Writer</text><text x="265" y="16" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Core 1 — Reader</text><rect x="10" y="30" width="150" height="29" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="85" y="48" font-size="11" text-anchor="middle" fill="currentColor">Acquire lock</text><rect x="10" y="72" width="150" height="29" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="85" y="90" font-size="11" text-anchor="middle" fill="currentColor">Update shared data</text><rect x="10" y="114" width="150" height="29" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="85" y="132" font-size="11" text-anchor="middle" fill="currentColor">Release barrier</text><rect x="10" y="156" width="150" height="29" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="85" y="174" font-size="11" text-anchor="middle" fill="currentColor">Release lock</text><rect x="190" y="72" width="150" height="29" rx="5" fill="#8793a4" fill-opacity=".12" stroke="#8793a4"/><text x="265" y="90" font-size="11" text-anchor="middle" fill="currentColor">Wait for lock</text><rect x="190" y="156" width="150" height="29" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="265" y="174" font-size="11" text-anchor="middle" fill="currentColor">Acquire lock</text><rect x="190" y="198" width="150" height="29" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="265" y="216" font-size="11" text-anchor="middle" fill="currentColor">Read updated data</text><path d="M85 59 V72 M85 101 V114 M85 143 V156 M265 101 V156 M265 185 V198" stroke="currentColor" fill="none" stroke-opacity=".5"/><path d="M160 170 H190 m-5-4 5 4-5 4" stroke="#16a34a" fill="none" stroke-width="2"/></svg><div style="font-size:.85em">Release and acquire semantics ensure that properly synchronized shared data updates become visible to the next lock owner.</div></div>
+
+| ARM barrier | Purpose |
+|---|---|
+| DMB | Enforces ordering of relevant memory accesses |
+| DSB | Ensures relevant preceding operations complete before subsequent instructions proceed |
+| ISB | Synchronizes subsequent instruction execution with changes to processor execution context |
+
+For ordinary locks, acquire and release memory-ordering semantics are generally required. The compiler and architecture determine the appropriate instructions.
+
+**A memory barrier alone does not provide mutual exclusion.**
+
+#### 15. Single-core vs multicore critical section
+
+| Feature | Single-core | Multicore |
+|---|---|---|
+| Parallel task execution | No | Yes |
+| Interrupt masking sufficient | Yes, for covered execution contexts | No |
+| Scheduler suspension sufficient | For task-only access | Not generally |
+| Spinlock required | Usually not | Common for short low-level critical sections |
+| Atomic lock acquisition | Not always required | Required for shared spinlocks |
+| Memory ordering | Required where applicable | Particularly important |
+| Cache coherency considerations | Platform-dependent | Important for shared memory |
+| Implementation complexity | Lower | Higher |
+| ISR protection | Local interrupt masking | Local interrupt masking plus cross-core synchronization |
+| Typical implementation | PRIMASK, BASEPRI | Atomic spinlock and local IRQ masking |
+
+#### 16. Mutex vs spinlock vs interrupt masking
+
+| Feature | Mutex | Spinlock | Interrupt masking |
+|---|---|---|---|
+| Waiting behavior | Task can block | Busy-wait | No lock waiting |
+| Suitable duration | Longer transactions | Very short operations | Very short operations |
+| ISR usage | Generally not allowed | Only with suitable IRQ-safe implementation | Yes, with appropriate API |
+| Multicore protection | SMP-aware mutex | Yes | No, by itself |
+| Priority inheritance | Can support it | Generally not | Not applicable |
+| CPU consumption while waiting | Generally low | Potentially high | Not applicable |
+| Interrupt latency | Generally unaffected directly | May increase if IRQ masking is combined | Increases for masked interrupts |
+
+A critical section is the **protected region of code**. A mutex, spinlock or interrupt mask is the mechanism used to protect it.
+
+#### 17. How does critical section duration affect real-time performance?
+
+If an interrupt is masked for a long time, it may not execute immediately when it arrives.
+
+For an interrupt arriving immediately after the mask is applied, the additional delay can approach the full interrupt-masked duration.
+
+<div class="rtos-q17-latency" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label style="display:block">Interrupt-masked duration: <strong data-lat="duration-label">20 µs</strong><input type="range" min="1" max="100" step="1" value="20" data-lat="duration" style="width:100%"></label><label style="display:block">Baseline interrupt latency: <strong data-lat="baseline-label">2 µs</strong><input type="range" min="1" max="20" step="1" value="2" data-lat="baseline" style="width:100%"></label><hr><div>Illustrative worst-case interrupt latency</div><strong data-lat="total" style="font-size:1.6em" aria-live="polite">22 µs</strong><div style="display:flex;height:27px;border-radius:5px;overflow:hidden;margin:10px 0"><div data-lat="maskbar" style="background:#d97706;width:90.909%"></div><div data-lat="basebar" style="background:#3b82f6;width:9.091%"></div></div><div style="display:flex;gap:12px;flex-wrap:wrap"><span style="color:#d97706">■ <span data-lat="masklegend">Masking delay: 20 µs</span></span><span style="color:#3b82f6">■ <span data-lat="baselegend">Baseline: 2 µs</span></span></div><p style="font-size:.85em">Simplified worst-case model for an interrupt covered by the mask. Actual latency may include additional interrupt interference, spinlock contention and processor overhead.</p></div><script>(function(){document.querySelectorAll('.rtos-q17-latency').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-lat="'+k+'"]');};function update(){var d=Number(get('duration').value),b=Number(get('baseline').value),t=d+b;get('duration-label').textContent=d+' µs';get('baseline-label').textContent=b+' µs';get('total').textContent=t+' µs';get('maskbar').style.width=d/t*100+'%';get('basebar').style.width=b/t*100+'%';get('masklegend').textContent='Masking delay: '+d+' µs';get('baselegend').textContent='Baseline: '+b+' µs';}root.addEventListener('input',update);update();});})();</script>
+
+For multicore systems, the interrupt-masked interval may include the time spent waiting to acquire a spinlock.
+
+This is why both critical-section execution time and spinlock contention must be bounded in hard real-time systems.
+
+#### 18. Best practices for critical sections
+
+- Keep critical sections as short as possible.
+- Never call blocking APIs inside an interrupt-masked or spinlock-based critical section.
+- Avoid long computations, logging and unnecessary peripheral transactions while holding spinlocks.
+- Restore the previous interrupt state.
+- Correctly handle nested critical sections.
+- Use the same lock for every conflicting access.
+- Maintain consistent lock acquisition ordering.
+- Use ISR-safe APIs inside interrupt handlers.
+- Use appropriate acquire/release memory ordering.
+- Avoid implementing custom synchronization primitives when the RTOS already provides suitable ones.
+- Remember that interrupt masking and CPU locks do not automatically prevent DMA hardware from accessing memory.
+
+#### 19. Frequently asked interview follow-up questions
+
+| Question | Answer |
+|---|---|
+| Does a critical section always disable interrupts? | No. It can be protected using mutexes, spinlocks or other synchronization mechanisms. |
+| Is disabling interrupts sufficient on a single core? | Yes, if all conflicting execution contexts are covered and no hardware agent modifies the resource independently. |
+| Is disabling interrupts sufficient on multicore? | No. Other cores continue executing. |
+| Can a critical section be interrupted by an NMI? | Yes. Normal interrupt masking does not mask NMI. |
+| What is the difference between PRIMASK and BASEPRI? | PRIMASK masks configurable exceptions; BASEPRI masks interrupts according to a priority threshold. |
+| Can a spinlock cause deadlock? | Yes, particularly with unsafe interrupt preemption or inconsistent lock ordering. |
+| Can you call `vTaskDelay()` inside a FreeRTOS critical section? | No. Blocking operations must be avoided. |
+| Does volatile implement a critical section? | No. |
+| Does a memory barrier prevent race conditions by itself? | No. It provides memory-ordering guarantees, not mutual exclusion. |
+| Why use atomic instructions for spinlocks? | To ensure that two processor cores cannot simultaneously acquire the same lock. |
+| Can two cores enter different critical sections simultaneously? | Yes, provided they protect independent resources using separate locks. |
+| Can DMA access memory inside a CPU critical section? | Yes. DMA requires a separate synchronization and ownership mechanism. |
+
+#### Interview-ready answer
+
+A critical section is a region of code that accesses shared resources and requires protection against conflicting concurrent accesses.
+
+In single-core systems, critical sections can be implemented by masking relevant interrupts or suspending the scheduler when only task-level access needs protection. In multicore systems, interrupt masking alone is insufficient because other processor cores continue executing.
+
+Therefore, multicore critical sections commonly use atomic spinlocks combined with local interrupt masking and appropriate memory-ordering guarantees to prevent simultaneous access and avoid interrupt-related deadlocks.
+
+**Remember:**
+
+```text
+Single-core critical section:
+
+    Save interrupt state
+             ↓
+    Mask relevant interrupts
+             ↓
+    Access shared resource
+             ↓
+    Restore interrupt state
+
+
+Multicore critical section:
+
+    Save local interrupt state
+             ↓
+    Mask relevant local interrupts
+             ↓
+    Acquire atomic spinlock
+             ↓
+    Access shared resource
+             ↓
+    Release spinlock
+             ↓
+    Restore local interrupt state
+```
+
+**Single-core protection prevents conflicting execution through interruption or preemption. Multicore protection must additionally prevent simultaneous execution across processor cores.**
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
