@@ -1269,27 +1269,297 @@ Preemptive scheduling generally provides better responsiveness for time-critical
 - **Preemptive:** Scheduler can take away the CPU.
 - **Cooperative:** Task voluntarily gives up the CPU.
 
-### What is time slicing / round-robin scheduling? {E}
-Round-robin scheduling gives eligible tasks turns on the CPU. In a fixed-priority RTOS, time slicing commonly applies to tasks of equal priority.
+### Explain priority-based scheduling and round-robin scheduling. {E}
 
-#### 1. Example
+#### What is priority-based scheduling and round-robin scheduling?
 
-```text
-Time:   0     1     2     3     4 ms
-Task:   | A   | B   | A   | B   |
+**Priority-based scheduling** selects tasks based on their assigned priority, whereas **round-robin scheduling** allocates CPU time to eligible tasks in a circular order using a fixed time quantum.
+
+Most RTOS implementations, such as FreeRTOS, can combine both scheduling mechanisms.
+
+#### 1. Priority-based scheduling
+
+In priority-based scheduling, the scheduler selects the **highest-priority task from the Ready state**.
+
+In a preemptive priority-based system, if a higher-priority task becomes ready, it can preempt the currently running lower-priority task.
+
+##### Practical example
+
+Consider three tasks in a single-core RTOS:
+
+| Task | Priority | Responsibility |
+|---|---:|---|
+| Task A | 3 (High) | Motor control |
+| Task B | 2 (Medium) | Sensor processing |
+| Task C | 1 (Low) | Debug logging |
+
+Assume all three tasks are initially ready.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 190" width="100%" role="img" aria-label="Preemptive priority based scheduling: A runs from 0 to 2 and 6 to 8 ms, B from 2 to 4 and 8 to 10 ms, C from 4 to 6 ms."><line x1="65" y1="25" x2="65" y2="155" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="65" y="172" text-anchor="middle" font-size="10" fill="currentColor">0</text><line x1="117" y1="25" x2="117" y2="155" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="117" y="172" text-anchor="middle" font-size="10" fill="currentColor">2</text><line x1="169" y1="25" x2="169" y2="155" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="169" y="172" text-anchor="middle" font-size="10" fill="currentColor">4</text><line x1="221" y1="25" x2="221" y2="155" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="221" y="172" text-anchor="middle" font-size="10" fill="currentColor">6</text><line x1="273" y1="25" x2="273" y2="155" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="273" y="172" text-anchor="middle" font-size="10" fill="currentColor">8</text><line x1="325" y1="25" x2="325" y2="155" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="325" y="172" text-anchor="middle" font-size="10" fill="currentColor">10</text><text x="5" y="44" text-anchor="start" font-size="11" fill="currentColor" font-weight="bold">Task A</text><text x="5" y="57" text-anchor="start" font-size="10" fill="currentColor">P3</text><text x="5" y="88" text-anchor="start" font-size="11" fill="currentColor" font-weight="bold">Task B</text><text x="5" y="101" text-anchor="start" font-size="10" fill="currentColor">P2</text><text x="5" y="132" text-anchor="start" font-size="11" fill="currentColor" font-weight="bold">Task C</text><text x="5" y="145" text-anchor="start" font-size="10" fill="currentColor">P1</text><rect x="66" y="32" width="50" height="29" rx="3" fill="#16a34a" /><text x="91" y="50" text-anchor="middle" font-size="10" fill="white">Running</text><rect x="222" y="32" width="50" height="29" rx="3" fill="#16a34a" /><text x="247" y="50" text-anchor="middle" font-size="10" fill="white">Running</text><rect x="118" y="76" width="50" height="29" rx="3" fill="#3b82f6" /><text x="143" y="94" text-anchor="middle" font-size="10" fill="white">Running</text><rect x="274" y="76" width="50" height="29" rx="3" fill="#3b82f6" /><text x="299" y="94" text-anchor="middle" font-size="10" fill="white">Running</text><rect x="170" y="120" width="50" height="29" rx="3" fill="#d97706" /><text x="195" y="138" text-anchor="middle" font-size="10" fill="white">Running</text><path d="M221 22 V155" stroke="#16a34a" stroke-dasharray="4 3"/><text x="221" y="13" text-anchor="middle" font-size="10" fill="#16a34a">Task A becomes ready</text><text x="195" y="187" text-anchor="middle" font-size="10" fill="currentColor">Time (ms)</text></svg><div style="font-size:0.85em">Illustrative preemptive priority-based scheduling. Tasks block after completing their execution intervals.</div></div>
+
+**Execution flow:**
+
+1. Task A executes first because it has the highest priority.
+2. Task A blocks while waiting for an event.
+3. Task B executes because it is now the highest-priority ready task.
+4. Task B blocks, allowing Task C to execute.
+5. At 6 ms, Task A becomes ready again and preempts Task C.
+6. When Task A blocks again, the scheduler selects the highest-priority task currently ready.
+
+##### Advantages
+
+- Fast response to critical events.
+- Suitable for time-critical applications.
+- Predictable scheduling behavior under controlled conditions.
+- Important tasks receive CPU time before less important tasks.
+
+##### Disadvantages
+
+- Low-priority tasks may suffer from starvation.
+- Priority inversion can occur.
+- Assigning incorrect priorities can cause missed deadlines.
+- High-priority tasks that never block may prevent lower-priority tasks from executing.
+
+#### 2. Round-robin scheduling
+
+Round-robin scheduling allocates CPU time to eligible tasks in a circular order.
+
+Each task receives a fixed maximum execution interval called a **time quantum or time slice**.
+
+When the time quantum expires, the scheduler can save the current task's context and select the next eligible task.
+
+##### Practical example
+
+Consider three tasks with equal priority.
+
+| Task | Priority | Time quantum |
+|---|---:|---:|
+| Task A | 2 | 2 ms |
+| Task B | 2 | 2 ms |
+| Task C | 2 | 2 ms |
+
+Assume all tasks remain ready throughout the example.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 147" width="100%" role="img" aria-label="Round robin A B C A B C with 2 ms time quantum"><line x1="16" y1="30" x2="16" y2="89" stroke="currentColor" stroke-opacity=".2"/><text x="16" y="104" text-anchor="middle" font-size="10" fill="currentColor">0</text><line x1="69" y1="30" x2="69" y2="89" stroke="currentColor" stroke-opacity=".2"/><text x="69" y="104" text-anchor="middle" font-size="10" fill="currentColor">2</text><line x1="122" y1="30" x2="122" y2="89" stroke="currentColor" stroke-opacity=".2"/><text x="122" y="104" text-anchor="middle" font-size="10" fill="currentColor">4</text><line x1="175" y1="30" x2="175" y2="89" stroke="currentColor" stroke-opacity=".2"/><text x="175" y="104" text-anchor="middle" font-size="10" fill="currentColor">6</text><line x1="228" y1="30" x2="228" y2="89" stroke="currentColor" stroke-opacity=".2"/><text x="228" y="104" text-anchor="middle" font-size="10" fill="currentColor">8</text><line x1="281" y1="30" x2="281" y2="89" stroke="currentColor" stroke-opacity=".2"/><text x="281" y="104" text-anchor="middle" font-size="10" fill="currentColor">10</text><line x1="334" y1="30" x2="334" y2="89" stroke="currentColor" stroke-opacity=".2"/><text x="334" y="104" text-anchor="middle" font-size="10" fill="currentColor">12</text><rect x="17" y="42" width="51" height="34" rx="3" fill="#16a34a" /><text x="42.5" y="63" text-anchor="middle" font-size="11" fill="white">Task A</text><rect x="70" y="42" width="51" height="34" rx="3" fill="#3b82f6" /><text x="95.5" y="63" text-anchor="middle" font-size="11" fill="white">Task B</text><rect x="123" y="42" width="51" height="34" rx="3" fill="#d97706" /><text x="148.5" y="63" text-anchor="middle" font-size="11" fill="white">Task C</text><rect x="176" y="42" width="51" height="34" rx="3" fill="#16a34a" /><text x="201.5" y="63" text-anchor="middle" font-size="11" fill="white">Task A</text><rect x="229" y="42" width="51" height="34" rx="3" fill="#3b82f6" /><text x="254.5" y="63" text-anchor="middle" font-size="11" fill="white">Task B</text><rect x="282" y="42" width="51" height="34" rx="3" fill="#d97706" /><text x="307.5" y="63" text-anchor="middle" font-size="11" fill="white">Task C</text><path d="M16 33 V23 H69 V33" stroke="currentColor" fill="none"/><text x="42.5" y="16" text-anchor="middle" font-size="10" fill="currentColor">2 ms</text><text x="175" y="124" text-anchor="middle" font-size="11" fill="currentColor">Time (ms)</text><text x="175" y="142" text-anchor="middle" font-size="10" fill="currentColor">A → B → C → A → B → C</text></svg><div style="font-size:0.85em">Round-robin scheduling with a 2 ms time quantum.</div></div>
+
+**Execution flow:**
+
+1. Task A executes for 2 ms.
+2. Task A's time quantum expires.
+3. Task B executes for 2 ms.
+4. Task C executes for 2 ms.
+5. The scheduler returns to Task A.
+6. The cycle continues.
+
+If a task blocks or completes before its time quantum expires, the scheduler can immediately select another eligible task.
+
+##### Interactive round-robin demonstration
+
+Change the time quantum and advance the scheduler to observe context switches, remaining execution time and ready queue rotation.
+
+<div class="rtos-rr-demo" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><strong>Interactive round-robin demonstration</strong><p>Illustrative workload: three tasks, 6 ms of CPU work each, all ready at time zero.</p><label>Time quantum (ms): <output data-rr="quantum">2</output><input data-rr="slider" type="range" min="1" max="8" step="1" value="2" style="width:100%"></label><div style="display:flex;gap:8px;margin:8px 0"><button type="button" data-rr="advance" style="padding:6px 12px;border:1px solid #8793a466;border-radius:5px">Advance one slice</button><button type="button" data-rr="reset" style="padding:6px 12px;border:1px solid #8793a466;border-radius:5px">Reset</button></div><div data-rr="timeline" style="display:flex;min-height:34px;align-items:stretch;gap:2px;margin:8px 0" aria-label="CPU execution timeline"></div><div data-rr="ticks" style="font-size:.85em"></div><p data-rr="remaining">Remaining: A: 6 ms, B: 6 ms, C: 6 ms</p><p data-rr="queue">Ready queue: A → B → C</p><p data-rr="status" aria-live="polite">Ready to start.</p><noscript>Enable JavaScript to advance the scheduler.</noscript></div><script>(function(){document.querySelectorAll('.rtos-rr-demo').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-rr="'+k+'"]');},names=['A','B','C'],colors=['#16a34a','#3b82f6','#d97706'],rem,queue,elapsed;function render(){get('remaining').textContent='Remaining: '+names.map(function(n,i){return n+': '+rem[i]+' ms';}).join(', ');get('queue').textContent='Ready queue: '+(queue.map(function(i){return names[i];}).join(' → ')||'Empty');get('advance').disabled=!queue.length;get('ticks').textContent='Elapsed CPU time: '+elapsed+' ms';}function reset(){rem=[6,6,6];queue=[0,1,2];elapsed=0;get('quantum').textContent=get('slider').value;get('timeline').replaceChildren();get('status').textContent='Ready to start.';render();}get('advance').addEventListener('click',function(){if(!queue.length)return;var i=queue.shift(),duration=Math.min(rem[i],Number(get('slider').value)),start=elapsed;elapsed+=duration;rem[i]-=duration;if(rem[i]>0)queue.push(i);var cell=document.createElement('span');cell.style.cssText='flex:'+duration+';background:'+colors[i]+';color:white;border-radius:3px;text-align:center;padding:8px 0;min-width:0;font-size:12px';cell.textContent=names[i];cell.title=names[i]+': '+start+'–'+elapsed+' ms';get('timeline').appendChild(cell);get('status').textContent='Task '+names[i]+' ran for '+duration+' ms and '+(rem[i]>0?'was preempted and requeued.':'completed.')+(queue.length?'':' All tasks completed.');render();});get('slider').addEventListener('input',reset);get('reset').addEventListener('click',reset);reset();});})();</script>
+
+##### Advantages
+
+- Fair CPU allocation among eligible tasks.
+- Prevents CPU monopolization among equal-priority ready tasks.
+- Simple scheduling mechanism.
+- Predictable opportunities for execution among continuously ready peers.
+
+##### Disadvantages
+
+- Frequent context switching when the time quantum is too small.
+- Longer waiting time when the time quantum is too large.
+- Pure round-robin does not differentiate between critical and non-critical tasks.
+- Deadline guarantees require additional timing analysis.
+
+#### 3. How does an RTOS combine priority-based and round-robin scheduling?
+
+FreeRTOS typically uses **fixed-priority preemptive scheduling with optional round-robin time slicing among equal-priority tasks**.
+
+The scheduling rules are:
+
+- Different priorities: Select the highest-priority ready task.
+- Same priority: Rotate between ready tasks when time slicing is enabled.
+- Higher-priority task becomes ready: Preempt the lower-priority task when permitted.
+- No application task is ready: Execute the idle task.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 275" width="100%" role="img" aria-label="Ready queues organized by priority with rotation among equal priority tasks"><text x="175" y="16" text-anchor="middle" font-size="13" fill="currentColor" font-weight="bold">Ready queues</text><rect x="8" y="30" width="334" height="47" rx="3" fill="#16a34a" fill-opacity=".07" stroke="#16a34a"/><text x="20" y="49" text-anchor="start" font-size="11" fill="currentColor" font-weight="bold">Priority 3</text><text x="20" y="64" text-anchor="start" font-size="9" fill="currentColor">Highest</text><rect x="105" y="38" width="83" height="30" rx="3" fill="#16a34a" fill-opacity=".18" stroke="#16a34a"/><text x="146.5" y="57" text-anchor="middle" font-size="11" fill="currentColor">Task A</text><rect x="216" y="38" width="83" height="30" rx="3" fill="#16a34a" fill-opacity=".18" stroke="#16a34a"/><text x="257.5" y="57" text-anchor="middle" font-size="11" fill="currentColor">Task B</text><path d="M188 47 H215 l-5 -3 m5 3 l-5 3 M216 60 H189 l5 -3 m-5 3 l5 3" stroke="#16a34a" fill="none"/><rect x="8" y="90" width="334" height="47" rx="3" fill="#3b82f6" fill-opacity=".07" stroke="#3b82f6"/><text x="20" y="109" text-anchor="start" font-size="11" fill="currentColor" font-weight="bold">Priority 2</text><text x="20" y="124" text-anchor="start" font-size="9" fill="currentColor"></text><rect x="105" y="98" width="83" height="30" rx="3" fill="#3b82f6" fill-opacity=".18" stroke="#3b82f6"/><text x="146.5" y="117" text-anchor="middle" font-size="11" fill="currentColor">Task C</text><rect x="216" y="98" width="83" height="30" rx="3" fill="#3b82f6" fill-opacity=".18" stroke="#3b82f6"/><text x="257.5" y="117" text-anchor="middle" font-size="11" fill="currentColor">Task D</text><path d="M188 107 H215 l-5 -3 m5 3 l-5 3 M216 120 H189 l5 -3 m-5 3 l5 3" stroke="#3b82f6" fill="none"/><rect x="8" y="150" width="334" height="47" rx="3" fill="#d97706" fill-opacity=".07" stroke="#d97706"/><text x="20" y="169" text-anchor="start" font-size="11" fill="currentColor" font-weight="bold">Priority 1</text><text x="20" y="184" text-anchor="start" font-size="9" fill="currentColor"></text><rect x="105" y="158" width="83" height="30" rx="3" fill="#d97706" fill-opacity=".18" stroke="#d97706"/><text x="146.5" y="177" text-anchor="middle" font-size="11" fill="currentColor">Task E</text><rect x="8" y="210" width="334" height="47" rx="3" fill="#8793a4" fill-opacity=".07" stroke="#8793a4"/><text x="20" y="229" text-anchor="start" font-size="11" fill="currentColor" font-weight="bold">Priority 0</text><text x="20" y="244" text-anchor="start" font-size="9" fill="currentColor">Lowest</text><rect x="105" y="218" width="83" height="30" rx="3" fill="#8793a4" fill-opacity=".18" stroke="#8793a4"/><text x="146.5" y="237" text-anchor="middle" font-size="11" fill="currentColor">Idle Task</text></svg><div style="font-size:0.85em">The scheduler selects the highest non-empty ready queue. Equal-priority tasks can share CPU time through round-robin scheduling.</div></div>
+
+In this example:
+
+- Task A and Task B share CPU time because both have priority 3.
+- Task C and Task D can execute only when no priority 3 task is ready.
+- Task E executes when no higher-priority task is ready.
+- The idle task executes when no higher-priority task is ready.
+
+**Round-robin scheduling does not mean that all tasks receive equal CPU time regardless of priority.**
+
+#### 4. Priority-based vs Round-robin scheduling
+
+| Feature | Priority-based | Round-robin |
+|---|---|---|
+| Selection criteria | Task priority | Circular ready queue order |
+| Time quantum | Not mandatory | Typically required |
+| Primary objective | Responsiveness of important tasks | Fair CPU allocation |
+| Starvation | Possible | Avoided among continuously ready peers under pure round-robin |
+| Preemption | Supported in preemptive implementations | On time quantum expiration |
+| Context switching | Based on scheduling events | Based on quantum and scheduling events |
+| Deadline handling | Better suited to priority-based deadline management | Not inherently deadline-aware |
+| CPU allocation | Based on priority and readiness | Based on rotation among eligible tasks |
+| Common RTOS usage | Between different priorities | Between equal-priority tasks |
+
+#### 5. FreeRTOS configuration
+
+Both mechanisms can be configured in `FreeRTOSConfig.h`.
+
+```c
+// Enable preemptive priority-based scheduling
+#define configUSE_PREEMPTION 1
+
+// Enable time slicing between equal-priority tasks
+#define configUSE_TIME_SLICING 1
+
+// Number of RTOS tick interrupts per second
+#define configTICK_RATE_HZ 1000
 ```
 
-Both tasks are ready at the same priority, and each time slice is 1 ms in this simplified example.
+With a tick rate of 1000 Hz:
 
-#### 2. When does the scheduler change task?
+<p style="text-align:center"><i>T</i><sub>tick</sub> = 1 / 1000 = 1 ms</p>
 
-A task can yield, block or exhaust its slice. A higher-priority task becoming ready may preempt the current task before its slice finishes.
+Equal-priority ready tasks can rotate at tick boundaries when time slicing is enabled.
 
-#### 3. FreeRTOS
+However, a task is not guaranteed an uninterrupted 1 ms execution interval because interrupts, blocking and higher-priority tasks may affect execution.
 
-With preemptive scheduling and time slicing enabled, equal-priority ready tasks can rotate at tick boundaries. Exact scheduling behavior depends on the kernel configuration and port; a tick is not necessarily a guaranteed uninterrupted time slice.
+##### What happens if time slicing is disabled?
 
-**Interview takeaway:** Round-robin improves sharing among peers. It does not mean every task receives equal CPU time regardless of priority or blocking behavior.
+```c
+#define configUSE_PREEMPTION 1
+#define configUSE_TIME_SLICING 0
+```
+
+- Higher-priority tasks can still preempt lower-priority tasks.
+- Equal-priority tasks are not automatically rotated solely because a tick interrupt occurs.
+- Equal-priority tasks can still switch when a task yields, blocks or another applicable scheduling event occurs.
+
+#### 6. Practical FreeRTOS C example
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+
+// High-priority control task
+void ControlTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Perform time-critical control operation
+
+        // Block for 100 ms
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+// Medium-priority processing task
+void ProcessingTaskA(void *pvParameters)
+{
+    while (1)
+    {
+        // Perform background processing A
+    }
+}
+
+// Another task with the same priority
+void ProcessingTaskB(void *pvParameters)
+{
+    while (1)
+    {
+        // Perform background processing B
+    }
+}
+
+int main(void)
+{
+    // Highest-priority task
+    xTaskCreate(ControlTask, "Control",
+                256, NULL, 3, NULL);
+
+    // Two tasks with equal priority
+    xTaskCreate(ProcessingTaskA, "ProcessA",
+                256, NULL, 2, NULL);
+
+    xTaskCreate(ProcessingTaskB, "ProcessB",
+                256, NULL, 2, NULL);
+
+    // Start the RTOS scheduler
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+##### How does this code execute?
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 213" width="100%" role="img" aria-label="Control task runs first, then Process A and Process B alternate while Control is blocked"><line x1="78" y1="28" x2="78" y2="171" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="78" y="186" text-anchor="middle" font-size="10" fill="currentColor">0</text><line x1="109" y1="28" x2="109" y2="171" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="109" y="186" text-anchor="middle" font-size="10" fill="currentColor">1</text><line x1="140" y1="28" x2="140" y2="171" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="140" y="186" text-anchor="middle" font-size="10" fill="currentColor">2</text><line x1="171" y1="28" x2="171" y2="171" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="171" y="186" text-anchor="middle" font-size="10" fill="currentColor">3</text><line x1="202" y1="28" x2="202" y2="171" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="202" y="186" text-anchor="middle" font-size="10" fill="currentColor">4</text><line x1="233" y1="28" x2="233" y2="171" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="233" y="186" text-anchor="middle" font-size="10" fill="currentColor">5</text><line x1="264" y1="28" x2="264" y2="171" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="264" y="186" text-anchor="middle" font-size="10" fill="currentColor">6</text><line x1="295" y1="28" x2="295" y2="171" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="295" y="186" text-anchor="middle" font-size="10" fill="currentColor">7</text><line x1="326" y1="28" x2="326" y2="171" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="326" y="186" text-anchor="middle" font-size="10" fill="currentColor">8</text><text x="4" y="47" text-anchor="start" font-size="11" fill="currentColor" font-weight="bold">Control</text><text x="4" y="61" text-anchor="start" font-size="10" fill="currentColor">Priority 3</text><text x="4" y="98" text-anchor="start" font-size="11" fill="currentColor" font-weight="bold">Process A</text><text x="4" y="112" text-anchor="start" font-size="10" fill="currentColor">Priority 2</text><text x="4" y="149" text-anchor="start" font-size="11" fill="currentColor" font-weight="bold">Process B</text><text x="4" y="163" text-anchor="start" font-size="10" fill="currentColor">Priority 2</text><rect x="79" y="35" width="29" height="30" rx="3" fill="#16a34a" /><text x="93.5" y="54" text-anchor="middle" font-size="10" fill="white">C</text><rect x="110" y="35" width="216" height="30" rx="3" fill="#8793a4" fill-opacity=".08" stroke="#8793a4" stroke-dasharray="3 3"/><text x="218" y="54" text-anchor="middle" font-size="11" fill="currentColor">Blocked</text><rect x="110" y="86" width="29" height="30" rx="3" fill="#3b82f6" /><text x="124.5" y="105" text-anchor="middle" font-size="10" fill="white">A</text><rect x="172" y="86" width="29" height="30" rx="3" fill="#3b82f6" /><text x="186.5" y="105" text-anchor="middle" font-size="10" fill="white">A</text><rect x="234" y="86" width="29" height="30" rx="3" fill="#3b82f6" /><text x="248.5" y="105" text-anchor="middle" font-size="10" fill="white">A</text><rect x="296" y="86" width="29" height="30" rx="3" fill="#3b82f6" /><text x="310.5" y="105" text-anchor="middle" font-size="10" fill="white">A</text><rect x="141" y="137" width="29" height="30" rx="3" fill="#d97706" /><text x="155.5" y="156" text-anchor="middle" font-size="10" fill="white">B</text><rect x="203" y="137" width="29" height="30" rx="3" fill="#d97706" /><text x="217.5" y="156" text-anchor="middle" font-size="10" fill="white">B</text><rect x="265" y="137" width="29" height="30" rx="3" fill="#d97706" /><text x="279.5" y="156" text-anchor="middle" font-size="10" fill="white">B</text><text x="202" y="205" text-anchor="middle" font-size="11" fill="currentColor">Time (ms)</text></svg><div style="font-size:0.85em">Simplified initial execution timeline assuming preemption and time slicing are enabled.</div></div>
+
+1. `ControlTask` executes first because it has the highest priority.
+2. `ControlTask` calls `vTaskDelay()` and enters the Blocked state.
+3. `ProcessingTaskA` and `ProcessingTaskB` execute using round-robin scheduling.
+4. When the control task's delay expires, it becomes ready.
+5. The scheduler preempts the currently executing processing task.
+6. `ControlTask` executes again.
+
+This example intentionally keeps the processing tasks continuously ready to demonstrate time slicing. In production firmware, tasks should generally block when they have no work, and task creation return values should be checked.
+
+#### 7. How does the time quantum affect performance?
+
+A smaller time quantum improves responsiveness among equal-priority tasks but increases context switching overhead.
+
+A larger time quantum reduces context switching overhead but increases the waiting time of other eligible tasks.
+
+<div class="rtos-rr-overhead" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><strong>Time quantum and context switching overhead</strong><p><label>Time quantum: <output data-q="quantum">2 ms</output><input data-q="slider" type="range" min="1" max="20" step="1" value="2" style="width:100%"></label></p><svg data-q="graph" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 65" width="100%" role="img" aria-label="20 millisecond round robin execution timeline"><rect x="5" y="5" width="31" height="30" rx="3" fill="#16a34a" /><text x="21" y="24" text-anchor="middle" font-size="10" fill="white">A</text><rect x="37" y="5" width="31" height="30" rx="3" fill="#3b82f6" /><text x="53" y="24" text-anchor="middle" font-size="10" fill="white">B</text><rect x="69" y="5" width="31" height="30" rx="3" fill="#d97706" /><text x="85" y="24" text-anchor="middle" font-size="10" fill="white">C</text><rect x="101" y="5" width="31" height="30" rx="3" fill="#16a34a" /><text x="117" y="24" text-anchor="middle" font-size="10" fill="white">A</text><rect x="133" y="5" width="31" height="30" rx="3" fill="#3b82f6" /><text x="149" y="24" text-anchor="middle" font-size="10" fill="white">B</text><rect x="165" y="5" width="31" height="30" rx="3" fill="#d97706" /><text x="181" y="24" text-anchor="middle" font-size="10" fill="white">C</text><rect x="197" y="5" width="31" height="30" rx="3" fill="#16a34a" /><text x="213" y="24" text-anchor="middle" font-size="10" fill="white">A</text><rect x="229" y="5" width="31" height="30" rx="3" fill="#3b82f6" /><text x="245" y="24" text-anchor="middle" font-size="10" fill="white">B</text><rect x="261" y="5" width="31" height="30" rx="3" fill="#d97706" /><text x="277" y="24" text-anchor="middle" font-size="10" fill="white">C</text><rect x="293" y="5" width="31" height="30" rx="3" fill="#16a34a" /><text x="309" y="24" text-anchor="middle" font-size="10" fill="white">A</text><text x="5" y="49" text-anchor="middle" font-size="9" fill="currentColor">0</text><text x="85" y="49" text-anchor="middle" font-size="9" fill="currentColor">5</text><text x="165" y="49" text-anchor="middle" font-size="9" fill="currentColor">10</text><text x="245" y="49" text-anchor="middle" font-size="9" fill="currentColor">15</text><text x="325" y="49" text-anchor="middle" font-size="9" fill="currentColor">20</text><text x="165" y="63" text-anchor="middle" font-size="9" fill="currentColor">Time (ms)</text></svg><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px"><div>Context switches per second<br><strong data-q="rate" style="font-size:1.4em">~500</strong></div><div>CPU switching overhead<br><strong data-q="overhead" style="font-size:1.4em">0.100%</strong></div><div>Wait between execution slices<br><strong data-q="wait" style="font-size:1.2em">4 ms</strong></div><div>Number of ready tasks<br><strong>3</strong></div></div><p style="font-size:.85em">Illustrative model assuming three continuously ready equal-priority tasks, a 2 µs context switch cost and negligible other overhead.</p></div><script>(function(){document.querySelectorAll('.rtos-rr-overhead').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-q="'+k+'"]');},ns='http://www.w3.org/2000/svg',colors=['#16a34a','#3b82f6','#d97706'];function el(tag,attrs,content){var n=document.createElementNS(ns,tag);Object.keys(attrs).forEach(function(k){n.setAttribute(k,attrs[k]);});if(content!==undefined)n.textContent=content;return n;}function update(){var q=Number(get('slider').value),g=get('graph');get('quantum').textContent=q+' ms';get('rate').textContent='~'+Math.round(1000/q);get('overhead').textContent=(.2/q).toFixed(3)+'%';get('wait').textContent=2*q+' ms';g.replaceChildren();for(var i=0;i<Math.ceil(20/q);i++){var len=Math.min(q,20-i*q),x=5+i*q*16;g.appendChild(el('rect',{x:x,y:5,width:len*16-1,height:30,rx:2,fill:colors[i%3]}));g.appendChild(el('text',{x:x+len*8,y:24,fill:'white','text-anchor':'middle','font-size':10},['A','B','C'][i%3]));}[0,5,10,15,20].forEach(function(t){g.appendChild(el('text',{x:5+t*16,y:49,'font-size':9,'text-anchor':'middle',fill:'currentColor'},t));});g.appendChild(el('text',{x:165,y:63,'font-size':9,'text-anchor':'middle',fill:'currentColor'},'Time (ms)'));}get('slider').addEventListener('input',update);update();});})();</script>
+
+#### 8. How is the highest-priority task selected internally?
+
+An RTOS commonly maintains separate ready lists for different priority levels.
+
+The scheduler may use a priority bitmap to identify the highest-priority non-empty ready list efficiently.
+
+For example:
+
+```text
+Priority 7: Empty
+Priority 6: Empty
+Priority 5: Task A, Task B
+Priority 4: Empty
+Priority 3: Task C
+Priority 2: Empty
+Priority 1: Task D
+Priority 0: Idle Task
+
+Ready bitmap: 00101011
+```
+
+The highest set bit is bit 5, indicating that priority 5 has ready tasks.
+
+The scheduler selects Task A or Task B according to the ready-list rotation policy.
+
+Some ARM-based RTOS ports use instructions such as `CLZ` (Count Leading Zeros) to locate the highest set bit efficiently.
+
+The exact implementation depends on the RTOS port and kernel configuration.
+
+#### Interview-ready answer
+
+Priority-based scheduling selects the highest-priority ready task and, in a preemptive system, allows it to preempt lower-priority tasks. Round-robin scheduling distributes CPU time among eligible tasks in a circular order using a fixed time quantum.
+
+FreeRTOS combines both mechanisms by using priority-based scheduling between tasks of different priorities and round-robin time slicing between ready tasks of equal priority.
+
+**Remember:**
+
+- **Priority-based scheduling:** Who should execute first?
+- **Round-robin scheduling:** Whose turn is next?
+- **Preemptive scheduling:** When can the scheduler take away the CPU?
 
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
