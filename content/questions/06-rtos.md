@@ -1053,32 +1053,221 @@ Hardware restores registers
 Next task resumes execution
 ```
 
-### What is pre-emptive versus cooperative scheduling? {E}
-Preemptive scheduling allows the scheduler to replace the currently running task when a higher-priority task becomes ready. Cooperative scheduling depends on tasks voluntarily yielding or blocking, subject to the kernel's rules.
+### What is the difference between preemptive and cooperative scheduling? {E}
 
-#### 1. Example
+#### What is preemptive and cooperative scheduling?
 
-```text
-Low-priority task runs
-High-priority task becomes ready
+The fundamental difference between preemptive and cooperative scheduling is **who controls when the currently running task releases the CPU**.
 
-Preemptive: high-priority task runs immediately when eligible
-Cooperative: low-priority task runs until a scheduling point
+- **Preemptive scheduling:** The RTOS scheduler can interrupt a running task and allocate the CPU to another eligible task.
+- **Cooperative scheduling:** A running task continues executing until it voluntarily yields, blocks or terminates.
+
+#### 1. Preemptive scheduling
+
+In preemptive scheduling, when a higher-priority task becomes ready, the scheduler can interrupt the currently running lower-priority task and execute the higher-priority task.
+
+The lower-priority task's execution context is saved and restored when it resumes execution.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 175" width="100%" role="img" aria-label="High priority task preempts low priority task at 4 milliseconds and low priority task resumes at 7 milliseconds"><line x1="75" x2="75" y1="36" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="75" y="151" font-size="10" text-anchor="middle" fill="currentColor">0</text><line x1="125" x2="125" y1="36" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="125" y="151" font-size="10" text-anchor="middle" fill="currentColor">2</text><line x1="175" x2="175" y1="36" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="175" y="151" font-size="10" text-anchor="middle" fill="currentColor">4</text><line x1="225" x2="225" y1="36" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="225" y="151" font-size="10" text-anchor="middle" fill="currentColor">6</text><line x1="275" x2="275" y1="36" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="275" y="151" font-size="10" text-anchor="middle" fill="currentColor">8</text><line x1="325" x2="325" y1="36" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="325" y="151" font-size="10" text-anchor="middle" fill="currentColor">10</text><text x="175" y="13" font-size="11" text-anchor="middle" fill="#d97706" font-weight="bold">High-priority task becomes ready</text><path d="M175 18 V137" stroke="#d97706" stroke-dasharray="4 3"/><text x="7" y="59" font-size="11" fill="currentColor">Low priority</text><text x="7" y="109" font-size="11" fill="currentColor">High priority</text><rect x="75" y="42" width="100" height="28" rx="3" fill="#3b82f6"/><rect x="250" y="42" width="75" height="28" rx="3" fill="#3b82f6"/><rect x="175" y="92" width="75" height="28" rx="3" fill="#16a34a"/><g fill="white" font-size="10" text-anchor="middle"><text x="125" y="59">Running</text><text x="287" y="59">Resumed</text><text x="212" y="109">Running</text></g><path d="M175 75 H250" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="3 3"/><text x="212" y="85" font-size="9" text-anchor="middle" fill="currentColor">Preempted</text><text x="200" y="171" font-size="10" text-anchor="middle" fill="currentColor">Time (ms)</text></svg><div style="font-size:0.85em">The high-priority task preempts the low-priority task at 4 ms, assuming preemption is enabled and not temporarily prevented.</div></div>
+
+**Execution flow:**
+
+1. Low-priority Task A is running.
+2. An interrupt wakes up high-priority Task B.
+3. The scheduler saves Task A's execution context.
+4. The scheduler restores Task B's context.
+5. Task B executes and eventually blocks or completes.
+6. Task A resumes execution.
+
+##### Advantages
+
+- Faster response to high-priority events.
+- Better suitability for real-time applications.
+- Reduced dependency on tasks voluntarily releasing the CPU.
+- Supports priority-based execution.
+
+##### Disadvantages
+
+- Requires careful synchronization of shared resources.
+- Can introduce race conditions.
+- Context switching introduces overhead.
+- Priority inversion and starvation are possible.
+
+#### 2. Cooperative scheduling
+
+In cooperative scheduling, the currently running task retains control of the CPU until it voluntarily releases it.
+
+Even if a higher-priority task becomes ready, it generally must wait until the running task reaches a scheduling point.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 175" width="100%" role="img" aria-label="High priority task becomes ready at 4 milliseconds but waits for low priority task to yield at 7 milliseconds"><line x1="75" x2="75" y1="36" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="75" y="151" font-size="10" text-anchor="middle" fill="currentColor">0</text><line x1="125" x2="125" y1="36" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="125" y="151" font-size="10" text-anchor="middle" fill="currentColor">2</text><line x1="175" x2="175" y1="36" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="175" y="151" font-size="10" text-anchor="middle" fill="currentColor">4</text><line x1="225" x2="225" y1="36" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="225" y="151" font-size="10" text-anchor="middle" fill="currentColor">6</text><line x1="275" x2="275" y1="36" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="275" y="151" font-size="10" text-anchor="middle" fill="currentColor">8</text><line x1="325" x2="325" y1="36" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="325" y="151" font-size="10" text-anchor="middle" fill="currentColor">10</text><text x="175" y="13" font-size="11" text-anchor="middle" fill="#d97706" font-weight="bold">High-priority task becomes ready</text><path d="M175 18 V137" stroke="#d97706" stroke-dasharray="4 3"/><text x="7" y="59" font-size="11" fill="currentColor">Low priority</text><text x="7" y="109" font-size="11" fill="currentColor">High priority</text><rect x="75" y="42" width="175" height="28" rx="3" fill="#3b82f6"/><rect x="175" y="92" width="75" height="28" rx="3" fill="#d97706" fill-opacity=".12" stroke="#d97706" stroke-dasharray="3 3"/><rect x="250" y="92" width="75" height="28" rx="3" fill="#16a34a"/><text x="162" y="59" fill="white" font-size="10" text-anchor="middle">Continues running</text><text x="212" y="109" fill="#d97706" font-size="10" text-anchor="middle">Waiting</text><text x="287" y="109" fill="white" font-size="10" text-anchor="middle">Running</text><text x="250" y="33" font-size="10" text-anchor="middle" fill="currentColor">Yield</text><path d="M250 36 V88" stroke="currentColor" stroke-dasharray="3 3"/><text x="200" y="171" font-size="10" text-anchor="middle" fill="currentColor">Time (ms)</text></svg><div style="font-size:0.85em">The high-priority task becomes ready at 4 ms but waits until the low-priority task yields at 7 ms.</div></div>
+
+A task can release the CPU through operations such as:
+
+- Calling `taskYIELD()`.
+- Calling `vTaskDelay()`.
+- Waiting for a semaphore.
+- Waiting for a queue message.
+- Suspending or deleting itself.
+
+##### Advantages
+
+- Simpler scheduling behavior.
+- Easier to reason about task-to-task execution.
+- Potentially fewer context switches.
+- Reduced synchronization requirements between tasks that never yield while accessing shared resources.
+
+##### Disadvantages
+
+- A poorly designed task can monopolize the CPU.
+- Higher-priority tasks may experience longer scheduling latency.
+- Meeting strict deadlines becomes more difficult.
+- Tasks must be carefully designed to release the CPU within bounded intervals.
+
+#### 3. Preemptive vs Cooperative scheduling
+
+| Feature | Preemptive | Cooperative |
+|---|---|---|
+| CPU control | RTOS scheduler | Running task voluntarily releases CPU |
+| Higher-priority task | Can preempt running task | Waits for a scheduling point |
+| Context switching | Automatic or voluntary | Generally voluntary |
+| Scheduling latency | Typically lower | Depends on running task |
+| Implementation complexity | Higher | Lower |
+| Synchronization requirements | Higher | Generally lower |
+| Context switching overhead | Potentially higher | Potentially lower |
+| CPU monopolization | Possible due to priority starvation or disabled preemption | Possible if a task never yields |
+| Hard real-time suitability | Generally better suited | Possible with bounded execution intervals |
+| Hardware interrupts | Supported | Supported |
+
+#### 4. FreeRTOS configuration
+
+FreeRTOS supports both scheduling models through configuration in `FreeRTOSConfig.h`.
+
+**Enable preemptive scheduling:**
+
+```c
+#define configUSE_PREEMPTION 1
 ```
 
-Interrupt handlers can still interrupt ordinary task execution in either model.
+**Enable cooperative scheduling:**
 
-| Preemptive | Cooperative |
+```c
+#define configUSE_PREEMPTION 0
+```
+
+**Enable time slicing between equal-priority tasks:**
+
+```c
+#define configUSE_TIME_SLICING 1
+```
+
+Time slicing and preemption are different concepts. Preemption allows a higher-priority task to interrupt a lower-priority task, while time slicing allows eligible tasks of equal priority to share CPU time.
+
+#### 5. Practical FreeRTOS C example
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+
+// High-priority task
+void HighPriorityTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Perform time-critical operation
+
+        // Block for 100 ms
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+// Low-priority task
+void LowPriorityTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Perform background processing
+
+        // Voluntarily release CPU
+        taskYIELD();
+    }
+}
+
+int main(void)
+{
+    // Create high-priority task
+    xTaskCreate(HighPriorityTask, "High",
+                256, NULL, 3, NULL);
+
+    // Create low-priority task
+    xTaskCreate(LowPriorityTask, "Low",
+                256, NULL, 1, NULL);
+
+    // Start the RTOS scheduler
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+##### In preemptive scheduling
+
+When `HighPriorityTask` finishes its delay, it becomes ready and can automatically preempt `LowPriorityTask`.
+
+##### In cooperative scheduling
+
+When `HighPriorityTask` finishes its delay, it becomes ready but generally waits until `LowPriorityTask` calls `taskYIELD()` or blocks.
+
+If the low-priority task never yields or blocks, the high-priority task may never execute.
+
+In production code, the return values of `xTaskCreate()` should also be checked.
+
+#### 6. Can hardware interrupts occur in cooperative scheduling?
+
+**Yes.** Cooperative scheduling does not mean interrupts are disabled.
+
+Hardware interrupts can interrupt task execution in both scheduling models.
+
+```text
+Running task
+     ↓
+Hardware interrupt
+     ↓
+ISR execution
+     ↓
+Scheduling decision, if requested and supported
+     ↓
+Task execution
+```
+
+The difference between preemptive and cooperative scheduling concerns **task-to-task scheduling**, not the processor's ability to handle hardware interrupts.
+
+Depending on the RTOS and port, an ISR may also explicitly request a context switch.
+
+#### 7. Which scheduling is better for real-time systems?
+
+Preemptive scheduling is generally preferred for complex real-time systems because it allows critical tasks to respond promptly without waiting for lower-priority tasks to voluntarily release the CPU.
+
+However, cooperative scheduling can also satisfy real-time requirements if the maximum time between scheduling points is bounded and all deadlines can be verified.
+
+| Application | Commonly suitable scheduling |
 |---|---|
-| Better responsiveness to urgent ready tasks | Simpler reasoning about task-to-task interleaving |
-| Requires synchronization for shared data | Long tasks can delay other ready tasks |
-| More possible context switches | Depends on bounded voluntary scheduling points |
+| Automotive control system | Preemptive |
+| Industrial robotics | Preemptive |
+| Aerospace control system | Preemptive or time-triggered, depending on requirements |
+| Simple sensor monitoring | Cooperative or preemptive |
+| Small embedded firmware | Cooperative |
+| Complex multitasking firmware | Preemptive |
 
-#### 2. Embedded use
+#### Interview-ready answer
 
-A high-priority control task that wakes from a timer can preempt a background logger in a preemptive RTOS. A cooperative super loop instead depends on each service returning quickly.
+Preemptive scheduling allows an RTOS scheduler to interrupt a currently running task and execute a higher-priority ready task. Cooperative scheduling requires the running task to voluntarily release the CPU by yielding, blocking or terminating.
 
-**Interview takeaway:** Preemption improves responsiveness but does not eliminate blocking, interrupt masking or priority inversion. Cooperative scheduling still needs interrupt-safe sharing.
+Preemptive scheduling generally provides better responsiveness for time-critical tasks but introduces synchronization complexity. Cooperative scheduling is simpler, but its response time depends on how quickly the running task releases the CPU.
+
+**Remember:**
+
+- **Preemptive:** Scheduler can take away the CPU.
+- **Cooperative:** Task voluntarily gives up the CPU.
 
 ### What is time slicing / round-robin scheduling? {E}
 Round-robin scheduling gives eligible tasks turns on the CPU. In a fixed-priority RTOS, time slicing commonly applies to tasks of equal priority.
