@@ -362,28 +362,235 @@ Jitter is particularly important in motor control, audio processing, robotics an
 
 An RTOS aims to keep these timing metrics bounded and predictable to meet real-time deadlines.
 
-### What are the states of a task? {E}
-An RTOS task typically transitions between Ready, Running, Blocked and Suspended states.
+### What is a task in RTOS? Explain different task states and state transitions. {E}
 
-<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 196" width="100%" role="img" aria-label="Ready task scheduled to running, preempted back to ready, blocked on wait, then made ready by event">
-<rect x="8" y="25" width="110" height="33" rx="5" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="63" y="46" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">READY</text><rect x="222" y="25" width="110" height="33" rx="5" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="277" y="46" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">RUNNING</text><rect x="222" y="139" width="110" height="33" rx="5" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="277" y="160" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">BLOCKED</text><rect x="8" y="139" width="110" height="33" rx="5" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="63" y="160" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">SUSPENDED</text><path d="M118 34 H222 m-5-4 5 4-5 4 M222 50 H118 m5-4 -5 4 5 4 M277 58 V139 m-4-5 4 5 4-5 M222 155 H151 V73 H63 V58 m-4 5 4-5 4 5 M45 58 V139 m-4-5 4 5 4-5 M81 139 V58 m-4 5 4-5 4 5" fill="none" stroke="currentColor"/><g fill="currentColor" font-size="10"><text x="170" y="24" text-anchor="middle">Dispatch</text><text x="170" y="66" text-anchor="middle">Preempt / yield</text><text x="286" y="99">Wait</text><text x="158" y="110">Event</text><text x="36" y="103" text-anchor="end">Suspend</text><text x="89" y="103">Resume</text></g></svg></div>
+#### What is a task in RTOS?
 
-#### 1. Meaning
+A **task is an independent unit of execution managed by the RTOS scheduler**, responsible for performing a specific operation.
 
-| State | Meaning |
+Each task typically has its own:
+
+- Stack.
+- Task priority.
+- Task Control Block (TCB).
+- CPU register context.
+- Execution state.
+- Task function.
+
+Tasks typically share the same address space and system resources but execute independently.
+
+On a single-core processor, the RTOS switches between tasks to achieve concurrency. On a multicore processor, multiple tasks may execute simultaneously.
+
+#### 1. Different task states in an RTOS
+
+An RTOS such as FreeRTOS typically has four main task states: **Ready, Running, Blocked and Suspended**.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 290" width="100%" role="img" aria-label="RTOS task state transitions between Ready, Running, Blocked and Suspended">
+<defs><marker id="rtos-q5-taskarrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="#8793a4"/></marker></defs>
+<rect x="121" y="10" width="108" height="38" rx="6" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/>
+<text x="175" y="34" text-anchor="middle" font-size="13" font-weight="bold" fill="currentColor">READY</text>
+<rect x="121" y="123" width="108" height="38" rx="6" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/>
+<text x="175" y="147" text-anchor="middle" font-size="13" font-weight="bold" fill="currentColor">RUNNING</text>
+<rect x="12" y="243" width="108" height="38" rx="6" fill="#d97706" fill-opacity=".13" stroke="#d97706"/>
+<text x="66" y="267" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">BLOCKED</text>
+<rect x="230" y="243" width="108" height="38" rx="6" fill="#7c3aed" fill-opacity=".13" stroke="#7c3aed"/>
+<text x="284" y="267" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">SUSPENDED</text>
+<g stroke="#8793a4" stroke-width="1.4" fill="none" marker-end="url(#rtos-q5-taskarrow)">
+<path d="M148 48 V123"/><path d="M202 123 V48"/><path d="M121 142 H66 V243"/><path d="M12 262 H5 V29 H121"/><path d="M229 142 H284 V243"/><path d="M338 262 H345 V29 H229"/>
+</g>
+<g font-size="10" fill="currentColor" text-anchor="middle">
+<text x="105" y="79">Scheduler</text><text x="105" y="91">dispatch</text>
+<text x="249" y="79">Preemption</text><text x="249" y="91">or yield</text>
+<text x="103" y="188">Wait for</text><text x="103" y="201">event / delay</text>
+<text x="42" y="68">Event or</text><text x="42" y="81">timeout</text>
+<text x="252" y="188">Explicit</text><text x="252" y="201">suspend</text>
+<text x="309" y="68">Resume</text>
+</g></svg><div style="font-size:0.85em">Simplified RTOS task state transition diagram. Tasks may also be suspended directly from other states, depending on the RTOS.</div></div>
+
+##### A. Ready state
+
+The task is ready to execute but is waiting for CPU allocation.
+
+- All required resources for execution are available.
+- The scheduler selects a task based on its scheduling policy and priority.
+- Multiple tasks can be in the Ready state simultaneously.
+
+**Example:** A low-priority logging task is ready, but a high-priority sensor task is currently executing.
+
+##### B. Running state
+
+The task is currently executing instructions on the CPU.
+
+- The CPU executes the task's instructions.
+- A higher-priority task may preempt it.
+- On a single-core processor, only one task can be running at a time.
+
+**Example:** A motor control task is executing a control algorithm.
+
+##### C. Blocked state
+
+The task is waiting for an event, resource or timeout.
+
+A task can enter the Blocked state while waiting for:
+
+- Semaphore.
+- Mutex.
+- Queue message.
+- Task notification.
+- Event flags.
+- Time delay.
+
+A blocked task does not consume CPU time while waiting.
+
+**FreeRTOS example:**
+
+```c
+vTaskDelay(pdMS_TO_TICKS(100));
+```
+
+The task enters the Blocked state until the requested delay expires.
+
+##### D. Suspended state
+
+The task is explicitly removed from scheduling and remains suspended until another task or an appropriate ISR explicitly resumes it.
+
+Unlike a blocked task, a suspended task does not automatically become ready because a timeout expires.
+
+**FreeRTOS example:**
+
+```c
+// Suspend a task
+vTaskSuspend(taskHandle);
+
+// Resume a task
+vTaskResume(taskHandle);
+```
+
+#### 2. Task state transitions
+
+| Transition | Reason |
 |---|---|
-| Running | Currently executing on a CPU |
-| Ready | Eligible to execute |
-| Blocked | Waiting for time or an event/resource |
-| Suspended | Explicitly removed from normal scheduling |
+| Created → Ready | A task is successfully created |
+| Ready → Running | Scheduler selects the task |
+| Running → Ready | Preemption, time slicing or yield |
+| Running → Blocked | Task waits for an event, resource or delay |
+| Blocked → Ready | Event occurs or timeout expires |
+| Running → Suspended | Task is explicitly suspended |
+| Ready → Suspended | Another task suspends it |
+| Blocked → Suspended | A blocked task is explicitly suspended |
+| Suspended → Ready | Task is explicitly resumed |
+| Task → Deleted | Task is deleted |
 
-#### 2. Example
+A newly ready task does not necessarily start running immediately. The scheduler decides when it gets CPU time.
 
-A UART worker blocks waiting on a queue. An ISR posts a message, making the worker ready. If it has higher priority than the current task, the scheduler may dispatch it immediately.
+#### 3. Practical example of task state transitions
 
-A delayed task is blocked, not necessarily suspended. State terminology differs across kernels; in SMP more than one task can run simultaneously.
+Consider two tasks:
 
-**Interview takeaway:** Ready means eligible, not currently executing. A blocked task consumes no CPU time while waiting for its condition.
+| Task | Priority | Responsibility |
+|---|---:|---|
+| Sensor Task | 3 (High) | Process sensor data |
+| Logging Task | 1 (Low) | Store debug logs |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 205" width="100%" role="img" aria-label="Sensor task and logging task timeline showing priority-based preemption and blocking">
+<line x1="85" y1="36" x2="85" y2="156" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="85" y="174" font-size="10" text-anchor="middle" fill="currentColor">T0</text><line x1="145" y1="36" x2="145" y2="156" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="145" y="174" font-size="10" text-anchor="middle" fill="currentColor">T1</text><line x1="205" y1="36" x2="205" y2="156" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="205" y="174" font-size="10" text-anchor="middle" fill="currentColor">T2</text><line x1="265" y1="36" x2="265" y2="156" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="265" y="174" font-size="10" text-anchor="middle" fill="currentColor">T3</text><line x1="325" y1="36" x2="325" y2="156" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="325" y="174" font-size="10" text-anchor="middle" fill="currentColor">T4</text>
+<g font-size="10" fill="currentColor"><text x="8" y="68" font-weight="bold">Sensor</text><text x="8" y="125" font-weight="bold">Logging</text><text x="85" y="17" text-anchor="middle">Start</text><text x="145" y="29" text-anchor="middle">Wait</text><text x="205" y="17" text-anchor="middle">IRQ event</text><text x="265" y="29" text-anchor="middle">Wait</text></g>
+<rect x="86" y="48" width="58" height="33" rx="3" fill="#16a34a" fill-opacity=".85"/><text x="115" y="68" text-anchor="middle" font-size="10" fill="white">Running</text><rect x="146" y="48" width="58" height="33" rx="3" fill="#d97706" fill-opacity=".85"/><text x="175" y="68" text-anchor="middle" font-size="10" fill="white">Blocked</text><rect x="206" y="48" width="58" height="33" rx="3" fill="#16a34a" fill-opacity=".85"/><text x="235" y="68" text-anchor="middle" font-size="10" fill="white">Running</text><rect x="266" y="48" width="58" height="33" rx="3" fill="#d97706" fill-opacity=".85"/><text x="295" y="68" text-anchor="middle" font-size="10" fill="white">Blocked</text><rect x="86" y="106" width="58" height="33" rx="3" fill="#3b82f6" fill-opacity=".85"/><text x="115" y="126" text-anchor="middle" font-size="10" fill="white">Ready</text><rect x="146" y="106" width="58" height="33" rx="3" fill="#16a34a" fill-opacity=".85"/><text x="175" y="126" text-anchor="middle" font-size="10" fill="white">Running</text><rect x="206" y="106" width="58" height="33" rx="3" fill="#3b82f6" fill-opacity=".85"/><text x="235" y="126" text-anchor="middle" font-size="10" fill="white">Ready</text><rect x="266" y="106" width="58" height="33" rx="3" fill="#16a34a" fill-opacity=".85"/><text x="295" y="126" text-anchor="middle" font-size="10" fill="white">Running</text>
+<text x="205" y="194" text-anchor="middle" font-size="11" fill="currentColor">Time →</text>
+</svg><div style="font-size:0.85em">Preemptive priority-based scheduling on a single-core processor.</div></div>
+
+1. Sensor Task runs because it has the highest priority.
+2. Sensor Task waits for sensor data and enters the Blocked state.
+3. Logging Task moves from Ready to Running.
+4. A hardware interrupt occurs, and the ISR signals the Sensor Task.
+5. Sensor Task moves from Blocked to Ready.
+6. The scheduler preempts Logging Task and executes Sensor Task.
+7. Logging Task moves back to the Ready state.
+8. Once Sensor Task blocks again, Logging Task resumes execution.
+
+#### 4. Blocked vs Suspended state
+
+| Feature | Blocked | Suspended |
+|---|---|---|
+| Reason | Waiting for an event or resource | Explicitly suspended |
+| Automatic wake-up | Yes, through event or timeout | No |
+| Eligible for scheduling | No | No |
+| CPU consumption while waiting | None | None |
+| FreeRTOS API example | `vTaskDelay()` | `vTaskSuspend()` |
+| Return to Ready state | Event or timeout | Explicit resume |
+
+#### 5. What is a Task Control Block (TCB)?
+
+A Task Control Block is a kernel-maintained data structure containing the information required to manage and schedule a task.
+
+<div style="max-width:650px;margin:16px 0;border:1px solid #8793a466;border-radius:8px;padding:12px"><div style="font-weight:bold;text-align:center;margin-bottom:8px">Task Control Block (TCB)</div><div style="display:grid;gap:8px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:8px;border:1px solid #8793a44d;border-radius:5px"><strong>Task ID / Name</strong><span>Task identification</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:8px;border:1px solid #8793a44d;border-radius:5px"><strong>Saved Stack Pointer</strong><span>Location of saved CPU context</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:8px;border:1px solid #8793a44d;border-radius:5px"><strong>Task Priority</strong><span>Scheduling priority</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:8px;border:1px solid #8793a44d;border-radius:5px"><strong>Task State / List Membership</strong><span>Ready, running, blocked, etc.</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:8px;border:1px solid #8793a44d;border-radius:5px"><strong>Stack Information</strong><span>Stack base and related metadata</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:8px;border:1px solid #8793a44d;border-radius:5px"><strong>Scheduling Information</strong><span>Kernel scheduling and wait information</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:8px;border:1px solid #8793a44d;border-radius:5px"><strong>Task Notifications</strong><span>Task-specific signaling data</span></div></div><div style="font-size:0.85em;margin-top:8px">Conceptual TCB structure. Exact fields depend on the RTOS implementation and configuration.</div></div>
+
+During a context switch, the RTOS saves the outgoing task's CPU context, typically on its stack, records its stack pointer in the TCB and restores the incoming task's context.
+
+#### 6. FreeRTOS task creation example
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+
+// High-priority sensor task
+void SensorTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Read and process sensor data
+
+        // Running -> Blocked for 100 ms
+        vTaskDelay(pdMS_TO_TICKS(100));
+
+        // After timeout: Blocked -> Ready
+    }
+}
+
+// Low-priority logging task
+void LoggingTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Perform logging operation
+
+        // Running -> Blocked for 500 ms
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+}
+
+int main(void)
+{
+    // Create high-priority task
+    xTaskCreate(SensorTask, "Sensor",
+                256, NULL, 3, NULL);
+
+    // Create low-priority task
+    xTaskCreate(LoggingTask, "Logging",
+                256, NULL, 1, NULL);
+
+    // Start RTOS scheduler
+    vTaskStartScheduler();
+
+    // Should not reach here if scheduler starts
+    while (1);
+}
+```
+
+When `SensorTask` enters the Blocked state, `LoggingTask` gets an opportunity to execute. When both tasks are blocked, the idle task can run.
+
+In production code, the return values of `xTaskCreate()` should also be checked.
+
+#### Interview-ready answer
+
+A task in an RTOS is an independent unit of execution with its own stack, priority, execution context and Task Control Block. The main task states are Ready, Running, Blocked and Suspended. The RTOS scheduler manages transitions between these states based on task priority, interrupts, resource availability, timeouts and explicit API calls.
+
+**Remember:**
+
+- **Ready:** Waiting for CPU.
+- **Running:** Executing on CPU.
+- **Blocked:** Waiting for an event or timeout.
+- **Suspended:** Waiting for an explicit resume.
 
 ### What is pre-emptive versus cooperative scheduling? {E}
 Preemptive scheduling allows the scheduler to replace the currently running task when a higher-priority task becomes ready. Cooperative scheduling depends on tasks voluntarily yielding or blocking, subject to the kernel's rules.
