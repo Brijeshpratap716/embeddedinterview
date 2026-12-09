@@ -6101,6 +6101,898 @@ Mutex               → Who owns the shared resource?
 
 **Use queues for data transfer, event flags for condition synchronization and task notifications for efficient direct signaling.**
 
+### How would you implement a producer-consumer mechanism using an RTOS? {M}
+
+#### How would you implement a producer-consumer mechanism using an RTOS?
+
+**The producer-consumer mechanism is a synchronization pattern in which one or more producer tasks generate data and place it into a shared buffer, while one or more consumer tasks retrieve and process that data.**
+
+The main challenge is ensuring that:
+
+- The producer does not write into a full buffer.
+- The consumer does not read from an empty buffer.
+- Multiple tasks do not corrupt shared buffer data.
+- Data is transferred safely and efficiently.
+- Tasks do not unnecessarily consume CPU cycles while waiting.
+
+In an RTOS, the producer-consumer mechanism can be implemented using:
+
+- Message queues.
+- Counting semaphores and a mutex.
+- Ring buffers and task notifications.
+- Stream buffers.
+
+#### 1. Producer-consumer architecture
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 200" width="100%" role="img" aria-label="Producer generates data into a bounded buffer and consumer processes it"><rect x="7" y="10" width="135" height="45" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="74.5" y="28" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Producer task</text><text x="74.5" y="43" font-size="10" text-anchor="middle" fill="currentColor">Generates data</text><rect x="208" y="10" width="135" height="45" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="275.5" y="28" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Consumer task</text><text x="275.5" y="43" font-size="10" text-anchor="middle" fill="currentColor">Processes data</text><path d="M75 55 V92 m-5-5 5 5 5-5" stroke="#3b82f6" fill="none" stroke-width="1.8"/><path d="M275 92 V55 m-5 5 5-5 5 5" stroke="#16a34a" fill="none" stroke-width="1.8"/><text x="84" y="77" font-size="10" text-anchor="start" fill="#3b82f6">Produce</text><text x="266" y="77" font-size="10" text-anchor="end" fill="#16a34a">Consume</text><rect x="10" y="94" width="330" height="58" rx="5" fill="#d97706" fill-opacity=".06" stroke="#d97706"/><rect x="17" y="104" width="60" height="38" rx="3" fill="#d97706" fill-opacity=".03" stroke="#d97706"/><text x="47" y="127" font-size="11" text-anchor="middle" fill="currentColor">Empty</text><rect x="81" y="104" width="60" height="38" rx="3" fill="#d97706" fill-opacity=".03" stroke="#d97706"/><text x="111" y="127" font-size="11" text-anchor="middle" fill="currentColor">Empty</text><rect x="145" y="104" width="60" height="38" rx="3" fill="#d97706" fill-opacity=".2" stroke="#d97706"/><text x="175" y="127" font-size="11" text-anchor="middle" fill="currentColor">D3</text><rect x="209" y="104" width="60" height="38" rx="3" fill="#d97706" fill-opacity=".2" stroke="#d97706"/><text x="239" y="127" font-size="11" text-anchor="middle" fill="currentColor">D2</text><rect x="273" y="104" width="60" height="38" rx="3" fill="#d97706" fill-opacity=".2" stroke="#d97706"/><text x="303" y="127" font-size="11" text-anchor="middle" fill="currentColor">D1</text><text x="175" y="169" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared bounded buffer</text><text x="175" y="190" font-size="10" text-anchor="middle" fill="currentColor">Producer → Buffer → Consumer</text></svg><div style="font-size:.85em">The buffer decouples the producer's execution speed from the consumer's execution speed.</div></div>
+
+##### Practical embedded system examples
+
+| Producer | Consumer |
+|---|---|
+| UART receive ISR | UART processing task |
+| Sensor sampling task | Data processing task |
+| Camera driver | Image processing task |
+| Network receive task | Protocol processing task |
+| Application task | Display driver task |
+| Audio capture DMA | Audio processing task |
+
+#### 2. Method 1: Implementing producer-consumer using a message queue
+
+A message queue is generally the simplest implementation because the RTOS internally manages buffer storage, synchronization, blocking and wake-up operations.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 245" width="100%" role="img" aria-label="Producer sends and consumer receives through RTOS queue"><rect x="80" y="8" width="190" height="44" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Producer task</text><text x="175" y="42" font-size="10" text-anchor="middle" fill="currentColor">xQueueSend()</text><path d="M175 52 V83 m-5-5 5 5 5-5" stroke="#3b82f6" fill="none" /><text x="185" y="71" font-size="10" text-anchor="start" fill="#3b82f6">Send data</text><rect x="10" y="84" width="330" height="76" rx="5" fill="#d97706" fill-opacity=".07" stroke="#d97706"/><text x="175" y="100" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">RTOS message queue</text><rect x="17" y="111" width="60" height="36" rx="3" fill="#d97706" fill-opacity=".2" stroke="#d97706"/><text x="47" y="133" font-size="11" text-anchor="middle" fill="currentColor">10</text><rect x="81" y="111" width="60" height="36" rx="3" fill="#d97706" fill-opacity=".2" stroke="#d97706"/><text x="111" y="133" font-size="11" text-anchor="middle" fill="currentColor">20</text><rect x="145" y="111" width="60" height="36" rx="3" fill="#d97706" fill-opacity=".2" stroke="#d97706"/><text x="175" y="133" font-size="11" text-anchor="middle" fill="currentColor">30</text><rect x="209" y="111" width="60" height="36" rx="3" fill="#d97706" fill-opacity=".03" stroke="#d97706"/><text x="239" y="133" font-size="11" text-anchor="middle" fill="currentColor">Empty</text><rect x="273" y="111" width="60" height="36" rx="3" fill="#d97706" fill-opacity=".03" stroke="#d97706"/><text x="303" y="133" font-size="11" text-anchor="middle" fill="currentColor">Empty</text><path d="M175 160 V191 m-5-5 5 5 5-5" stroke="#16a34a" fill="none" /><text x="185" y="179" font-size="10" text-anchor="start" fill="#16a34a">Receive data</text><rect x="80" y="192" width="190" height="44" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="210" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Consumer task</text><text x="175" y="226" font-size="10" text-anchor="middle" fill="currentColor">xQueueReceive()</text></svg></div>
+
+##### Complete FreeRTOS implementation in C
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "queue.h"
+#include <stdint.h>
+
+#define QUEUE_LENGTH 5
+
+QueueHandle_t dataQueue;
+
+void ProducerTask(void *pvParameters)
+{
+    uint32_t data = 0;
+
+    while (1)
+    {
+        // Generate data
+        data++;
+
+        // Send data to queue
+        // Block if queue is full
+        if (xQueueSend(dataQueue,
+                       &data,
+                       portMAX_DELAY) == pdPASS)
+        {
+            // Data successfully produced
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+void ConsumerTask(void *pvParameters)
+{
+    uint32_t receivedData;
+
+    while (1)
+    {
+        // Receive data from queue
+        // Block if queue is empty
+        if (xQueueReceive(dataQueue,
+                          &receivedData,
+                          portMAX_DELAY) == pdTRUE)
+        {
+            // Process received data
+            process_data(receivedData);
+        }
+    }
+}
+
+int main(void)
+{
+    // Create queue for five integer messages
+    dataQueue = xQueueCreate(
+        QUEUE_LENGTH,
+        sizeof(uint32_t)
+    );
+
+    if (dataQueue == NULL)
+    {
+        // Handle allocation failure
+        while (1);
+    }
+
+    // Create producer task
+    xTaskCreate(ProducerTask, "Producer",
+                256, NULL, 2, NULL);
+
+    // Create consumer task
+    xTaskCreate(ConsumerTask, "Consumer",
+                256, NULL, 3, NULL);
+
+    // Start scheduler
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+`process_data()` represents application-specific processing. Production code must also check the task creation return values.
+
+##### How does it work internally?
+
+| Queue state | Producer behavior | Consumer behavior |
+|---|---|---|
+| Empty | Can produce | Blocks until data arrives |
+| Partially filled | Can produce | Can consume |
+| Full | Blocks until space becomes available | Can consume |
+
+The FreeRTOS queue already provides synchronization between participating tasks. A separate mutex is not required to protect the queue's internal data structures.
+
+#### 3. Method 2: Producer-consumer using counting semaphores and mutex
+
+This is the classical bounded-buffer producer-consumer problem and is particularly important in RTOS interviews.
+
+Three synchronization objects are required.
+
+| Synchronization object | Initial value | Purpose |
+|---|---:|---|
+| `empty` semaphore | N | Counts available buffer slots |
+| `full` semaphore | 0 | Counts available data items |
+| `mutex` | Unlocked | Protects shared buffer and indices |
+
+Here, N is the maximum capacity of the buffer.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 266" width="100%" role="img" aria-label="Empty semaphore three, full semaphore two, mutex protects shared buffer"><rect x="8" y="8" width="159" height="56" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="87.5" y="27" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Empty semaphore</text><text x="87.5" y="48" font-size="19" text-anchor="middle" fill="#3b82f6" font-weight="bold">3</text><rect x="183" y="8" width="159" height="56" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="262.5" y="27" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Full semaphore</text><text x="262.5" y="48" font-size="19" text-anchor="middle" fill="#d97706" font-weight="bold">2</text><rect x="15" y="87" width="125" height="42" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="77.5" y="112" font-size="12" text-anchor="middle" fill="currentColor">Producer</text><rect x="210" y="87" width="125" height="42" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="272.5" y="112" font-size="12" text-anchor="middle" fill="currentColor">Consumer</text><path d="M78 129 V146 H175 V158 M273 129 V146 H175 V158" stroke="#8793a4" fill="none" /><rect x="115" y="158" width="120" height="35" rx="5" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed"/><text x="175" y="180" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Mutex</text><path d="M175 193 V208" stroke="#7c3aed" fill="none" /><rect x="10" y="210" width="62" height="34" rx="3" fill="#d97706" fill-opacity=".2" stroke="#d97706"/><text x="41" y="231" font-size="11" text-anchor="middle" fill="currentColor">D1</text><rect x="76" y="210" width="62" height="34" rx="3" fill="#d97706" fill-opacity=".2" stroke="#d97706"/><text x="107" y="231" font-size="11" text-anchor="middle" fill="currentColor">D2</text><rect x="142" y="210" width="62" height="34" rx="3" fill="#8793a4" fill-opacity=".04" stroke="#8793a4"/><text x="173" y="231" font-size="11" text-anchor="middle" fill="currentColor">Empty</text><rect x="208" y="210" width="62" height="34" rx="3" fill="#8793a4" fill-opacity=".04" stroke="#8793a4"/><text x="239" y="231" font-size="11" text-anchor="middle" fill="currentColor">Empty</text><rect x="274" y="210" width="62" height="34" rx="3" fill="#8793a4" fill-opacity=".04" stroke="#8793a4"/><text x="305" y="231" font-size="11" text-anchor="middle" fill="currentColor">Empty</text><text x="175" y="261" font-size="11" text-anchor="middle" fill="currentColor">Shared buffer — capacity: 5</text></svg><div style="font-size:.85em">Counting semaphores manage buffer availability. The mutex protects the actual buffer operations against concurrent modification.</div></div>
+
+##### Producer execution flow
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Generate data</strong><div style="font-size:.9em">Read a sensor or generate an application message.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Take empty semaphore</strong><div style="font-size:.9em">Wait until a free buffer slot becomes available.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Acquire mutex</strong><div style="font-size:.9em">Obtain exclusive access to the shared buffer.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Insert data into buffer</strong><div style="font-size:.9em">Update the write index.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Release mutex</strong><div style="font-size:.9em">Allow another task to access the buffer.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">6</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Give full semaphore</strong><div style="font-size:.9em">Indicate that a new data item is available.</div></div></div></div>
+
+##### Consumer execution flow
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Take full semaphore</strong><div style="font-size:.9em">Wait until at least one data item becomes available.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Acquire mutex</strong><div style="font-size:.9em">Obtain exclusive access to the shared buffer.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Remove data from buffer</strong><div style="font-size:.9em">Update the read index.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Release mutex</strong><div style="font-size:.9em">Allow other tasks to access the buffer.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Give empty semaphore</strong><div style="font-size:.9em">Indicate that a free buffer slot is available.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">6</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Process consumed data</strong><div style="font-size:.9em">Perform application processing outside the mutex.</div></div></div></div>
+
+#### 4. Complete producer-consumer implementation using semaphores in C
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "semphr.h"
+#include <stdint.h>
+
+#define BUFFER_SIZE 5
+
+// Shared circular buffer
+uint32_t buffer[BUFFER_SIZE];
+
+// Buffer indices
+uint32_t writeIndex = 0;
+uint32_t readIndex = 0;
+
+// Synchronization objects
+SemaphoreHandle_t emptySemaphore;
+SemaphoreHandle_t fullSemaphore;
+SemaphoreHandle_t bufferMutex;
+
+void ProducerTask(void *pvParameters)
+{
+    uint32_t data = 0;
+
+    while (1)
+    {
+        // Generate data
+        data++;
+
+        // Wait for an empty buffer slot
+        if (xSemaphoreTake(emptySemaphore,
+                           portMAX_DELAY) != pdTRUE)
+        {
+            continue;
+        }
+
+        // Lock shared buffer
+        if (xSemaphoreTake(bufferMutex,
+                           portMAX_DELAY) != pdTRUE)
+        {
+            // Return reserved empty slot
+            xSemaphoreGive(emptySemaphore);
+            continue;
+        }
+
+        // Insert data
+        buffer[writeIndex] = data;
+
+        // Update circular write index
+        writeIndex =
+            (writeIndex + 1) % BUFFER_SIZE;
+
+        // Release shared buffer
+        xSemaphoreGive(bufferMutex);
+
+        // Signal availability of new data
+        xSemaphoreGive(fullSemaphore);
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+void ConsumerTask(void *pvParameters)
+{
+    uint32_t data;
+
+    while (1)
+    {
+        // Wait until data is available
+        if (xSemaphoreTake(fullSemaphore,
+                           portMAX_DELAY) != pdTRUE)
+        {
+            continue;
+        }
+
+        // Lock shared buffer
+        if (xSemaphoreTake(bufferMutex,
+                           portMAX_DELAY) != pdTRUE)
+        {
+            // Return reserved data token
+            xSemaphoreGive(fullSemaphore);
+            continue;
+        }
+
+        // Retrieve data
+        data = buffer[readIndex];
+
+        // Update circular read index
+        readIndex =
+            (readIndex + 1) % BUFFER_SIZE;
+
+        // Release shared buffer
+        xSemaphoreGive(bufferMutex);
+
+        // Signal availability of a free slot
+        xSemaphoreGive(emptySemaphore);
+
+        // Process data outside critical section
+        process_data(data);
+    }
+}
+
+int main(void)
+{
+    // Initially all buffer slots are empty
+    emptySemaphore =
+        xSemaphoreCreateCounting(
+            BUFFER_SIZE,
+            BUFFER_SIZE
+        );
+
+    // Initially no data is available
+    fullSemaphore =
+        xSemaphoreCreateCounting(
+            BUFFER_SIZE,
+            0
+        );
+
+    // Create mutex for buffer protection
+    bufferMutex = xSemaphoreCreateMutex();
+
+    // Check resource creation
+    if (emptySemaphore == NULL ||
+        fullSemaphore == NULL ||
+        bufferMutex == NULL)
+    {
+        while (1);
+    }
+
+    // Create producer
+    xTaskCreate(ProducerTask, "Producer",
+                256, NULL, 2, NULL);
+
+    // Create consumer
+    xTaskCreate(ConsumerTask, "Consumer",
+                256, NULL, 3, NULL);
+
+    // Start RTOS scheduler
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+This implementation can support multiple producer and consumer tasks because the shared buffer operations are protected by a mutex.
+
+The counting semaphores reserve available slots and data items, while the mutex ensures exclusive access to the buffer.
+
+Production firmware should also handle task creation failures and application-specific processing errors.
+
+#### 5. Interactive producer-consumer simulation
+
+Consider a circular buffer with five slots. Observe how the read index, write index, empty semaphore and full semaphore change during each operation.
+
+<div class="rtos-q19-buffer" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div style="border:1px solid #8793a466;padding:8px;border-radius:6px">Empty semaphore<br><strong data-pc="empty" style="font-size:1.6em;color:#3b82f6">5</strong></div><div style="border:1px solid #8793a466;padding:8px;border-radius:6px">Full semaphore<br><strong data-pc="full" style="font-size:1.6em;color:#d97706">0</strong></div></div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 155" width="100%" role="img" aria-label="Circular producer consumer buffer"><g data-pc-slot="0"><text x="41" y="18" font-size="10" text-anchor="middle" fill="currentColor">Index 0</text><rect x="10" y="28" width="62" height="57" rx="5" fill="#8793a4" fill-opacity=".05" stroke="#8793a4"/><text x="41" y="61" font-size="10" text-anchor="middle" fill="currentColor">Empty</text></g><g data-pc-slot="1"><text x="108" y="18" font-size="10" text-anchor="middle" fill="currentColor">Index 1</text><rect x="77" y="28" width="62" height="57" rx="5" fill="#8793a4" fill-opacity=".05" stroke="#8793a4"/><text x="108" y="61" font-size="10" text-anchor="middle" fill="currentColor">Empty</text></g><g data-pc-slot="2"><text x="175" y="18" font-size="10" text-anchor="middle" fill="currentColor">Index 2</text><rect x="144" y="28" width="62" height="57" rx="5" fill="#8793a4" fill-opacity=".05" stroke="#8793a4"/><text x="175" y="61" font-size="10" text-anchor="middle" fill="currentColor">Empty</text></g><g data-pc-slot="3"><text x="242" y="18" font-size="10" text-anchor="middle" fill="currentColor">Index 3</text><rect x="211" y="28" width="62" height="57" rx="5" fill="#8793a4" fill-opacity=".05" stroke="#8793a4"/><text x="242" y="61" font-size="10" text-anchor="middle" fill="currentColor">Empty</text></g><g data-pc-slot="4"><text x="309" y="18" font-size="10" text-anchor="middle" fill="currentColor">Index 4</text><rect x="278" y="28" width="62" height="57" rx="5" fill="#8793a4" fill-opacity=".05" stroke="#8793a4"/><text x="309" y="61" font-size="10" text-anchor="middle" fill="currentColor">Empty</text></g><g data-pc="read-arrow"><path d="M41 111 V87 m-4 5 4-5 4 5" stroke="#3b82f6" fill="none" stroke-width="1.8"/><text x="41" y="122" font-size="11" text-anchor="middle" fill="#3b82f6" font-weight="bold">Read</text></g><g data-pc="write-arrow"><path d="M41 136 V128" stroke="#d97706" fill="none" stroke-width="1.5"/><text x="41" y="150" font-size="11" text-anchor="middle" fill="#d97706" font-weight="bold">Write</text></g></svg><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"><div>Read index<br><strong data-pc="r">0</strong></div><div>Write index<br><strong data-pc="w">0</strong></div><div>Last consumed<br><strong data-pc="last">—</strong></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><button type="button" data-pc="produce">Produce 1</button><button type="button" data-pc="consume" disabled>Consume data</button></div><p data-pc="status" aria-live="polite">Buffer empty: consumer must wait on the full semaphore.</p><div data-pc="logpanel" hidden style="background:#8793a414;padding:8px;border-radius:5px"><strong>Recent operations</strong><div data-pc="log"></div></div><button type="button" data-pc="reset" style="margin-top:8px">↻ Reset buffer</button><p style="font-size:.85em">Each button represents a completed producer or consumer transaction, including semaphore and mutex operations.</p></div><script>(function(){document.querySelectorAll('.rtos-q19-buffer').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var N=5,s,get=function(k){return root.querySelector('[data-pc="'+k+'"]');};function reset(){s={buf:[null,null,null,null,null],r:0,w:0,n:0,next:1,last:null,log:[]};update();}function update(){get('empty').textContent=N-s.n;get('full').textContent=s.n;get('r').textContent=s.r;get('w').textContent=s.w;get('last').textContent=s.last===null?'—':s.last;get('read-arrow').setAttribute('transform','translate('+s.r*67+' 0)');get('write-arrow').setAttribute('transform','translate('+s.w*67+' 0)');root.querySelectorAll('[data-pc-slot]').forEach(function(g,i){var v=s.buf[i],on=v!==null,c=on?'#16a34a':'#8793a4',r=g.querySelector('rect'),t=g.querySelectorAll('text')[1];r.setAttribute('fill',c);r.setAttribute('stroke',c);r.setAttribute('fill-opacity',on?'.14':'.05');t.textContent=on?v:'Empty';t.setAttribute('font-size',on?18:10);t.setAttribute('font-weight',on?'bold':'normal');});get('produce').textContent='Produce '+s.next;get('produce').disabled=s.n===N;get('consume').disabled=s.n===0;get('status').textContent=s.n===N?'Buffer full: producer must wait on the empty semaphore.':s.n===0?'Buffer empty: consumer must wait on the full semaphore.':s.n+' data items available and '+(N-s.n)+' empty slots.';get('logpanel').hidden=!s.log.length;get('log').textContent='';s.log.forEach(function(l){var d=document.createElement('div');d.textContent=l;get('log').appendChild(d);});}get('produce').addEventListener('click',function(){if(s.n===N)return;s.buf[s.w]=s.next;s.log.unshift('Produced '+s.next+' at index '+s.w);s.log=s.log.slice(0,5);s.w=(s.w+1)%N;s.n++;s.next++;update();});get('consume').addEventListener('click',function(){if(s.n===0)return;s.last=s.buf[s.r];s.buf[s.r]=null;s.log.unshift('Consumed '+s.last+' from index '+s.r);s.log=s.log.slice(0,5);s.r=(s.r+1)%N;s.n--;update();});get('reset').addEventListener('click',reset);reset();});})();</script>
+
+#### 6. Dry run of the producer-consumer mechanism
+
+Assume the buffer capacity is 5.
+
+Initially:
+
+```text
+empty = 5
+full  = 0
+mutex = unlocked
+
+readIndex  = 0
+writeIndex = 0
+```
+
+| Operation | Buffer contents in FIFO order | Empty | Full | Write index | Read index |
+|---|---|---:|---:|---:|---:|
+| Initial state | — | 5 | 0 | 0 | 0 |
+| Produce 10 | 10 | 4 | 1 | 1 | 0 |
+| Produce 20 | 10, 20 | 3 | 2 | 2 | 0 |
+| Produce 30 | 10, 20, 30 | 2 | 3 | 3 | 0 |
+| Consume 10 | 20, 30 | 3 | 2 | 3 | 1 |
+| Produce 40 | 20, 30, 40 | 2 | 3 | 4 | 1 |
+| Produce 50 | 20, 30, 40, 50 | 1 | 4 | 0 | 1 |
+| Produce 60 | 20, 30, 40, 50, 60 | 0 | 5 | 1 | 1 |
+| Consume 20 | 30, 40, 50, 60 | 1 | 4 | 1 | 2 |
+
+After completed transactions, with no slots or items temporarily reserved:
+
+<p style="text-align:center">Empty + Full = BufferSize</p>
+
+During an in-progress transaction, a semaphore token may already have been taken but the corresponding give operation may not yet have occurred.
+
+#### 7. Why do we use a circular buffer?
+
+A circular buffer allows the read and write positions to wrap around when they reach the end of the allocated memory.
+
+```c
+writeIndex = (writeIndex + 1) % BUFFER_SIZE;
+
+readIndex = (readIndex + 1) % BUFFER_SIZE;
+```
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 250" width="100%" role="img" aria-label="Circular buffer indices zero through four wrap around"><defs><marker id="q19-pcringarrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="#8793a4"/></marker></defs><circle cx="175" cy="32" r="28" stroke="#d97706" stroke-width="1.5" fill="#d97706" fill-opacity=".13"/><text x="175" y="29" font-size="10" text-anchor="middle" fill="currentColor">Index</text><text x="175" y="45" font-size="16" text-anchor="middle" fill="currentColor" font-weight="bold">0</text><path d="M204.34686410839169 37.03758943350553 A88 88 0 0 1 244.83326143571327 66.45267889752725" stroke="#8793a4" fill="none" stroke-width="1.5" marker-end="url(#q19-pcringarrow)"/><circle cx="258.6929734339735" cy="92.80650449500463" r="28" stroke="#8793a4" stroke-width="1.5" fill="#8793a4" fill-opacity=".13"/><text x="258.6929734339735" y="89.80650449500463" font-size="10" text-anchor="middle" fill="currentColor">Index</text><text x="258.6929734339735" y="105.80650449500463" font-size="16" text-anchor="middle" fill="currentColor" font-weight="bold">1</text><path d="M262.97062091792367 122.27373158375576 A88 88 0 0 1 247.50619322091973 169.8683461186618" stroke="#8793a4" fill="none" stroke-width="1.5" marker-end="url(#q19-pcringarrow)"/><circle cx="226.72510220173763" cy="191.19349550499538" r="28" stroke="#3b82f6" stroke-width="1.5" fill="#3b82f6" fill-opacity=".13"/><text x="226.72510220173763" y="188.19349550499538" font-size="10" text-anchor="middle" fill="currentColor">Index</text><text x="226.72510220173763" y="204.19349550499538" font-size="16" text-anchor="middle" fill="currentColor" font-weight="bold">2</text><path d="M200.02196963031764 204.36765396654965 A88 88 0 0 1 149.97803036968236 204.36765396654965" stroke="#8793a4" fill="none" stroke-width="1.5" marker-end="url(#q19-pcringarrow)"/><circle cx="123.27489779826237" cy="191.19349550499538" r="28" stroke="#8793a4" stroke-width="1.5" fill="#8793a4" fill-opacity=".13"/><text x="123.27489779826237" y="188.19349550499538" font-size="10" text-anchor="middle" fill="currentColor">Index</text><text x="123.27489779826237" y="204.19349550499538" font-size="16" text-anchor="middle" fill="currentColor" font-weight="bold">3</text><path d="M102.49380677908027 169.86834611866183 A88 88 0 0 1 87.02937908207632 122.27373158375576" stroke="#8793a4" fill="none" stroke-width="1.5" marker-end="url(#q19-pcringarrow)"/><circle cx="91.30702656602648" cy="92.80650449500465" r="28" stroke="#8793a4" stroke-width="1.5" fill="#8793a4" fill-opacity=".13"/><text x="91.30702656602648" y="89.80650449500465" font-size="10" text-anchor="middle" fill="currentColor">Index</text><text x="91.30702656602648" y="105.80650449500465" font-size="16" text-anchor="middle" fill="currentColor" font-weight="bold">4</text><path d="M105.16673856428673 66.45267889752726 A88 88 0 0 1 145.65313589160831 37.03758943350553" stroke="#8793a4" fill="none" stroke-width="1.5" marker-end="url(#q19-pcringarrow)"/><text x="175" y="116" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Circular buffer</text><text x="175" y="132" font-size="11" text-anchor="middle" fill="currentColor">Capacity = 5</text><text x="175" y="244" font-size="11" text-anchor="middle" fill="currentColor">0 → 1 → 2 → 3 → 4 → 0</text></svg></div>
+
+Advantages include:
+
+- Fixed memory allocation.
+- No shifting of buffer elements.
+- Constant-time insertion and removal.
+- Predictable memory usage.
+- Efficient continuous data processing.
+
+**Time complexity:** O(1) for inserting or removing a fixed-size item, excluding synchronization waiting time.
+
+**Space complexity:** O(N), where N is the buffer capacity.
+
+#### 8. Why must the semaphore be acquired before the mutex?
+
+This is a very important interview question.
+
+Consider the following incorrect producer implementation.
+
+```c
+// Incorrect acquisition order
+
+xSemaphoreTake(bufferMutex, portMAX_DELAY);
+
+xSemaphoreTake(emptySemaphore, portMAX_DELAY);
+
+// Insert data
+```
+
+If the buffer is already full:
+
+1. The producer acquires the mutex.
+2. The producer blocks on the empty semaphore.
+3. The consumer attempts to acquire the mutex.
+4. The consumer blocks because the producer holds it.
+5. The consumer cannot remove data and create an empty slot.
+6. The producer cannot proceed.
+
+A deadlock occurs.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 220" width="100%" role="img" aria-label="Producer holds mutex and waits for free slot while consumer waits for mutex"><rect x="12" y="10" width="153" height="58" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="88.5" y="29" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Producer</text><text x="88.5" y="44" font-size="10" text-anchor="middle" fill="currentColor">Holds mutex</text><text x="88.5" y="57" font-size="10" text-anchor="middle" fill="#dc2626">Waits for empty slot</text><rect x="185" y="10" width="153" height="58" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="261.5" y="29" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Consumer</text><text x="261.5" y="44" font-size="10" text-anchor="middle" fill="currentColor">Can create empty slot</text><text x="261.5" y="57" font-size="10" text-anchor="middle" fill="#dc2626">Waits for mutex</text><path d="M89 68 V98 H175 V115 M262 68 V98 H175 V115" stroke="#dc2626" fill="none" stroke-dasharray="4 3"/><rect x="90" y="115" width="170" height="48" rx="5" fill="#dc2626" fill-opacity=".1" stroke="#dc2626"/><text x="175" y="134" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared buffer full</text><text x="175" y="151" font-size="11" text-anchor="middle" fill="#dc2626">No task can make progress</text><text x="175" y="190" font-size="15" text-anchor="middle" fill="#dc2626" font-weight="bold">Deadlock</text><text x="175" y="208" font-size="10" text-anchor="middle" fill="currentColor">Incorrect synchronization acquisition order</text></svg></div>
+
+##### Correct acquisition order
+
+```c
+// Producer
+
+xSemaphoreTake(emptySemaphore, portMAX_DELAY);
+
+xSemaphoreTake(bufferMutex, portMAX_DELAY);
+
+// Insert data
+
+xSemaphoreGive(bufferMutex);
+
+xSemaphoreGive(fullSemaphore);
+```
+
+Always wait for resource availability before acquiring the mutex protecting the shared buffer.
+
+#### 9. Method 3: Producer-consumer between an ISR and a task
+
+In embedded systems, the producer is often a hardware interrupt handler rather than an RTOS task.
+
+For example, a UART controller receives bytes and generates interrupts. The UART ISR produces data, while an RTOS task consumes and processes it.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 262" width="100%" role="img" aria-label="UART ISR produces data through queue and UART task consumes it"><rect x="60" y="8" width="230" height="45" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="175" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">UART hardware</text><text x="175" y="41" font-size="10" text-anchor="middle" fill="currentColor">Receives incoming byte</text><path d="M175 53 V69 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="60" y="70" width="230" height="45" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="87" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">UART ISR — Producer</text><text x="175" y="103" font-size="10" text-anchor="middle" fill="currentColor">xQueueSendFromISR()</text><path d="M175 115 V131 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="60" y="132" width="230" height="45" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="175" y="149" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">RTOS message queue</text><text x="175" y="165" font-size="10" text-anchor="middle" fill="currentColor">Stores received bytes</text><path d="M175 177 V193 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="60" y="194" width="230" height="45" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="211" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">UART task — Consumer</text><text x="175" y="227" font-size="10" text-anchor="middle" fill="currentColor">xQueueReceive()</text><text x="175" y="258" font-size="10" text-anchor="middle" fill="currentColor">Interrupt produces data; task processes data</text></svg></div>
+
+##### FreeRTOS implementation in C
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "queue.h"
+#include <stdint.h>
+
+QueueHandle_t uartQueue;
+
+// Producer: UART interrupt handler
+void USART1_IRQHandler(void)
+{
+    BaseType_t higherPriorityTaskWoken =
+        pdFALSE;
+
+    // Read received byte from UART
+    uint8_t data = uart_read_byte();
+
+    // Send received data to queue
+    if (xQueueSendFromISR(
+            uartQueue,
+            &data,
+            &higherPriorityTaskWoken) != pdPASS)
+    {
+        // Queue full: record overflow
+        // or apply an appropriate drop policy
+    }
+
+    // Request context switch if required
+    portYIELD_FROM_ISR(
+        higherPriorityTaskWoken
+    );
+}
+
+// Consumer: UART processing task
+void UARTTask(void *pvParameters)
+{
+    uint8_t data;
+
+    while (1)
+    {
+        // Wait for received data
+        if (xQueueReceive(
+                uartQueue,
+                &data,
+                portMAX_DELAY) == pdTRUE)
+        {
+            process_uart_data(data);
+        }
+    }
+}
+```
+
+Initialize the queue before enabling UART interrupts.
+
+```c
+uartQueue = xQueueCreate(128, sizeof(uint8_t));
+```
+
+##### Important considerations
+
+- An ISR must not block.
+- Use the appropriate `FromISR` API.
+- Check queue-full conditions.
+- Configure a valid interrupt priority for FreeRTOS API usage.
+- Keep interrupt execution short.
+- Perform complex processing in the consumer task.
+
+#### 10. Method 4: Ring buffer and task notifications
+
+For high-frequency data transmission, a separate ring buffer and direct task notification can reduce communication overhead.
+
+In this architecture, the ring buffer stores data and the task notification wakes the consumer.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 229" width="100%" role="img" aria-label="Ring buffer stores data and direct notification wakes consumer"><rect x="8" y="10" width="145" height="44" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="80.5" y="28" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Producer / ISR</text><text x="80.5" y="44" font-size="10" text-anchor="middle" fill="currentColor">Writes data</text><rect x="197" y="10" width="145" height="44" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="269.5" y="28" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Consumer task</text><text x="269.5" y="44" font-size="10" text-anchor="middle" fill="currentColor">Waits for notification</text><path d="M153 32 H196 m-5-4 5 4-5 4" stroke="#16a34a" fill="none" stroke-width="1.5"/><path d="M81 54 V108 M270 108 V54" stroke="#8793a4" fill="none" /><text x="175" y="75" font-size="10" text-anchor="middle" fill="#16a34a">Direct task notification</text><rect x="10" y="108" width="330" height="65" rx="5" fill="#d97706" fill-opacity=".06" stroke="#d97706"/><rect x="17" y="118" width="60" height="43" rx="3" fill="#d97706" fill-opacity=".2" stroke="#d97706"/><text x="47" y="144" font-size="11" text-anchor="middle" fill="currentColor">D1</text><rect x="81" y="118" width="60" height="43" rx="3" fill="#d97706" fill-opacity=".2" stroke="#d97706"/><text x="111" y="144" font-size="11" text-anchor="middle" fill="currentColor">D2</text><rect x="145" y="118" width="60" height="43" rx="3" fill="#d97706" fill-opacity=".2" stroke="#d97706"/><text x="175" y="144" font-size="11" text-anchor="middle" fill="currentColor">D3</text><rect x="209" y="118" width="60" height="43" rx="3" fill="#d97706" fill-opacity=".03" stroke="#d97706"/><text x="239" y="144" font-size="11" text-anchor="middle" fill="currentColor">Empty</text><rect x="273" y="118" width="60" height="43" rx="3" fill="#d97706" fill-opacity=".03" stroke="#d97706"/><text x="303" y="144" font-size="11" text-anchor="middle" fill="currentColor">Empty</text><text x="175" y="193" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared ring buffer</text><text x="175" y="214" font-size="10" text-anchor="middle" fill="currentColor">Data storage and wake-up mechanism are separate</text></svg></div>
+
+A notification does not need to represent every individual byte. It can simply indicate that new data is available, and the consumer can drain the ring buffer.
+
+```c
+void USART1_IRQHandler(void)
+{
+    BaseType_t higherPriorityTaskWoken =
+        pdFALSE;
+
+    uint8_t data = uart_read_byte();
+
+    // Insert data into ISR-safe ring buffer
+    if (ring_buffer_write_from_isr(data))
+    {
+        // Wake consumer task
+        vTaskNotifyGiveFromISR(
+            consumerTaskHandle,
+            &higherPriorityTaskWoken
+        );
+    }
+    else
+    {
+        // Handle ring buffer overflow
+    }
+
+    portYIELD_FROM_ISR(
+        higherPriorityTaskWoken
+    );
+}
+
+void ConsumerTask(void *pvParameters)
+{
+    uint8_t data;
+
+    while (1)
+    {
+        // Wait for notification
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+        // Drain all available data
+        while (ring_buffer_read(&data))
+        {
+            process_data(data);
+        }
+    }
+}
+```
+
+This example assumes the ring buffer functions are correctly synchronized for the intended producer and consumer contexts.
+
+Direct task notifications provide a lightweight signaling mechanism without requiring a separate semaphore object. [FreeRTOS task notification API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/task.h)
+
+For a single-producer, single-consumer lock-free ring buffer, correct atomic index operations and memory-ordering guarantees are required, especially on multicore systems.
+
+#### 11. Method 5: Producer-consumer using FreeRTOS stream buffers
+
+Stream buffers are particularly useful for continuous byte-oriented data such as UART, audio and communication streams.
+
+Unlike a standard queue, a stream buffer does not require a fixed message size for every transfer.
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "stream_buffer.h"
+#include <stdint.h>
+
+StreamBufferHandle_t streamBuffer;
+
+void ProducerTask(void *pvParameters)
+{
+    uint8_t data[16];
+
+    while (1)
+    {
+        // Generate or read 16 bytes
+        read_sensor_data(data, sizeof(data));
+
+        size_t offset = 0;
+
+        // Handle partial writes
+        while (offset < sizeof(data))
+        {
+            size_t sent = xStreamBufferSend(
+                streamBuffer,
+                data + offset,
+                sizeof(data) - offset,
+                portMAX_DELAY
+            );
+
+            offset += sent;
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
+void ConsumerTask(void *pvParameters)
+{
+    uint8_t data[32];
+
+    while (1)
+    {
+        // Receive available bytes
+        size_t received = xStreamBufferReceive(
+            streamBuffer,
+            data,
+            sizeof(data),
+            portMAX_DELAY
+        );
+
+        if (received > 0)
+        {
+            process_received_bytes(
+                data,
+                received
+            );
+        }
+    }
+}
+```
+
+Initialize the stream buffer:
+
+```c
+// Buffer capacity: 256 bytes
+// Trigger level: 1 byte
+
+streamBuffer = xStreamBufferCreate(256, 1);
+```
+
+Standard FreeRTOS stream buffers assume a single writer and a single reader unless multiple accesses are explicitly serialized according to the kernel's requirements. [FreeRTOS stream buffer API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/stream_buffer.h)
+
+#### 12. What happens if the producer is faster than the consumer?
+
+Consider the following scenario:
+
+- Producer generates 100 messages per second.
+- Consumer processes 80 messages per second.
+- Buffer capacity is 100 messages.
+- Buffer is initially empty.
+
+The buffer occupancy increases by:
+
+<p style="text-align:center">100 − 80 = 20 messages/second</p>
+
+The approximate time required to fill the buffer is:
+
+<p style="text-align:center">T<sub>full</sub> = 100 / 20 = 5 seconds</p>
+
+##### Interactive buffer capacity calculator
+
+<div class="rtos-q19-capacity" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label style="display:block;margin:8px 0">Producer rate: <strong data-cap="pr-label">100 messages/s</strong><input style="width:100%" type="range" min="10" max="500" step="10" value="100" data-cap="pr"></label><label style="display:block;margin:8px 0">Consumer rate: <strong data-cap="cr-label">80 messages/s</strong><input style="width:100%" type="range" min="10" max="500" step="10" value="80" data-cap="cr"></label><label style="display:block;margin:8px 0">Buffer capacity: <strong data-cap="cap-label">100 messages</strong><input style="width:100%" type="range" min="10" max="1000" step="10" value="100" data-cap="cap"></label><hr><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>Net accumulation rate<br><strong data-cap="growth" style="font-size:1.4em;color:#d97706">+20/s</strong></div><div>Time until full<br><strong data-cap="time" style="font-size:1.4em">5.00 s</strong></div></div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 174" width="100%" role="img" aria-label="Buffer occupancy over time"><line x1="42" y1="134" x2="326" y2="134" stroke="currentColor" stroke-opacity=".13"/><text x="36" y="138" font-size="9" text-anchor="end" fill="currentColor" data-cap-y="0">0</text><line x1="42" y1="106.5" x2="326" y2="106.5" stroke="currentColor" stroke-opacity=".13"/><text x="36" y="110.5" font-size="9" text-anchor="end" fill="currentColor" data-cap-y="1">25</text><line x1="42" y1="79" x2="326" y2="79" stroke="currentColor" stroke-opacity=".13"/><text x="36" y="83" font-size="9" text-anchor="end" fill="currentColor" data-cap-y="2">50</text><line x1="42" y1="51.5" x2="326" y2="51.5" stroke="currentColor" stroke-opacity=".13"/><text x="36" y="55.5" font-size="9" text-anchor="end" fill="currentColor" data-cap-y="3">75</text><line x1="42" y1="24" x2="326" y2="24" stroke="currentColor" stroke-opacity=".13"/><text x="36" y="28" font-size="9" text-anchor="end" fill="currentColor" data-cap-y="4">100</text><line x1="42" y1="134" x2="326" y2="134" stroke="currentColor" stroke-opacity=".5"/><line x1="42" y1="24" x2="42" y2="134" stroke="currentColor" stroke-opacity=".5"/><path d="M42 134 L184 24 H326" stroke="#d97706" stroke-width="2.5" fill="none" data-cap="curve"/><text x="42" y="150" font-size="9" text-anchor="middle" fill="currentColor" data-cap-x="0">0.0</text><text x="113" y="150" font-size="9" text-anchor="middle" fill="currentColor" data-cap-x="1">2.5</text><text x="184" y="150" font-size="9" text-anchor="middle" fill="currentColor" data-cap-x="2">5.0</text><text x="255" y="150" font-size="9" text-anchor="middle" fill="currentColor" data-cap-x="3">7.5</text><text x="326" y="150" font-size="9" text-anchor="middle" fill="currentColor" data-cap-x="4">10.0</text><text x="184" y="169" font-size="10" text-anchor="middle" fill="currentColor">Time (seconds)</text><text x="184" y="14" font-size="11" text-anchor="middle" fill="currentColor">Buffer occupancy (messages)</text></svg><p data-cap="status" aria-live="polite">The producer is faster than the consumer. Once the buffer fills, backpressure or a data-loss policy is required.</p><p style="font-size:.85em">Assumes constant average rates, an initially empty buffer and no scheduling jitter or burst traffic. The graph caps occupancy at the buffer capacity.</p></div><script>(function(){document.querySelectorAll('.rtos-q19-capacity').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-cap="'+k+'"]');};function update(){var pr=Number(get('pr').value),cr=Number(get('cr').value),cap=Number(get('cap').value),g=pr-cr,t=g>0?cap/g:null,xmax=Math.max(10,(t||0)*1.25),c=g>0?'#d97706':'#16a34a';get('pr-label').textContent=pr+' messages/s';get('cr-label').textContent=cr+' messages/s';get('cap-label').textContent=cap+' messages';get('growth').textContent=(g>0?'+':'')+g+'/s';get('growth').style.color=c;get('time').textContent=t===null?'Not filling':t.toFixed(2)+' s';get('curve').setAttribute('d',g>0?'M42 134 L'+(42+284*Math.min(1,t/xmax))+' 24 H326':'M42 134 H326');get('curve').setAttribute('stroke',c);root.querySelectorAll('[data-cap-y]').forEach(function(e,i){e.textContent=Math.round(cap*i/4);});root.querySelectorAll('[data-cap-x]').forEach(function(e,i){e.textContent=(xmax*i/4).toFixed(1);});get('status').textContent=g>0?'The producer is faster than the consumer. Once the buffer fills, backpressure or a data-loss policy is required.':g===0?'Average production and consumption rates are balanced.':'The consumer can process data faster than the producer generates it.';get('status').style.color=c;}root.addEventListener('input',update);update();});})();</script>
+
+If the producer remains faster than the consumer indefinitely, no finite buffer can preserve all incoming data without eventually slowing the producer or dropping data.
+
+##### Possible solutions
+
+| Strategy | Description |
+|---|---|
+| Backpressure | Block or slow down the producer |
+| Increase buffer size | Absorb temporary traffic bursts |
+| Drop newest data | Preserve previously queued messages |
+| Drop oldest data | Prioritize the latest information |
+| Increase consumer throughput | Optimize processing |
+| Multiple consumers | Process independent items in parallel where possible |
+| Hardware flow control | Pause incoming communication when supported |
+
+#### 13. How does the scheduler handle producer-consumer synchronization?
+
+Assume the consumer has a higher priority than the producer.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 225" width="100%" role="img" aria-label="Higher priority consumer wakes and preempts producer when data is sent"><text x="5" y="54" font-size="10" text-anchor="start" fill="currentColor" font-weight="bold">Producer</text><text x="5" y="116" font-size="10" text-anchor="start" fill="currentColor" font-weight="bold">Consumer</text><rect x="75" y="35" width="100" height="30" rx="3" fill="#3b82f6" /><text x="125" y="54" font-size="11" text-anchor="middle" fill="white">Produces data</text><rect x="175" y="35" width="92" height="30" rx="3" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" stroke-dasharray="3 2"/><text x="221" y="54" font-size="10" text-anchor="middle" fill="currentColor">Preempted</text><rect x="267" y="35" width="72" height="30" rx="3" fill="#3b82f6" /><text x="303" y="54" font-size="10" text-anchor="middle" fill="white">Resumes</text><rect x="75" y="97" width="100" height="30" rx="3" fill="#d97706" fill-opacity=".12" stroke="#d97706" stroke-dasharray="4 3"/><text x="125" y="116" font-size="10" text-anchor="middle" fill="#d97706">Blocked</text><rect x="175" y="97" width="92" height="30" rx="3" fill="#16a34a" /><text x="221" y="116" font-size="10" text-anchor="middle" fill="white">Consumes data</text><rect x="267" y="97" width="72" height="30" rx="3" fill="#d97706" fill-opacity=".12" stroke="#d97706" stroke-dasharray="3 2"/><text x="303" y="116" font-size="10" text-anchor="middle" fill="#d97706">Blocked</text><path d="M175 25 V139 M267 25 V139" stroke="#8793a4" fill="none" stroke-dasharray="3 3"/><text x="175" y="16" font-size="10" text-anchor="middle" fill="#16a34a">Data sent</text><text x="175" y="154" font-size="10" text-anchor="middle" fill="#16a34a">Consumer wakes</text><text x="267" y="169" font-size="10" text-anchor="middle" fill="#d97706">Queue empty</text><path d="M75 194 H339 m-5-4 5 4-5 4" stroke="currentColor" fill="none" /><text x="175" y="215" font-size="10" text-anchor="middle" fill="currentColor">Time →</text></svg><div style="font-size:.85em">Illustrative single-core preemptive scheduling with a higher-priority consumer.</div></div>
+
+The complete execution sequence is:
+
+1. Consumer attempts to receive data from an empty queue.
+2. Consumer enters the Blocked state.
+3. Producer executes and generates data.
+4. Producer sends data into the queue.
+5. RTOS makes the consumer ready.
+6. Higher-priority consumer preempts the producer.
+7. Consumer retrieves and processes data.
+8. Consumer blocks again when the queue becomes empty.
+9. Producer resumes execution.
+
+Neither task needs to continuously poll the shared buffer.
+
+#### 14. Producer-consumer in multicore RTOS systems
+
+In an SMP system, the producer and consumer may execute simultaneously on different processor cores.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 219" width="100%" role="img" aria-label="Producer and consumer execute on separate cores with SMP-aware synchronization"><rect x="8" y="8" width="152" height="49" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="84" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 0</text><text x="84" y="42" font-size="10" text-anchor="middle" fill="currentColor">Producer task</text><rect x="190" y="8" width="152" height="49" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="266" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 1</text><text x="266" y="42" font-size="10" text-anchor="middle" fill="currentColor">Consumer task</text><path d="M84 57 V78 H175 V93 M266 57 V78 H175 V93" stroke="#8793a4" fill="none" /><rect x="85" y="93" width="180" height="43" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="175" y="111" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">SMP-aware synchronization</text><text x="175" y="127" font-size="10" text-anchor="middle" fill="currentColor">Mutex / Atomic operations</text><path d="M175 136 V151" stroke="#7c3aed" fill="none" /><rect x="65" y="151" width="220" height="37" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="175" y="174" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared circular buffer</text><text x="175" y="211" font-size="10" text-anchor="middle" fill="currentColor">Cross-core exclusion and memory ordering</text></svg></div>
+
+Important considerations include:
+
+- SMP-aware synchronization.
+- Atomic read and write index updates where required.
+- Acquire and release memory ordering.
+- Cache coherency.
+- Avoiding false sharing between producer and consumer metadata.
+- Proper ownership of shared data buffers.
+
+Disabling interrupts on one processor core does not provide cross-core mutual exclusion.
+
+An RTOS-provided SMP-safe message queue is generally preferable to implementing custom cross-core synchronization.
+
+#### 15. High-performance producer-consumer using DMA and zero-copy buffers
+
+For high-bandwidth embedded systems such as camera, audio, networking and display pipelines, copying large data buffers through a queue can be expensive.
+
+Instead, a queue can transfer buffer pointers or descriptors.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 270" width="100%" role="img" aria-label="Free and filled buffer queues transfer ownership between producer DMA and consumer"><rect x="10" y="8" width="330" height="40" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="24" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Free buffer queue</text><text x="175" y="38" font-size="10" text-anchor="middle" fill="currentColor">Available buffer pointers</text><path d="M85 48 V77 m-4-5 4 5 4-5 M265 77 V48 m-4 5 4-5 4 5" stroke="#8793a4" fill="none" /><rect x="10" y="78" width="150" height="57" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="85" y="97" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Producer / DMA</text><text x="85" y="113" font-size="10" text-anchor="middle" fill="currentColor">Fills buffer</text><text x="85" y="125" font-size="9" text-anchor="middle" fill="currentColor">Transfers ownership</text><rect x="190" y="78" width="150" height="57" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="265" y="97" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Consumer</text><text x="265" y="113" font-size="10" text-anchor="middle" fill="currentColor">Processes buffer</text><text x="265" y="125" font-size="9" text-anchor="middle" fill="currentColor">Returns ownership</text><path d="M85 135 V163 m-4-5 4 5 4-5 M265 163 V135 m-4 5 4-5 4 5" stroke="#d97706" fill="none" /><rect x="10" y="164" width="330" height="40" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="175" y="180" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Filled buffer queue</text><text x="175" y="194" font-size="10" text-anchor="middle" fill="currentColor">Completed buffer pointers</text><rect x="50" y="225" width="250" height="30" rx="4" fill="#8793a4" fill-opacity=".08" stroke="#8793a4"/><text x="175" y="244" font-size="11" text-anchor="middle" fill="currentColor">Preallocated DMA buffer pool</text></svg><div style="font-size:.85em">Only buffer descriptors or pointers are transferred through queues. The large payload remains in its allocated memory.</div></div>
+
+##### Simplified C implementation
+
+```c
+typedef struct
+{
+    uint8_t *address;
+    uint32_t length;
+
+} BufferDescriptor;
+
+QueueHandle_t freeBufferQueue;
+QueueHandle_t filledBufferQueue;
+
+void ProducerTask(void *pvParameters)
+{
+    BufferDescriptor buffer;
+
+    while (1)
+    {
+        // Obtain ownership of a free buffer
+        if (xQueueReceive(
+                freeBufferQueue,
+                &buffer,
+                portMAX_DELAY) != pdTRUE)
+        {
+            continue;
+        }
+
+        // Fill buffer using CPU or DMA
+        fill_buffer(buffer.address,
+                    buffer.length);
+
+        // Transfer ownership to consumer
+        xQueueSend(
+            filledBufferQueue,
+            &buffer,
+            portMAX_DELAY
+        );
+    }
+}
+
+void ConsumerTask(void *pvParameters)
+{
+    BufferDescriptor buffer;
+
+    while (1)
+    {
+        // Receive ownership of filled buffer
+        if (xQueueReceive(
+                filledBufferQueue,
+                &buffer,
+                portMAX_DELAY) != pdTRUE)
+        {
+            continue;
+        }
+
+        // Process data without copying payload
+        process_buffer(buffer.address,
+                       buffer.length);
+
+        // Return buffer to free pool
+        xQueueSend(
+            freeBufferQueue,
+            &buffer,
+            portMAX_DELAY
+        );
+    }
+}
+```
+
+This design requires a preallocated buffer pool, initialization of both queues and insertion of all free buffer descriptors into the free buffer queue.
+
+If DMA is used, the producer must wait for transfer completion and perform the necessary cache maintenance and memory synchronization before transferring buffer ownership.
+
+FreeRTOS queues copy the descriptor itself rather than the referenced payload. [FreeRTOS queue API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/queue.h)
+
+#### 16. Comparison of different producer-consumer implementations
+
+| Feature | Message queue | Semaphores + mutex | Ring buffer + notification | Stream buffer |
+|---|---|---|---|---|
+| Implementation complexity | Low | Medium | Higher | Low |
+| Buffer management | RTOS-managed | Application-managed | Application-managed | RTOS-managed |
+| Data copying | Configured message bytes | Application-dependent | Application-dependent | Byte stream copying |
+| Blocking support | Yes | Yes | Through notification or other primitives | Yes |
+| Multiple producers | Supported | Supported | Requires appropriate design | Requires explicit serialization |
+| Multiple consumers | Supported | Supported | Requires appropriate design | Requires explicit serialization |
+| ISR producer | Supported | Requires ISR-safe redesign | Supported with suitable implementation | Supported |
+| Typical application | Commands and messages | Custom bounded buffers | High-frequency data | Continuous byte streams |
+
+#### 17. Common implementation mistakes
+
+- Acquiring the mutex before waiting for an available buffer slot.
+- Forgetting to release the mutex on error paths.
+- Incorrect initialization of counting semaphores.
+- Forgetting circular buffer index wraparound.
+- Performing lengthy processing while holding the mutex.
+- Using blocking synchronization APIs inside an ISR.
+- Ignoring buffer overflow conditions.
+- Passing pointers to invalid or expired memory.
+- Reusing DMA buffers before consumer processing completes.
+- Assuming volatile variables provide synchronization.
+- Using single-producer ring buffer logic with multiple producers without additional synchronization.
+
+#### 18. Frequently asked interview follow-up questions
+
+| Question | Answer |
+|---|---|
+| Why are two counting semaphores required? | One tracks available buffer slots and the other tracks available data items. |
+| Why is a mutex required? | To protect shared buffer contents and index modifications. |
+| Can producer-consumer be implemented using only a queue? | Yes. RTOS queues provide internal synchronization and buffering. |
+| Can a mutex alone solve the producer-consumer problem? | It provides mutual exclusion but does not independently provide buffer-full and buffer-empty signaling. |
+| Can an ISR act as a producer? | Yes, using ISR-safe non-blocking operations. |
+| What happens when the buffer is full? | A task producer may block, or data may be dropped according to the configured policy. |
+| What happens when the buffer is empty? | The consumer can block until data arrives. |
+| Why use a circular buffer? | It provides fixed memory usage and constant-time insertion and removal without shifting data. |
+| Can multiple producers use the same queue? | Yes. |
+| Can multiple consumers use the same queue? | Yes. Each dequeued message is normally delivered to one consumer. |
+| How can you avoid copying large buffers? | Pass buffer pointers or descriptors with explicit ownership management. |
+| Can producer-consumer cause deadlock? | Yes, if synchronization primitives are acquired in an incorrect order. |
+| Is polling better than blocking? | Generally not for ordinary RTOS communication, because blocking avoids unnecessary CPU usage. |
+
+#### Interview-ready answer
+
+The producer-consumer mechanism allows producer tasks to generate data and consumer tasks to process it through a shared buffer.
+
+In an RTOS, the simplest implementation uses a message queue. The producer calls `xQueueSend()`, and the consumer calls `xQueueReceive()`. The RTOS automatically manages synchronization and blocks tasks when the queue is full or empty.
+
+Alternatively, a bounded circular buffer can be implemented using two counting semaphores and a mutex. The empty semaphore tracks available slots, the full semaphore tracks available data items, and the mutex protects shared buffer operations.
+
+For ISR-to-task communication, ISR-safe queue APIs or ring buffers combined with direct task notifications can be used.
+
+**Remember the classical producer-consumer algorithm:**
+
+```text
+Initialize:
+
+    empty = BUFFER_SIZE
+    full  = 0
+    mutex = unlocked
+
+
+Producer:
+
+    Generate data
+         ↓
+    Take(empty)
+         ↓
+    Lock(mutex)
+         ↓
+    Insert data
+         ↓
+    Unlock(mutex)
+         ↓
+    Give(full)
+
+
+Consumer:
+
+    Take(full)
+         ↓
+    Lock(mutex)
+         ↓
+    Remove data
+         ↓
+    Unlock(mutex)
+         ↓
+    Give(empty)
+         ↓
+    Process data
+```
+
+**Counting semaphores manage resource availability, the mutex protects shared data, and the RTOS scheduler ensures that waiting tasks do not waste CPU cycles.**
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
