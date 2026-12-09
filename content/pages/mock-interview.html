@@ -1,0 +1,27 @@
+<section class="wrap mi-shell" id="mi" data-api="__MOCK_API__">
+  <link rel="stylesheet" href="../static/mock-interview.css">
+  <header class="mi-intro"><span class="mi-tag">PRIVATE BETA · AI VOICE INTERVIEW</span>
+    <h1>Practice like it's a real interview.</h1>
+    <p class="lead">Upload your resume. Speak naturally with an AI technical interviewer that asks relevant follow-up questions. Get actionable feedback when you finish.</p>
+  </header>
+  <p id="mi-status" class="mi-notice" role="status" aria-live="polite">Checking interview availability…</p>
+  <form id="mi-setup" class="mi-panel">
+    <h2>Set up your interview</h2>
+    <label>Resume (PDF, DOCX or TXT, up to 5 MB)<input id="mi-resume" type="file" accept=".pdf,.docx,.txt" required></label>
+    <label>Target role<input id="mi-role" maxlength="120" required placeholder="e.g. Senior Embedded Linux Engineer"></label>
+    <label>Job description (optional)<textarea id="mi-jd" maxlength="4000" rows="4" placeholder="Paste the role description to personalize your interview"></textarea></label>
+    <div class="mi-grid"><label>Duration<select id="mi-duration"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></label>
+    <label>Private beta invite code<input id="mi-invite" type="password" maxlength="200" autocomplete="off" required></label></div>
+    <label class="mi-consent"><input id="mi-consent" type="checkbox" required> <span>I consent to sending my resume, microphone audio and transcript to the AI provider for this mock interview and feedback. I understand this is an AI interviewer, not a human or hiring assessment. Avoid uploading confidential information. <a href="../privacy/">Privacy policy</a>.</span></label>
+    <button id="mi-start" class="btn" type="submit" disabled>Start voice interview</button>
+    <p class="muted">Use headphones and a quiet room. Your browser will request microphone access.</p>
+  </form>
+  <section class="mi-panel" id="mi-live" hidden>
+    <div class="mi-live-head"><span class="mi-tag">LIVE MOCK INTERVIEW</span><strong id="mi-clock" aria-label="Time remaining">00:00</strong></div>
+    <div class="mi-stage"><div class="mi-orb" id="mi-orb" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div><h2>AI Technical Interviewer</h2><p id="mi-state" aria-live="polite">Connecting…</p><p id="mi-question"></p><audio id="mi-audio" autoplay playsinline controls></audio></div>
+    <div class="mi-actions"><button class="btn ghost" type="button" id="mi-mute">Mute microphone</button><button class="btn mi-end" type="button" id="mi-end">End &amp; get feedback</button><button class="btn ghost" type="button" id="mi-cancel">Discard</button></div>
+    <details><summary>Live transcript (may contain recognition errors)</summary><div id="mi-transcript" class="mi-transcript" aria-live="off"></div></details>
+  </section>
+  <section class="mi-panel" id="mi-result" hidden><span class="mi-tag">YOUR INTERVIEW REPORT</span><h2>Performance &amp; next steps</h2><p class="muted">AI-generated practice feedback, not a hiring decision. Transcription may be imperfect.</p><div id="mi-report" class="mi-report"></div><div class="mi-actions"><button id="mi-download" class="btn" type="button">Download report</button><button id="mi-reset" class="btn ghost" type="button">New interview</button></div></section>
+  <div class="mi-grid mi-benefits"><div class="mi-panel"><h3>Personalized questions</h3><p>Technical topics based on your experience and the job you are targeting.</p></div><div class="mi-panel"><h3>Real conversations</h3><p>Follow-up questions, natural pauses and spoken answers.</p></div><div class="mi-panel"><h3>Actionable feedback</h3><p>Strengths, knowledge gaps and a focused study plan.</p></div></div>
+</section><script src="../static/mock-interview.js" defer></script>
