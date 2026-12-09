@@ -12024,6 +12024,1048 @@ Identify and fix root cause
 
 **The fundamental debugging approach is to identify which of the three stages has failed: scheduling request, scheduler task selection, or processor context restoration.**
 
+### How would you design a real-time system with multiple periodic tasks and ensure that all tasks meet their deadlines? {H}
+
+#### How would you design a real-time system with multiple periodic tasks and ensure that all tasks meet their deadlines?
+
+To design a real-time system with multiple periodic tasks, I would first identify the timing requirements of each task, calculate its Worst-Case Execution Time (WCET), select an appropriate scheduling algorithm, assign task priorities and perform schedulability analysis.
+
+After implementation, I would validate the system using hardware tracing, execution-time measurements, stress testing and deadline monitoring.
+
+**The objective is not simply to achieve low CPU utilization, but to guarantee that every critical task completes before its deadline under worst-case operating conditions.**
+
+#### 1. Identify the real-time system requirements
+
+Consider an embedded motor-control system running FreeRTOS on an ARM Cortex-M4 processor.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 280" width="100%" role="img" aria-label="Single-core motor control RTOS architecture"><rect x="8" y="8" width="104" height="47" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="60" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Sensors</text><text x="60" y="40" font-size="10" text-anchor="middle" fill="currentColor">ADC / SPI</text><path d="M60 55 V76 H175 V90" stroke="#8793a4" fill="none" /><rect x="123" y="8" width="104" height="47" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Communication</text><text x="175" y="40" font-size="10" text-anchor="middle" fill="currentColor">CAN / UART</text><path d="M175 55 V76 H175 V90" stroke="#8793a4" fill="none" /><rect x="238" y="8" width="104" height="47" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="290" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Actuators</text><text x="290" y="40" font-size="10" text-anchor="middle" fill="currentColor">PWM / GPIO</text><path d="M290 55 V76 H175 V90" stroke="#8793a4" fill="none" /><rect x="15" y="91" width="320" height="122" rx="4" fill="#3b82f6" fill-opacity=".04" stroke="#3b82f6" /><text x="175" y="109" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">ARM Cortex-M + RTOS</text><rect x="25" y="118" width="147" height="39" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="98.5" y="133" font-size="10" text-anchor="middle" fill="currentColor" font-weight="bold">Motor control</text><text x="98.5" y="147" font-size="10" text-anchor="middle" fill="#7c3aed">Period: 1 ms</text><rect x="178" y="118" width="147" height="39" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="251.5" y="133" font-size="10" text-anchor="middle" fill="currentColor" font-weight="bold">Sensor acquisition</text><text x="251.5" y="147" font-size="10" text-anchor="middle" fill="#3b82f6">Period: 5 ms</text><rect x="25" y="163" width="147" height="39" rx="4" fill="#0891b2" fill-opacity=".1" stroke="#0891b2" /><text x="98.5" y="178" font-size="10" text-anchor="middle" fill="currentColor" font-weight="bold">Communication</text><text x="98.5" y="192" font-size="10" text-anchor="middle" fill="#0891b2">Period: 10 ms</text><rect x="178" y="163" width="147" height="39" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="251.5" y="178" font-size="10" text-anchor="middle" fill="currentColor" font-weight="bold">Diagnostics</text><text x="251.5" y="192" font-size="10" text-anchor="middle" fill="#16a34a">Period: 20 ms</text><path d="M175 213 V232" stroke="#8793a4" fill="none" /><rect x="45" y="233" width="260" height="36" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="255" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Predictable deadline-driven execution</text></svg><div style="font-size:.85em">Illustrative single-core real-time motor-control architecture.</div></div>
+
+For every periodic task, identify the following parameters:
+
+| Parameter | Symbol | Meaning |
+|---|---|---|
+| Execution time | C | Worst-case CPU execution time |
+| Period | T | Time between successive job releases |
+| Deadline | D | Maximum permitted time from release to completion |
+| Response time | R | Actual time from release to completion |
+| Blocking time | B | Delay caused by shared-resource dependencies |
+| Release jitter | J | Variation in the expected release time |
+| Priority | P | Scheduling precedence |
+
+The fundamental deadline requirement is:
+
+<p style="text-align:center">R<sub>i</sub> ≤ D<sub>i</sub></p>
+
+This condition must hold for every critical task.
+
+#### 2. Define the periodic task set
+
+Assume the following task requirements:
+
+| Task | WCET (C) | Period (T) | Deadline (D) |
+|---|---:|---:|---:|
+| Motor control | 0.2 ms | 1 ms | 1 ms |
+| Sensor acquisition | 0.8 ms | 5 ms | 5 ms |
+| Communication | 1.5 ms | 10 ms | 10 ms |
+| Diagnostics | 3 ms | 20 ms | 20 ms |
+
+For the initial mathematical analysis, assume a single-core processor, independent periodic tasks, fixed execution-time bounds, full preemption, deadlines equal to periods, no resource blocking and negligible interrupt and scheduling overhead.
+
+Later, we must account for those additional delays before making a production-level deadline guarantee.
+
+#### 3. Select an appropriate scheduling algorithm
+
+The scheduling algorithm determines which Ready task executes at any given time.
+
+| Scheduling algorithm | Priority assignment | Suitable for |
+|---|---|---|
+| Rate Monotonic Scheduling (RMS) | Shorter period gets higher priority | Periodic tasks with deadlines equal to periods |
+| Deadline Monotonic Scheduling (DMS) | Shorter relative deadline gets higher priority | Tasks with constrained deadlines |
+| Earliest Deadline First (EDF) | Earliest absolute deadline gets highest priority | Dynamic-priority real-time scheduling |
+| Round Robin | Equal-priority tasks receive execution opportunities | General-purpose workloads |
+| Cyclic Executive | Predetermined execution schedule | Highly predictable embedded applications |
+
+For this example, I would select **Rate Monotonic Scheduling (RMS)** because the tasks are periodic, their deadlines equal their periods, and FreeRTOS provides fixed-priority preemptive scheduling. [FreeRTOS task scheduling](https://developer.freertos.org/Documentation/02-Kernel/02-Kernel-features/01-Tasks-and-co-routines/04-Task-scheduling) · [Liu and Layland scheduling theory](https://doi.org/10.1145/321738.321743)
+
+#### 4. Assign task priorities using RMS
+
+The basic principle of RMS is:
+
+**Shorter task period = Higher task priority.**
+
+| Task | Period | FreeRTOS priority |
+|---|---:|---:|
+| Motor control | 1 ms | 4 — Highest |
+| Sensor acquisition | 5 ms | 3 |
+| Communication | 10 ms | 2 |
+| Diagnostics | 20 ms | 1 |
+| Idle task | — | 0 |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 250" width="100%" role="img" aria-label="Rate monotonic priorities"><rect x="42" y="8" width="300" height="39" rx="4" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="53" y="24" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Motor control</text><text x="53" y="39" font-size="10" text-anchor="start" fill="currentColor">T = 1 ms</text><text x="331" y="32" font-size="11" text-anchor="end" fill="#7c3aed">Priority 4</text><rect x="42" y="54" width="300" height="39" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6" /><text x="53" y="70" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Sensor acquisition</text><text x="53" y="85" font-size="10" text-anchor="start" fill="currentColor">T = 5 ms</text><text x="331" y="78" font-size="11" text-anchor="end" fill="#3b82f6">Priority 3</text><rect x="42" y="100" width="300" height="39" rx="4" fill="#0891b2" fill-opacity=".12" stroke="#0891b2" /><text x="53" y="116" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Communication</text><text x="53" y="131" font-size="10" text-anchor="start" fill="currentColor">T = 10 ms</text><text x="331" y="124" font-size="11" text-anchor="end" fill="#0891b2">Priority 2</text><rect x="42" y="146" width="300" height="39" rx="4" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="53" y="162" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Diagnostics</text><text x="53" y="177" font-size="10" text-anchor="start" fill="currentColor">T = 20 ms</text><text x="331" y="170" font-size="11" text-anchor="end" fill="#16a34a">Priority 1</text><rect x="42" y="192" width="300" height="39" rx="4" fill="#8793a4" fill-opacity=".12" stroke="#8793a4" /><text x="53" y="208" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Idle task</text><text x="53" y="223" font-size="10" text-anchor="start" fill="currentColor">No periodic deadline</text><text x="331" y="216" font-size="11" text-anchor="end" fill="#8793a4">Priority 0</text><path d="M19 224 V15 m-5 7 5-7 5 7" stroke="#7c3aed" fill="none" stroke-width="2"/><text x="10" y="120" transform="rotate(-90 10 120)" font-size="10" text-anchor="middle" fill="#7c3aed">Increasing priority</text><text x="175" y="247" font-size="10" text-anchor="middle" fill="currentColor">Higher numerical task priority in FreeRTOS</text></svg></div>
+
+If motor control becomes Ready while diagnostics is executing, the scheduler immediately preempts diagnostics when scheduling is permitted.
+
+RMS priorities are determined by timing requirements, not simply by which application functionality appears most important.
+
+#### 5. Calculate total CPU utilization
+
+CPU utilization represents the fraction of processor time required by the task set.
+
+<p style="text-align:center">U = Σ<sub>i=1</sub><sup>n</sup> C<sub>i</sub>/T<sub>i</sub></p>
+
+For our example:
+
+<p style="text-align:center">U = 0.2/1 + 0.8/5 + 1.5/10 + 3/20</p>
+
+<p style="text-align:center">U = 0.20 + 0.16 + 0.15 + 0.15</p>
+
+<p style="text-align:center"><strong>U = 0.66 = 66%</strong></p>
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 220" width="100%" role="img" aria-label="66 percent utilization and 34 percent remaining"><text x="8" y="15" font-size="10" text-anchor="start" fill="currentColor">Total task CPU utilization</text><text x="8" y="39" font-size="22" text-anchor="start" fill="currentColor" font-weight="bold">66%</text><text x="342" y="15" font-size="10" text-anchor="end" fill="currentColor">Remaining CPU capacity</text><text x="342" y="39" font-size="22" text-anchor="end" fill="#16a34a" font-weight="bold">34%</text><rect x="8" y="50" width="66.8" height="38" rx="0" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><text x="41.4" y="73" font-size="11" text-anchor="middle" fill="white">20%</text><rect x="74.8" y="50" width="53.44" height="38" rx="0" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="101.52" y="73" font-size="11" text-anchor="middle" fill="white">16%</text><rect x="128.24" y="50" width="50.099999999999994" height="38" rx="0" fill="#0891b2" fill-opacity="1" stroke="#0891b2" /><text x="153.29000000000002" y="73" font-size="11" text-anchor="middle" fill="white">15%</text><rect x="178.34" y="50" width="50.099999999999994" height="38" rx="0" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="203.39" y="73" font-size="11" text-anchor="middle" fill="white">15%</text><rect x="228.44" y="50" width="113.56" height="38" rx="0" fill="#8793a4" fill-opacity="1" stroke="#8793a4" /><text x="285.22" y="73" font-size="11" text-anchor="middle" fill="white">34%</text><rect x="8" y="101" width="10" height="10" rx="2" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><text x="24" y="110" font-size="11" text-anchor="start" fill="currentColor">Motor control</text><text x="342" y="110" font-size="11" text-anchor="end" fill="currentColor" font-weight="bold">20%</text><rect x="8" y="121" width="10" height="10" rx="2" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="24" y="130" font-size="11" text-anchor="start" fill="currentColor">Sensor acquisition</text><text x="342" y="130" font-size="11" text-anchor="end" fill="currentColor" font-weight="bold">16%</text><rect x="8" y="141" width="10" height="10" rx="2" fill="#0891b2" fill-opacity="1" stroke="#0891b2" /><text x="24" y="150" font-size="11" text-anchor="start" fill="currentColor">Communication</text><text x="342" y="150" font-size="11" text-anchor="end" fill="currentColor" font-weight="bold">15%</text><rect x="8" y="161" width="10" height="10" rx="2" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="24" y="170" font-size="11" text-anchor="start" fill="currentColor">Diagnostics</text><text x="342" y="170" font-size="11" text-anchor="end" fill="currentColor" font-weight="bold">15%</text><rect x="8" y="181" width="10" height="10" rx="2" fill="#8793a4" fill-opacity="1" stroke="#8793a4" /><text x="24" y="190" font-size="11" text-anchor="start" fill="currentColor">Remaining capacity</text><text x="342" y="190" font-size="11" text-anchor="end" fill="currentColor" font-weight="bold">34%</text></svg><div style="font-size:.85em">Excludes interrupt execution, RTOS overhead and additional blocking delays.</div></div>
+
+However, CPU utilization below 100% does not automatically guarantee that every task meets its deadline under fixed-priority scheduling.
+
+#### 6. Apply the Liu–Layland schedulability test
+
+For independent periodic tasks with deadlines equal to periods under preemptive RMS, the sufficient utilization bound is:
+
+<p style="text-align:center">U ≤ n(2<sup>1/n</sup> − 1)</p>
+
+Where n is the number of tasks.
+
+For four tasks:
+
+<p style="text-align:center">U<sub>bound</sub> = 4(2<sup>1/4</sup> − 1)</p>
+
+<p style="text-align:center">U<sub>bound</sub> = 0.7568 = 75.68%</p>
+
+Our task utilization is 66%.
+
+<p style="text-align:center">66% ≤ 75.68%</p>
+
+Therefore, the task set is schedulable under the initial assumptions. [Liu and Layland scheduling theory](https://doi.org/10.1145/321738.321743)
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 155" width="100%" role="img" aria-label="66 percent is below 75.68 percent RMS bound"><text x="15" y="16" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">RMS schedulability test</text><rect x="15" y="45" width="320" height="30" rx="4" fill="#8793a4" fill-opacity=".12" stroke="#8793a4" /><rect x="15" y="45" width="211.2" height="30" rx="3" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="120.6" y="64" font-size="12" text-anchor="middle" fill="white" font-weight="bold">66% utilization</text><path d="M257.2 27 V91" stroke="#d97706" fill="none" stroke-width="2" stroke-dasharray="4 2"/><text x="257.2" y="23" font-size="10" text-anchor="middle" fill="#d97706">RMS bound</text><text x="15" y="89" font-size="10" text-anchor="start" fill="currentColor">0%</text><text x="335" y="89" font-size="10" text-anchor="end" fill="currentColor">100%</text><text x="257.2" y="103" font-size="10" text-anchor="middle" fill="#d97706">75.68%</text><text x="175" y="127" font-size="13" text-anchor="middle" fill="#16a34a" font-weight="bold">Schedulability test passed</text><text x="175" y="144" font-size="10" text-anchor="middle" fill="currentColor">9.68 percentage points below sufficient bound</text></svg></div>
+
+##### RMS utilization bound for different task counts
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 181" width="100%" role="img" aria-label="Liu–Layland utilization bound by task count"><path d="M35 140 H331" stroke="#8793a4" fill="none" stroke-opacity=".25"/><text x="29" y="144" font-size="9" text-anchor="end" fill="currentColor">60%</text><path d="M35 110 H331" stroke="#8793a4" fill="none" stroke-opacity=".25"/><text x="29" y="114" font-size="9" text-anchor="end" fill="currentColor">70%</text><path d="M35 80 H331" stroke="#8793a4" fill="none" stroke-opacity=".25"/><text x="29" y="84" font-size="9" text-anchor="end" fill="currentColor">80%</text><path d="M35 50 H331" stroke="#8793a4" fill="none" stroke-opacity=".25"/><text x="29" y="54" font-size="9" text-anchor="end" fill="currentColor">90%</text><path d="M35 20 H331" stroke="#8793a4" fill="none" stroke-opacity=".25"/><text x="29" y="24" font-size="9" text-anchor="end" fill="currentColor">100%</text><path d="M35 20 L72 71.47999999999999 L109 86.05999999999999 L146 92.95999999999998 L183 96.95000000000002 L220 99.55999999999999 L257 104.69000000000001 L294 108.41 L331 112.07" stroke="#3b82f6" fill="none" stroke-width="2"/><circle cx="35" cy="20" r="3" fill="#3b82f6"/><text x="35" y="155" font-size="10" text-anchor="middle" fill="currentColor">1</text><text x="35" y="13" font-size="8" text-anchor="middle" fill="currentColor">100.0</text><circle cx="72" cy="71.47999999999999" r="3" fill="#3b82f6"/><text x="72" y="155" font-size="10" text-anchor="middle" fill="currentColor">2</text><text x="72" y="64.47999999999999" font-size="8" text-anchor="middle" fill="currentColor">82.8</text><circle cx="109" cy="86.05999999999999" r="3" fill="#3b82f6"/><text x="109" y="155" font-size="10" text-anchor="middle" fill="currentColor">3</text><text x="109" y="79.05999999999999" font-size="8" text-anchor="middle" fill="currentColor">78.0</text><circle cx="146" cy="92.95999999999998" r="3" fill="#3b82f6"/><text x="146" y="155" font-size="10" text-anchor="middle" fill="currentColor">4</text><text x="146" y="85.95999999999998" font-size="8" text-anchor="middle" fill="currentColor">75.7</text><circle cx="183" cy="96.95000000000002" r="3" fill="#3b82f6"/><text x="183" y="155" font-size="10" text-anchor="middle" fill="currentColor">5</text><text x="183" y="89.95000000000002" font-size="8" text-anchor="middle" fill="currentColor">74.3</text><circle cx="220" cy="99.55999999999999" r="3" fill="#3b82f6"/><text x="220" y="155" font-size="10" text-anchor="middle" fill="currentColor">6</text><text x="220" y="92.55999999999999" font-size="8" text-anchor="middle" fill="currentColor">73.5</text><circle cx="257" cy="104.69000000000001" r="3" fill="#3b82f6"/><text x="257" y="155" font-size="10" text-anchor="middle" fill="currentColor">10</text><text x="257" y="97.69000000000001" font-size="8" text-anchor="middle" fill="currentColor">71.8</text><circle cx="294" cy="108.41" r="3" fill="#3b82f6"/><text x="294" y="155" font-size="10" text-anchor="middle" fill="currentColor">20</text><text x="294" y="101.41" font-size="8" text-anchor="middle" fill="currentColor">70.5</text><circle cx="331" cy="112.07" r="3" fill="#3b82f6"/><text x="331" y="155" font-size="10" text-anchor="middle" fill="currentColor">∞</text><text x="331" y="105.07" font-size="8" text-anchor="middle" fill="currentColor">69.3</text><text x="183" y="175" font-size="10" text-anchor="middle" fill="currentColor">Number of tasks</text></svg></div>
+
+As the number of tasks increases, the sufficient utilization bound approaches 69.31%.
+
+**Important interview point:** This does not mean RMS can never achieve utilization above 69.31%. The bound is sufficient, not necessary.
+
+Task sets with harmonic periods, such as 1, 5, 10 and 20 ms in this example, can be schedulable at substantially higher utilization, including 100% under ideal assumptions.
+
+If a task set exceeds the Liu–Layland bound, perform response-time analysis before rejecting it.
+
+#### 7. Perform Worst-Case Response-Time Analysis (RTA)
+
+CPU utilization analysis tells us whether the task set passes a sufficient schedulability test.
+
+Response-time analysis tells us the maximum time each task may require to complete, including interference from higher-priority tasks and bounded resource blocking.
+
+For fixed-priority preemptive scheduling:
+
+<p style="text-align:center">R<sub>i</sub><sup>(k+1)</sup> = C<sub>i</sub> + B<sub>i</sub> + Σ<sub>j ∈ hp(i)</sub> ⌈R<sub>i</sub><sup>(k)</sup>/T<sub>j</sub>⌉ C<sub>j</sub></p>
+
+Where:
+
+| Symbol | Meaning |
+|---|---|
+| C<sub>i</sub> | Worst-case execution time of task i |
+| B<sub>i</sub> | Maximum resource blocking time |
+| hp(i) | Set of higher-priority tasks |
+| T<sub>j</sub> | Period of higher-priority task j |
+| C<sub>j</sub> | Execution time of higher-priority task j |
+| R<sub>i</sub> | Worst-case response time |
+
+Start with R<sub>i</sub><sup>(0)</sup> = C<sub>i</sub> + B<sub>i</sub> and repeat until the result converges or exceeds the deadline.
+
+For independent, fully preemptive tasks with constrained deadlines and no release jitter, this is a standard fixed-priority schedulability analysis. [Fixed-priority and EDF schedulability analysis](https://link.springer.com/article/10.1007/s11241-024-09423-7)
+
+Initially, assume blocking time is zero.
+
+##### Task 1: Motor control
+
+It has the highest priority, so no other task can preempt it.
+
+<p style="text-align:center">R<sub>1</sub> = C<sub>1</sub> = 0.2 ms</p>
+
+<p style="text-align:center">0.2 ≤ 1</p>
+
+Deadline met.
+
+##### Task 2: Sensor acquisition
+
+Motor control can preempt sensor acquisition.
+
+<p style="text-align:center">R<sub>2</sub> = 0.8 + ⌈R<sub>2</sub>/1⌉0.2</p>
+
+| Iteration | Response time |
+|---|---:|
+| Initial | 0.8 ms |
+| 1 | 1.0 ms |
+| 2 | 1.0 ms — Converged |
+
+<p style="text-align:center">R<sub>2</sub> = 1.0 ms ≤ 5 ms</p>
+
+Deadline met.
+
+##### Task 3: Communication
+
+Motor control and sensor acquisition can preempt communication.
+
+<p style="text-align:center">R<sub>3</sub> = 1.5 + ⌈R<sub>3</sub>/1⌉0.2 + ⌈R<sub>3</sub>/5⌉0.8</p>
+
+| Iteration | Response time |
+|---|---:|
+| Initial | 1.5 ms |
+| 1 | 2.7 ms |
+| 2 | 2.9 ms |
+| 3 | 2.9 ms — Converged |
+
+<p style="text-align:center">R<sub>3</sub> = 2.9 ms ≤ 10 ms</p>
+
+Deadline met.
+
+##### Task 4: Diagnostics
+
+All three higher-priority tasks can preempt diagnostics.
+
+<p style="text-align:center">R<sub>4</sub> = 3 + ⌈R<sub>4</sub>/1⌉0.2 + ⌈R<sub>4</sub>/5⌉0.8 + ⌈R<sub>4</sub>/10⌉1.5</p>
+
+| Iteration | Response time |
+|---|---:|
+| Initial | 3.0 ms |
+| 1 | 5.9 ms |
+| 2 | 7.3 ms |
+| 3 | 7.7 ms |
+| 4 | 7.7 ms — Converged |
+
+<p style="text-align:center">R<sub>4</sub> = 7.7 ms ≤ 20 ms</p>
+
+Deadline met.
+
+##### Final response-time analysis
+
+| Task | WCET | Worst-case response | Deadline | Remaining margin |
+|---|---:|---:|---:|---:|
+| Motor control | 0.2 ms | 0.2 ms | 1 ms | 0.8 ms |
+| Sensor acquisition | 0.8 ms | 1.0 ms | 5 ms | 4.0 ms |
+| Communication | 1.5 ms | 2.9 ms | 10 ms | 7.1 ms |
+| Diagnostics | 3.0 ms | 7.7 ms | 20 ms | 12.3 ms |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 225" width="100%" role="img" aria-label="Response time versus deadline"><text x="8" y="15" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Worst-case response time vs deadline</text><text x="8" y="36" font-size="11" text-anchor="start" fill="currentColor">Motor control</text><text x="342" y="36" font-size="11" text-anchor="end" fill="#16a34a">0.2 / 1 ms ✓</text><rect x="8" y="43" width="334" height="25" rx="3" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><rect x="8" y="43" width="66.8" height="25" rx="3" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="41.4" y="59" font-size="9" text-anchor="middle" fill="white">20%</text><text x="8" y="79" font-size="11" text-anchor="start" fill="currentColor">Sensor acquisition</text><text x="342" y="79" font-size="11" text-anchor="end" fill="#16a34a">1 / 5 ms ✓</text><rect x="8" y="86" width="334" height="25" rx="3" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><rect x="8" y="86" width="66.8" height="25" rx="3" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="41.4" y="102" font-size="9" text-anchor="middle" fill="white">20%</text><text x="8" y="122" font-size="11" text-anchor="start" fill="currentColor">Communication</text><text x="342" y="122" font-size="11" text-anchor="end" fill="#16a34a">2.9 / 10 ms ✓</text><rect x="8" y="129" width="334" height="25" rx="3" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><rect x="8" y="129" width="96.86" height="25" rx="3" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="56.43" y="145" font-size="9" text-anchor="middle" fill="white">29%</text><text x="8" y="165" font-size="11" text-anchor="start" fill="currentColor">Diagnostics</text><text x="342" y="165" font-size="11" text-anchor="end" fill="#16a34a">7.7 / 20 ms ✓</text><rect x="8" y="172" width="334" height="25" rx="3" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><rect x="8" y="172" width="128.59" height="25" rx="3" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="72.295" y="188" font-size="9" text-anchor="middle" fill="white">39%</text><rect x="8" y="211" width="10" height="10" rx="2" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="23" y="220" font-size="10" text-anchor="start" fill="currentColor">Response time</text><rect x="175" y="211" width="10" height="10" rx="2" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="190" y="220" font-size="10" text-anchor="start" fill="currentColor">Deadline margin</text></svg></div>
+
+All four tasks meet their deadlines in the assumed scheduling model.
+
+#### 8. Visualize the actual task execution schedule
+
+The hyperperiod is the least common multiple of all task periods.
+
+<p style="text-align:center">H = LCM(1, 5, 10, 20) = 20 ms</p>
+
+During every 20 ms hyperperiod:
+
+| Task | Number of releases | Total execution requirement |
+|---|---:|---:|
+| Motor control | 20 | 4 ms |
+| Sensor acquisition | 4 | 3.2 ms |
+| Communication | 2 | 3 ms |
+| Diagnostics | 1 | 3 ms |
+| Total | 27 | 13.2 ms |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 237" width="100%" role="img" aria-label="Rate-monotonic execution timeline across 20 milliseconds"><text x="175" y="15" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Rate-monotonic execution timeline</text><text x="5" y="47" font-size="9" text-anchor="start" fill="currentColor">Motor</text><rect x="75" y="32" width="265" height="24" rx="2" fill="#8793a4" fill-opacity=".035" stroke="#8793a4" /><rect x="75" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="88.25" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="101.5" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="114.75" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="128" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="141.25" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="154.5" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="167.75" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="181" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="194.25" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="207.5" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="220.75" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="234" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="247.25" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="260.5" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="273.75" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="287" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="300.25" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="313.5" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="326.75" y="32" width="2.65" height="24" rx="0.5" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><text x="5" y="80" font-size="9" text-anchor="start" fill="currentColor">Sensor</text><rect x="75" y="65" width="265" height="24" rx="2" fill="#8793a4" fill-opacity=".035" stroke="#8793a4" /><rect x="77.65" y="65" width="10.6" height="24" rx="0.5" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><rect x="143.9" y="65" width="10.6" height="24" rx="0.5" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><rect x="210.15" y="65" width="10.6" height="24" rx="0.5" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><rect x="276.4" y="65" width="10.6" height="24" rx="0.5" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="5" y="113" font-size="9" text-anchor="start" fill="currentColor">Comm.</text><rect x="75" y="98" width="265" height="24" rx="2" fill="#8793a4" fill-opacity=".035" stroke="#8793a4" /><rect x="90.9" y="98" width="10.6" height="24" rx="0.5" fill="#0891b2" fill-opacity="1" stroke="#0891b2" /><rect x="104.15" y="98" width="9.275" height="24" rx="0.5" fill="#0891b2" fill-opacity="1" stroke="#0891b2" /><rect x="223.4" y="98" width="10.6" height="24" rx="0.5" fill="#0891b2" fill-opacity="1" stroke="#0891b2" /><rect x="236.65" y="98" width="9.275" height="24" rx="0.5" fill="#0891b2" fill-opacity="1" stroke="#0891b2" /><text x="5" y="146" font-size="9" text-anchor="start" fill="currentColor">Diagnostics</text><rect x="75" y="131" width="265" height="24" rx="2" fill="#8793a4" fill-opacity=".035" stroke="#8793a4" /><rect x="113.425" y="131" width="1.325" height="24" rx="0.5" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><rect x="117.4" y="131" width="10.6" height="24" rx="0.5" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><rect x="130.65" y="131" width="10.6" height="24" rx="0.5" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><rect x="157.15" y="131" width="10.6" height="24" rx="0.5" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><rect x="170.4" y="131" width="6.625" height="24" rx="0.5" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="5" y="179" font-size="9" text-anchor="start" fill="currentColor">Idle</text><rect x="75" y="164" width="265" height="24" rx="2" fill="#8793a4" fill-opacity=".035" stroke="#8793a4" /><rect x="177.025" y="164" width="3.975" height="24" rx="0.5" fill="#8793a4" fill-opacity="1" stroke="#8793a4" /><rect x="183.65" y="164" width="10.6" height="24" rx="0.5" fill="#8793a4" fill-opacity="1" stroke="#8793a4" /><rect x="196.9" y="164" width="10.6" height="24" rx="0.5" fill="#8793a4" fill-opacity="1" stroke="#8793a4" /><rect x="245.925" y="164" width="1.325" height="24" rx="0.5" fill="#8793a4" fill-opacity="1" stroke="#8793a4" /><rect x="249.9" y="164" width="10.6" height="24" rx="0.5" fill="#8793a4" fill-opacity="1" stroke="#8793a4" /><rect x="263.15" y="164" width="10.6" height="24" rx="0.5" fill="#8793a4" fill-opacity="1" stroke="#8793a4" /><rect x="289.65" y="164" width="10.6" height="24" rx="0.5" fill="#8793a4" fill-opacity="1" stroke="#8793a4" /><rect x="302.9" y="164" width="10.6" height="24" rx="0.5" fill="#8793a4" fill-opacity="1" stroke="#8793a4" /><rect x="316.15" y="164" width="10.6" height="24" rx="0.5" fill="#8793a4" fill-opacity="1" stroke="#8793a4" /><rect x="329.4" y="164" width="10.6" height="24" rx="0.5" fill="#8793a4" fill-opacity="1" stroke="#8793a4" /><path d="M75 26 V196" stroke="#8793a4" fill="none" stroke-opacity=".6" stroke-dasharray="3 3"/><text x="75" y="210" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M141.25 26 V196" stroke="#8793a4" fill="none" stroke-opacity=".6" stroke-dasharray="3 3"/><text x="141.25" y="210" font-size="10" text-anchor="middle" fill="currentColor">5</text><path d="M207.5 26 V196" stroke="#8793a4" fill="none" stroke-opacity=".6" stroke-dasharray="3 3"/><text x="207.5" y="210" font-size="10" text-anchor="middle" fill="currentColor">10</text><path d="M273.75 26 V196" stroke="#8793a4" fill="none" stroke-opacity=".6" stroke-dasharray="3 3"/><text x="273.75" y="210" font-size="10" text-anchor="middle" fill="currentColor">15</text><path d="M340 26 V196" stroke="#8793a4" fill="none" stroke-opacity=".6" stroke-dasharray="3 3"/><text x="340" y="210" font-size="10" text-anchor="middle" fill="currentColor">20</text><text x="207.5" y="231" font-size="10" text-anchor="middle" fill="currentColor">Time (milliseconds)</text></svg><div style="font-size:.85em">All tasks are initially released at time zero. Higher-priority jobs preempt lower-priority jobs. This schedule excludes ISR and kernel overhead.</div></div>
+
+The first diagnostics job finishes at 7.7 ms despite requiring only 3 ms of actual CPU execution.
+
+The difference is caused by interference from higher-priority tasks.
+
+This is why **execution time and response time are not the same.**
+
+#### 9. Interactive RMS schedulability calculator
+
+Change the worst-case execution times of the tasks and observe how they affect CPU utilization, the RMS bound and individual response times.
+
+<div class="rtos-q26-rms" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label style="display:block;margin:10px 0">Motor control WCET: <strong data-wcet-label="0">0.20 ms</strong><input type="range" min="50" max="1000" step="50" value="200" data-wcet="0" style="width:100%"></label><div style="font-size:.85em">Period and deadline: 1 ms</div><label style="display:block;margin:10px 0">Sensor acquisition WCET: <strong data-wcet-label="1">0.80 ms</strong><input type="range" min="50" max="5000" step="50" value="800" data-wcet="1" style="width:100%"></label><div style="font-size:.85em">Period and deadline: 5 ms</div><label style="display:block;margin:10px 0">Communication WCET: <strong data-wcet-label="2">1.50 ms</strong><input type="range" min="50" max="10000" step="50" value="1500" data-wcet="2" style="width:100%"></label><div style="font-size:.85em">Period and deadline: 10 ms</div><label style="display:block;margin:10px 0">Diagnostics WCET: <strong data-wcet-label="3">3.00 ms</strong><input type="range" min="50" max="20000" step="50" value="3000" data-wcet="3" style="width:100%"></label><div style="font-size:.85em">Period and deadline: 20 ms</div><hr><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>Total CPU utilization<br><strong data-r="util" style="font-size:1.6em">66.0%</strong></div><div>Sufficient RMS bound<br><strong style="font-size:1.4em">75.68%</strong></div></div><p data-r="test">Liu–Layland sufficient test passed.</p><table><thead><tr><th>Task</th><th>Response</th><th>Deadline</th><th>Status</th></tr></thead><tbody><tr><td>Motor control</td><td data-response="0">0.20 ms</td><td>1 ms</td><td data-status="0" style="color:#16a34a">Pass</td></tr><tr><td>Sensor acquisition</td><td data-response="1">1.00 ms</td><td>5 ms</td><td data-status="1" style="color:#16a34a">Pass</td></tr><tr><td>Communication</td><td data-response="2">2.90 ms</td><td>10 ms</td><td data-status="2" style="color:#16a34a">Pass</td></tr><tr><td>Diagnostics</td><td data-response="3">7.70 ms</td><td>20 ms</td><td data-status="3" style="color:#16a34a">Pass</td></tr></tbody></table><p data-r="result" aria-live="polite" style="color:#16a34a;font-weight:bold">All tasks are schedulable in this model.</p><button type="button" data-r="reset">Reset calculator</button><p style="font-size:.85em">Fixed task periods, independent tasks, full preemption, zero blocking, zero release jitter and no ISR overhead. Calculations use integer microseconds.</p></div><script>(function(){document.querySelectorAll('.rtos-q26-rms').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var periods=[1000,5000,10000,20000],defaults=[200,800,1500,3000],inputs=Array.from(root.querySelectorAll('[data-wcet]')),get=function(k){return root.querySelector('[data-r="'+k+'"]');};function update(){var c=inputs.map(function(el,i){var v=Number(el.value);root.querySelector('[data-wcet-label="'+i+'"]').textContent=(v/1000).toFixed(2)+' ms';return v;}),u=c.reduce(function(a,v,i){return a+v/periods[i];},0)*100,b=4*(Math.pow(2,.25)-1)*100,all=true;get('util').textContent=u.toFixed(1)+'%';get('util').style.color=u>100?'#dc2626':'';get('test').textContent=u<=b?'Liu–Layland sufficient test passed.':u>100?'Processor capacity exceeded.':'Above sufficient bound — check response-time analysis.';c.forEach(function(v,i){var r=v,ok=null;for(var k=0;k<1000;k++){if(r>periods[i]){ok=false;break;}var next=v;for(var j=0;j<i;j++)next+=Math.ceil(r/periods[j])*c[j];if(next===r){ok=true;break;}r=next;}if(ok!==true)all=false;root.querySelector('[data-response="'+i+'"]').textContent=(ok===false?'> ':'')+((ok===false?periods[i]:r)/1000).toFixed(2)+' ms';var st=root.querySelector('[data-status="'+i+'"]');st.textContent=ok===true?'Pass':ok===false?'Fail':'Unknown';st.style.color=ok===true?'#16a34a':ok===false?'#dc2626':'';});get('result').textContent=all?'All tasks are schedulable in this model.':'Not all deadlines are guaranteed.';get('result').style.color=all?'#16a34a':'#dc2626';}root.addEventListener('input',update);get('reset').addEventListener('click',function(){inputs.forEach(function(el,i){el.value=defaults[i];});update();});update();});})();</script>
+
+Try increasing motor-control WCET. Notice how it affects the response times of every lower-priority task.
+
+#### 10. Implement periodic tasks using FreeRTOS
+
+FreeRTOS provides two commonly used delay mechanisms:
+
+- `vTaskDelay()` — relative delay.
+- `xTaskDelayUntil()` — delay until the next scheduled release time.
+
+For periodic real-time tasks, `xTaskDelayUntil()` is generally preferable because it maintains a fixed release schedule rather than accumulating execution-time-dependent delays. [FreeRTOS xTaskDelayUntil() API](https://en.freertos.org/Documentation/02-Kernel/04-API-references/02-Task-control/03-xTaskDelayUntil)
+
+##### Why should we avoid vTaskDelay() for precise periodic execution?
+
+Consider a task with a required period of 5 ms and an execution time of 2 ms.
+
+```c
+void SensorTask(void *pvParameters)
+{
+    while (1)
+    {
+        read_sensor();
+
+        // Delay starts after processing completes
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+}
+```
+
+The approximate execution interval becomes:
+
+<p style="text-align:center">Period = ExecutionTime + Delay</p>
+
+<p style="text-align:center">Period = 2 + 5 = 7 ms</p>
+
+Additional scheduling delays may increase it further.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 212" width="100%" role="img" aria-label="Relative delay drifts while delay-until keeps periodic release schedule"><text x="8" y="20" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">vTaskDelay() — Relative delay</text><path d="M15 66 H335" stroke="#8793a4" fill="none" /><rect x="15" y="36" width="32" height="30" rx="2" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="31" y="55" font-size="9" text-anchor="middle" fill="white">Run</text><text x="15" y="80" font-size="9" text-anchor="middle" fill="currentColor">0 ms</text><rect x="127" y="36" width="32" height="30" rx="2" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="143" y="55" font-size="9" text-anchor="middle" fill="white">Run</text><text x="127" y="80" font-size="9" text-anchor="middle" fill="currentColor">7 ms</text><rect x="239" y="36" width="32" height="30" rx="2" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="255" y="55" font-size="9" text-anchor="middle" fill="white">Run</text><text x="239" y="80" font-size="9" text-anchor="middle" fill="currentColor">14 ms</text><path d="M15 29 H127" stroke="#d97706" fill="none" stroke-width="1.5"/><text x="71" y="33" font-size="9" text-anchor="middle" fill="#d97706">7 ms</text><text x="8" y="122" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">xTaskDelayUntil() — Fixed release schedule</text><path d="M15 168 H335" stroke="#8793a4" fill="none" /><rect x="15" y="138" width="32" height="30" rx="2" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="31" y="157" font-size="9" text-anchor="middle" fill="white">Run</text><text x="15" y="182" font-size="9" text-anchor="middle" fill="currentColor">0 ms</text><rect x="95" y="138" width="32" height="30" rx="2" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="111" y="157" font-size="9" text-anchor="middle" fill="white">Run</text><text x="95" y="182" font-size="9" text-anchor="middle" fill="currentColor">5 ms</text><rect x="175" y="138" width="32" height="30" rx="2" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="191" y="157" font-size="9" text-anchor="middle" fill="white">Run</text><text x="175" y="182" font-size="9" text-anchor="middle" fill="currentColor">10 ms</text><rect x="255" y="138" width="32" height="30" rx="2" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="271" y="157" font-size="9" text-anchor="middle" fill="white">Run</text><text x="255" y="182" font-size="9" text-anchor="middle" fill="currentColor">15 ms</text><path d="M15 131 H95" stroke="#16a34a" fill="none" stroke-width="1.5"/><text x="55" y="135" font-size="9" text-anchor="middle" fill="#16a34a">5 ms</text><text x="175" y="207" font-size="10" text-anchor="middle" fill="currentColor">Assumes 2 ms execution time with no interference</text></svg></div>
+
+##### Correct periodic task implementation
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+
+void SensorTask(void *pvParameters)
+{
+    // Store initial release time
+    TickType_t lastWakeTime = xTaskGetTickCount();
+
+    const TickType_t period = pdMS_TO_TICKS(5);
+
+    configASSERT(period > 0);
+
+    while (1)
+    {
+        // Execute sensor acquisition
+        read_sensor();
+
+        // Wait until next scheduled release
+        xTaskDelayUntil(
+            &lastWakeTime,
+            period
+        );
+    }
+}
+```
+
+The nominal release times remain:
+
+```text
+0 ms → 5 ms → 10 ms → 15 ms → 20 ms
+```
+
+Actual execution may start later because of higher-priority tasks, interrupts or resource blocking.
+
+The API maintains the periodic release schedule; it does not independently guarantee that the task completes before its deadline.
+
+#### 11. Complete application-level design in C
+
+Instead of duplicating the periodic scheduling logic for every task, we can implement a reusable periodic-task function.
+
+##### Define periodic task parameters
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include <stdint.h>
+
+typedef struct
+{
+    void (*execute)(void);
+
+    uint32_t periodMs;
+
+    uint32_t deadlineMs;
+
+} PeriodicTaskConfig;
+```
+
+##### Define application functions
+
+```c
+void motor_control(void)
+{
+    // Calculate motor control output
+    calculate_control_output();
+
+    // Update PWM output
+    update_pwm();
+}
+
+void sensor_acquisition(void)
+{
+    // Acquire and process sensor data
+    read_sensor();
+
+    filter_sensor_data();
+}
+
+void communication(void)
+{
+    // Process bounded communication workload
+    process_can_messages();
+}
+
+void diagnostics(void)
+{
+    // Perform bounded health checks
+    check_system_health();
+}
+```
+
+Each function must have a bounded execution time consistent with the WCET used in the schedulability analysis.
+
+For example, `process_can_messages()` should not process an unlimited number of incoming messages in one activation.
+
+##### Generic periodic task with deadline monitoring
+
+```c
+void PeriodicTask(void *pvParameters)
+{
+    const PeriodicTaskConfig *cfg =
+        (const PeriodicTaskConfig *)pvParameters;
+
+    const TickType_t period =
+        pdMS_TO_TICKS(cfg->periodMs);
+
+    const TickType_t deadline =
+        pdMS_TO_TICKS(cfg->deadlineMs);
+
+    configASSERT(period > 0);
+    configASSERT(deadline > 0);
+
+    // Nominal release time
+    TickType_t lastWakeTime = xTaskGetTickCount();
+
+    while (1)
+    {
+        TickType_t releaseTime = lastWakeTime;
+
+        // Execute application workload
+        cfg->execute();
+
+        TickType_t completionTime =
+            xTaskGetTickCount();
+
+        // Response time from nominal release
+        TickType_t responseTime =
+            completionTime - releaseTime;
+
+        if (responseTime > deadline)
+        {
+            // Record deadline violation
+            report_deadline_miss(cfg);
+
+            // Example policy: enter safe state
+            enter_safe_state();
+
+            // Must not continue ordinary execution
+            vTaskSuspend(NULL);
+
+            // Remain stopped if resumed unexpectedly
+            for (;;)
+            {
+                vTaskSuspend(NULL);
+            }
+        }
+
+        // Preserve periodic release schedule
+        xTaskDelayUntil(
+            &lastWakeTime,
+            period
+        );
+    }
+}
+```
+
+This example uses a fail-stop policy after a deadline miss. The actual recovery policy must be designed according to system safety requirements.
+
+Tick-based deadline monitoring is coarse. For a 1 ms motor-control deadline, I would use a high-resolution hardware timer for production-level measurement. The tick-based example also assumes unsigned tick arithmetic and elapsed intervals shorter than the tick counter's wrap period.
+
+##### Statically allocate task memory
+
+```c
+#define STACK_DEPTH 256
+
+static StackType_t motorStack[STACK_DEPTH];
+static StackType_t sensorStack[STACK_DEPTH];
+static StackType_t commStack[STACK_DEPTH];
+static StackType_t diagStack[STACK_DEPTH];
+
+static StaticTask_t motorTCB;
+static StaticTask_t sensorTCB;
+static StaticTask_t commTCB;
+static StaticTask_t diagTCB;
+```
+
+Static allocation avoids runtime heap allocation for these tasks. The stack sizes shown are illustrative and must be validated individually.
+
+##### Configure the task parameters
+
+```c
+static const PeriodicTaskConfig motorConfig =
+{
+    motor_control,
+    1,      // Period: 1 ms
+    1       // Deadline: 1 ms
+};
+
+static const PeriodicTaskConfig sensorConfig =
+{
+    sensor_acquisition,
+    5,
+    5
+};
+
+static const PeriodicTaskConfig commConfig =
+{
+    communication,
+    10,
+    10
+};
+
+static const PeriodicTaskConfig diagConfig =
+{
+    diagnostics,
+    20,
+    20
+};
+```
+
+##### Create tasks with RMS priorities
+
+```c
+int main(void)
+{
+    hardware_init();
+
+    TaskHandle_t motor = xTaskCreateStatic(
+        PeriodicTask,
+        "Motor",
+        STACK_DEPTH,
+        (void *)&motorConfig,
+        4,
+        motorStack,
+        &motorTCB
+    );
+
+    TaskHandle_t sensor = xTaskCreateStatic(
+        PeriodicTask,
+        "Sensor",
+        STACK_DEPTH,
+        (void *)&sensorConfig,
+        3,
+        sensorStack,
+        &sensorTCB
+    );
+
+    TaskHandle_t comm = xTaskCreateStatic(
+        PeriodicTask,
+        "Communication",
+        STACK_DEPTH,
+        (void *)&commConfig,
+        2,
+        commStack,
+        &commTCB
+    );
+
+    TaskHandle_t diag = xTaskCreateStatic(
+        PeriodicTask,
+        "Diagnostics",
+        STACK_DEPTH,
+        (void *)&diagConfig,
+        1,
+        diagStack,
+        &diagTCB
+    );
+
+    // Verify task creation
+    if (motor == NULL || sensor == NULL ||
+        comm == NULL || diag == NULL)
+    {
+        enter_safe_state();
+
+        while (1)
+        {
+        }
+    }
+
+    // Start preemptive scheduling
+    vTaskStartScheduler();
+
+    // Unexpected scheduler return
+    enter_safe_state();
+
+    while (1)
+    {
+    }
+}
+```
+
+##### Required FreeRTOS configuration
+
+```c
+#define configUSE_PREEMPTION             1
+
+#define configUSE_TIME_SLICING          1
+
+#define configTICK_RATE_HZ              1000
+
+#define configMAX_PRIORITIES            5
+
+#define configSUPPORT_STATIC_ALLOCATION 1
+
+#define configSUPPORT_DYNAMIC_ALLOCATION 0
+
+#define configCHECK_FOR_STACK_OVERFLOW  2
+
+#define INCLUDE_xTaskDelayUntil         1
+
+#define INCLUDE_vTaskSuspend            1
+```
+
+This is an application skeleton, not a standalone buildable firmware project. Platform initialization, device functions, diagnostic hooks, static idle-task memory provisioning and any enabled timer-task memory provisioning must also be implemented according to the FreeRTOS version and configuration.
+
+The tasks in this implementation establish their own initial release times. If synchronized releases or precise phase offsets are required, I would establish a common hardware-timer epoch or coordinated release mechanism.
+
+#### 12. Account for interrupt execution and RTOS overhead
+
+The previous schedulability calculations assumed negligible scheduling and interrupt overhead.
+
+A real embedded system contains additional timing costs.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 239" width="100%" role="img" aria-label="All response time contributions must be bounded"><rect x="65" y="8" width="220" height="37" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="31" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Actual task response time</text><path d="M175 45 V53 H15 V72 H30" stroke="#8793a4" fill="none" /><rect x="31" y="60" width="311" height="23" rx="3" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="186.5" y="75" font-size="11" text-anchor="middle" fill="currentColor">Task execution</text><path d="M175 45 V53 H15 V99 H30" stroke="#8793a4" fill="none" /><rect x="31" y="87" width="311" height="23" rx="3" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="186.5" y="102" font-size="11" text-anchor="middle" fill="currentColor">Higher-priority task interference</text><path d="M175 45 V53 H15 V126 H30" stroke="#8793a4" fill="none" /><rect x="31" y="114" width="311" height="23" rx="3" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="186.5" y="129" font-size="11" text-anchor="middle" fill="currentColor">ISR execution</text><path d="M175 45 V53 H15 V153 H30" stroke="#8793a4" fill="none" /><rect x="31" y="141" width="311" height="23" rx="3" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" /><text x="186.5" y="156" font-size="11" text-anchor="middle" fill="currentColor">Resource blocking</text><path d="M175 45 V53 H15 V180 H30" stroke="#8793a4" fill="none" /><rect x="31" y="168" width="311" height="23" rx="3" fill="#0891b2" fill-opacity=".1" stroke="#0891b2" /><text x="186.5" y="183" font-size="11" text-anchor="middle" fill="currentColor">Kernel and context-switch overhead</text><path d="M175 45 V53 H15 V207 H30" stroke="#8793a4" fill="none" /><rect x="31" y="195" width="311" height="23" rx="3" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" /><text x="186.5" y="210" font-size="11" text-anchor="middle" fill="currentColor">Release jitter and other delays</text><text x="175" y="235" font-size="10" text-anchor="middle" fill="currentColor">All relevant delays must be bounded</text></svg></div>
+
+For a simplified model with bounded blocking, zero release jitter, conservatively accounted scheduling overhead and periodic ISR interference:
+
+<p style="text-align:center">R<sub>i</sub> = C′<sub>i</sub> + B<sub>i</sub> + I<sub>tasks</sub>(R<sub>i</sub>) + I<sub>ISR</sub>(R<sub>i</sub>)</p>
+
+Where:
+
+<p style="text-align:center">I<sub>tasks</sub>(R<sub>i</sub>) = Σ<sub>j ∈ hp(i)</sub> ⌈R<sub>i</sub>/T<sub>j</sub>⌉ C′<sub>j</sub></p>
+
+<p style="text-align:center">I<sub>ISR</sub>(R<sub>i</sub>) = Σ<sub>k</sub> ⌈R<sub>i</sub>/T<sub>k</sub><sup>ISR</sup>⌉ C<sub>k</sub><sup>ISR</sup></p>
+
+Here, C′<sub>i</sub> includes appropriately bounded overhead attributed to each job. Interrupt arrival jitter, burst behavior and other port-specific costs may require more sophisticated analysis.
+
+##### Practical example including overhead
+
+Assume the following additional timing costs:
+
+- Conservatively attributed RTOS overhead: 20 µs per task job.
+- Aggregate modeled interrupt workload: 50 µs every 1 ms.
+- Maximum resource blocking: 100 µs for each of the three higher-priority tasks.
+- No lower-priority resource blocking for diagnostics.
+
+The revised response-time calculation produces:
+
+| Task | Original response | Revised response | Deadline |
+|---|---:|---:|---:|
+| Motor control | 0.20 ms | 0.37 ms | 1 ms |
+| Sensor acquisition | 1.00 ms | 1.46 ms | 5 ms |
+| Communication | 2.90 ms | 3.52 ms | 10 ms |
+| Diagnostics | 7.70 ms | 8.61 ms | 20 ms |
+
+All tasks still meet their deadlines under these illustrative additional bounds.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 232" width="100%" role="img" aria-label="Original and revised response times compared with deadline"><path d="M35 175 H340" stroke="#8793a4" fill="none" stroke-opacity=".25"/><text x="29" y="179" font-size="9" text-anchor="end" fill="currentColor">0</text><path d="M35 137.5 H340" stroke="#8793a4" fill="none" stroke-opacity=".25"/><text x="29" y="141.5" font-size="9" text-anchor="end" fill="currentColor">5</text><path d="M35 100 H340" stroke="#8793a4" fill="none" stroke-opacity=".25"/><text x="29" y="104" font-size="9" text-anchor="end" fill="currentColor">10</text><path d="M35 62.5 H340" stroke="#8793a4" fill="none" stroke-opacity=".25"/><text x="29" y="66.5" font-size="9" text-anchor="end" fill="currentColor">15</text><path d="M35 25 H340" stroke="#8793a4" fill="none" stroke-opacity=".25"/><text x="29" y="29" font-size="9" text-anchor="end" fill="currentColor">20</text><rect x="44" y="173.5" width="15" height="1.5" rx="1" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="51.5" y="169.5" font-size="8" text-anchor="middle" fill="currentColor">0.2</text><rect x="61" y="172.225" width="15" height="2.775" rx="1" fill="#d97706" fill-opacity="1" stroke="#d97706" /><text x="68.5" y="168.225" font-size="8" text-anchor="middle" fill="currentColor">0.37</text><rect x="78" y="167.5" width="15" height="7.5" rx="1" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="85.5" y="163.5" font-size="8" text-anchor="middle" fill="currentColor">1</text><text x="69" y="190" font-size="9" text-anchor="middle" fill="currentColor">Motor</text><rect x="120" y="167.5" width="15" height="7.5" rx="1" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="127.5" y="163.5" font-size="8" text-anchor="middle" fill="currentColor">1</text><rect x="137" y="164.05" width="15" height="10.95" rx="1" fill="#d97706" fill-opacity="1" stroke="#d97706" /><text x="144.5" y="160.05" font-size="8" text-anchor="middle" fill="currentColor">1.46</text><rect x="154" y="137.5" width="15" height="37.5" rx="1" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="161.5" y="133.5" font-size="8" text-anchor="middle" fill="currentColor">5</text><text x="145" y="190" font-size="9" text-anchor="middle" fill="currentColor">Sensor</text><rect x="196" y="153.25" width="15" height="21.75" rx="1" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="203.5" y="149.25" font-size="8" text-anchor="middle" fill="currentColor">2.9</text><rect x="213" y="148.6" width="15" height="26.4" rx="1" fill="#d97706" fill-opacity="1" stroke="#d97706" /><text x="220.5" y="144.6" font-size="8" text-anchor="middle" fill="currentColor">3.52</text><rect x="230" y="100" width="15" height="75" rx="1" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="237.5" y="96" font-size="8" text-anchor="middle" fill="currentColor">10</text><text x="221" y="190" font-size="9" text-anchor="middle" fill="currentColor">Comm.</text><rect x="272" y="117.25" width="15" height="57.75" rx="1" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="279.5" y="113.25" font-size="8" text-anchor="middle" fill="currentColor">7.7</text><rect x="289" y="110.42500000000001" width="15" height="64.57499999999999" rx="1" fill="#d97706" fill-opacity="1" stroke="#d97706" /><text x="296.5" y="106.42500000000001" font-size="8" text-anchor="middle" fill="currentColor">8.61</text><rect x="306" y="25" width="15" height="150" rx="1" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="313.5" y="21" font-size="8" text-anchor="middle" fill="currentColor">20</text><text x="297" y="190" font-size="9" text-anchor="middle" fill="currentColor">Diagnostics</text><rect x="8" y="207" width="9" height="9" rx="1" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="20" y="215" font-size="9" text-anchor="start" fill="currentColor">Original response</text><rect x="110" y="207" width="9" height="9" rx="1" fill="#d97706" fill-opacity="1" stroke="#d97706" /><text x="122" y="215" font-size="9" text-anchor="start" fill="currentColor">With overhead and blocking</text><rect x="275" y="207" width="9" height="9" rx="1" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="287" y="215" font-size="9" text-anchor="start" fill="currentColor">Deadline</text><text x="175" y="230" font-size="10" text-anchor="middle" fill="currentColor">Time (ms)</text></svg></div>
+
+These values are calculated examples, not measured performance of a real motor-control system.
+
+#### 13. Handle shared resources and priority inversion
+
+Even if the CPU utilization test passes, tasks can miss deadlines because they are waiting for shared resources.
+
+Consider the following scenario:
+
+- Diagnostics acquires an SPI mutex.
+- Motor control becomes Ready and requests the same mutex.
+- Motor control becomes Blocked.
+- Communication preempts diagnostics.
+- Motor control cannot continue until diagnostics releases the mutex.
+
+This is priority inversion.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 247" width="100%" role="img" aria-label="Priority inversion through SPI mutex ownership"><rect x="22" y="8" width="306" height="48" rx="4" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" /><text x="175" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">High-priority motor task</text><text x="175" y="40" font-size="10" text-anchor="middle" fill="currentColor">Waiting for SPI mutex</text><rect x="22" y="82" width="306" height="48" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="99" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Low-priority diagnostics task</text><text x="175" y="114" font-size="10" text-anchor="middle" fill="currentColor">Owns SPI mutex</text><rect x="22" y="156" width="306" height="48" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="173" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Medium-priority communication task</text><text x="175" y="188" font-size="10" text-anchor="middle" fill="currentColor">May interfere with mutex owner</text><path d="M175 56 V81 m-4-4 4 4 4-4 M175 156 V131 m-4 4 4-4 4 4" stroke="#8793a4" fill="none" /><text x="175" y="231" font-size="11" text-anchor="middle" fill="#16a34a" font-weight="bold">Priority inheritance reduces interference</text><text x="175" y="244" font-size="9" text-anchor="middle" fill="currentColor">Resource blocking must still be included in RTA</text></svg></div>
+
+##### Design solutions
+
+| Mechanism | Purpose |
+|---|---|
+| Priority inheritance mutex | Reduce priority inversion |
+| Priority ceiling protocol | Provide analyzable resource blocking bounds when supported |
+| Short critical sections | Limit non-preemptible execution |
+| Lock ordering | Prevent circular-wait deadlocks |
+| Double buffering | Reduce producer-consumer resource contention |
+| DMA | Reduce CPU involvement in peripheral transfers |
+| Dedicated peripheral ownership | Avoid multiple tasks competing for the same hardware |
+
+FreeRTOS provides mutex priority inheritance, but it does not automatically provide a general priority-ceiling protocol or a guaranteed blocking bound for every mutex pattern.
+
+The blocking analysis must reflect the actual synchronization implementation, including nested locks.
+
+#### 14. Use hardware timers for precise task release
+
+A 1000 Hz RTOS tick provides a nominal timing resolution of 1 ms.
+
+For a motor-control task with a 1 ms period, I would consider using a dedicated hardware timer rather than relying entirely on the RTOS tick.
+
+This becomes especially important when tasks require microsecond-level timing accuracy or precise synchronization with ADC sampling and PWM output.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 283" width="100%" role="img" aria-label="Hardware timer releases motor control task"><rect x="25" y="8" width="300" height="43" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Hardware timer</text><text x="175" y="40" font-size="10" text-anchor="middle" fill="currentColor">Generate event every 1 ms</text><path d="M175 51 V62 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="63" width="300" height="43" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="80" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Timer interrupt handler</text><text x="175" y="95" font-size="10" text-anchor="middle" fill="currentColor">Acknowledge interrupt</text><path d="M175 106 V117 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="118" width="300" height="43" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="135" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task notification</text><text x="175" y="150" font-size="10" text-anchor="middle" fill="currentColor">Unblock motor-control task</text><path d="M175 161 V172 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="173" width="300" height="43" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="190" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">PendSV context switch</text><text x="175" y="205" font-size="10" text-anchor="middle" fill="currentColor">Select highest-priority Ready task</text><path d="M175 216 V227 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="228" width="300" height="43" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="245" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Motor-control task executes</text><text x="175" y="260" font-size="10" text-anchor="middle" fill="currentColor">Calculate control output and update PWM</text></svg></div>
+
+##### Hardware timer ISR
+
+```c
+static TaskHandle_t motorTaskHandle;
+
+void TIM2_IRQHandler(void)
+{
+    BaseType_t taskWoken = pdFALSE;
+
+    // Acknowledge timer interrupt
+    clear_timer_interrupt();
+
+    // Release motor-control task
+    vTaskNotifyGiveFromISR(
+        motorTaskHandle,
+        &taskWoken
+    );
+
+    // Request immediate scheduling if required
+    portYIELD_FROM_ISR(taskWoken);
+}
+```
+
+##### Motor-control task
+
+```c
+void MotorControlTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Wait for periodic hardware timer event
+        uint32_t releases = ulTaskNotifyTake(
+            pdTRUE,
+            portMAX_DELAY
+        );
+
+        if (releases > 1)
+        {
+            // Multiple release events accumulated
+            report_task_backlog(releases);
+
+            // Example policy: discard stale activations
+        }
+
+        // Execute latest control operation
+        calculate_control_output();
+
+        update_pwm();
+    }
+}
+```
+
+The timer interrupt must be configured at a FreeRTOS-compatible interrupt priority, and the task handle must be valid before the timer starts.
+
+This approach reduces release-time quantization but does not eliminate interrupt latency, scheduling latency or execution-time variation.
+
+Accumulated notifications indicate backlog, but they are not a complete deadline-monitoring mechanism. Completion deadlines must still be checked independently.
+
+#### 15. How do you calculate WCET?
+
+Worst-Case Execution Time represents the maximum CPU execution time required by a task under its defined operating conditions.
+
+WCET should account for:
+
+- Worst-case input data.
+- Maximum loop iteration counts.
+- Worst-case function call paths.
+- Cache misses and memory wait states.
+- Bus contention and DMA interference.
+- Compiler optimization settings.
+- Floating-point operations.
+- Hardware operating frequencies.
+
+##### Using the ARM Cortex-M DWT cycle counter
+
+Supported Cortex-M processors provide a hardware cycle counter through the Data Watchpoint and Trace (DWT) unit.
+
+```c
+#include <stdint.h>
+
+void cycle_counter_init(void)
+{
+    // Enable trace access
+    CoreDebug->DEMCR |=
+        CoreDebug_DEMCR_TRCENA_Msk;
+
+    // Reset cycle counter
+    DWT->CYCCNT = 0;
+
+    // Enable cycle counter
+    DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
+}
+```
+
+##### Measure execution time
+
+```c
+uint32_t measure_control_cycles(void)
+{
+    uint32_t start = DWT->CYCCNT;
+
+    calculate_control_output();
+
+    uint32_t end = DWT->CYCCNT;
+
+    // Unsigned subtraction handles counter wrap
+    // when elapsed cycles fit within 32 bits
+    return end - start;
+}
+```
+
+For a processor running at 168 MHz:
+
+<p style="text-align:center">ExecutionTime = Cycles / CPUFrequency</p>
+
+Suppose the operation takes 33,600 cycles.
+
+<p style="text-align:center">ExecutionTime = 33600 / 168000000</p>
+
+<p style="text-align:center">ExecutionTime = 200 µs = 0.2 ms</p>
+
+##### Interactive execution-time calculator
+
+<div class="rtos-q26-cycles" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label>CPU frequency (MHz)<input type="number" value="168" data-c="frequency" style="width:100%"></label><label>Measured CPU cycles<input type="number" value="33600" data-c="cycles" style="width:100%"></label></div><label style="display:block;margin-top:10px">Execution-time budget (µs)<input type="number" value="200" data-c="budget" style="width:100%"></label><hr><div data-c="valid">Measured elapsed execution time<br><strong data-c="time" style="font-size:1.6em">200.00 µs</strong><div data-c="ms">0.2000 milliseconds</div><div style="height:28px;border-radius:5px;background:#8793a422;overflow:hidden;margin:10px 0"><div data-c="bar" style="width:100%;height:100%;background:#3b82f6"></div></div><p data-c="result" aria-live="polite" style="color:#16a34a">Within budget — 0.00 µs remaining</p></div><p data-c="error" hidden style="color:#dc2626">Enter valid cycle count, frequency and execution budget values.</p><p style="font-size:.85em">Assumes a constant CPU frequency. Measured elapsed cycles may include interrupt and preemption time.</p></div><script>(function(){document.querySelectorAll('.rtos-q26-cycles').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-c="'+k+'"]');};function update(){var f=Number(get('frequency').value),c=Number(get('cycles').value),b=Number(get('budget').value),t=c/f,ok=f>0&&c>=0&&b>0&&Number.isFinite(t);get('valid').hidden=!ok;get('error').hidden=ok;if(!ok)return;get('time').textContent=t.toFixed(2)+' µs';get('ms').textContent=(t/1000).toFixed(4)+' milliseconds';get('bar').style.width=Math.min(100,t/b*100)+'%';get('bar').style.background=t>b?'#dc2626':'#3b82f6';get('result').textContent=t>b?'Execution budget exceeded by '+(t-b).toFixed(2)+' µs':'Within budget — '+(b-t).toFixed(2)+' µs remaining';get('result').style.color=t>b?'#dc2626':'#16a34a';}root.addEventListener('input',update);update();});})();</script>
+
+**Important:** A measured maximum execution time is not automatically a proven WCET.
+
+For hard real-time systems, I would combine measurements with static analysis, bounded execution paths, hardware timing analysis and conservative execution-time bounds.
+
+When measuring a task's own CPU execution cost, time spent executing preempting tasks and ISRs should be accounted for separately to avoid double counting.
+
+#### 16. Monitor deadlines during runtime
+
+Even after performing schedulability analysis, runtime monitoring is useful for detecting unexpected workloads, faults and violated design assumptions.
+
+For each job, track:
+
+| Parameter | Description |
+|---|---|
+| Release time | When the job becomes eligible |
+| Start time | When the job actually begins executing |
+| Completion time | When the job finishes |
+| Absolute deadline | Release time plus relative deadline |
+| Scheduling latency | Start time minus release time |
+| Response time | Completion time minus release time |
+| Deadline margin | Absolute deadline minus completion time |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 184" width="100%" role="img" aria-label="Release start completion and deadline timing"><rect x="25" y="42" width="75" height="35" rx="3" fill="#d97706" fill-opacity=".15" stroke="#d97706" /><text x="62.5" y="56" font-size="10" text-anchor="middle" fill="currentColor">Scheduling</text><text x="62.5" y="69" font-size="10" text-anchor="middle" fill="currentColor">delay</text><rect x="100" y="42" width="55" height="35" rx="3" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="127.5" y="63" font-size="10" text-anchor="middle" fill="white">Running</text><rect x="155" y="42" width="45" height="35" rx="0" fill="#7c3aed" fill-opacity=".15" stroke="#7c3aed" /><text x="177.5" y="63" font-size="9" text-anchor="middle" fill="#7c3aed">Preempted</text><rect x="200" y="42" width="55" height="35" rx="3" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="227.5" y="63" font-size="10" text-anchor="middle" fill="white">Running</text><rect x="255" y="42" width="80" height="35" rx="3" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="295" y="63" font-size="10" text-anchor="middle" fill="#16a34a">Margin</text><path d="M25 25 V93" stroke="#8793a4" fill="none" stroke-dasharray="3 3"/><text x="25" y="18" font-size="9" text-anchor="start" fill="currentColor">Release</text><path d="M100 25 V93" stroke="#8793a4" fill="none" stroke-dasharray="3 3"/><text x="100" y="18" font-size="9" text-anchor="middle" fill="currentColor">Start</text><path d="M255 25 V93" stroke="#8793a4" fill="none" stroke-dasharray="3 3"/><text x="255" y="18" font-size="9" text-anchor="middle" fill="currentColor">Completion</text><path d="M335 25 V93" stroke="#8793a4" fill="none" stroke-dasharray="3 3"/><text x="335" y="18" font-size="9" text-anchor="end" fill="currentColor">Deadline</text><path d="M25 102 V110 H255 V102" stroke="#7c3aed" fill="none" /><text x="140" y="124" font-size="11" text-anchor="middle" fill="#7c3aed">Response time</text><path d="M25 137 V145 H335 V137" stroke="#16a34a" fill="none" /><text x="180" y="159" font-size="11" text-anchor="middle" fill="#16a34a">Relative deadline</text><text x="175" y="179" font-size="10" text-anchor="middle" fill="currentColor">Completion must occur no later than the deadline</text></svg></div>
+
+A separate supervisory mechanism should detect tasks that become stuck and never reach their own completion-monitoring code.
+
+For safety-critical systems, this may involve an independent watchdog, hardware timer, dedicated supervisor or external safety controller.
+
+#### 17. What happens if a task misses its deadline?
+
+The appropriate response depends on the system's real-time requirements.
+
+| System type | Deadline-miss response |
+|---|---|
+| Hard real-time motor protection | Enter a predefined safe state |
+| Automotive safety function | Execute safety mechanism or degraded operating mode |
+| Sensor monitoring | Report missing or stale sample |
+| Display rendering | Drop outdated frame |
+| Audio processing | Handle buffer underrun |
+| Background diagnostics | Defer or skip noncritical work |
+
+##### Common overload-handling strategies
+
+- Skip stale job activations.
+- Reduce optional processing.
+- Rate-limit incoming events.
+- Reduce noncritical task frequency.
+- Reject new workloads through admission control.
+- Switch to a degraded operating mode.
+- Trigger a watchdog or safety recovery mechanism.
+
+For example, if motor control starts missing deadlines because diagnostics consumes excessive CPU time, I would reduce or disable optional diagnostic processing while preserving the required safety behavior.
+
+However, runtime overload handling is a secondary protection mechanism. It is not a substitute for designing a schedulable task set.
+
+#### 18. What if the system is not schedulable?
+
+Suppose communication WCET increases from 1.5 ms to 5.5 ms.
+
+The new CPU utilization becomes:
+
+<p style="text-align:center">U = 0.20 + 0.16 + 0.55 + 0.15 = 1.06</p>
+
+<p style="text-align:center">U = 106%</p>
+
+No scheduling algorithm can continuously execute this task set on a single processor because its average required execution demand exceeds the processor's capacity.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 166" width="100%" role="img" aria-label="106 percent required versus 100 percent available"><text x="8" y="12" font-size="10" text-anchor="start" fill="currentColor">Available CPU capacity</text><text x="8" y="36" font-size="22" text-anchor="start" fill="currentColor" font-weight="bold">100%</text><text x="342" y="12" font-size="10" text-anchor="end" fill="currentColor">Required CPU capacity</text><text x="342" y="36" font-size="22" text-anchor="end" fill="#dc2626" font-weight="bold">106%</text><text x="10" y="64" font-size="10" text-anchor="start" fill="currentColor">Available</text><rect x="10" y="72" width="300" height="23" rx="3" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="10" y="113" font-size="10" text-anchor="start" fill="currentColor">Required</text><rect x="10" y="121" width="300" height="23" rx="0" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><rect x="310" y="121" width="18" height="23" rx="0" fill="#dc2626" fill-opacity="1" stroke="#dc2626" /><path d="M310 67 V150" stroke="#dc2626" fill="none" stroke-dasharray="3 3"/><text x="328" y="162" font-size="10" text-anchor="end" fill="#dc2626">6% overload</text></svg></div>
+
+Possible solutions:
+
+| Solution | Expected improvement |
+|---|---|
+| Optimize task algorithms | Reduce WCET |
+| Use DMA or hardware accelerators | Reduce CPU workload |
+| Increase noncritical task periods | Reduce utilization |
+| Reduce unnecessary polling | Eliminate wasted CPU cycles |
+| Optimize critical sections | Reduce blocking time |
+| Improve memory placement | Reduce access latency |
+| Increase processor frequency | Potentially reduce execution time |
+| Use a multicore processor | Increase processing capacity, subject to scheduling constraints |
+| Consider EDF | Improve schedulability for suitable task sets below processor capacity |
+
+EDF can schedule independent, fully preemptible, implicit-deadline periodic tasks up to 100% utilization under ideal single-core assumptions.
+
+However, EDF cannot solve sustained utilization above 100%, and ordinary FreeRTOS fixed-priority scheduling is not automatically EDF.
+
+#### 19. Validate the real-time system
+
+I would perform validation at multiple levels before deployment.
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Timing requirements analysis</strong><div style="font-size:.9em">Define periods, deadlines, execution budgets and acceptable jitter.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Static schedulability analysis</strong><div style="font-size:.9em">Perform utilization checks and worst-case response-time analysis.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Implementation review</strong><div style="font-size:.9em">Verify priorities, periodic release logic, bounded loops and synchronization.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Hardware measurements</strong><div style="font-size:.9em">Measure execution time, interrupt latency and task response time.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Worst-case stress testing</strong><div style="font-size:.9em">Exercise simultaneous releases, maximum input load, DMA and interrupt activity.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">6</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Fault-injection testing</strong><div style="font-size:.9em">Verify deadline monitoring, watchdogs and recovery mechanisms.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">7</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Production acceptance</strong><div style="font-size:.9em">Confirm timing bounds and documented operating assumptions.</div></div></div></div>
+
+##### Important test scenarios
+
+| Test scenario | Purpose |
+|---|---|
+| All tasks released simultaneously | Exercise critical-instant interference |
+| Maximum sensor input rate | Validate worst-case processing load |
+| Continuous communication traffic | Verify bounded message processing |
+| Maximum interrupt frequency | Verify interrupt interference bounds |
+| Simultaneous DMA transfers | Test memory and bus contention |
+| Shared-resource contention | Measure maximum blocking time |
+| Long-duration execution | Detect timing drift and memory problems |
+| Low-power mode transitions | Verify timer and clock behavior |
+| Minimum supported CPU frequency | Validate execution-time assumptions |
+| Task execution overrun | Verify deadline-miss handling |
+
+Useful tools include Lauterbach Trace32, SEGGER SystemView, Percepio Tracealyzer, ARM DWT, ETM tracing, oscilloscopes and logic analyzers.
+
+Stress testing provides evidence that the implementation behaves as expected, but passing a finite number of tests does not mathematically prove that every future deadline will be met.
+
+#### 20. Additional consideration: End-to-end deadlines
+
+Individual task deadlines are not always sufficient.
+
+Consider this processing pipeline:
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 225" width="100%" role="img" aria-label="End-to-end sensor to actuator deadline"><rect x="15" y="8" width="265" height="42" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="147.5" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">ADC sampling</text><text x="147.5" y="40" font-size="10" text-anchor="middle" fill="currentColor">Acquire physical sensor value</text><path d="M147 50 V61 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="15" y="61" width="265" height="42" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="147.5" y="78" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Sensor processing task</text><text x="147.5" y="93" font-size="10" text-anchor="middle" fill="currentColor">Filter and publish measurement</text><path d="M147 103 V114 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="15" y="114" width="265" height="42" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="147.5" y="131" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Motor-control task</text><text x="147.5" y="146" font-size="10" text-anchor="middle" fill="currentColor">Calculate control response</text><path d="M147 156 V167 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="15" y="167" width="265" height="42" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="147.5" y="184" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">PWM hardware</text><text x="147.5" y="199" font-size="10" text-anchor="middle" fill="currentColor">Apply actuator output</text><path d="M286 8 H300 V209 H286" stroke="#dc2626" fill="none" stroke-width="1.5"/><text x="316" y="108" transform="rotate(-90 316 108)" font-size="11" font-weight="bold" text-anchor="middle" fill="#dc2626">End-to-end deadline</text></svg></div>
+
+Even if both sensor processing and motor control meet their individual deadlines, the complete sensor-to-actuator response may still be too slow.
+
+For example, our motor-control task runs every 1 ms, but sensor acquisition runs every 5 ms. Motor control may therefore use the same sensor measurement across several activations.
+
+I would additionally verify:
+
+- Sensor data freshness.
+- Producer-consumer synchronization.
+- Task release offsets.
+- Communication delays between tasks.
+- Queue waiting times.
+- Hardware sampling and actuator update delays.
+- End-to-end worst-case response time.
+
+If motor control requires a fresh measurement every 1 ms, the illustrative 5 ms sensor task is insufficient for that requirement, and the task architecture must be redesigned.
+
+#### 21. Frequently asked interview follow-up questions
+
+| Question | Answer |
+|---|---|
+| What is a periodic task? | A task whose jobs are released at regular intervals. |
+| What is WCET? | Worst-case CPU execution time under defined operating conditions. |
+| What is response time? | Time from job release to completion. |
+| What is scheduling latency? | Time from job readiness to execution start. |
+| What is RMS? | Fixed-priority scheduling with higher priorities assigned to shorter-period tasks. |
+| What is EDF? | Dynamic-priority scheduling based on earliest absolute deadline. |
+| Does CPU utilization below 100% guarantee deadlines under RMS? | No. |
+| What is the asymptotic Liu–Layland bound? | Approximately 69.31%. |
+| Can RMS achieve 100% utilization? | Yes, for suitable task sets such as harmonic tasks under ideal assumptions. |
+| What is a hyperperiod? | Least common multiple of periodic task periods. |
+| What is a critical instant? | Under classical fixed-priority assumptions, simultaneous release with higher-priority tasks produces a worst-case response. |
+| Why use `xTaskDelayUntil()`? | To maintain a fixed periodic release schedule. |
+| Does `xTaskDelayUntil()` guarantee deadlines? | No. It controls release timing, not job completion. |
+| Can a high-priority task miss its deadline? | Yes, because of excessive execution time, blocking, interrupts or scheduling restrictions. |
+| What happens when utilization exceeds 100%? | Sustained execution demand cannot be satisfied on a single processor. |
+| Does priority inheritance eliminate blocking? | No. It reduces priority inversion, but resource blocking remains. |
+| Why use static allocation? | To improve memory and timing predictability. |
+| Can ISR execution cause deadline misses? | Yes. ISRs consume CPU time and may delay task scheduling. |
+| Is measured maximum execution time always WCET? | No. Unobserved execution paths and hardware conditions may take longer. |
+| Does successful stress testing prove schedulability? | No. Formal timing analysis is also needed for deadline guarantees. |
+| What is an end-to-end deadline? | The maximum permitted time across a complete processing chain. |
+| Can a hardware timer guarantee exact task execution time? | No. It improves release precision, but execution may still be delayed. |
+
+#### Interview-ready answer
+
+To design a real-time system with multiple periodic tasks, I would first define each task's worst-case execution time, period, deadline, release jitter and resource blocking requirements.
+
+For independent periodic tasks with deadlines equal to periods, I would use Rate Monotonic Scheduling, assigning higher priorities to tasks with shorter periods.
+
+I would calculate total CPU utilization and apply the Liu–Layland schedulability test. Then I would perform worst-case response-time analysis for every task, accounting for higher-priority interference, resource blocking, interrupts and RTOS overhead.
+
+In FreeRTOS, I would implement periodic tasks using `xTaskDelayUntil()` or hardware timer-driven task notifications, use static memory allocation where appropriate, minimize critical sections and control priority inversion using suitable synchronization mechanisms.
+
+Finally, I would validate the timing assumptions through hardware measurements, RTOS tracing, worst-case stress testing and runtime deadline monitoring. For safety-critical tasks, I would also implement an independent failure-detection and recovery mechanism.
+
+**Remember the complete design flow:**
+
+```text
+Define system timing requirements
+             ↓
+Identify periodic tasks
+             ↓
+Calculate WCET, period and deadline
+             ↓
+Select scheduling algorithm
+             ↓
+Assign task priorities
+             ↓
+Calculate CPU utilization
+             ↓
+Perform schedulability analysis
+             ↓
+Perform response-time analysis
+             ↓
+Account for ISR and RTOS overhead
+             ↓
+Bound resource blocking
+             ↓
+Implement periodic tasks
+             ↓
+Measure actual execution behavior
+             ↓
+Validate worst-case conditions
+             ↓
+Monitor deadlines at runtime
+             ↓
+Implement failure recovery
+```
+
+**The fundamental rule of real-time system design is that every critical task must satisfy R<sub>i</sub> ≤ D<sub>i</sub>, not merely that the processor must have sufficient average CPU capacity.**
+
+##### Technical references
+
+- [FreeRTOS task scheduling](https://developer.freertos.org/Documentation/02-Kernel/02-Kernel-features/01-Tasks-and-co-routines/04-Task-scheduling)
+- [FreeRTOS xTaskDelayUntil() API](https://en.freertos.org/Documentation/02-Kernel/04-API-references/02-Task-control/03-xTaskDelayUntil)
+- [FreeRTOS kernel scheduler implementation](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/tasks.c)
+- [Fixed-priority and EDF schedulability analysis](https://link.springer.com/article/10.1007/s11241-024-09423-7)
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
