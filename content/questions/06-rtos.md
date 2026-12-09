@@ -11002,6 +11002,1028 @@ Solutions:
 
 **In embedded RTOS development, memory predictability is often more important than maximum memory utilization.**
 
+### A high-priority task is ready but is not executing. How would you debug this issue? {M}
+
+#### A high-priority task is ready but is not executing. How would you debug this issue?
+
+In a preemptive, priority-based RTOS, the highest-priority Ready task should normally execute whenever the processor is available for scheduling.
+
+If a high-priority task remains Ready but does not execute, I would investigate the **scheduler configuration, interrupt activity, critical sections, scheduler suspension, context-switch mechanism, effective task priorities and possible kernel corruption.**
+
+On ARM Cortex-M with FreeRTOS, I would particularly investigate the **PendSV exception, BASEPRI, PRIMASK and the current task's TCB.**
+
+#### 1. Understand the expected scheduling behavior
+
+Consider two tasks running on a single-core processor.
+
+| Task | Priority | State |
+|---|---:|---|
+| Task A | 1 | Running |
+| Task B | 5 | Ready |
+
+In a preemptive FreeRTOS system, Task B should preempt Task A when scheduling is permitted.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 238" width="100%" role="img" aria-label="Expected task preemption versus high-priority task remaining ready"><text x="175" y="16" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Expected scheduling behavior</text><text x="6" y="52" font-size="11" fill="currentColor" text-anchor="start">Task A</text><rect x="70" y="32" width="108" height="30" rx="3" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="124" y="51" font-size="11" fill="white" text-anchor="middle">Running</text><rect x="178" y="32" width="164" height="30" rx="3" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" stroke-dasharray="4 3"/><text x="260" y="51" font-size="11" fill="currentColor" text-anchor="middle">Ready</text><text x="6" y="100" font-size="11" fill="currentColor" text-anchor="start">Task B</text><rect x="70" y="80" width="86" height="30" rx="3" fill="#d97706" fill-opacity=".12" stroke="#d97706" /><text x="113" y="99" font-size="10" fill="#d97706" text-anchor="middle">Blocked</text><rect x="156" y="80" width="22" height="30" rx="0" fill="#7c3aed" fill-opacity=".2" stroke="#7c3aed" /><rect x="178" y="80" width="164" height="30" rx="3" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="260" y="99" font-size="11" fill="white" text-anchor="middle">Running</text><path d="M156 25 V120 M178 25 V120" stroke="#8793a4" fill="none" stroke-dasharray="3 3"/><text x="151" y="132" font-size="10" fill="#7c3aed" text-anchor="end">Task B becomes Ready</text><text x="183" y="148" font-size="10" fill="#16a34a" text-anchor="start">Context switch</text><path d="M8 160 H342" stroke="currentColor" fill="none" stroke-opacity=".15"/><text x="175" y="178" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="bold">Unexpected behavior</text><rect x="10" y="190" width="160" height="36" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="90" y="212" font-size="11" fill="currentColor" text-anchor="middle">Task A still running</text><rect x="180" y="190" width="160" height="36" rx="4" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" /><text x="260" y="212" font-size="11" fill="#dc2626" text-anchor="middle">Task B remains Ready</text></svg></div>
+
+The key debugging question is whether the RTOS is failing to **request scheduling, perform scheduling or restore the selected task's context.**
+
+#### 2. Complete debugging flow
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Verify the task state</strong><div style="font-size:.9em">Is the task genuinely Ready, or is it Blocked or Suspended?</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Check effective task priorities</strong><div style="font-size:.9em">Is another task running at an equal or higher priority?</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Verify scheduler configuration</strong><div style="font-size:.9em">Is preemptive scheduling enabled?</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Check scheduler suspension</strong><div style="font-size:.9em">Has the scheduler been suspended without being resumed?</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Inspect interrupt activity and masking</strong><div style="font-size:.9em">Check IPSR, BASEPRI, PRIMASK and interrupt frequency.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">6</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Inspect PendSV</strong><div style="font-size:.9em">Is the context-switch exception requested and executing?</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">7</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Inspect scheduler internals</strong><div style="font-size:.9em">Check Ready lists, current TCB and task selection.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">8</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Inspect task context and memory</strong><div style="font-size:.9em">Check stack overflow, TCB corruption and exception return.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">9</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Check multicore restrictions</strong><div style="font-size:.9em">Verify CPU affinity and cross-core scheduling, if applicable.</div></div></div></div>
+
+#### 3. Verify whether the task is actually Ready
+
+The first step is to confirm the actual task state rather than relying on application logs.
+
+FreeRTOS provides:
+
+```c
+eTaskGetState(taskHandle);
+```
+
+##### Example
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+
+volatile eTaskState taskState;
+
+void inspect_task(TaskHandle_t taskHandle)
+{
+    // Read task scheduling state
+    taskState = eTaskGetState(taskHandle);
+
+    // Inspect taskState using debugger
+}
+```
+
+Enable the required API in `FreeRTOSConfig.h`:
+
+```c
+#define INCLUDE_eTaskGetState 1
+```
+
+| Task state | Meaning |
+|---|---|
+| `eRunning` | Currently selected for execution |
+| `eReady` | Eligible for scheduling |
+| `eBlocked` | Waiting for an event or timeout |
+| `eSuspended` | Suspended or represented as indefinitely blocked in some cases |
+| `eDeleted` | Deleted and awaiting cleanup, where applicable |
+| `eInvalid` | Invalid state value |
+
+If the task is actually Blocked, investigate what it is waiting for:
+
+- Mutex or semaphore.
+- Message queue.
+- Task notification.
+- Event flags.
+- Delay expiration.
+- Hardware completion interrupt.
+
+**Important:** A high-priority Blocked task does not prevent a lower-priority Ready task from executing.
+
+Task-state APIs provide snapshots, and the state can change immediately after inspection. [FreeRTOS task API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/task.h)
+
+#### 4. Check the actual task priority
+
+The priority assigned during task creation may not be the current effective priority.
+
+FreeRTOS provides:
+
+```c
+uxTaskPriorityGet(taskHandle);
+```
+
+##### Example
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+
+volatile UBaseType_t highPriority;
+volatile UBaseType_t currentPriority;
+
+void inspect_priorities(TaskHandle_t highTask)
+{
+    // Effective priority of expected task
+    highPriority = uxTaskPriorityGet(highTask);
+
+    // Effective priority of current task
+    currentPriority = uxTaskPriorityGet(NULL);
+}
+```
+
+Potential reasons for unexpected priorities include:
+
+- Incorrect task creation parameters.
+- A call to `vTaskPrioritySet()`.
+- Mutex priority inheritance.
+- Another task having a higher effective priority.
+- Incorrect task handle.
+- Memory corruption affecting task priority fields.
+
+##### Priority inheritance example
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 220" width="100%" role="img" aria-label="Priority inheritance raises Task L above Task M"><rect x="8" y="8" width="104" height="71" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="60" y="27" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task L</text><text x="60" y="46" font-size="10" fill="currentColor" text-anchor="middle">Base priority: 1</text><text x="60" y="63" font-size="10" fill="#d97706" text-anchor="middle" font-weight="bold">Effective: 6</text><text x="60" y="97" font-size="10" fill="#16a34a" text-anchor="middle">Running</text><rect x="123" y="8" width="104" height="71" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="27" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task M</text><text x="175" y="46" font-size="10" fill="currentColor" text-anchor="middle">Base priority: 5</text><text x="175" y="63" font-size="10" fill="#3b82f6" text-anchor="middle" font-weight="bold">Effective: 5</text><text x="175" y="97" font-size="10" fill="#3b82f6" text-anchor="middle">Ready</text><rect x="238" y="8" width="104" height="71" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="290" y="27" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task H</text><text x="290" y="46" font-size="10" fill="currentColor" text-anchor="middle">Base priority: 6</text><text x="290" y="63" font-size="10" fill="#7c3aed" text-anchor="middle" font-weight="bold">Effective: 6</text><text x="290" y="97" font-size="10" fill="#d97706" text-anchor="middle">Blocked</text><path d="M60 105 V127 H175 V142 M290 105 V127 H175 V142" stroke="#8793a4" fill="none" /><rect x="75" y="143" width="200" height="42" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="160" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Mutex owned by Task L</text><text x="175" y="175" font-size="10" fill="currentColor" text-anchor="middle">Task H waits for mutex</text><text x="175" y="208" font-size="10" fill="currentColor" text-anchor="middle">Task L inherits priority 6 and executes before Task M</text></svg></div>
+
+Task M appears to have a higher configured priority than Task L, but Task L has inherited priority 6.
+
+Therefore, Task M remaining Ready is expected behavior, not a scheduler failure.
+
+#### 5. Check whether preemptive scheduling is enabled
+
+In `FreeRTOSConfig.h`, verify:
+
+```c
+#define configUSE_PREEMPTION 1
+```
+
+| Configuration | Behavior |
+|---|---|
+| `configUSE_PREEMPTION = 1` | Higher-priority Ready tasks can preempt lower-priority tasks |
+| `configUSE_PREEMPTION = 0` | Cooperative scheduling; automatic task-level preemption is disabled |
+
+##### Problematic scenario in cooperative mode
+
+```c
+void LowPriorityTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Never blocks or voluntarily yields
+        process_background_data();
+    }
+}
+```
+
+If cooperative scheduling is enabled, this task may continue running even when a higher-priority task becomes Ready.
+
+##### Possible solution
+
+```c
+void LowPriorityTask(void *pvParameters)
+{
+    while (1)
+    {
+        process_background_data();
+
+        // Provide a scheduling opportunity
+        taskYIELD();
+    }
+}
+```
+
+Alternatively, enable preemptive scheduling if appropriate for the system design.
+
+##### What about configUSE_TIME_SLICING?
+
+```c
+#define configUSE_TIME_SLICING 1
+```
+
+Time slicing allows equal-priority Ready tasks to share processor time through periodic tick-based scheduling.
+
+**Disabling time slicing does not disable higher-priority task preemption.** These are separate scheduler features. [FreeRTOS kernel scheduling implementation](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/tasks.c) · [FreeRTOS configuration definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/FreeRTOS.h)
+
+#### 6. Check whether the scheduler is suspended
+
+FreeRTOS allows temporary scheduler suspension using:
+
+```c
+vTaskSuspendAll();
+```
+
+The scheduler is resumed using:
+
+```c
+xTaskResumeAll();
+```
+
+While the scheduler is suspended, interrupt processing can continue, but ordinary task switching is deferred.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 246" width="100%" role="img" aria-label="Missing resume operation prevents task switching"><rect x="25" y="8" width="300" height="43" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="25" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Low-priority task executes</text><text x="175" y="40" font-size="10" fill="currentColor" text-anchor="middle">Calls vTaskSuspendAll()</text><path d="M175 51 V63 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="64" width="300" height="43" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="81" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Hardware interrupt occurs</text><text x="175" y="96" font-size="10" fill="currentColor" text-anchor="middle">Signals high-priority task</text><path d="M175 107 V119 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="120" width="300" height="43" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="137" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">High-priority task becomes eligible</text><text x="175" y="152" font-size="10" fill="currentColor" text-anchor="middle">Scheduling update may remain pending</text><path d="M175 163 V175 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="176" width="300" height="43" rx="4" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" /><text x="175" y="193" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Scheduler remains suspended</text><text x="175" y="208" font-size="10" fill="currentColor" text-anchor="middle">Context switching is deferred</text><text x="175" y="239" font-size="11" fill="#dc2626" text-anchor="middle" font-weight="bold">Missing xTaskResumeAll()</text></svg></div>
+
+##### Common coding mistake
+
+```c
+void update_configuration(void)
+{
+    vTaskSuspendAll();
+
+    if (configuration_error())
+    {
+        // BUG: Scheduler remains suspended
+        return;
+    }
+
+    update_data();
+
+    xTaskResumeAll();
+}
+```
+
+##### Correct implementation
+
+```c
+void update_configuration(void)
+{
+    vTaskSuspendAll();
+
+    if (!configuration_error())
+    {
+        update_data();
+    }
+
+    // Always resume the scheduler
+    xTaskResumeAll();
+}
+```
+
+The protected operations must not use APIs that require blocking or context switching while the scheduler is suspended.
+
+##### Debugging method
+
+```c
+#define INCLUDE_xTaskGetSchedulerState 1
+```
+
+```c
+volatile BaseType_t schedulerState;
+
+void inspect_scheduler(void)
+{
+    schedulerState = xTaskGetSchedulerState();
+}
+```
+
+| Scheduler state | Meaning |
+|---|---|
+| `taskSCHEDULER_NOT_STARTED` | Scheduler has not started |
+| `taskSCHEDULER_RUNNING` | Scheduler is active |
+| `taskSCHEDULER_SUSPENDED` | Scheduler is temporarily suspended |
+
+Using a debugger, also inspect the internal `uxSchedulerSuspended` variable, where available.
+
+Scheduler suspension can be nested. Every suspension must have a corresponding resume operation.
+
+#### 7. Check whether interrupts are disabled or masked
+
+On ARM Cortex-M, the PendSV exception must execute to perform a normal FreeRTOS task context switch.
+
+If interrupts remain masked, PendSV may remain pending indefinitely.
+
+The most important registers are:
+
+| Register | Purpose |
+|---|---|
+| `PRIMASK` | Masks configurable-priority exceptions |
+| `BASEPRI` | Masks exceptions at or below a configured urgency threshold |
+| `FAULTMASK` | Masks all exceptions except NMI, on supported processors |
+| `IPSR` | Identifies the currently executing exception |
+| `ICSR` | Provides active and pending exception information |
+
+##### Common mistake: Missing critical-section exit
+
+```c
+void LowPriorityTask(void *pvParameters)
+{
+    while (1)
+    {
+        taskENTER_CRITICAL();
+
+        update_shared_data();
+
+        if (error_detected())
+        {
+            // BUG: Critical section never exited
+            continue;
+        }
+
+        taskEXIT_CRITICAL();
+    }
+}
+```
+
+On a conventional Cortex-M4 FreeRTOS port, entering a critical section raises `BASEPRI` to protect kernel-aware operations.
+
+If the critical section is never exited, PendSV may remain masked.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 230" width="100%" role="img" aria-label="Unmatched critical section masks PendSV"><rect x="25" y="8" width="300" height="43" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="25" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Low-priority task</text><text x="175" y="40" font-size="10" fill="currentColor" text-anchor="middle">Enters critical section</text><path d="M175 51 V62 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="63" width="300" height="43" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="80" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">BASEPRI raised</text><text x="175" y="95" font-size="10" fill="currentColor" text-anchor="middle">Kernel-aware exceptions masked</text><path d="M175 106 V117 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="118" width="300" height="43" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="135" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">High-priority task is Ready</text><text x="175" y="150" font-size="10" fill="currentColor" text-anchor="middle">Context switch requested or already pending</text><path d="M175 161 V172 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="173" width="300" height="43" rx="4" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" /><text x="175" y="190" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">PendSV cannot execute</text><text x="175" y="205" font-size="10" fill="currentColor" text-anchor="middle">Low-priority task continues</text></svg></div>
+
+##### Correct implementation
+
+```c
+void LowPriorityTask(void *pvParameters)
+{
+    while (1)
+    {
+        taskENTER_CRITICAL();
+
+        update_shared_data();
+
+        BaseType_t error = error_detected();
+
+        // Always exit critical section
+        taskEXIT_CRITICAL();
+
+        if (error)
+        {
+            continue;
+        }
+
+        process_data();
+    }
+}
+```
+
+Keep critical sections short, bounded and free of blocking operations.
+
+##### Reading ARM Cortex-M interrupt registers
+
+```c
+#include <stdint.h>
+
+volatile uint32_t debugPrimask;
+volatile uint32_t debugBasepri;
+volatile uint32_t debugIpsr;
+volatile uint32_t debugIcsr;
+
+void inspect_interrupt_state(void)
+{
+    // Read interrupt masking state
+    debugPrimask = __get_PRIMASK();
+    debugBasepri = __get_BASEPRI();
+
+    // Read current execution context
+    debugIpsr = __get_IPSR();
+
+    // Read pending and active exceptions
+    debugIcsr = SCB->ICSR;
+}
+```
+
+This example assumes a Cortex-M processor supporting BASEPRI, such as Cortex-M4, and appropriate CMSIS headers.
+
+For a typical Cortex-M4 configuration:
+
+| Observed value | Possible interpretation |
+|---|---|
+| `PRIMASK = 1` | Configurable exceptions are masked |
+| `BASEPRI = 0x50` | Exceptions at the configured urgency threshold or lower may be masked |
+| `BASEPRI = 0` | No BASEPRI-based priority masking |
+| `IPSR = 0` | Processor is executing in Thread mode |
+| `IPSR != 0` | Processor is executing in Handler mode |
+
+A nonzero BASEPRI value can be entirely normal during a short critical section. The problem is when masking remains active longer than intended.
+
+Do not simply clear interrupt masks through the debugger as a permanent fix. Identify the unmatched critical section or incorrect interrupt-state restoration.
+
+#### 8. Check whether a long-running ISR is preventing scheduling
+
+A high-priority RTOS task cannot preempt an active hardware interrupt handler on the same core.
+
+For example, suppose a DMA ISR takes an unexpectedly long time to complete.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 232" width="100%" role="img" aria-label="Long-running ISR delays higher-priority task"><text x="5" y="53" font-size="10" fill="currentColor" text-anchor="start" font-weight="bold">Task A</text><path d="M70 64 H342" stroke="currentColor" fill="none" stroke-opacity=".12"/><text x="5" y="103" font-size="10" fill="currentColor" text-anchor="start" font-weight="bold">DMA ISR</text><path d="M70 114 H342" stroke="currentColor" fill="none" stroke-opacity=".12"/><text x="5" y="153" font-size="10" fill="currentColor" text-anchor="start" font-weight="bold">Task B</text><path d="M70 164 H342" stroke="currentColor" fill="none" stroke-opacity=".12"/><rect x="70" y="35" width="54" height="29" rx="3" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="97" y="53" font-size="10" fill="white" text-anchor="middle">Running</text><rect x="124" y="85" width="180" height="29" rx="3" fill="#d97706" fill-opacity="1" stroke="#d97706" /><text x="214" y="103" font-size="11" fill="white" text-anchor="middle">Long-running interrupt handler</text><rect x="155" y="135" width="149" height="29" rx="3" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" stroke-dasharray="4 3"/><text x="229.5" y="153" font-size="11" fill="#dc2626" text-anchor="middle">Ready but cannot execute</text><rect x="304" y="135" width="38" height="29" rx="3" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="323" y="153" font-size="9" fill="white" text-anchor="middle">Runs</text><path d="M124 24 V177 M155 117 V177 M304 72 V177" stroke="#8793a4" fill="none" stroke-dasharray="3 3"/><text x="124" y="16" font-size="10" fill="#d97706" text-anchor="middle">IRQ arrives</text><text x="155" y="190" font-size="10" fill="#dc2626" text-anchor="middle">Task B ready</text><text x="304" y="190" font-size="10" fill="#16a34a" text-anchor="middle">ISR ends</text><path d="M70 210 H342 m-5-4 5 4-5 4" stroke="currentColor" fill="none" /><text x="206" y="225" font-size="10" fill="currentColor" text-anchor="middle">Time →</text></svg></div>
+
+Common causes include:
+
+- Interrupt status not acknowledged correctly.
+- Continuous level-triggered interrupts.
+- Extremely high interrupt frequency.
+- Long-running calculations inside an ISR.
+- Polling hardware indefinitely inside an ISR.
+- Excessive interrupt nesting.
+- Deadlock inside an interrupt handler.
+
+##### Incorrect ISR
+
+```c
+void DMA_IRQHandler(void)
+{
+    // Incorrect: Potentially unbounded waiting
+    while (!hardware_ready())
+    {
+    }
+
+    process_large_buffer();
+
+    clear_dma_interrupt();
+}
+```
+
+##### Better implementation
+
+```c
+void DMA_IRQHandler(void)
+{
+    BaseType_t taskWoken = pdFALSE;
+
+    // Acknowledge the hardware event
+    clear_dma_interrupt();
+
+    // Notify worker task
+    vTaskNotifyGiveFromISR(
+        dmaTaskHandle,
+        &taskWoken
+    );
+
+    // Request context switch if required
+    portYIELD_FROM_ISR(taskWoken);
+}
+```
+
+Perform lengthy processing inside the worker task instead.
+
+##### How to debug
+
+Halt the processor and inspect `IPSR`, the program counter and the call stack.
+
+If repeated observations show the processor continuously executing interrupt handlers, investigate peripheral interrupt status, NVIC active and pending states, ISR execution time and interrupt frequency.
+
+#### 9. Check whether the ISR requests a context switch
+
+This is a common problem in interrupt-driven FreeRTOS applications.
+
+An ISR may successfully unblock a high-priority task without requesting immediate scheduling.
+
+##### Incorrect implementation
+
+```c
+void USART1_IRQHandler(void)
+{
+    BaseType_t taskWoken = pdFALSE;
+
+    uint8_t data = uart_read_byte();
+
+    xQueueSendFromISR(
+        uartQueue,
+        &data,
+        &taskWoken
+    );
+
+    // BUG: Missing yield request
+}
+```
+
+The waiting task may become Ready, but the currently executing lower-priority task can continue until another scheduling opportunity occurs.
+
+##### Correct implementation
+
+```c
+void USART1_IRQHandler(void)
+{
+    BaseType_t taskWoken = pdFALSE;
+
+    uint8_t data = uart_read_byte();
+
+    if (xQueueSendFromISR(
+            uartQueue,
+            &data,
+            &taskWoken) != pdPASS)
+    {
+        // Handle queue overflow
+    }
+
+    // Request scheduling if required
+    portYIELD_FROM_ISR(taskWoken);
+}
+```
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 240" width="100%" role="img" aria-label="Missing ISR yield versus correct ISR yield"><text x="88" y="16" font-size="11" fill="#dc2626" text-anchor="middle" font-weight="bold">Missing ISR yield</text><rect x="8" y="30" width="160" height="35" rx="4" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" /><text x="88" y="51" font-size="10" fill="currentColor" text-anchor="middle">Peripheral interrupt</text><path d="M88 65 V76" stroke="#8793a4" fill="none" /><rect x="8" y="77" width="160" height="35" rx="4" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" /><text x="88" y="98" font-size="10" fill="currentColor" text-anchor="middle">High-priority task Ready</text><path d="M88 112 V123" stroke="#8793a4" fill="none" /><rect x="8" y="124" width="160" height="35" rx="4" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" /><text x="88" y="145" font-size="10" fill="currentColor" text-anchor="middle">No PendSV request</text><path d="M88 159 V170" stroke="#8793a4" fill="none" /><rect x="8" y="171" width="160" height="35" rx="4" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" /><text x="88" y="192" font-size="10" fill="currentColor" text-anchor="middle">Wait for scheduling</text><text x="262" y="16" font-size="11" fill="#16a34a" text-anchor="middle" font-weight="bold">Correct ISR yield</text><rect x="182" y="30" width="160" height="35" rx="4" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" /><text x="262" y="51" font-size="10" fill="currentColor" text-anchor="middle">Peripheral interrupt</text><path d="M262 65 V76" stroke="#8793a4" fill="none" /><rect x="182" y="77" width="160" height="35" rx="4" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" /><text x="262" y="98" font-size="10" fill="currentColor" text-anchor="middle">High-priority task Ready</text><path d="M262 112 V123" stroke="#8793a4" fill="none" /><rect x="182" y="124" width="160" height="35" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="262" y="145" font-size="10" fill="currentColor" text-anchor="middle">PendSV requested</text><path d="M262 159 V170" stroke="#8793a4" fill="none" /><rect x="182" y="171" width="160" height="35" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="262" y="192" font-size="10" fill="currentColor" text-anchor="middle">High-priority task runs</text><text x="175" y="231" font-size="10" fill="currentColor" text-anchor="middle">Assumes scheduling is otherwise permitted</text></svg></div>
+
+A missing ISR yield usually causes additional scheduling latency rather than permanent starvation when periodic preemptive scheduling continues normally.
+
+If the task never executes, investigate whether SysTick, PendSV or the scheduler itself is also prevented from running.
+
+#### 10. Verify the ISR interrupt priority
+
+Even when the correct `FromISR` API is used, its interrupt priority must be compatible with the FreeRTOS port.
+
+Consider a Cortex-M4 processor with four implemented NVIC priority bits.
+
+```c
+#define configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY 5
+
+#define configMAX_SYSCALL_INTERRUPT_PRIORITY \
+    (5 << (8 - 4))
+```
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 252" width="100%" role="img" aria-label="FreeRTOS ISR API priority restrictions"><rect x="38" y="8" width="120" height="13" rx="2" fill="#dc2626" fill-opacity=".16" stroke="#dc2626" /><text x="29" y="18" font-size="10" fill="currentColor" text-anchor="end">0</text><text x="98" y="18" font-size="10" fill="currentColor" text-anchor="middle">Priority 0</text><rect x="38" y="22" width="120" height="13" rx="2" fill="#dc2626" fill-opacity=".16" stroke="#dc2626" /><text x="29" y="32" font-size="10" fill="currentColor" text-anchor="end">1</text><text x="98" y="32" font-size="10" fill="currentColor" text-anchor="middle">Priority 1</text><rect x="38" y="36" width="120" height="13" rx="2" fill="#dc2626" fill-opacity=".16" stroke="#dc2626" /><text x="29" y="46" font-size="10" fill="currentColor" text-anchor="end">2</text><text x="98" y="46" font-size="10" fill="currentColor" text-anchor="middle">Priority 2</text><rect x="38" y="50" width="120" height="13" rx="2" fill="#dc2626" fill-opacity=".16" stroke="#dc2626" /><text x="29" y="60" font-size="10" fill="currentColor" text-anchor="end">3</text><text x="98" y="60" font-size="10" fill="currentColor" text-anchor="middle">Priority 3</text><rect x="38" y="64" width="120" height="13" rx="2" fill="#dc2626" fill-opacity=".16" stroke="#dc2626" /><text x="29" y="74" font-size="10" fill="currentColor" text-anchor="end">4</text><text x="98" y="74" font-size="10" fill="currentColor" text-anchor="middle">Priority 4</text><rect x="38" y="78" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="29" y="88" font-size="10" fill="currentColor" text-anchor="end">5</text><text x="98" y="88" font-size="10" fill="currentColor" text-anchor="middle">Priority 5</text><rect x="38" y="92" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="29" y="102" font-size="10" fill="currentColor" text-anchor="end">6</text><text x="98" y="102" font-size="10" fill="currentColor" text-anchor="middle">Priority 6</text><rect x="38" y="106" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="29" y="116" font-size="10" fill="currentColor" text-anchor="end">7</text><text x="98" y="116" font-size="10" fill="currentColor" text-anchor="middle">Priority 7</text><rect x="38" y="120" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="29" y="130" font-size="10" fill="currentColor" text-anchor="end">8</text><text x="98" y="130" font-size="10" fill="currentColor" text-anchor="middle">Priority 8</text><rect x="38" y="134" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="29" y="144" font-size="10" fill="currentColor" text-anchor="end">9</text><text x="98" y="144" font-size="10" fill="currentColor" text-anchor="middle">Priority 9</text><rect x="38" y="148" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="29" y="158" font-size="10" fill="currentColor" text-anchor="end">10</text><text x="98" y="158" font-size="10" fill="currentColor" text-anchor="middle">Priority 10</text><rect x="38" y="162" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="29" y="172" font-size="10" fill="currentColor" text-anchor="end">11</text><text x="98" y="172" font-size="10" fill="currentColor" text-anchor="middle">Priority 11</text><rect x="38" y="176" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="29" y="186" font-size="10" fill="currentColor" text-anchor="end">12</text><text x="98" y="186" font-size="10" fill="currentColor" text-anchor="middle">Priority 12</text><rect x="38" y="190" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="29" y="200" font-size="10" fill="currentColor" text-anchor="end">13</text><text x="98" y="200" font-size="10" fill="currentColor" text-anchor="middle">Priority 13</text><rect x="38" y="204" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="29" y="214" font-size="10" fill="currentColor" text-anchor="end">14</text><text x="98" y="214" font-size="10" fill="currentColor" text-anchor="middle">Priority 14</text><rect x="38" y="218" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="29" y="228" font-size="10" fill="currentColor" text-anchor="end">15</text><text x="98" y="228" font-size="10" fill="currentColor" text-anchor="middle">Priority 15</text><path d="M165 8 H175 V77 H165" stroke="#dc2626" fill="none" /><text x="185" y="30" font-size="11" fill="#dc2626" text-anchor="start" font-weight="bold">FromISR prohibited</text><text x="185" y="46" font-size="10" fill="currentColor" text-anchor="start">Higher-urgency interrupts</text><path d="M165 78 H175 V231 H165" stroke="#16a34a" fill="none" /><text x="185" y="145" font-size="11" fill="#16a34a" text-anchor="start" font-weight="bold">FromISR permitted</text><text x="185" y="161" font-size="10" fill="currentColor" text-anchor="start">Kernel-aware interrupts</text><path d="M30 78 H340" stroke="#d97706" fill="none" stroke-dasharray="4 3"/><text x="185" y="92" font-size="10" fill="#d97706" text-anchor="start">Threshold = 5</text><text x="175" y="248" font-size="10" fill="currentColor" text-anchor="middle">Smaller numerical priority = Higher interrupt urgency</text></svg></div>
+
+| Logical NVIC priority | FreeRTOS ISR-safe API usage |
+|---|---|
+| 0–4 | Not permitted |
+| 5–15 | Permitted for eligible application interrupts |
+
+Calling kernel APIs from a prohibited interrupt priority can result in:
+
+- Kernel assertion failures.
+- Ready-list corruption.
+- Invalid scheduler behavior.
+- Random crashes.
+- Incorrect task-state transitions.
+
+##### Correct priority configuration using CMSIS
+
+```c
+NVIC_SetPriority(USART1_IRQn, 6);
+
+NVIC_EnableIRQ(USART1_IRQn);
+```
+
+This is valid for the illustrative configuration above.
+
+Remember that `NVIC_SetPriority()` accepts a logical, unshifted priority. Raw hardware priority register values use a different encoding.
+
+Enable `configASSERT()` during development so the FreeRTOS port can detect unsupported ISR priorities and other invalid operations. [FreeRTOS Cortex-M4F port](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/GCC/ARM_CM4F/port.c)
+
+#### 11. Inspect PendSV — the most important Cortex-M debugging step
+
+In a typical Cortex-M FreeRTOS port, the normal task context switch is performed through PendSV.
+
+The complete scheduling path is:
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 351" width="100%" role="img" aria-label="Scheduling path from Ready to context restoration"><rect x="25" y="8" width="300" height="44" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="25" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">High-priority task becomes Ready</text><text x="175" y="40" font-size="10" fill="currentColor" text-anchor="middle">Queue / Semaphore / Notification / Timeout</text><path d="M175 52 V64 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="65" width="300" height="44" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="82" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Scheduling requested</text><text x="175" y="97" font-size="10" fill="currentColor" text-anchor="middle">Yield API or kernel scheduling operation</text><path d="M175 109 V121 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="122" width="300" height="44" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="139" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">PendSV pending</text><text x="175" y="154" font-size="10" fill="currentColor" text-anchor="middle">ICSR.PENDSVSET = 1</text><path d="M175 166 V178 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="179" width="300" height="44" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="196" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">PendSV handler executes</text><text x="175" y="211" font-size="10" fill="currentColor" text-anchor="middle">Save outgoing task context</text><path d="M175 223 V235 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="236" width="300" height="44" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="253" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">vTaskSwitchContext()</text><text x="175" y="268" font-size="10" fill="currentColor" text-anchor="middle">Select highest-priority eligible Ready task</text><path d="M175 280 V292 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="293" width="300" height="44" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="310" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Restore selected task context</text><text x="175" y="325" font-size="10" fill="currentColor" text-anchor="middle">Update PSP and perform exception return</text></svg></div>
+
+##### Inspect the PendSV pending bit
+
+The SCB Interrupt Control and State Register is located at:
+
+```text
+ICSR address = 0xE000ED04
+
+Bit 28 = PENDSVSET
+Bit 27 = PENDSVCLR
+```
+
+```c
+volatile uint32_t pendSvPending;
+
+void inspect_pendsv(void)
+{
+    pendSvPending =
+        (SCB->ICSR & SCB_ICSR_PENDSVSET_Msk)
+        != 0U;
+}
+```
+
+##### Interpreting the result
+
+| Observation | What to investigate |
+|---|---|
+| PendSV is never requested | Missing yield, scheduler configuration or scheduling logic |
+| PendSV remains pending | Interrupt masking, active ISRs or exception priority |
+| PendSV executes but selects the same task | Scheduler suspension, effective priorities or Ready lists |
+| PendSV selects the correct task but it does not resume | Stack corruption, context restoration or exception return |
+| PendSV triggers HardFault | Invalid PSP, corrupted registers, invalid EXC_RETURN or stack overflow |
+
+A single register snapshot is not sufficient to establish that PendSV was never requested. It may have already executed. Use exception tracing or breakpoints to confirm its behavior over time.
+
+##### Useful breakpoints
+
+```text
+xPortPendSVHandler
+vTaskSwitchContext
+xPortSysTickHandler
+vPortEnterCritical
+vPortExitCritical
+```
+
+These are typical FreeRTOS Cortex-M symbols. Exact names depend on the selected port and vector-table mappings.
+
+Inside `vTaskSwitchContext()`, inspect which task is selected. Inside PendSV, verify that the selected task's context is restored correctly. [FreeRTOS Cortex-M4F port](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/GCC/ARM_CM4F/port.c) · [FreeRTOS kernel scheduling implementation](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/tasks.c)
+
+#### 12. Interactive scheduler debugging simulator
+
+Change the scheduler and processor conditions to observe why a higher-priority Ready task might not execute.
+
+<div class="rtos-q25-sim" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label style="display:block;margin:8px 0">Current Task A priority: <strong data-s="current-label">1</strong><input type="range" min="0" max="7" step="1" value="1" data-s="current" style="width:100%"></label><label style="display:block;margin:8px 0">Expected Task B priority: <strong data-s="high-label">5</strong><input type="range" min="0" max="7" step="1" value="5" data-s="high" style="width:100%"></label><hr><label style="display:block;margin:6px 0"><input type="checkbox" data-s="ready" checked> Task B is Ready</label><label style="display:block;margin:6px 0"><input type="checkbox" data-s="preempt" checked> Preemptive scheduling enabled</label><label style="display:block;margin:6px 0"><input type="checkbox" data-s="yield" checked> Immediate scheduling request issued</label><label style="display:block;margin:6px 0"><input type="checkbox" data-s="suspended" > Scheduler suspended</label><label style="display:block;margin:6px 0"><input type="checkbox" data-s="masked" > PendSV masked</label><label style="display:block;margin:6px 0"><input type="checkbox" data-s="isr" > Higher-urgency ISR active</label><hr><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 178" width="100%" role="img" aria-label="Task scheduling simulator"><g data-task="A"><rect x="8" y="8" width="155" height="68" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="85.5" y="26" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task A</text><text x="85.5" y="42" font-size="10" text-anchor="middle" fill="currentColor" data-priority>Priority 1</text><text x="85.5" y="62" font-size="13" font-weight="bold" text-anchor="middle" fill="#3b82f6" data-state>Ready</text></g><g data-task="B"><rect x="177" y="8" width="155" height="68" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="254.5" y="26" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task B</text><text x="254.5" y="42" font-size="10" text-anchor="middle" fill="currentColor" data-priority>Priority 5</text><text x="254.5" y="62" font-size="13" font-weight="bold" text-anchor="middle" fill="#16a34a" data-state>Running</text></g><path d="M85 76 V94 H255 V76 M170 94 V115" stroke="#8793a4" fill="none" /><g data-s="resultbox"><rect x="25" y="116" width="290" height="48" rx="4" fill="#16a34a" fill-opacity=".08" stroke="#16a34a" /><text x="170" y="136" font-size="12" font-weight="bold" text-anchor="middle" fill="#16a34a" data-s="result">Context switch permitted</text><text x="170" y="151" font-size="10" text-anchor="middle" fill="currentColor" data-s="detail">Task B is selected</text></g></svg><p data-s="reason" aria-live="polite" style="color:#16a34a">Task B can preempt Task A.</p><button type="button" data-s="reset">Reset simulator</button><p style="font-size:.85em">Simplified two-task, single-core model of automatic preemption. Other scheduling events, cooperative yields, equal-priority rotation and kernel corruption are excluded.</p></div><script>(function(){document.querySelectorAll('.rtos-q25-sim').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-s="'+k+'"]');};function update(){var a=Number(get('current').value),b=Number(get('high').value),ready=get('ready').checked,pre=get('preempt').checked,y=get('yield').checked,s=get('suspended').checked,m=get('masked').checked,i=get('isr').checked,ok=ready&&b>a&&!s&&pre&&y&&!i&&!m,reason=!ready?'Task B is not Ready.':b<=a?'Task B has no higher effective priority.':s?'The scheduler is suspended.':!pre?'Automatic preemption is disabled.':!y?'No immediate scheduling request has been issued.':i?'PendSV must wait for the active ISR to complete.':m?'PendSV is masked by interrupt configuration.':'Task B can preempt Task A.';get('current-label').textContent=a;get('high-label').textContent=b;[['A',a,ok?'Ready':i?'Interrupted':'Running'],['B',b,ok?'Running':ready?'Ready':'Not Ready']].forEach(function(v){var g=root.querySelector('[data-task="'+v[0]+'"]'),c=v[2]==='Running'?'#16a34a':'#3b82f6';g.querySelector('rect').setAttribute('fill',c);g.querySelector('rect').setAttribute('stroke',c);g.querySelector('[data-priority]').textContent='Priority '+v[1];g.querySelector('[data-state]').textContent=v[2];g.querySelector('[data-state]').setAttribute('fill',c);});var c=ok?'#16a34a':'#dc2626',r=get('resultbox').querySelector('rect');r.setAttribute('fill',c);r.setAttribute('stroke',c);get('result').setAttribute('fill',c);get('result').textContent=ok?'Context switch permitted':'Immediate preemption unavailable';get('detail').textContent=ok?'Task B is selected':i?'Processor remains in Handler mode':'No immediate switch to Task B';get('reason').textContent=reason;get('reason').style.color=c;}root.addEventListener('input',update);root.addEventListener('change',update);get('reset').addEventListener('click',function(){get('current').value=1;get('high').value=5;['ready','preempt','yield'].forEach(function(k){get(k).checked=true;});['suspended','masked','isr'].forEach(function(k){get(k).checked=false;});update();});update();});})();</script>
+
+#### 13. Check the FreeRTOS scheduler internal data structures
+
+If PendSV executes but the wrong task is selected, I would inspect the internal kernel data structures.
+
+FreeRTOS maintains Ready lists organized by task priority.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 280" width="100%" role="img" aria-label="Ready lists by priority; Task B is highest ready"><text x="175" y="16" font-size="13" fill="currentColor" text-anchor="middle" font-weight="bold">Ready lists organized by priority</text><text x="8" y="47" font-size="11" fill="currentColor" text-anchor="start">Priority 6</text><rect x="78" y="29" width="264" height="25" rx="3" fill="#8793a4" fill-opacity=".04" stroke="#8793a4" /><text x="210" y="45" font-size="10" fill="currentColor" text-anchor="middle">Empty</text><text x="8" y="77" font-size="11" fill="currentColor" text-anchor="start">Priority 5</text><rect x="78" y="59" width="264" height="25" rx="3" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><rect x="84" y="62" width="80" height="19" rx="2" fill="#16a34a" fill-opacity=".2" stroke="#16a34a" /><text x="124" y="75" font-size="10" fill="currentColor" text-anchor="middle">Task B</text><text x="255" y="75" font-size="10" fill="#16a34a" text-anchor="middle" font-weight="bold">Highest Ready priority</text><text x="8" y="107" font-size="11" fill="currentColor" text-anchor="start">Priority 4</text><rect x="78" y="89" width="264" height="25" rx="3" fill="#8793a4" fill-opacity=".04" stroke="#8793a4" /><text x="210" y="105" font-size="10" fill="currentColor" text-anchor="middle">Empty</text><text x="8" y="137" font-size="11" fill="currentColor" text-anchor="start">Priority 3</text><rect x="78" y="119" width="264" height="25" rx="3" fill="#8793a4" fill-opacity=".04" stroke="#8793a4" /><rect x="84" y="122" width="80" height="19" rx="2" fill="#3b82f6" fill-opacity=".2" stroke="#3b82f6" /><text x="124" y="135" font-size="10" fill="currentColor" text-anchor="middle">Task C</text><text x="8" y="167" font-size="11" fill="currentColor" text-anchor="start">Priority 2</text><rect x="78" y="149" width="264" height="25" rx="3" fill="#8793a4" fill-opacity=".04" stroke="#8793a4" /><text x="210" y="165" font-size="10" fill="currentColor" text-anchor="middle">Empty</text><text x="8" y="197" font-size="11" fill="currentColor" text-anchor="start">Priority 1</text><rect x="78" y="179" width="264" height="25" rx="3" fill="#8793a4" fill-opacity=".04" stroke="#8793a4" /><rect x="84" y="182" width="80" height="19" rx="2" fill="#3b82f6" fill-opacity=".2" stroke="#3b82f6" /><text x="124" y="195" font-size="10" fill="currentColor" text-anchor="middle">Task A</text><text x="8" y="227" font-size="11" fill="currentColor" text-anchor="start">Priority 0</text><rect x="78" y="209" width="264" height="25" rx="3" fill="#8793a4" fill-opacity=".04" stroke="#8793a4" /><rect x="84" y="212" width="80" height="19" rx="2" fill="#3b82f6" fill-opacity=".2" stroke="#3b82f6" /><text x="124" y="225" font-size="10" fill="currentColor" text-anchor="middle">Idle task</text><text x="175" y="258" font-size="11" fill="#16a34a" text-anchor="middle">Scheduler should select Task B</text><text x="175" y="273" font-size="10" fill="currentColor" text-anchor="middle">Conceptual single-core FreeRTOS Ready-list structure</text></svg></div>
+
+##### Important internal FreeRTOS variables
+
+| Variable | Debugging purpose |
+|---|---|
+| `pxCurrentTCB` | Current selected task |
+| `pxReadyTasksLists[]` | Ready tasks grouped by priority |
+| `uxTopReadyPriority` | Highest-ready-priority bookkeeping; representation depends on port |
+| `uxSchedulerSuspended` | Scheduler suspension nesting count |
+| `xPendingReadyList` | Tasks awaiting deferred Ready-list processing |
+| `xYieldPending` | Pending scheduling indication in applicable kernel versions |
+| `xTickCount` | Current RTOS tick count |
+| `xPendedTicks` | Deferred tick processing |
+| `uxCriticalNesting` | Critical-section nesting information on applicable ports |
+
+These are internal implementation details, not stable public APIs. Their names and representations can differ across FreeRTOS versions and SMP ports.
+
+##### What would I verify?
+
+1. Is the high-priority task present in the correct Ready list?
+2. Does its TCB contain the correct effective priority?
+3. Is the scheduler's highest-priority bookkeeping consistent with the Ready lists?
+4. Does the scheduler select the correct TCB?
+5. Are list pointers and list-item ownership fields valid?
+6. Is scheduler suspension preventing a pending task-state update?
+
+If the scheduler's internal lists are inconsistent, investigate invalid kernel API usage and memory corruption rather than modifying the lists manually.
+
+#### 14. Check whether SysTick is working
+
+SysTick commonly provides the periodic timekeeping interrupt in Cortex-M RTOS ports.
+
+If SysTick stops working, delayed tasks may never become Ready, timeouts may not expire, and tick-driven scheduling opportunities can disappear.
+
+##### Inspect the hardware registers
+
+```c
+volatile uint32_t systickCtrl;
+volatile uint32_t systickLoad;
+volatile uint32_t systickVal;
+
+void inspect_systick(void)
+{
+    systickCtrl = SysTick->CTRL;
+    systickLoad = SysTick->LOAD;
+    systickVal  = SysTick->VAL;
+}
+```
+
+Reading SysTick CTRL can clear COUNTFLAG, so account for that side effect during debugging.
+
+##### Inspect the RTOS tick count
+
+```c
+volatile TickType_t debugTickCount;
+
+void inspect_tick(void)
+{
+    debugTickCount = xTaskGetTickCount();
+}
+```
+
+Check whether the tick count advances while the processor runs.
+
+| Observation | Possible cause |
+|---|---|
+| SysTick counter not changing | Timer disabled or clock issue |
+| Timer counts but handler never executes | Interrupt disabled, masked or incorrect vector entry |
+| Handler executes but tick count does not advance normally | Scheduler suspension or incorrect handler implementation |
+| Task delay never expires | Incorrect tick source, tick configuration or timeout processing |
+
+**Important:** A genuinely Ready high-priority task does not normally need to wait for SysTick if an appropriate scheduling request has already been issued. PendSV can execute independently of SysTick.
+
+Also account for tickless idle and systems using alternative hardware tick sources.
+
+#### 15. Check task stack overflow and TCB corruption
+
+A corrupted task stack or TCB can cause incorrect scheduling behavior.
+
+For example, Task A may write beyond its allocated stack boundary and corrupt Task B's TCB.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 240" width="100%" role="img" aria-label="Stack overflow corrupts neighboring task TCB"><rect x="15" y="8" width="180" height="96" rx="3" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6" /><text x="105" y="43" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task A stack</text><text x="105" y="61" font-size="10" fill="currentColor" text-anchor="middle">Stack grows downward</text><path d="M105 69 V112 m-5-5 5 5 5-5" stroke="#dc2626" fill="none" stroke-width="2"/><rect x="15" y="104" width="180" height="121" rx="3" fill="#7c3aed" fill-opacity=".07" stroke="#7c3aed" /><rect x="15" y="104" width="180" height="36" rx="0" fill="#dc2626" fill-opacity=".25" stroke="#dc2626" /><text x="105" y="126" font-size="11" fill="#dc2626" text-anchor="middle" font-weight="bold">Corrupted TCB fields</text><text x="105" y="159" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task B TCB</text><text x="105" y="178" font-size="10" fill="currentColor" text-anchor="middle">Priority</text><text x="105" y="194" font-size="10" fill="currentColor" text-anchor="middle">Stack pointer</text><text x="105" y="210" font-size="10" fill="currentColor" text-anchor="middle">List pointers</text><path d="M195 122 H216 V80 H229" stroke="#dc2626" fill="none" /><rect x="230" y="48" width="112" height="65" rx="4" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" /><text x="286" y="68" font-size="11" fill="#dc2626" text-anchor="middle" font-weight="bold">Scheduler</text><text x="286" y="83" font-size="11" fill="#dc2626" text-anchor="middle" font-weight="bold">malfunction</text><text x="286" y="100" font-size="9" fill="currentColor" text-anchor="middle">Invalid task data</text></svg><div style="font-size:.85em">Illustrative adjacent memory layout. Actual allocation order and memory placement depend on the allocator and linker.</div></div>
+
+Enable stack overflow checking:
+
+```c
+#define configCHECK_FOR_STACK_OVERFLOW 2
+
+#define INCLUDE_uxTaskGetStackHighWaterMark 1
+```
+
+##### Monitor task stack usage
+
+```c
+volatile size_t minimumFreeStack;
+
+void inspect_task_stack(TaskHandle_t taskHandle)
+{
+    // Convert untouched stack elements to bytes
+    minimumFreeStack =
+        (size_t)uxTaskGetStackHighWaterMark(taskHandle)
+        * sizeof(StackType_t);
+}
+```
+
+##### Implement the stack overflow hook
+
+```c
+volatile TaskHandle_t overflowTask;
+
+void vApplicationStackOverflowHook(
+    TaskHandle_t xTask,
+    char *pcTaskName)
+{
+    taskDISABLE_INTERRUPTS();
+
+    // Record offending task for debugger
+    overflowTask = xTask;
+
+    (void)pcTaskName;
+
+    // Halt for debugging
+    while (1)
+    {
+    }
+}
+```
+
+This example is intended for debugging. Production firmware should follow its defined failure-recovery policy.
+
+Also investigate:
+
+- Heap buffer overflow.
+- Invalid pointer dereferencing.
+- Use-after-free errors.
+- Incorrect DMA destination addresses.
+- DMA writes beyond buffer boundaries.
+- Invalid task handles.
+- Interrupt stack overflow.
+
+A hardware watchpoint on a corrupted TCB field or stack boundary can help identify the instruction responsible for the corruption.
+
+#### 16. Check the context restoration mechanism
+
+Suppose the scheduler selects the correct high-priority task, but that task still does not execute.
+
+The problem may be in the architecture-specific context-switch implementation.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 290" width="100%" role="img" aria-label="Save Task A context and restore Task B"><text x="85" y="16" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task A stack</text><text x="85" y="31" font-size="10" fill="#3b82f6" text-anchor="middle">Outgoing task</text><rect x="10" y="42" width="150" height="25" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="85" y="58" font-size="11" fill="currentColor" text-anchor="middle">xPSR</text><rect x="10" y="67" width="150" height="25" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="85" y="83" font-size="11" fill="currentColor" text-anchor="middle">PC</text><rect x="10" y="92" width="150" height="25" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="85" y="108" font-size="11" fill="currentColor" text-anchor="middle">LR</text><rect x="10" y="117" width="150" height="25" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="85" y="133" font-size="11" fill="currentColor" text-anchor="middle">R12</text><rect x="10" y="142" width="150" height="25" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="85" y="158" font-size="11" fill="currentColor" text-anchor="middle">R0–R3</text><rect x="10" y="167" width="150" height="25" rx="0" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="85" y="183" font-size="11" fill="currentColor" text-anchor="middle">R4–R11</text><path d="M85 192 V208" stroke="#8793a4" fill="none" /><rect x="10" y="209" width="150" height="40" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="85" y="225" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">TCB</text><text x="85" y="239" font-size="10" fill="currentColor" text-anchor="middle">Saved stack pointer</text><text x="265" y="16" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task B stack</text><text x="265" y="31" font-size="10" fill="#16a34a" text-anchor="middle">Selected task</text><rect x="190" y="42" width="150" height="25" rx="0" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="265" y="58" font-size="11" fill="currentColor" text-anchor="middle">xPSR</text><rect x="190" y="67" width="150" height="25" rx="0" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="265" y="83" font-size="11" fill="currentColor" text-anchor="middle">PC</text><rect x="190" y="92" width="150" height="25" rx="0" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="265" y="108" font-size="11" fill="currentColor" text-anchor="middle">LR</text><rect x="190" y="117" width="150" height="25" rx="0" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="265" y="133" font-size="11" fill="currentColor" text-anchor="middle">R12</text><rect x="190" y="142" width="150" height="25" rx="0" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="265" y="158" font-size="11" fill="currentColor" text-anchor="middle">R0–R3</text><rect x="190" y="167" width="150" height="25" rx="0" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="265" y="183" font-size="11" fill="currentColor" text-anchor="middle">R4–R11</text><path d="M265 192 V208" stroke="#8793a4" fill="none" /><rect x="190" y="209" width="150" height="40" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="265" y="225" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">TCB</text><text x="265" y="239" font-size="10" fill="currentColor" text-anchor="middle">Saved stack pointer</text><path d="M160 229 H189 m-5-4 5 4-5 4" stroke="#7c3aed" fill="none" stroke-width="2"/><text x="175" y="270" font-size="11" fill="#7c3aed" text-anchor="middle">Save Task A → Restore Task B</text><text x="175" y="285" font-size="9" fill="currentColor" text-anchor="middle">Simplified integer-register context</text></svg></div>
+
+During PendSV execution, verify:
+
+- The outgoing PSP is valid.
+- The outgoing task's stack pointer is saved in its TCB.
+- `pxCurrentTCB` changes to the selected task.
+- The selected task's saved stack pointer is valid.
+- Registers R4–R11 are restored correctly.
+- PSP is updated correctly.
+- EXC_RETURN is valid.
+- The restored PC points to valid executable memory.
+- The restored xPSR contains a valid Thumb execution state.
+- Floating-point context is correctly preserved where required.
+
+For ARMv7-M, a common EXC_RETURN value is:
+
+```text
+0xFFFFFFFD
+
+Return to Thread mode
+Use PSP
+Basic exception stack frame
+```
+
+Additional EXC_RETURN encodings apply when floating-point or security-related context is involved.
+
+If the processor generates a fault during exception return, inspect the fault status registers and saved exception frame.
+
+#### 17. Check multicore scheduling and CPU affinity
+
+In an SMP RTOS, the highest-priority Ready task may not be eligible to execute on every core.
+
+For example:
+
+| Task | Priority | CPU affinity | State |
+|---|---:|---|---|
+| Task A | 7 | Core 0 | Running |
+| Task B | 5 | Core 0 | Ready |
+| Task C | 2 | Core 1 | Running |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 220" width="100%" role="img" aria-label="Task B pinned to core zero cannot preempt Task C on core one"><rect x="10" y="8" width="150" height="72" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="85" y="27" font-size="13" fill="currentColor" text-anchor="middle" font-weight="bold">CPU Core 0</text><text x="85" y="45" font-size="11" fill="currentColor" text-anchor="middle">Task A running</text><text x="85" y="64" font-size="12" fill="#3b82f6" text-anchor="middle" font-weight="bold">Priority 7</text><rect x="190" y="8" width="150" height="72" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="265" y="27" font-size="13" fill="currentColor" text-anchor="middle" font-weight="bold">CPU Core 1</text><text x="265" y="45" font-size="11" fill="currentColor" text-anchor="middle">Task C running</text><text x="265" y="64" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="bold">Priority 2</text><rect x="100" y="122" width="150" height="58" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="140" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task B — Ready</text><text x="175" y="156" font-size="11" fill="currentColor" text-anchor="middle">Priority 5</text><text x="175" y="171" font-size="10" fill="#d97706" text-anchor="middle">Pinned to Core 0</text><path d="M100 140 H85 V81" stroke="#3b82f6" fill="none" /><path d="M250 140 H265 V81" stroke="#dc2626" fill="none" stroke-dasharray="4 3"/><circle cx="265" cy="104" r="9" fill="#dc2626"/><path d="M261 100 L269 108 M269 100 L261 108" stroke="white" fill="none" stroke-width="1.8"/><text x="175" y="200" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">Task B cannot migrate to Core 1</text><text x="175" y="215" font-size="10" fill="currentColor" text-anchor="middle">Core 0 is occupied by a higher-priority task</text></svg></div>
+
+Even though Task C has a lower priority than Task B, Task B may be unable to preempt it because of CPU affinity restrictions.
+
+This example assumes an SMP policy that permits tasks of different priorities to run simultaneously.
+
+Additional multicore debugging checks include:
+
+- Task CPU affinity masks.
+- Per-core scheduler state.
+- Inter-Processor Interrupts (IPIs).
+- Cross-core rescheduling requests.
+- SMP spinlock contention.
+- Per-core interrupt masking.
+- Scheduler policy and migration restrictions.
+
+FreeRTOS SMP scheduling has additional eligibility constraints compared with conventional single-core scheduling. [FreeRTOS scheduling implementation](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/tasks.c)
+
+#### 18. Measure scheduling latency using hardware tracing
+
+For timing-related issues, ordinary `printf()` statements are not always reliable because logging itself can introduce delays and alter scheduling behavior.
+
+I would measure the time between the task becoming Ready and actually executing.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 204" width="100%" role="img" aria-label="GPIO instrumentation measures wake-up latency"><text x="5" y="38" font-size="10" fill="currentColor" text-anchor="start" font-weight="bold">ISR GPIO</text><path d="M80 57 H105 V29 H163 V57 H340" stroke="#d97706" fill="none" stroke-width="2"/><text x="5" y="99" font-size="10" fill="currentColor" text-anchor="start" font-weight="bold">Task GPIO</text><path d="M80 118 H260 V90 H322 V118 H340" stroke="#16a34a" fill="none" stroke-width="2"/><path d="M140 20 V152 M260 80 V152" stroke="#8793a4" fill="none" stroke-dasharray="4 3"/><text x="140" y="14" font-size="10" fill="#d97706" text-anchor="middle">Task notified</text><text x="260" y="78" font-size="10" fill="#16a34a" text-anchor="middle">Task executes</text><path d="M140 145 V154 H260 V145" stroke="#7c3aed" fill="none" stroke-width="1.5"/><text x="200" y="171" font-size="11" fill="#7c3aed" text-anchor="middle" font-weight="bold">Wake-up latency</text><path d="M80 184 H340 m-5-4 5 4-5 4" stroke="currentColor" fill="none" /><text x="210" y="199" font-size="10" fill="currentColor" text-anchor="middle">Time →</text></svg></div>
+
+##### GPIO instrumentation example
+
+```c
+void DMA_IRQHandler(void)
+{
+    BaseType_t taskWoken = pdFALSE;
+
+    DEBUG_ISR_GPIO_HIGH();
+
+    clear_dma_interrupt();
+
+    vTaskNotifyGiveFromISR(
+        workerTaskHandle,
+        &taskWoken
+    );
+
+    DEBUG_ISR_GPIO_LOW();
+
+    portYIELD_FROM_ISR(taskWoken);
+}
+
+void HighPriorityTask(void *pvParameters)
+{
+    while (1)
+    {
+        ulTaskNotifyTake(
+            pdTRUE,
+            portMAX_DELAY
+        );
+
+        DEBUG_TASK_GPIO_HIGH();
+
+        process_dma_buffer();
+
+        DEBUG_TASK_GPIO_LOW();
+    }
+}
+```
+
+Using an oscilloscope or logic analyzer, measure the time between the GPIO transitions. This example measures from ISR signaling/exit instrumentation to task-side execution; precise Ready-to-Running timing requires kernel trace events.
+
+Other useful debugging tools include:
+
+| Tool | Purpose |
+|---|---|
+| Lauterbach Trace32 | RTOS-aware debugging, registers and execution tracing |
+| SEGGER SystemView | Task scheduling and ISR timelines |
+| Percepio Tracealyzer | RTOS event visualization |
+| GDB | Breakpoints, TCB inspection and register debugging |
+| DWT cycle counter | CPU cycle measurement on supported Cortex-M processors |
+| Logic analyzer | GPIO-based execution timing |
+| ETM trace | Instruction execution tracing on supported hardware |
+
+##### Interactive scheduling latency calculator
+
+<div class="rtos-q25-latency" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label style="display:block;margin:9px 0">Remaining ISR execution: <strong data-l="isr-label">20 µs</strong><input type="range" min="0" max="200" step="1" value="20" data-l="isr" style="width:100%"></label><label style="display:block;margin:9px 0">Critical-section delay: <strong data-l="critical-label">10 µs</strong><input type="range" min="0" max="200" step="1" value="10" data-l="critical" style="width:100%"></label><label style="display:block;margin:9px 0">Other scheduling delay: <strong data-l="scheduler-label">5 µs</strong><input type="range" min="0" max="100" step="1" value="5" data-l="scheduler" style="width:100%"></label><label style="display:block;margin:9px 0">Context-switch time: <strong data-l="switch-label">3 µs</strong><input type="range" min="1" max="50" step="1" value="3" data-l="switch" style="width:100%"></label><label style="display:block;margin:9px 0">Maximum allowed wake-up latency: <strong data-l="deadline-label">50 µs</strong><input type="range" min="10" max="500" step="5" value="50" data-l="deadline" style="width:100%"></label><hr>Estimated Ready-to-Running latency<div style="display:flex;justify-content:space-between;align-items:center"><strong data-l="total" style="font-size:1.6em">38 µs</strong><strong data-l="status" style="color:#16a34a">Deadline met</strong></div><div style="display:flex;height:30px;border-radius:5px;overflow:hidden;margin:10px 0"><div data-l="isr-bar" style="width:52.63157894736842%;background:#d97706"></div><div data-l="critical-bar" style="width:26.31578947368421%;background:#dc2626"></div><div data-l="scheduler-bar" style="width:13.157894736842104%;background:#3b82f6"></div><div data-l="switch-bar" style="width:7.894736842105263%;background:#7c3aed"></div></div><div style="display:flex;justify-content:space-between;gap:8px"><span><span style="color:#d97706">■</span> Remaining ISR execution</span><span data-l="isr-legend">20 µs</span></div><div style="display:flex;justify-content:space-between;gap:8px"><span><span style="color:#dc2626">■</span> Critical-section delay</span><span data-l="critical-legend">10 µs</span></div><div style="display:flex;justify-content:space-between;gap:8px"><span><span style="color:#3b82f6">■</span> Other scheduling delay</span><span data-l="scheduler-legend">5 µs</span></div><div style="display:flex;justify-content:space-between;gap:8px"><span><span style="color:#7c3aed">■</span> Context switch</span><span data-l="switch-legend">3 µs</span></div><hr><div style="display:flex;justify-content:space-between"><span data-l="margin-label">Remaining latency margin</span><strong data-l="margin">12 µs</strong></div><p style="font-size:.85em">Simplified additive model assuming non-overlapping delays. Actual worst-case scheduling latency requires analysis of interrupt interference, resource blocking and scheduler behavior.</p></div><script>(function(){document.querySelectorAll('.rtos-q25-latency').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-l="'+k+'"]');};function update(){var keys=['isr','critical','scheduler','switch'],v=keys.map(function(k){return Number(get(k).value);}),total=v.reduce(function(a,b){return a+b;},0),d=Number(get('deadline').value),miss=total>d;keys.forEach(function(k,i){get(k+'-label').textContent=v[i]+' µs';get(k+'-legend').textContent=v[i]+' µs';get(k+'-bar').style.width=v[i]/total*100+'%';});get('deadline-label').textContent=d+' µs';get('total').textContent=total+' µs';get('total').style.color=miss?'#dc2626':'';get('status').textContent=miss?'Deadline missed':'Deadline met';get('status').style.color=miss?'#dc2626':'#16a34a';get('margin-label').textContent=miss?'Deadline exceeded by':'Remaining latency margin';get('margin').textContent=Math.abs(d-total)+' µs';}root.addEventListener('input',update);update();});})();</script>
+
+#### 19. Complete practical debugging example
+
+Suppose I observe the following information on an STM32 Cortex-M4 running FreeRTOS.
+
+| Debug parameter | Observed value |
+|---|---|
+| Current task | Task A |
+| Current task priority | 1 |
+| Expected task | Task B |
+| Expected task priority | 5 |
+| Task B state | Ready |
+| Preemption enabled | Yes |
+| Scheduler suspended | No |
+| IPSR | 0 |
+| PRIMASK | 0 |
+| BASEPRI | `0x50` |
+| PendSV pending | Yes |
+| Critical nesting count | 1 |
+
+##### Root cause analysis
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;margin:10px 0"><span style="color:#16a34a;font-size:20px">✓</span><div><strong>Task B is Ready</strong><div style="font-size:.9em">Task state is correct.</div></div></div><div style="display:flex;gap:12px;margin:10px 0"><span style="color:#16a34a;font-size:20px">✓</span><div><strong>Task B has higher priority</strong><div style="font-size:.9em">Task selection should favor Task B.</div></div></div><div style="display:flex;gap:12px;margin:10px 0"><span style="color:#16a34a;font-size:20px">✓</span><div><strong>Scheduler is running</strong><div style="font-size:.9em">Scheduler suspension is not the cause.</div></div></div><div style="display:flex;gap:12px;margin:10px 0"><span style="color:#16a34a;font-size:20px">✓</span><div><strong>PendSV is pending</strong><div style="font-size:.9em">A scheduling request was generated.</div></div></div><div style="display:flex;gap:12px;margin:10px 0"><span style="color:#dc2626;font-size:20px">⚠</span><div><strong>BASEPRI remains nonzero</strong><div style="font-size:.9em">PendSV is prevented from executing by the configured interrupt mask.</div></div></div><div style="display:flex;gap:12px;margin:10px 0"><span style="color:#dc2626;font-size:20px">⚠</span><div><strong>Critical nesting count remains 1</strong><div style="font-size:.9em">Investigate an unmatched critical-section entry.</div></div></div></div>
+
+If repeated observations confirm these values persist beyond the expected critical-section duration, the likely root cause is an unmatched `taskENTER_CRITICAL()` and `taskEXIT_CRITICAL()` pair.
+
+##### Expected behavior after fixing the problem
+
+```text
+taskEXIT_CRITICAL()
+         ↓
+Critical nesting count becomes zero
+         ↓
+BASEPRI mask is removed
+         ↓
+Pending PendSV executes
+         ↓
+Task A context is saved
+         ↓
+Scheduler selects Task B
+         ↓
+Task B context is restored
+         ↓
+Task B executes
+```
+
+This is a typical example of debugging a scheduling issue from the application level down to the processor register level.
+
+#### 20. Frequently encountered causes and solutions
+
+| Root cause | Debugging observation | Solution |
+|---|---|---|
+| Task not actually Ready | Blocked or Suspended state | Identify resource or event dependency |
+| Incorrect task priority | Unexpected effective priority | Correct priority configuration |
+| Priority inheritance | Another task has inherited higher priority | Analyze mutex ownership |
+| Cooperative scheduling | `configUSE_PREEMPTION = 0` | Enable preemption or introduce appropriate scheduling points |
+| Scheduler suspended | Nonzero suspension nesting count | Balance suspend and resume operations |
+| Interrupts disabled | PRIMASK remains set | Restore interrupt state correctly |
+| Critical section not exited | BASEPRI remains raised | Correct critical-section pairing |
+| Interrupt storm | Processor continuously in Handler mode | Correct interrupt source and acknowledgment |
+| Long-running ISR | Excessive ISR execution time | Defer processing to a task |
+| Missing ISR yield | No immediate PendSV request | Use the appropriate ISR yield macro |
+| Incorrect NVIC priority | Kernel assertion or list corruption | Correct interrupt priority |
+| Incorrect PendSV vector | Expected handler never executes | Correct vector-table mapping |
+| SysTick malfunction | Tick count does not advance as expected | Correct tick-source configuration |
+| Ready-list corruption | Inconsistent scheduler state | Investigate invalid memory writes and API usage |
+| Task stack overflow | Damaged stack boundary or TCB | Correct stack sizing and enable protection |
+| Context restoration failure | Correct TCB selected but task faults | Inspect PSP, saved registers and EXC_RETURN |
+| CPU affinity restrictions | Task cannot execute on available core | Review SMP scheduling constraints |
+
+#### 21. Frequently asked interview follow-up questions
+
+| Question | Answer |
+|---|---|
+| Can a low-priority task execute while a higher-priority task is Ready? | Yes, under conditions such as cooperative scheduling, scheduler suspension or affinity restrictions. |
+| Can a high-priority task preempt an ISR? | No, ordinary task execution cannot preempt an active ISR on the same core. |
+| Can a mutex cause priority inversion? | Yes, when a higher-priority task waits for a mutex owned by a lower-priority task. |
+| Is a task waiting for a mutex Ready? | Normally no. It is Blocked while waiting. |
+| Does scheduler suspension disable interrupts? | No, not by itself. |
+| Can disabling interrupts prevent context switching? | Yes, if the context-switch exception is masked. |
+| What happens if PendSV remains pending? | It waits until exception priorities and interrupt masks permit execution. |
+| Does disabling time slicing disable preemption? | No. |
+| Can priority inheritance change effective task priority? | Yes. |
+| Can stack overflow cause scheduling failures? | Yes, by corrupting task context or kernel data. |
+| Can PendSV execute without SysTick? | Yes. Other scheduling events can request PendSV. |
+| What happens if `portYIELD_FROM_ISR()` is missing? | Immediate preemption may be delayed until another scheduling opportunity. |
+| How do you identify the currently active ISR? | Read IPSR or the active-exception information in ICSR. |
+| Which FreeRTOS function selects the next task? | `vTaskSwitchContext()` in conventional ports. |
+| Which variable identifies the current task? | `pxCurrentTCB` in conventional single-core FreeRTOS. |
+| Can an equal-priority task starve another task? | Yes, depending on time slicing, yielding and other scheduling events. |
+| Can a DMA operation corrupt RTOS scheduling structures? | Yes, if DMA writes to invalid memory addresses. |
+| Can CPU affinity prevent a Ready task from executing? | Yes, in an SMP system. |
+| Does a successful context switch guarantee correct task execution? | No. The restored task context must also be valid. |
+
+#### Interview-ready answer
+
+If a high-priority task is Ready but not executing, I would first verify its actual task state and effective priority. Then I would check whether preemptive scheduling is enabled and whether the scheduler has been suspended.
+
+On ARM Cortex-M, I would inspect BASEPRI, PRIMASK and IPSR to determine whether critical sections, interrupt masking or long-running ISRs are preventing the context switch.
+
+Next, I would check the PendSV pending bit and place breakpoints inside the PendSV handler and `vTaskSwitchContext()` to determine whether scheduling is requested, whether the scheduler selects the correct task, and whether its context is restored correctly.
+
+If these operations are correct, I would investigate Ready-list corruption, stack overflow, TCB corruption and, for multicore systems, CPU affinity and cross-core scheduling restrictions.
+
+Finally, I would use RTOS-aware tracing tools to measure the actual task wake-up latency and identify the root cause.
+
+**Remember this debugging sequence:**
+
+```text
+High-priority task not executing
+              ↓
+Verify actual task state
+              ↓
+Verify effective task priority
+              ↓
+Check configUSE_PREEMPTION
+              ↓
+Check scheduler suspension
+              ↓
+Check BASEPRI and PRIMASK
+              ↓
+Check active ISR using IPSR
+              ↓
+Check ISR yield request
+              ↓
+Check PendSV pending bit
+              ↓
+Check PendSV handler execution
+              ↓
+Check vTaskSwitchContext()
+              ↓
+Check Ready lists and current TCB
+              ↓
+Check PSP and restored registers
+              ↓
+Check stack and memory corruption
+              ↓
+Check CPU affinity for SMP
+              ↓
+Identify and fix root cause
+```
+
+**The fundamental debugging approach is to identify which of the three stages has failed: scheduling request, scheduler task selection, or processor context restoration.**
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
