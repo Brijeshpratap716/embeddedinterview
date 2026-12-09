@@ -6993,6 +6993,687 @@ Consumer:
 
 **Counting semaphores manage resource availability, the mutex protects shared data, and the RTOS scheduler ensures that waiting tasks do not waste CPU cycles.**
 
+### How does an RTOS handle interrupts? Can an ISR trigger a context switch? {M}
+
+#### How does an RTOS handle interrupts? Can an ISR trigger a context switch?
+
+**An RTOS handles interrupts using Interrupt Service Routines (ISRs), which temporarily interrupt the currently executing task to service a hardware or software event.**
+
+Yes, an ISR can trigger a context switch by making a higher-priority task ready for execution and requesting the scheduler to perform a context switch.
+
+On ARM Cortex-M processors, this context switch is typically performed using the **PendSV exception**, after the active ISR and any other higher-urgency exceptions have completed.
+
+#### 1. Interrupt handling architecture in an RTOS
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 380" width="100%" role="img" aria-label="Cortex-M interrupt handling path"><rect x="30" y="8" width="290" height="47" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="175" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Hardware peripheral</text><text x="175" y="42" font-size="10" text-anchor="middle" fill="currentColor">UART / DMA / Timer / GPIO</text><path d="M175 55 V70 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="30" y="71" width="290" height="47" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="175" y="89" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Interrupt controller — NVIC</text><text x="175" y="105" font-size="10" text-anchor="middle" fill="currentColor">Priority arbitration and interrupt delivery</text><path d="M175 118 V133 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="30" y="134" width="290" height="47" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="152" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">ARM Cortex-M processor</text><text x="175" y="168" font-size="10" text-anchor="middle" fill="currentColor">Exception entry and automatic stacking</text><path d="M175 181 V196 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="30" y="197" width="290" height="47" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="175" y="215" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Interrupt Service Routine</text><text x="175" y="231" font-size="10" text-anchor="middle" fill="currentColor">Handle event and notify waiting task</text><path d="M175 244 V259 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="30" y="260" width="290" height="47" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="278" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">RTOS scheduler / PendSV</text><text x="175" y="294" font-size="10" text-anchor="middle" fill="currentColor">Perform context switch if required</text><path d="M175 307 V322 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="30" y="323" width="290" height="47" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="341" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Selected RTOS task</text><text x="175" y="357" font-size="10" text-anchor="middle" fill="currentColor">Continue or resume task execution</text></svg><div style="font-size:.85em">Typical ARM Cortex-M RTOS interrupt handling path when an interrupt requires a scheduling decision.</div></div>
+
+##### Complete execution flow
+
+1. A hardware peripheral generates an interrupt.
+2. The interrupt controller determines whether the interrupt can be serviced.
+3. The processor temporarily stops executing the current task.
+4. The processor saves the required execution context.
+5. The processor obtains the ISR address from the interrupt vector table.
+6. The ISR handles and acknowledges the interrupt.
+7. The ISR may send data, release a semaphore or notify a waiting task.
+8. The RTOS makes the waiting task Ready.
+9. If required, the ISR requests a context switch.
+10. The processor resumes the selected task.
+
+If no context switch is required, the interrupted task resumes execution.
+
+#### 2. What happens at the processor level when an interrupt occurs?
+
+Consider a typical ARM Cortex-M4 processor running FreeRTOS.
+
+Before the interrupt occurs, Task A is executing in Thread mode, typically using the Process Stack Pointer (PSP).
+
+When an interrupt occurs, the processor automatically saves a basic exception stack frame.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 310" width="100%" role="img" aria-label="Basic hardware exception stack frame of eight registers"><text x="100" y="16" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task stack — PSP</text><rect x="15" y="28" width="170" height="29" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="100" y="47" font-size="12" text-anchor="middle" fill="currentColor">xPSR</text><rect x="15" y="57" width="170" height="29" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="100" y="76" font-size="12" text-anchor="middle" fill="currentColor">PC</text><rect x="15" y="86" width="170" height="29" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="100" y="105" font-size="12" text-anchor="middle" fill="currentColor">LR</text><rect x="15" y="115" width="170" height="29" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="100" y="134" font-size="12" text-anchor="middle" fill="currentColor">R12</text><rect x="15" y="144" width="170" height="29" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="100" y="163" font-size="12" text-anchor="middle" fill="currentColor">R3</text><rect x="15" y="173" width="170" height="29" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="100" y="192" font-size="12" text-anchor="middle" fill="currentColor">R2</text><rect x="15" y="202" width="170" height="29" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="100" y="221" font-size="12" text-anchor="middle" fill="currentColor">R1</text><rect x="15" y="231" width="170" height="29" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="100" y="250" font-size="12" text-anchor="middle" fill="currentColor">R0</text><path d="M194 28 H205 V260 H194" stroke="#3b82f6" fill="none" stroke-width="1.5"/><text x="216" y="107" font-size="11" text-anchor="start" fill="#3b82f6" font-weight="bold">Hardware</text><text x="216" y="123" font-size="11" text-anchor="start" fill="currentColor">automatically</text><text x="216" y="139" font-size="11" text-anchor="start" fill="currentColor">saved registers</text><text x="216" y="166" font-size="11" text-anchor="start" fill="currentColor">8 × 4 bytes</text><text x="216" y="182" font-size="12" text-anchor="start" fill="#3b82f6" font-weight="bold">32 bytes</text><text x="8" y="280" font-size="10" text-anchor="start" fill="currentColor">PSP → R0 at lowest address</text><text x="175" y="302" font-size="10" text-anchor="middle" fill="currentColor">Basic exception frame, excluding optional padding and FPU state</text></svg></div>
+
+| Register | Purpose |
+|---|---|
+| R0–R3 | General-purpose registers and function arguments |
+| R12 | Scratch register |
+| LR | Link register |
+| PC | Interrupted program address |
+| xPSR | Processor status information |
+
+After exception entry:
+
+- The processor switches to Handler mode.
+- The ISR executes using the Main Stack Pointer (MSP).
+- The processor loads an EXC_RETURN value into LR.
+- The processor executes the interrupt handler.
+
+If floating-point context is active, additional floating-point state may also need to be preserved, depending on the processor and configuration.
+
+**Important:** Interrupt entry is not necessarily a task context switch. The interrupted task may resume immediately after the ISR finishes.
+
+#### 3. Can an ISR trigger a context switch?
+
+Yes. Consider two tasks running in a preemptive RTOS.
+
+| Task | Priority | Current state |
+|---|---:|---|
+| Task A | 1 (Low) | Running |
+| Task B | 3 (High) | Blocked, waiting for UART data |
+
+When a UART interrupt occurs, the ISR receives data and notifies Task B.
+
+Task B becomes Ready. Since its priority is higher than Task A's priority, the scheduler can switch to Task B.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 265" width="100%" role="img" aria-label="UART ISR makes higher-priority task B ready and PendSV switches tasks"><text x="5" y="66" font-size="10" text-anchor="start" fill="currentColor" font-weight="bold">Task A (P1)</text><line x1="80" y1="76" x2="340" y2="76" stroke="currentColor" stroke-opacity=".12"/><text x="5" y="123" font-size="10" text-anchor="start" fill="currentColor" font-weight="bold">UART ISR</text><line x1="80" y1="133" x2="340" y2="133" stroke="currentColor" stroke-opacity=".12"/><text x="5" y="180" font-size="10" text-anchor="start" fill="currentColor" font-weight="bold">Task B (P3)</text><line x1="80" y1="190" x2="340" y2="190" stroke="currentColor" stroke-opacity=".12"/><rect x="80" y="47" width="82" height="30" rx="3" fill="#3b82f6" /><text x="121" y="66" font-size="11" text-anchor="middle" fill="white">Running</text><rect x="162" y="47" width="178" height="30" rx="3" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" stroke-dasharray="4 3"/><text x="251" y="66" font-size="10" text-anchor="middle" fill="currentColor">Ready — not executing</text><rect x="162" y="104" width="64" height="30" rx="3" fill="#d97706" /><text x="194" y="123" font-size="11" text-anchor="middle" fill="white">ISR</text><rect x="226" y="104" width="42" height="30" rx="3" fill="#7c3aed" /><text x="247" y="123" font-size="9" text-anchor="middle" fill="white">PendSV</text><rect x="80" y="161" width="128" height="30" rx="3" fill="#d97706" fill-opacity=".09" stroke="#d97706" stroke-dasharray="4 3"/><text x="144" y="180" font-size="11" text-anchor="middle" fill="#d97706">Blocked</text><rect x="208" y="161" width="60" height="30" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="238" y="180" font-size="10" text-anchor="middle" fill="#16a34a">Ready</text><rect x="268" y="161" width="72" height="30" rx="3" fill="#16a34a" /><text x="304" y="180" font-size="11" text-anchor="middle" fill="white">Running</text><path d="M162 28 V201 M208 93 V201 M268 93 V201" stroke="#8793a4" fill="none" stroke-dasharray="3 3"/><text x="162" y="20" font-size="10" text-anchor="middle" fill="#d97706">Interrupt arrives</text><text x="202" y="216" font-size="10" text-anchor="end" fill="#16a34a">Task B notified</text><text x="273" y="232" font-size="10" text-anchor="middle" fill="#7c3aed">Context switch</text><path d="M80 245 H340 m-5-4 5 4-5 4" stroke="currentColor" fill="none" /><text x="210" y="261" font-size="10" text-anchor="middle" fill="currentColor">Time →</text></svg><div style="font-size:.85em">The ISR makes Task B ready. PendSV saves Task A's remaining context and restores Task B's context.</div></div>
+
+The important point is that the ISR does not normally execute Task B directly. It requests a scheduling operation.
+
+#### 4. FreeRTOS implementation: Context switch from a UART ISR
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "queue.h"
+#include <stdint.h>
+
+QueueHandle_t uartQueue;
+
+void USART1_IRQHandler(void)
+{
+    BaseType_t higherPriorityTaskWoken =
+        pdFALSE;
+
+    // Read received UART data
+    uint8_t data = uart_read_byte();
+
+    // Send data to the waiting task
+    if (xQueueSendFromISR(
+            uartQueue,
+            &data,
+            &higherPriorityTaskWoken) != pdPASS)
+    {
+        // Handle queue overflow
+    }
+
+    // Request context switch if required
+    portYIELD_FROM_ISR(
+        higherPriorityTaskWoken
+    );
+}
+
+void UARTProcessingTask(void *pvParameters)
+{
+    uint8_t data;
+
+    while (1)
+    {
+        // Block until UART data becomes available
+        if (xQueueReceive(
+                uartQueue,
+                &data,
+                portMAX_DELAY) == pdTRUE)
+        {
+            process_uart_data(data);
+        }
+    }
+}
+
+int main(void)
+{
+    // Create UART receive queue
+    uartQueue = xQueueCreate(
+        128,
+        sizeof(uint8_t)
+    );
+
+    if (uartQueue == NULL)
+    {
+        while (1);
+    }
+
+    // Create high-priority UART processing task
+    xTaskCreate(UARTProcessingTask,
+                "UART",
+                256,
+                NULL,
+                3,
+                NULL);
+
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+The hardware initialization, UART interrupt acknowledgment and application-specific processing functions are omitted. Production firmware must check task creation and enable interrupts only after the required kernel objects are initialized.
+
+##### What is higherPriorityTaskWoken?
+
+```c
+BaseType_t higherPriorityTaskWoken = pdFALSE;
+```
+
+An ISR-safe FreeRTOS API can set this variable to `pdTRUE` when it unblocks a task that has a higher priority than the interrupted task, according to the applicable scheduling rules.
+
+```c
+portYIELD_FROM_ISR(higherPriorityTaskWoken);
+```
+
+This macro requests a scheduling operation when necessary. Its implementation is architecture-specific. [FreeRTOS Cortex-M4F port macros](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/GCC/ARM_CM4F/portmacro.h)
+
+| Value | Behavior |
+|---|---|
+| `pdFALSE` | No context switch requested by this macro |
+| `pdTRUE` | Request a context switch |
+
+Other pending scheduling requests can still cause a context switch even if this particular variable is false.
+
+#### 5. What is PendSV in ARM Cortex-M?
+
+**PendSV (Pendable Service Call) is a software-pendable system exception commonly used by RTOS kernels to implement task context switching.**
+
+It is normally configured at the lowest exception priority so that context switching does not interfere with higher-urgency interrupt processing.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 290" width="100%" role="img" aria-label="PendSV request and execution flow"><rect x="35" y="8" width="280" height="44" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Hardware interrupt occurs</text><text x="175" y="42" font-size="10" text-anchor="middle" fill="currentColor">UART / DMA / Timer</text><path d="M175 52 V64 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="35" y="65" width="280" height="44" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="175" y="83" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">ISR wakes higher-priority task</text><text x="175" y="99" font-size="10" text-anchor="middle" fill="currentColor">Queue / Semaphore / Notification</text><path d="M175 109 V121 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="35" y="122" width="280" height="44" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="175" y="140" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Set PendSV pending bit</text><text x="175" y="156" font-size="10" text-anchor="middle" fill="currentColor">SCB → ICSR → PENDSVSET</text><path d="M175 166 V178 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="35" y="179" width="280" height="44" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="175" y="197" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Higher-urgency ISRs complete</text><text x="175" y="213" font-size="10" text-anchor="middle" fill="currentColor">PendSV becomes eligible to execute</text><path d="M175 223 V235 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="35" y="236" width="280" height="44" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="254" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">PendSV handler executes</text><text x="175" y="270" font-size="10" text-anchor="middle" fill="currentColor">Save old task and restore next task</text></svg></div>
+
+##### How is PendSV triggered?
+
+Using CMSIS, PendSV can be requested by setting the PENDSVSET bit in the Interrupt Control and State Register (ICSR).
+
+```c
+SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
+```
+
+The corresponding register address and bit on Cortex-M are:
+
+| Parameter | Value |
+|---|---|
+| ICSR address | `0xE000ED04` |
+| PENDSVSET | Bit 28 |
+
+A conceptual register-level implementation is:
+
+```c
+#define NVIC_INT_CTRL \
+    (*(volatile uint32_t *)0xE000ED04UL)
+
+#define PENDSV_SET (1UL << 28)
+
+void request_context_switch(void)
+{
+    NVIC_INT_CTRL = PENDSV_SET;
+}
+```
+
+In an actual FreeRTOS application, use the supported yield macros rather than directly manipulating PendSV.
+
+The standard Cortex-M FreeRTOS port configures PendSV at the lowest priority and uses it to execute context switches. [FreeRTOS Cortex-M4F port](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/GCC/ARM_CM4F/port.c)
+
+#### 6. How does the PendSV handler perform a context switch?
+
+The Cortex-M hardware automatically saves part of the task context during exception entry. The RTOS must save the remaining task-specific context.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 335" width="100%" role="img" aria-label="Hardware and software saved task context and TCB stack pointer"><text x="80" y="15" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task A stack</text><rect x="10" y="26" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="80" y="41" font-size="10" text-anchor="middle" fill="currentColor">xPSR</text><rect x="10" y="48" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="80" y="63" font-size="10" text-anchor="middle" fill="currentColor">PC</text><rect x="10" y="70" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="80" y="85" font-size="10" text-anchor="middle" fill="currentColor">LR</text><rect x="10" y="92" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="80" y="107" font-size="10" text-anchor="middle" fill="currentColor">R12</text><rect x="10" y="114" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="80" y="129" font-size="10" text-anchor="middle" fill="currentColor">R3</text><rect x="10" y="136" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="80" y="151" font-size="10" text-anchor="middle" fill="currentColor">R2</text><rect x="10" y="158" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="80" y="173" font-size="10" text-anchor="middle" fill="currentColor">R1</text><rect x="10" y="180" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="80" y="195" font-size="10" text-anchor="middle" fill="currentColor">R0</text><rect x="10" y="202" width="140" height="41" rx="0" fill="#7c3aed" fill-opacity=".13" stroke="#7c3aed"/><text x="80" y="218" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">R4–R11</text><text x="80" y="233" font-size="10" text-anchor="middle" fill="currentColor">Software saved</text><path d="M80 243 V261" stroke="#8793a4" fill="none" /><rect x="10" y="261" width="140" height="39" rx="4" fill="#16a34a" fill-opacity=".08" stroke="#16a34a"/><text x="80" y="276" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Task A TCB</text><text x="80" y="290" font-size="10" text-anchor="middle" fill="currentColor">Saved stack pointer</text><text x="270" y="15" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task B stack</text><rect x="200" y="26" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="270" y="41" font-size="10" text-anchor="middle" fill="currentColor">xPSR</text><rect x="200" y="48" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="270" y="63" font-size="10" text-anchor="middle" fill="currentColor">PC</text><rect x="200" y="70" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="270" y="85" font-size="10" text-anchor="middle" fill="currentColor">LR</text><rect x="200" y="92" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="270" y="107" font-size="10" text-anchor="middle" fill="currentColor">R12</text><rect x="200" y="114" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="270" y="129" font-size="10" text-anchor="middle" fill="currentColor">R3</text><rect x="200" y="136" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="270" y="151" font-size="10" text-anchor="middle" fill="currentColor">R2</text><rect x="200" y="158" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="270" y="173" font-size="10" text-anchor="middle" fill="currentColor">R1</text><rect x="200" y="180" width="140" height="22" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#8793a4"/><text x="270" y="195" font-size="10" text-anchor="middle" fill="currentColor">R0</text><rect x="200" y="202" width="140" height="41" rx="0" fill="#7c3aed" fill-opacity=".13" stroke="#7c3aed"/><text x="270" y="218" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">R4–R11</text><text x="270" y="233" font-size="10" text-anchor="middle" fill="currentColor">Software saved</text><path d="M270 243 V261" stroke="#8793a4" fill="none" /><rect x="200" y="261" width="140" height="39" rx="4" fill="#16a34a" fill-opacity=".08" stroke="#16a34a"/><text x="270" y="276" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Task B TCB</text><text x="270" y="290" font-size="10" text-anchor="middle" fill="currentColor">Saved stack pointer</text><path d="M150 281 H199 m-5-4 5 4-5 4" stroke="#16a34a" fill="none" stroke-width="2"/><text x="175" y="320" font-size="11" text-anchor="middle" fill="#16a34a">Save Task A → Select Task B → Restore Task B</text></svg></div><div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;font-size:.85em"><span style="color:#3b82f6">■ Hardware-saved context</span><span style="color:#7c3aed">■ Software-saved context</span></div><p style="font-size:.85em">Simplified integer-register context. Some ports also save EXC_RETURN, floating-point registers and additional architecture-specific state.</p>
+
+##### Complete PendSV execution sequence
+
+1. Read the interrupted task's PSP.
+2. Save registers R4–R11 onto its stack.
+3. Store the updated stack pointer in its TCB.
+4. Call the RTOS scheduler.
+5. Select the next Ready task.
+6. Retrieve the selected task's saved stack pointer.
+7. Restore registers R4–R11.
+8. Update PSP.
+9. Perform exception return.
+10. Hardware restores the remaining exception stack frame.
+11. The selected task resumes execution.
+
+##### Simplified PendSV assembly implementation
+
+The following illustrates a Cortex-M3-style integer-only context switch.
+
+```asm
+PendSV_Handler:
+
+    ; Get current task stack pointer
+    MRS     R0, PSP
+
+    ; Save remaining task registers
+    STMDB   R0!, {R4-R11}
+
+    ; Get current task TCB
+    LDR     R3, =pxCurrentTCB
+    LDR     R2, [R3]
+
+    ; Save stack pointer in current TCB
+    STR     R0, [R2]
+
+    ; Preserve registers on handler stack
+    PUSH    {R3, LR}
+
+    ; Protect scheduler operation
+    MOV     R0, #0x50
+    MSR     BASEPRI, R0
+    DSB
+    ISB
+
+    ; Select next task
+    BL      vTaskSwitchContext
+
+    ; Restore interrupt masking
+    MOV     R0, #0
+    MSR     BASEPRI, R0
+
+    POP     {R3, LR}
+
+    ; Get selected task TCB
+    LDR     R2, [R3]
+
+    ; Load selected task stack pointer
+    LDR     R0, [R2]
+
+    ; Restore task registers
+    LDMIA   R0!, {R4-R11}
+
+    ; Update PSP
+    MSR     PSP, R0
+
+    ISB
+
+    ; Exception return
+    BX      LR
+```
+
+This is educational assembly, not a drop-in RTOS port. It assumes a specific TCB layout, a configured BASEPRI threshold of `0x50`, compatible task exception-return state and no floating-point context.
+
+Production Cortex-M4F ports additionally handle EXC_RETURN and floating-point context as required. [FreeRTOS Cortex-M4F port](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/GCC/ARM_CM4F/port.c) · [FreeRTOS Cortex-M3 port](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/GCC/ARM_CM3/port.c)
+
+#### 7. Interactive ISR context switch demonstration
+
+Change the interrupted task's priority and the waiting task's priority to understand whether an ISR needs to request a context switch.
+
+<div class="rtos-q20-switch" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label style="display:block;margin:8px 0">Running Task A priority: <strong data-sw="a-label">1</strong><input type="range" min="1" max="7" step="1" value="1" data-sw="a" style="width:100%"></label><label style="display:block;margin:8px 0">Blocked Task B priority: <strong data-sw="b-label">3</strong><input type="range" min="1" max="7" step="1" value="3" data-sw="b" style="width:100%"></label><label><input type="checkbox" data-sw="wake" checked> ISR unblocks Task B</label><hr><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 180" width="100%" role="img" aria-label="ISR context switch simulation"><rect x="8" y="8" width="155" height="45" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="85.5" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task A</text><text x="85.5" y="42" font-size="11" text-anchor="middle" fill="currentColor" data-sw="a-svg">Priority 1</text><rect x="177" y="8" width="155" height="45" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="254.5" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task B</text><text x="254.5" y="42" font-size="11" text-anchor="middle" fill="currentColor" data-sw="b-svg">Priority 3</text><path d="M85 53 V67 H170 V80 M255 53 V67 H170 V80" stroke="#8793a4" fill="none" /><rect x="80" y="80" width="180" height="36" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="170" y="95" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">ISR completes</text><text x="170" y="108" font-size="10" text-anchor="middle" fill="currentColor" data-sw="yield">Yield requested: Yes</text><path d="M170 116 V133" stroke="#8793a4" fill="none" /><g data-sw="resultbox"><rect x="55" y="134" width="230" height="38" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="157" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor" data-sw="result">Task B starts executing</text></g></svg><div>higherPriorityTaskWoken: <strong data-sw="woken">pdTRUE</strong></div><p data-sw="message" aria-live="polite">A higher-priority task became ready. The ISR requests a context switch.</p><button type="button" data-sw="reset">Reset demonstration</button><p style="font-size:.85em">Assumes single-core preemptive scheduling, two tasks and no other pending scheduling requests.</p></div><script>(function(){document.querySelectorAll('.rtos-q20-switch').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-sw="'+k+'"]');};function update(){var a=Number(get('a').value),b=Number(get('b').value),wake=get('wake').checked,sw=wake&&b>a,c=sw?'#16a34a':'#3b82f6';get('a-label').textContent=a;get('b-label').textContent=b;get('a-svg').textContent='Priority '+a;get('b-svg').textContent='Priority '+b;get('yield').textContent='Yield requested: '+(sw?'Yes':'No');get('result').textContent=sw?'Task B starts executing':'Task A resumes execution';var r=get('resultbox').querySelector('rect');r.setAttribute('stroke',c);r.setAttribute('fill',c);get('woken').textContent=sw?'pdTRUE':'pdFALSE';get('message').textContent=sw?'A higher-priority task became ready. The ISR requests a context switch.':wake?'Task B becomes Ready, but this notification does not require immediate higher-priority preemption.':'No waiting task was unblocked. Task A can resume.';get('message').style.color=sw?'#16a34a':'';}root.addEventListener('input',update);root.addEventListener('change',update);get('reset').addEventListener('click',function(){get('a').value=1;get('b').value=3;get('wake').checked=true;update();});update();});})();</script>
+
+#### 8. What is interrupt nesting?
+
+Interrupt nesting occurs when a higher-urgency interrupt preempts a currently executing lower-urgency ISR.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 245" width="100%" role="img" aria-label="DMA ISR preempts UART ISR which resumes before the task"><text x="5" y="53" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Task</text><text x="5" y="104" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">UART ISR</text><text x="5" y="155" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">DMA ISR</text><rect x="75" y="35" width="53" height="28" rx="3" fill="#3b82f6" /><text x="101.5" y="53" font-size="9" text-anchor="middle" fill="white">Running</text><rect x="128" y="35" width="151" height="28" rx="3" fill="#8793a4" fill-opacity=".08" stroke="#8793a4" stroke-dasharray="3 3"/><text x="203.5" y="53" font-size="9" text-anchor="middle" fill="currentColor">Interrupted</text><rect x="279" y="35" width="62" height="28" rx="3" fill="#3b82f6" /><text x="310" y="53" font-size="9" text-anchor="middle" fill="white">Resumes</text><rect x="128" y="86" width="48" height="28" rx="3" fill="#d97706" /><text x="152" y="104" font-size="9" text-anchor="middle" fill="white">Running</text><rect x="176" y="86" width="58" height="28" rx="3" fill="#8793a4" fill-opacity=".08" stroke="#8793a4" stroke-dasharray="3 3"/><text x="205" y="104" font-size="9" text-anchor="middle" fill="currentColor">Preempted</text><rect x="234" y="86" width="45" height="28" rx="3" fill="#d97706" /><text x="256.5" y="104" font-size="9" text-anchor="middle" fill="white">Resume</text><rect x="176" y="137" width="58" height="28" rx="3" fill="#16a34a" /><text x="205" y="155" font-size="10" text-anchor="middle" fill="white">Running</text><path d="M128 24 V174 M176 75 V174 M234 75 V174 M279 24 V174" stroke="#8793a4" fill="none" stroke-dasharray="3 3"/><text x="128" y="16" font-size="10" text-anchor="middle" fill="#d97706">UART IRQ</text><text x="176" y="188" font-size="10" text-anchor="middle" fill="#16a34a">DMA preempts UART</text><text x="234" y="203" font-size="10" text-anchor="middle" fill="currentColor">DMA completes</text><path d="M75 223 H341 m-5-4 5 4-5 4" stroke="currentColor" fill="none" /><text x="208" y="240" font-size="10" text-anchor="middle" fill="currentColor">Time →</text></svg><div style="font-size:.85em">A higher-urgency DMA interrupt preempts the UART ISR. Once DMA processing completes, the UART ISR resumes.</div></div>
+
+When PendSV is configured at the lowest exception priority, it remains pending until higher-urgency active interrupt handlers have finished.
+
+This prevents an ordinary task context switch from occurring in the middle of a nested ISR sequence.
+
+#### 9. What is interrupt tail-chaining?
+
+Tail-chaining is an ARM Cortex-M hardware optimization that avoids unnecessary register unstacking and stacking when one exception completes and another eligible exception is pending.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 220" width="100%" role="img" aria-label="Tail chaining avoids redundant unstacking and stacking"><text x="175" y="16" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Without tail-chaining</text><rect x="8" y="31" width="81" height="38" rx="4" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="48.5" y="54" font-size="11" text-anchor="middle" fill="currentColor">ISR A</text><rect x="92" y="31" width="81" height="38" rx="4" fill="#dc2626" fill-opacity=".13" stroke="#dc2626"/><text x="132.5" y="54" font-size="11" text-anchor="middle" fill="currentColor">Unstack</text><rect x="176" y="31" width="81" height="38" rx="4" fill="#dc2626" fill-opacity=".13" stroke="#dc2626"/><text x="216.5" y="54" font-size="11" text-anchor="middle" fill="currentColor">Stack</text><rect x="260" y="31" width="81" height="38" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/><text x="300.5" y="54" font-size="11" text-anchor="middle" fill="currentColor">ISR B</text><path d="M92 78 V85 H257 V78" stroke="#dc2626" fill="none" /><text x="175" y="101" font-size="10" text-anchor="middle" fill="#dc2626">Redundant context operations</text><line x1="8" y1="115" x2="342" y2="115" stroke="currentColor" stroke-opacity=".15"/><text x="175" y="134" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">With tail-chaining</text><rect x="8" y="149" width="128" height="39" rx="4" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="72" y="173" font-size="12" text-anchor="middle" fill="currentColor">ISR A</text><path d="M136 168 H213 m-5-4 5 4-5 4" stroke="#16a34a" fill="none" stroke-width="2"/><text x="175" y="158" font-size="9" text-anchor="middle" fill="#16a34a">Direct transition</text><rect x="214" y="149" width="128" height="39" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/><text x="278" y="173" font-size="12" text-anchor="middle" fill="currentColor">ISR B</text><text x="175" y="210" font-size="11" text-anchor="middle" fill="#16a34a">Reduced exception transition overhead</text></svg></div>
+
+For example, if a UART ISR requests PendSV, the processor can transition directly into the PendSV handler when it is eligible, without first restoring the interrupted task's hardware-saved registers and then stacking them again.
+
+Tail-chaining is a hardware feature rather than an RTOS software algorithm. [Arm Cortex-M4 Technical Reference Manual](https://developer.arm.com/documentation/100166/latest/)
+
+#### 10. Interrupt priorities vs task priorities
+
+These are two completely different priority systems.
+
+| Feature | Interrupt priority | Task priority |
+|---|---|---|
+| Managed by | Interrupt controller and processor | RTOS scheduler |
+| Determines | Which ISR can execute | Which Ready task can execute |
+| Cortex-M / FreeRTOS numerical convention | Smaller number means higher urgency | Larger number means higher priority |
+| Preemption | ISR can preempt task or eligible ISR | Task can preempt lower-priority task |
+| Configuration | NVIC priority registers | Task creation or priority APIs |
+
+A high-priority RTOS task cannot prevent an eligible hardware interrupt from executing merely because its task priority is high.
+
+#### 11. What is configMAX_SYSCALL_INTERRUPT_PRIORITY?
+
+`configMAX_SYSCALL_INTERRUPT_PRIORITY` defines the highest interrupt urgency from which permitted FreeRTOS ISR-safe APIs may be called on supported ports.
+
+For example, consider a Cortex-M processor implementing four priority bits.
+
+```c
+#define configPRIO_BITS 4
+
+#define configLIBRARY_LOWEST_INTERRUPT_PRIORITY 15
+
+#define configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY 5
+
+#define configKERNEL_INTERRUPT_PRIORITY \
+    (configLIBRARY_LOWEST_INTERRUPT_PRIORITY << \
+    (8 - configPRIO_BITS))
+
+#define configMAX_SYSCALL_INTERRUPT_PRIORITY \
+    (configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY << \
+    (8 - configPRIO_BITS))
+```
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 278" width="100%" role="img" aria-label="Logical NVIC priorities zero to four cannot call FreeRTOS FromISR APIs; five to fifteen can"><rect x="38" y="8" width="120" height="14" rx="2" fill="#dc2626" fill-opacity=".17"/><text x="29" y="18" font-size="10" text-anchor="end" fill="currentColor">0</text><text x="98" y="18" font-size="10" text-anchor="middle" fill="currentColor">Priority 0</text><rect x="38" y="23" width="120" height="14" rx="2" fill="#dc2626" fill-opacity=".17"/><text x="29" y="33" font-size="10" text-anchor="end" fill="currentColor">1</text><text x="98" y="33" font-size="10" text-anchor="middle" fill="currentColor">Priority 1</text><rect x="38" y="38" width="120" height="14" rx="2" fill="#dc2626" fill-opacity=".17"/><text x="29" y="48" font-size="10" text-anchor="end" fill="currentColor">2</text><text x="98" y="48" font-size="10" text-anchor="middle" fill="currentColor">Priority 2</text><rect x="38" y="53" width="120" height="14" rx="2" fill="#dc2626" fill-opacity=".17"/><text x="29" y="63" font-size="10" text-anchor="end" fill="currentColor">3</text><text x="98" y="63" font-size="10" text-anchor="middle" fill="currentColor">Priority 3</text><rect x="38" y="68" width="120" height="14" rx="2" fill="#dc2626" fill-opacity=".17"/><text x="29" y="78" font-size="10" text-anchor="end" fill="currentColor">4</text><text x="98" y="78" font-size="10" text-anchor="middle" fill="currentColor">Priority 4</text><rect x="38" y="83" width="120" height="14" rx="2" fill="#16a34a" fill-opacity=".17"/><text x="29" y="93" font-size="10" text-anchor="end" fill="currentColor">5</text><text x="98" y="93" font-size="10" text-anchor="middle" fill="currentColor">Priority 5</text><rect x="38" y="98" width="120" height="14" rx="2" fill="#16a34a" fill-opacity=".17"/><text x="29" y="108" font-size="10" text-anchor="end" fill="currentColor">6</text><text x="98" y="108" font-size="10" text-anchor="middle" fill="currentColor">Priority 6</text><rect x="38" y="113" width="120" height="14" rx="2" fill="#16a34a" fill-opacity=".17"/><text x="29" y="123" font-size="10" text-anchor="end" fill="currentColor">7</text><text x="98" y="123" font-size="10" text-anchor="middle" fill="currentColor">Priority 7</text><rect x="38" y="128" width="120" height="14" rx="2" fill="#16a34a" fill-opacity=".17"/><text x="29" y="138" font-size="10" text-anchor="end" fill="currentColor">8</text><text x="98" y="138" font-size="10" text-anchor="middle" fill="currentColor">Priority 8</text><rect x="38" y="143" width="120" height="14" rx="2" fill="#16a34a" fill-opacity=".17"/><text x="29" y="153" font-size="10" text-anchor="end" fill="currentColor">9</text><text x="98" y="153" font-size="10" text-anchor="middle" fill="currentColor">Priority 9</text><rect x="38" y="158" width="120" height="14" rx="2" fill="#16a34a" fill-opacity=".17"/><text x="29" y="168" font-size="10" text-anchor="end" fill="currentColor">10</text><text x="98" y="168" font-size="10" text-anchor="middle" fill="currentColor">Priority 10</text><rect x="38" y="173" width="120" height="14" rx="2" fill="#16a34a" fill-opacity=".17"/><text x="29" y="183" font-size="10" text-anchor="end" fill="currentColor">11</text><text x="98" y="183" font-size="10" text-anchor="middle" fill="currentColor">Priority 11</text><rect x="38" y="188" width="120" height="14" rx="2" fill="#16a34a" fill-opacity=".17"/><text x="29" y="198" font-size="10" text-anchor="end" fill="currentColor">12</text><text x="98" y="198" font-size="10" text-anchor="middle" fill="currentColor">Priority 12</text><rect x="38" y="203" width="120" height="14" rx="2" fill="#16a34a" fill-opacity=".17"/><text x="29" y="213" font-size="10" text-anchor="end" fill="currentColor">13</text><text x="98" y="213" font-size="10" text-anchor="middle" fill="currentColor">Priority 13</text><rect x="38" y="218" width="120" height="14" rx="2" fill="#16a34a" fill-opacity=".17"/><text x="29" y="228" font-size="10" text-anchor="end" fill="currentColor">14</text><text x="98" y="228" font-size="10" text-anchor="middle" fill="currentColor">Priority 14</text><rect x="38" y="233" width="120" height="14" rx="2" fill="#16a34a" fill-opacity=".17"/><text x="29" y="243" font-size="10" text-anchor="end" fill="currentColor">15</text><text x="98" y="243" font-size="10" text-anchor="middle" fill="currentColor">Priority 15</text><path d="M165 8 H175 V82 H165" stroke="#dc2626" fill="none" /><text x="185" y="30" font-size="11" text-anchor="start" fill="#dc2626" font-weight="bold">Higher urgency</text><text x="185" y="47" font-size="10" text-anchor="start" fill="currentColor">Cannot call FreeRTOS</text><text x="185" y="60" font-size="10" text-anchor="start" fill="currentColor">FromISR APIs</text><path d="M165 83 H175 V247 H165" stroke="#16a34a" fill="none" /><text x="185" y="139" font-size="11" text-anchor="start" fill="#16a34a" font-weight="bold">API-safe range</text><text x="185" y="156" font-size="10" text-anchor="start" fill="currentColor">Can call supported</text><text x="185" y="169" font-size="10" text-anchor="start" fill="currentColor">FromISR APIs</text><path d="M33 83 H340" stroke="#d97706" fill="none" stroke-dasharray="4 3"/><text x="185" y="96" font-size="10" text-anchor="start" fill="#d97706">Threshold = 5</text><text x="185" y="238" font-size="10" text-anchor="start" fill="currentColor">PendSV: lowest priority</text><text x="175" y="270" font-size="10" text-anchor="middle" fill="currentColor">Smaller NVIC priority number = Higher urgency</text></svg></div>
+
+| Logical NVIC priority | Encoded value | FreeRTOS ISR API usage |
+|---|---|---|
+| 0 | `0x00` | Not allowed |
+| 4 | `0x40` | Not allowed |
+| 5 | `0x50` | Allowed |
+| 10 | `0xA0` | Allowed |
+| 15 | `0xF0` | Allowed for eligible application ISRs |
+
+The actual configuration depends on the number of implemented priority bits, priority grouping and RTOS port.
+
+Higher-urgency interrupts can remain responsive while the kernel masks lower-urgency interrupts to protect internal data structures. However, those higher-urgency interrupts must not call FreeRTOS APIs. [FreeRTOS Cortex-M4F port](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/GCC/ARM_CM4F/port.c)
+
+#### 12. Why are FromISR APIs required?
+
+Normal RTOS APIs may block the calling task or perform operations that assume task context.
+
+An ISR cannot enter the Blocked state like an ordinary task.
+
+Therefore, FreeRTOS provides specialized ISR-safe API variants.
+
+| Normal task API | ISR-safe API |
+|---|---|
+| `xQueueSend()` | `xQueueSendFromISR()` |
+| `xQueueReceive()` | `xQueueReceiveFromISR()` |
+| `xSemaphoreGive()` | `xSemaphoreGiveFromISR()` |
+| `xSemaphoreTake()` | `xSemaphoreTakeFromISR()` for supported semaphore types |
+| `xTaskNotify()` | `xTaskNotifyFromISR()` |
+| `xTaskNotifyGive()` | `vTaskNotifyGiveFromISR()` |
+| `taskENTER_CRITICAL()` | `taskENTER_CRITICAL_FROM_ISR()` |
+
+##### Incorrect ISR implementation
+
+```c
+void USART1_IRQHandler(void)
+{
+    // Incorrect: task-context blocking API
+    xSemaphoreTake(resourceMutex,
+                   portMAX_DELAY);
+
+    process_uart_data();
+
+    xSemaphoreGive(resourceMutex);
+}
+```
+
+##### Correct ISR implementation
+
+```c
+void USART1_IRQHandler(void)
+{
+    BaseType_t taskWoken = pdFALSE;
+
+    // Handle hardware event
+    uart_read_and_acknowledge();
+
+    // Signal processing task
+    xSemaphoreGiveFromISR(
+        uartSemaphore,
+        &taskWoken
+    );
+
+    // Request scheduling
+    portYIELD_FROM_ISR(taskWoken);
+}
+```
+
+Here, `uartSemaphore` is a binary or counting semaphore, not a mutex.
+
+FreeRTOS mutexes must not be acquired or released from an ISR.
+
+#### 13. Deferred interrupt processing
+
+**Deferred interrupt processing is a technique in which the ISR performs only urgent hardware operations and delegates lengthy processing to an RTOS task.**
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 210" width="100%" role="img" aria-label="ISR performs immediate work and worker task performs deferred processing"><rect x="10" y="10" width="330" height="65" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="175" y="29" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">ISR — Immediate processing</text><text x="175" y="46" font-size="11" text-anchor="middle" fill="currentColor">Read status • Acknowledge interrupt</text><text x="175" y="62" font-size="10" text-anchor="middle" fill="currentColor">Capture data • Notify task</text><path d="M175 75 V107 m-5-5 5 5 5-5" stroke="#16a34a" fill="none" stroke-width="1.6"/><text x="185" y="93" font-size="10" text-anchor="start" fill="#16a34a">Task notification</text><rect x="10" y="108" width="330" height="72" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="129" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Worker task — Deferred processing</text><text x="175" y="147" font-size="11" text-anchor="middle" fill="currentColor">Parse data • Execute protocol logic</text><text x="175" y="163" font-size="10" text-anchor="middle" fill="currentColor">Update application state</text><text x="175" y="201" font-size="11" text-anchor="middle" fill="#16a34a">Short ISR execution and lower interrupt interference</text></svg></div>
+
+This is conceptually similar to the top-half and bottom-half separation used in Linux device drivers.
+
+##### FreeRTOS DMA completion example
+
+```c
+TaskHandle_t dmaTaskHandle;
+
+void DMA_IRQHandler(void)
+{
+    BaseType_t taskWoken = pdFALSE;
+
+    // Acknowledge DMA completion
+    clear_dma_interrupt();
+
+    // Notify waiting task
+    vTaskNotifyGiveFromISR(
+        dmaTaskHandle,
+        &taskWoken
+    );
+
+    portYIELD_FROM_ISR(taskWoken);
+}
+
+void DMAProcessingTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Wait for DMA completion
+        ulTaskNotifyTake(
+            pdTRUE,
+            portMAX_DELAY
+        );
+
+        // Perform deferred processing
+        process_dma_buffer();
+    }
+}
+```
+
+The task handle must be valid before enabling the interrupt. This example assumes a dedicated notification entry and appropriate DMA completion, buffer ownership and cache synchronization handling.
+
+##### Advantages
+
+- Reduces ISR execution time.
+- Reduces interference with other interrupts.
+- Allows complex processing in task context.
+- Allows the scheduler to prioritize deferred processing.
+- Improves maintainability of interrupt handlers.
+
+#### 14. What is the role of SysTick, PendSV and SVC?
+
+ARM Cortex-M provides system exceptions that are particularly useful for RTOS implementation.
+
+| Exception | Exception number | Typical RTOS purpose |
+|---|---:|---|
+| SVCall | 11 | Start the first task or implement supervisor services |
+| PendSV | 14 | Perform deferred context switching |
+| SysTick | 15 | Maintain the RTOS tick and trigger scheduling decisions |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 190" width="100%" role="img" aria-label="SVC SysTick and PendSV cooperate with the RTOS kernel"><rect x="5" y="8" width="106" height="55" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="58" y="29" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">SVC</text><text x="58" y="47" font-size="9" text-anchor="middle" fill="currentColor">Supervisor service</text><path d="M58 63 V87 H175 V104" stroke="#8793a4" fill="none" /><rect x="122" y="8" width="106" height="55" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="175" y="29" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">SysTick</text><text x="175" y="47" font-size="9" text-anchor="middle" fill="currentColor">Periodic timer</text><path d="M175 63 V87 H175 V104" stroke="#8793a4" fill="none" /><rect x="239" y="8" width="106" height="55" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="292" y="29" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">PendSV</text><text x="292" y="47" font-size="9" text-anchor="middle" fill="currentColor">Context switch</text><path d="M292 63 V87 H175 V104" stroke="#8793a4" fill="none" /><rect x="65" y="105" width="220" height="46" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="124" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">RTOS kernel</text><text x="175" y="139" font-size="10" text-anchor="middle" fill="currentColor">Task execution and scheduling</text><text x="175" y="181" font-size="10" text-anchor="middle" fill="currentColor">Typical Cortex-M RTOS exception architecture</text></svg></div>
+
+##### Simplified SysTick handler
+
+```c
+void SysTick_Handler(void)
+{
+    // Save and apply kernel interrupt mask
+    UBaseType_t savedMask =
+        portSET_INTERRUPT_MASK_FROM_ISR();
+
+    // Increment RTOS tick count
+    if (xTaskIncrementTick() != pdFALSE)
+    {
+        // Request deferred context switch
+        SCB->ICSR =
+            SCB_ICSR_PENDSVSET_Msk;
+    }
+
+    // Restore interrupt mask
+    portCLEAR_INTERRUPT_MASK_FROM_ISR(
+        savedMask
+    );
+}
+```
+
+This is conceptual port-level code. FreeRTOS normally supplies its own tick handler.
+
+The tick handler updates timing information, checks whether delayed tasks should become Ready and may request a scheduling operation. [FreeRTOS kernel scheduler source](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/tasks.c)
+
+Not every RTOS uses SysTick as its tick source. Hardware timers and tickless operation are also possible.
+
+#### 15. Interrupt latency vs ISR execution time vs scheduling latency
+
+| Parameter | Definition |
+|---|---|
+| Interrupt latency | Time from interrupt assertion to the beginning of ISR execution |
+| ISR execution time | Time spent executing the interrupt handler |
+| Scheduling latency | Time from a task becoming Ready until it begins executing |
+| Context switch time | Time required to save one task's context and restore another's |
+| End-to-end response time | Time from the hardware event to completion of the required processing |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 180" width="100%" role="img" aria-label="Interrupt latency ISR execution context switch and task execution form end to end response"><rect x="8" y="43" width="63" height="36" rx="3" fill="#8793a4" fill-opacity=".16" stroke="#8793a4"/><text x="39.5" y="64" font-size="9" text-anchor="middle" fill="currentColor">IRQ latency</text><rect x="73" y="43" width="82" height="36" rx="3" fill="#d97706" fill-opacity=".16" stroke="#d97706"/><text x="114" y="64" font-size="9" text-anchor="middle" fill="currentColor">ISR execution</text><rect x="157" y="43" width="80" height="36" rx="3" fill="#7c3aed" fill-opacity=".16" stroke="#7c3aed"/><text x="197" y="64" font-size="9" text-anchor="middle" fill="currentColor">Context switch</text><rect x="239" y="43" width="101" height="36" rx="3" fill="#16a34a" fill-opacity=".16" stroke="#16a34a"/><text x="289.5" y="64" font-size="9" text-anchor="middle" fill="currentColor">Task execution</text><path d="M8 35 V22 M73 35 V22 M157 35 V22 M239 35 V22 M342 35 V22" stroke="#8793a4" fill="none" /><text x="8" y="14" font-size="9" text-anchor="start" fill="currentColor">IRQ</text><text x="73" y="14" font-size="9" text-anchor="middle" fill="currentColor">ISR starts</text><text x="157" y="14" font-size="9" text-anchor="middle" fill="currentColor">ISR ends</text><text x="239" y="14" font-size="9" text-anchor="middle" fill="currentColor">Task runs</text><text x="342" y="14" font-size="9" text-anchor="end" fill="currentColor">Done</text><path d="M130 83 V108 H239 V83" stroke="#3b82f6" fill="none" /><text x="184.5" y="122" font-size="10" text-anchor="middle" fill="#3b82f6">Scheduling latency</text><text x="130" y="98" font-size="8" text-anchor="end" fill="#3b82f6">Task ready</text><path d="M8 135 V147 H342 V135" stroke="#16a34a" fill="none" stroke-width="1.5"/><text x="175" y="164" font-size="11" text-anchor="middle" fill="#16a34a" font-weight="bold">End-to-end response time</text></svg></div>
+
+##### Interactive interrupt response-time calculator
+
+<div class="rtos-q20-latency" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label style="display:block;margin:8px 0">Interrupt latency: <strong data-irq="irq-label">2 µs</strong><input type="range" min="1" max="50" step="1" value="2" data-irq="irq" style="width:100%"></label><label style="display:block;margin:8px 0">ISR execution time: <strong data-irq="isr-label">5 µs</strong><input type="range" min="1" max="100" step="1" value="5" data-irq="isr" style="width:100%"></label><label style="display:block;margin:8px 0">Context switch time: <strong data-irq="switch-label">3 µs</strong><input type="range" min="1" max="50" step="1" value="3" data-irq="switch" style="width:100%"></label><label style="display:block;margin:8px 0">Task processing time: <strong data-irq="task-label">20 µs</strong><input type="range" min="1" max="200" step="1" value="20" data-irq="task" style="width:100%"></label><label style="display:block;margin:8px 0">Response deadline: <strong data-irq="deadline-label">40 µs</strong><input type="range" min="1" max="300" step="1" value="40" data-irq="deadline" style="width:100%"></label><hr><div>End-to-end response time</div><div style="display:flex;justify-content:space-between;align-items:center"><strong data-irq="total" style="font-size:1.6em;color:#16a34a">30 µs</strong><strong data-irq="verdict" style="color:#16a34a" aria-live="polite">Deadline met</strong></div><div style="display:flex;height:30px;border-radius:5px;overflow:hidden;margin:10px 0"><div data-irq="irq-bar" style="width:6.666666666666667%;background:#8793a4"></div><div data-irq="isr-bar" style="width:16.666666666666664%;background:#d97706"></div><div data-irq="switch-bar" style="width:10%;background:#7c3aed"></div><div data-irq="task-bar" style="width:66.66666666666666%;background:#16a34a"></div></div><div style="display:flex;gap:12px;flex-wrap:wrap"><span style="color:#8793a4">■ IRQ latency</span><span style="color:#d97706">■ ISR</span><span style="color:#7c3aed">■ Context switch</span><span style="color:#16a34a">■ Task</span></div><div style="display:flex;justify-content:space-between;margin-top:10px"><span data-irq="margin-label">Remaining deadline margin</span><strong data-irq="margin">10 µs</strong></div><p style="font-size:.85em">Simplified model assuming immediate scheduling after ISR completion, with no additional higher-priority interference or resource blocking.</p></div><script>(function(){document.querySelectorAll('.rtos-q20-latency').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-irq="'+k+'"]');},keys=['irq','isr','switch','task'];function update(){var values=keys.map(function(k){return Number(get(k).value);}),deadline=Number(get('deadline').value),total=values.reduce(function(a,b){return a+b;},0),ok=total<=deadline,c=ok?'#16a34a':'#dc2626';keys.forEach(function(k,i){get(k+'-label').textContent=values[i]+' µs';get(k+'-bar').style.width=values[i]/total*100+'%';});get('deadline-label').textContent=deadline+' µs';get('total').textContent=total+' µs';get('total').style.color=c;get('verdict').textContent=ok?'Deadline met':'Deadline missed';get('verdict').style.color=c;get('margin-label').textContent=ok?'Remaining deadline margin':'Deadline exceeded by';get('margin').textContent=Math.abs(deadline-total)+' µs';}root.addEventListener('input',update);update();});})();</script>
+
+For hard real-time systems, worst-case rather than average response time must be considered.
+
+#### 16. How does interrupt handling work in multicore RTOS systems?
+
+In multicore RTOS systems, interrupts may be routed to particular CPU cores, while the task that needs to process the event may execute on another core.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 263" width="100%" role="img" aria-label="Core zero handles interrupt and can request scheduling on core one through an IPI"><rect x="85" y="8" width="180" height="35" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="175" y="30" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Hardware interrupt</text><path d="M175 43 V60 H84 V77" stroke="#8793a4" fill="none" /><rect x="8" y="78" width="152" height="60" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="84" y="97" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 0</text><text x="84" y="113" font-size="10" text-anchor="middle" fill="currentColor">Handles ISR</text><text x="84" y="126" font-size="10" text-anchor="middle" fill="currentColor">Unblocks task</text><rect x="190" y="78" width="152" height="60" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="266" y="97" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 1</text><text x="266" y="113" font-size="10" text-anchor="middle" fill="currentColor">Receives reschedule IPI</text><text x="266" y="126" font-size="10" text-anchor="middle" fill="currentColor">Runs selected task</text><path d="M160 108 H189 m-4-3 4 3-4 3" stroke="#d97706" fill="none" stroke-width="2"/><text x="175" y="100" font-size="9" text-anchor="middle" fill="#d97706">IPI</text><path d="M84 138 V158 H175 V177 M266 138 V158 H175 V177" stroke="#8793a4" fill="none" /><rect x="65" y="178" width="220" height="47" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="175" y="197" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">SMP scheduler</text><text x="175" y="213" font-size="10" text-anchor="middle" fill="currentColor">Task affinity and cross-core scheduling</text><text x="175" y="253" font-size="10" text-anchor="middle" fill="currentColor">Illustrative cross-core interrupt processing</text></svg></div>
+
+A multicore RTOS may use an **Inter-Processor Interrupt (IPI)** to request rescheduling on another CPU core.
+
+Additional considerations include:
+
+- Interrupt affinity.
+- Task affinity.
+- Cross-core scheduling.
+- SMP-aware synchronization.
+- Shared kernel data protection.
+- Memory ordering and cache coherency.
+- Interrupt routing through the platform interrupt controller.
+
+The exact context switch mechanism depends on the RTOS and processor architecture. PendSV is specific to Cortex-M and is not a universal interrupt-switching mechanism.
+
+#### 17. Best practices for RTOS interrupt handling
+
+- Keep ISRs short and deterministic.
+- Acknowledge hardware interrupts correctly.
+- Never call blocking APIs from an ISR.
+- Use appropriate `FromISR` APIs.
+- Request a context switch when required.
+- Configure interrupt priorities correctly.
+- Avoid lengthy logging or computational processing inside ISRs.
+- Delegate complex operations to worker tasks.
+- Handle interrupt-driven buffer overflow.
+- Protect shared resources using ISR-safe synchronization mechanisms.
+- Allocate sufficient interrupt stack space.
+- Account for nested interrupts and worst-case latency.
+- Avoid using floating-point operations inside ISRs unless their overhead is understood and acceptable.
+
+#### 18. How do you debug interrupt-related RTOS issues?
+
+| Problem | What to investigate |
+|---|---|
+| ISR never executes | NVIC enable bits, peripheral configuration, vector table and interrupt masks |
+| ISR executes continuously | Interrupt status and acknowledgment sequence |
+| Waiting task never wakes | Semaphore, notification or queue operations |
+| Higher-priority task runs late | Yield request, PendSV state, interrupt priorities and masking |
+| HardFault inside ISR | Invalid pointers, stack overflow or invalid peripheral access |
+| RTOS assertion failure | Incorrect ISR priority or task-context API usage |
+| Random memory corruption | ISR/task race conditions and stack overflow |
+| Excessive interrupt latency | Long critical sections, nested interrupts and high ISR workload |
+| Context switch corruption | PSP, MSP, saved registers, TCB stack pointer and EXC_RETURN |
+
+##### Useful ARM Cortex-M registers
+
+| Register | Debugging purpose |
+|---|---|
+| `IPSR` | Identify the currently active exception |
+| `ICSR` | Inspect active and pending exception information |
+| `BASEPRI` | Check interrupt priority masking |
+| `PRIMASK` | Check global configurable exception masking |
+| `PSP` | Inspect interrupted task stack |
+| `MSP` | Inspect interrupt and exception stack |
+| `LR` | Inspect EXC_RETURN inside exception handlers |
+| `VTOR` | Verify interrupt vector table location on supported processors |
+
+Tools such as Trace32, GDB, SEGGER SystemView and Percepio Tracealyzer can help analyze task scheduling, interrupt execution and context switching.
+
+#### 19. Frequently asked interview follow-up questions
+
+| Question | Answer |
+|---|---|
+| Can an ISR trigger a context switch? | Yes, by requesting scheduling after an appropriate event, such as unblocking a higher-priority task. |
+| Does every interrupt cause a context switch? | No. The interrupted task may resume. |
+| What is PendSV? | A software-pendable Cortex-M exception commonly used for context switching. |
+| Why is PendSV configured at the lowest priority? | To allow higher-urgency ISR processing to complete before switching tasks. |
+| Does hardware save all CPU registers during interrupt entry? | No. Cortex-M automatically saves a basic exception frame, with optional additional state. |
+| Who saves R4–R11 during task switching? | The RTOS context switch handler. |
+| Which stack does a Cortex-M ISR use? | MSP in Handler mode. |
+| Which stack does an ordinary RTOS task use? | Typically PSP on Cortex-M. |
+| Can an ISR be preempted? | Yes, by an eligible higher-urgency exception. |
+| Can an ISR block on a mutex? | No. |
+| What is tail-chaining? | A hardware optimization that avoids redundant exception stacking and unstacking. |
+| Can an ISR wake multiple tasks? | Yes, depending on the synchronization mechanism used. |
+| Can every interrupt call FreeRTOS FromISR APIs? | No. Interrupt priority restrictions apply. |
+| What happens if PendSV is pending while another ISR is running? | PendSV waits until it is eligible according to exception priorities and masking. |
+| What happens if the ISR does not request a required context switch? | The higher-priority task may remain Ready until another scheduling opportunity. |
+| Can an interrupt trigger scheduling on another CPU core? | Yes, an SMP RTOS may use a reschedule IPI. |
+
+#### Interview-ready answer
+
+An RTOS handles interrupts through Interrupt Service Routines. When an interrupt occurs, the processor saves the required execution context and executes the ISR.
+
+An ISR can unblock a waiting task using a semaphore, message queue or task notification. If the unblocked task has a higher priority than the interrupted task, the ISR can request a context switch.
+
+On ARM Cortex-M, FreeRTOS typically performs the context switch through PendSV. The PendSV handler saves the remaining registers of the interrupted task, stores its stack pointer in the TCB, invokes the scheduler and restores the selected task's context.
+
+The processor then performs exception return and resumes the selected task.
+
+**Remember the complete interrupt-to-context-switch flow:**
+
+```text
+Hardware interrupt
+         ↓
+NVIC delivers interrupt
+         ↓
+Hardware saves basic exception frame
+         ↓
+Processor enters Handler mode
+         ↓
+ISR executes
+         ↓
+FromISR API unblocks waiting task
+         ↓
+higherPriorityTaskWoken = pdTRUE
+         ↓
+portYIELD_FROM_ISR()
+         ↓
+PendSV becomes pending
+         ↓
+Higher-urgency ISRs complete
+         ↓
+PendSV handler executes
+         ↓
+Save remaining task registers
+         ↓
+Save PSP in current task TCB
+         ↓
+Scheduler selects next task
+         ↓
+Restore selected task context
+         ↓
+Exception return
+         ↓
+Higher-priority task executes
+```
+
+**An interrupt temporarily changes the processor's execution context. A task context switch changes which RTOS task owns the processor. An interrupt can trigger a task context switch, but the two operations are not the same.**
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
