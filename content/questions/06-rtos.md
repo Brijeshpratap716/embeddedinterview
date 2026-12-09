@@ -245,6 +245,123 @@ Determinism in an RTOS refers to the ability to execute tasks and respond to eve
 
 **A real-time system does not necessarily need to be fast; it needs to be fast enough, predictably.**
 
+### What are interrupt latency, scheduling latency, response time and jitter? {E}
+
+Interrupt latency, scheduling latency, response time and jitter are important timing metrics used to evaluate the **real-time performance and determinism of an RTOS**.
+
+#### 1. Interrupt latency
+
+Interrupt latency is the time between the generation of a hardware interrupt and the start of execution of its Interrupt Service Routine (ISR).
+
+<p style="text-align:center"><i>T</i><sub>interrupt</sub> = <i>T</i><sub>ISR start</sub> − <i>T</i><sub>IRQ</sub></p>
+
+**Factors affecting interrupt latency:**
+
+- Interrupt masking or disabling.
+- Higher-priority interrupts.
+- CPU exception entry and register saving.
+- Interrupt controller delays.
+- Hardware and memory access latency.
+
+**Example:** If a GPIO interrupt occurs at 0 µs and its ISR starts executing at 5 µs, the interrupt latency is **5 µs**.
+
+#### 2. Scheduling latency
+
+Scheduling latency is the time between a task becoming ready to execute and the task actually starting or resuming execution on the CPU.
+
+<p style="text-align:center"><i>T</i><sub>scheduling</sub> = <i>T</i><sub>task start</sub> − <i>T</i><sub>task ready</sub></p>
+
+**Factors affecting scheduling latency:**
+
+- Higher-priority ready tasks.
+- Scheduler overhead.
+- Context switching.
+- Non-preemptible critical sections.
+- Ongoing interrupt execution.
+
+**Example:** If an ISR makes a high-priority task ready at 10 µs, but the task starts executing at 15 µs, the scheduling latency is **5 µs**.
+
+#### 3. Response time
+
+Response time is the total time between the arrival of an event or release of a task and the completion of the required operation.
+
+<p style="text-align:center"><i>T</i><sub>response</sub> = <i>T</i><sub>completion</sub> − <i>T</i><sub>event</sub></p>
+
+End-to-end response time may include interrupt latency, ISR execution, scheduling latency, task execution, blocking and preemption.
+
+**Example:** If a sensor generates an interrupt at 0 µs and the corresponding processing completes at 40 µs, the end-to-end response time is **40 µs**.
+
+#### Complete interrupt-to-task execution flow
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 230" width="100%" role="img" aria-label="Interrupt occurs at 0 microseconds, ISR starts at 5, task ready at 10, task runs at 15, completion at 40 microseconds">
+<rect x="20" y="54" width="38" height="34" rx="3" fill="#d97706" fill-opacity=".8"/>
+<rect x="58" y="54" width="38" height="34" rx="3" fill="#64748b"/>
+<rect x="96" y="54" width="38" height="34" rx="3" fill="#7c3aed" fill-opacity=".8"/>
+<rect x="134" y="54" width="190" height="34" rx="3" fill="#16a34a" fill-opacity=".8"/>
+<line x1="20" y1="43" x2="20" y2="103" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="3 3"/><text x="20" y="116" text-anchor="middle" font-size="10" fill="currentColor">0</text><line x1="58" y1="43" x2="58" y2="103" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="3 3"/><text x="58" y="116" text-anchor="middle" font-size="10" fill="currentColor">5</text><line x1="96" y1="43" x2="96" y2="103" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="3 3"/><text x="96" y="116" text-anchor="middle" font-size="10" fill="currentColor">10</text><line x1="134" y1="43" x2="134" y2="103" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="3 3"/><text x="134" y="116" text-anchor="middle" font-size="10" fill="currentColor">15</text><line x1="324" y1="43" x2="324" y2="103" stroke="currentColor" stroke-opacity=".5" stroke-dasharray="3 3"/><text x="324" y="116" text-anchor="middle" font-size="10" fill="currentColor">40</text>
+<g fill="currentColor" font-size="9"><text x="20" y="16">IRQ occurs</text><path d="M20 21 V43" stroke="currentColor" fill="none"/><text x="58" y="36" text-anchor="middle">ISR starts</text><text x="96" y="16" text-anchor="middle">Task ready</text><path d="M96 21 V43" stroke="currentColor" fill="none"/><text x="134" y="36" text-anchor="middle">Task runs</text><text x="324" y="36" text-anchor="end">Completed</text><text x="337" y="116">µs</text></g>
+<g fill="white" font-size="10" text-anchor="middle"><text x="39" y="74">5</text><text x="77" y="74">5</text><text x="115" y="74">5</text><text x="229" y="74">Task execution: 25 µs</text></g>
+<path d="M20 128 V135 H324 V128" stroke="currentColor" fill="none"/><text x="172" y="151" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">Total response time = 40 µs</text>
+<rect x="12" y="174" width="10" height="10" rx="2" fill="#d97706"/><text x="27" y="183" font-size="9.5" fill="currentColor">Interrupt latency: 5 µs</text><rect x="186" y="174" width="10" height="10" rx="2" fill="#64748b"/><text x="201" y="183" font-size="9.5" fill="currentColor">ISR execution: 5 µs</text><rect x="12" y="198" width="10" height="10" rx="2" fill="#7c3aed"/><text x="27" y="207" font-size="9.5" fill="currentColor">Scheduling latency: 5 µs</text><rect x="186" y="198" width="10" height="10" rx="2" fill="#16a34a"/><text x="201" y="207" font-size="9.5" fill="currentColor">Task execution: 25 µs</text>
+</svg><div style="font-size:0.85em">Illustrative timing sequence assuming no additional blocking or preemption, with the task made ready at the end of the ISR.</div></div>
+
+| Operation | Time |
+|---|---:|
+| Interrupt latency | 5 µs |
+| ISR execution | 5 µs |
+| Scheduling latency | 5 µs |
+| Task execution | 25 µs |
+| **Total response time** | **40 µs** |
+
+#### 4. Jitter
+
+Jitter is the variation in the timing of a recurring event, task execution or response.
+
+For example, consider a periodic RTOS task that should execute every 10 ms.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 154" width="100%" role="img" aria-label="Expected executions at 0, 10, 20, 30 and 40 milliseconds compared with actual executions at 0, 11, 19, 32 and 40 milliseconds">
+<line x1="20" y1="24" x2="20" y2="121" stroke="currentColor" stroke-opacity=".16" stroke-dasharray="3 3"/><text x="20" y="137" font-size="10" text-anchor="middle" fill="currentColor">0</text><line x1="94" y1="24" x2="94" y2="121" stroke="currentColor" stroke-opacity=".16" stroke-dasharray="3 3"/><text x="94" y="137" font-size="10" text-anchor="middle" fill="currentColor">10</text><line x1="168" y1="24" x2="168" y2="121" stroke="currentColor" stroke-opacity=".16" stroke-dasharray="3 3"/><text x="168" y="137" font-size="10" text-anchor="middle" fill="currentColor">20</text><line x1="242" y1="24" x2="242" y2="121" stroke="currentColor" stroke-opacity=".16" stroke-dasharray="3 3"/><text x="242" y="137" font-size="10" text-anchor="middle" fill="currentColor">30</text><line x1="316" y1="24" x2="316" y2="121" stroke="currentColor" stroke-opacity=".16" stroke-dasharray="3 3"/><text x="316" y="137" font-size="10" text-anchor="middle" fill="currentColor">40</text>
+<text x="20" y="15" font-size="11" font-weight="bold" fill="currentColor">Expected execution</text>
+<line x1="20" y1="51" x2="316" y2="51" stroke="currentColor" stroke-opacity=".3"/>
+<path d="M20 51 v-21" stroke="#16a34a" stroke-width="3"/><circle cx="20" cy="30" r="3" fill="#16a34a"/><path d="M94 51 v-21" stroke="#16a34a" stroke-width="3"/><circle cx="94" cy="30" r="3" fill="#16a34a"/><path d="M168 51 v-21" stroke="#16a34a" stroke-width="3"/><circle cx="168" cy="30" r="3" fill="#16a34a"/><path d="M242 51 v-21" stroke="#16a34a" stroke-width="3"/><circle cx="242" cy="30" r="3" fill="#16a34a"/><path d="M316 51 v-21" stroke="#16a34a" stroke-width="3"/><circle cx="316" cy="30" r="3" fill="#16a34a"/>
+<text x="20" y="76" font-size="11" font-weight="bold" fill="currentColor">Actual execution with jitter</text>
+<line x1="20" y1="116" x2="316" y2="116" stroke="currentColor" stroke-opacity=".3"/>
+<path d="M20 116 v-21" stroke="#d97706" stroke-width="3"/><circle cx="20" cy="95" r="3" fill="#d97706"/><text x="20" y="88" font-size="9" text-anchor="middle" fill="#d97706">0</text><path d="M101.4 116 v-21" stroke="#d97706" stroke-width="3"/><circle cx="101.4" cy="95" r="3" fill="#d97706"/><text x="101.4" y="88" font-size="9" text-anchor="middle" fill="#d97706">11</text><path d="M160.6 116 v-21" stroke="#d97706" stroke-width="3"/><circle cx="160.6" cy="95" r="3" fill="#d97706"/><text x="160.6" y="88" font-size="9" text-anchor="middle" fill="#d97706">19</text><path d="M256.8 116 v-21" stroke="#d97706" stroke-width="3"/><circle cx="256.8" cy="95" r="3" fill="#d97706"/><text x="256.8" y="88" font-size="9" text-anchor="middle" fill="#d97706">32</text><path d="M316 116 v-21" stroke="#d97706" stroke-width="3"/><circle cx="316" cy="95" r="3" fill="#d97706"/><text x="316" y="88" font-size="9" text-anchor="middle" fill="#d97706">40</text>
+<text x="168" y="151" font-size="10" text-anchor="middle" fill="currentColor">Time (ms)</text>
+</svg></div>
+
+| Expected execution | Actual execution | Timing deviation |
+|---:|---:|---:|
+| 10 ms | 11 ms | +1 ms |
+| 20 ms | 19 ms | −1 ms |
+| 30 ms | 32 ms | +2 ms |
+| 40 ms | 40 ms | 0 ms |
+
+Maximum absolute timing deviation = **2 ms**.
+
+Peak-to-peak timing jitter:
+
+<p style="text-align:center"><i>J</i> = <i>T</i><sub>deviation,max</sub> − <i>T</i><sub>deviation,min</sub></p>
+
+<p style="text-align:center"><i>J</i> = 2 − (−1) = 3 ms</p>
+
+Jitter is particularly important in motor control, audio processing, robotics and periodic sensor sampling.
+
+#### Comparison table
+
+| Parameter | Start point | End point |
+|---|---|---|
+| Interrupt latency | Hardware interrupt generated | ISR starts |
+| Scheduling latency | Task becomes ready | Task starts running |
+| Response time | Event occurs | Required operation completes |
+| Jitter | Expected timing | Variation in actual timing |
+
+#### Interview-ready answer
+
+**Interrupt latency** is the delay between interrupt generation and ISR execution. **Scheduling latency** is the delay between a task becoming ready and getting CPU time. **Response time** is the total time required to respond to an event and complete the required operation. **Jitter** is the variation in timing across repeated operations.
+
+An RTOS aims to keep these timing metrics bounded and predictable to meet real-time deadlines.
+
 ### What are the states of a task? {E}
 An RTOS task typically transitions between Ready, Running, Blocked and Suspended states.
 
