@@ -2927,6 +2927,523 @@ A counting semaphore maintains a count between zero and a configured maximum and
 - **Binary semaphore:** Has an event occurred?
 - **Counting semaphore:** How many resources or events are available?
 
+### What is priority inversion? Explain priority inheritance and priority ceiling protocols. {H}
+
+#### What is priority inversion?
+
+**Priority inversion is a scheduling problem in which a high-priority task is indirectly delayed by a lower-priority task because the lower-priority task holds a resource required by the high-priority task.**
+
+The problem becomes more serious when a medium-priority task preempts the low-priority task, preventing it from releasing the shared resource.
+
+Two commonly used protocols to address priority inversion are:
+
+- **Priority Inheritance Protocol (PIP)**
+- **Priority Ceiling Protocol (PCP)**
+
+#### 1. How does priority inversion occur?
+
+Consider three tasks running on a single-core, preemptive RTOS.
+
+| Task | Priority | Responsibility |
+|---|---:|---|
+| Task H | 3 (High) | Motor control |
+| Task M | 2 (Medium) | Sensor processing |
+| Task L | 1 (Low) | Debug logging |
+
+Task H and Task L share a resource protected by a mutex, such as an SPI controller.
+
+Task M does not require the mutex.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 235" width="100%" role="img" aria-label="Priority inversion: medium priority task delays low priority mutex owner, high priority waits 6 ms"><text x="175" y="15" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Priority inversion</text><line x1="65" y1="46" x2="65" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="65" y="195" font-size="9" text-anchor="middle" fill="currentColor">0</text><line x1="91" y1="46" x2="91" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="91" y="195" font-size="9" text-anchor="middle" fill="currentColor">1</text><line x1="117" y1="46" x2="117" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="117" y="195" font-size="9" text-anchor="middle" fill="currentColor">2</text><line x1="143" y1="46" x2="143" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="143" y="195" font-size="9" text-anchor="middle" fill="currentColor">3</text><line x1="169" y1="46" x2="169" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="169" y="195" font-size="9" text-anchor="middle" fill="currentColor">4</text><line x1="195" y1="46" x2="195" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="195" y="195" font-size="9" text-anchor="middle" fill="currentColor">5</text><line x1="221" y1="46" x2="221" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="221" y="195" font-size="9" text-anchor="middle" fill="currentColor">6</text><line x1="247" y1="46" x2="247" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="247" y="195" font-size="9" text-anchor="middle" fill="currentColor">7</text><line x1="273" y1="46" x2="273" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="273" y="195" font-size="9" text-anchor="middle" fill="currentColor">8</text><line x1="299" y1="46" x2="299" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="299" y="195" font-size="9" text-anchor="middle" fill="currentColor">9</text><line x1="325" y1="46" x2="325" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="325" y="195" font-size="9" text-anchor="middle" fill="currentColor">10</text><text x="3" y="68" font-size="10" text-anchor="start" fill="currentColor">High (P3)</text><text x="3" y="120" font-size="10" text-anchor="start" fill="currentColor">Medium (P2)</text><text x="3" y="172" font-size="10" text-anchor="start" fill="currentColor">Low (P1)</text><rect x="65" y="155" width="52" height="25" rx="3" fill="#d97706" /><text x="91" y="171" font-size="9" text-anchor="middle" fill="white">Lock</text><rect x="117" y="51" width="156" height="25" rx="3" fill="#dc2626" fill-opacity=".09" stroke="#dc2626" stroke-dasharray="3 2"/><text x="195" y="67" font-size="9" text-anchor="middle" fill="#dc2626">Waiting for mutex</text><rect x="117" y="103" width="104" height="25" rx="3" fill="#3b82f6" /><text x="169" y="119" font-size="9" text-anchor="middle" fill="white">Running</text><rect x="221" y="155" width="52" height="25" rx="3" fill="#d97706" /><text x="247" y="171" font-size="9" text-anchor="middle" fill="white">Resume</text><rect x="273" y="51" width="52" height="25" rx="3" fill="#16a34a" /><text x="299" y="67" font-size="9" text-anchor="middle" fill="white">Running</text><path d="M117 140 V81" stroke="#dc2626" fill="none" stroke-dasharray="3 3"/><text x="117" y="36" font-size="9" text-anchor="middle" fill="#dc2626">H requests mutex</text><path d="M273 155 V81" stroke="#16a34a" fill="none" stroke-dasharray="3 3"/><text x="273" y="146" font-size="9" text-anchor="middle" fill="#16a34a">Mutex released</text><path d="M117 204 V211 H273 V204" stroke="#dc2626" fill="none" /><text x="195" y="225" font-size="10" text-anchor="middle" fill="#dc2626">High-priority task blocked for 6 ms</text></svg><div style="font-size:.85em">Task M indirectly delays Task H by preventing Task L from completing its critical section. The example ignores context switching overhead.</div></div>
+
+##### Execution flow
+
+1. Task L acquires the mutex.
+2. Task L starts accessing the shared resource.
+3. Task H becomes ready and preempts Task L.
+4. Task H attempts to acquire the same mutex.
+5. Task H enters the Blocked state because Task L owns the mutex.
+6. Task M becomes ready and executes because it has higher priority than Task L.
+7. Task L cannot execute and release the mutex.
+8. Task H indirectly waits for Task M to complete.
+9. Task L resumes and releases the mutex.
+10. Task H acquires the mutex and executes.
+
+**The problem is that a medium-priority task delays a high-priority task even though they do not share any resource.**
+
+#### 2. Bounded vs unbounded priority inversion
+
+| Feature | Bounded priority inversion | Unbounded priority inversion |
+|---|---|---|
+| Cause | Lower-priority task holds a required resource | Intermediate-priority tasks repeatedly delay the resource owner |
+| Blocking duration | Known upper bound under the applicable task model | Potentially very long without an established bound |
+| Deadline analysis | Relatively predictable | Difficult without additional analysis |
+| Real-time impact | Can be acceptable | Can cause missed deadlines |
+| Solution | Bounded critical sections | Priority inheritance or priority ceiling |
+
+A high-priority task waiting briefly for a lower-priority task to complete a critical section is not necessarily a design problem.
+
+The major concern in real-time systems is **uncontrolled or unbounded blocking time**.
+
+#### 3. Priority Inheritance Protocol (PIP)
+
+**Priority inheritance is a mechanism in which a lower-priority task temporarily inherits the priority of a higher-priority task that is blocked waiting for a resource owned by it.**
+
+This prevents intermediate-priority tasks from delaying the mutex owner.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 235" width="100%" role="img" aria-label="Priority inheritance boosts low priority task to priority 3, high priority waits 2 ms"><text x="175" y="15" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">With priority inheritance</text><line x1="65" y1="46" x2="65" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="65" y="195" font-size="9" text-anchor="middle" fill="currentColor">0</text><line x1="91" y1="46" x2="91" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="91" y="195" font-size="9" text-anchor="middle" fill="currentColor">1</text><line x1="117" y1="46" x2="117" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="117" y="195" font-size="9" text-anchor="middle" fill="currentColor">2</text><line x1="143" y1="46" x2="143" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="143" y="195" font-size="9" text-anchor="middle" fill="currentColor">3</text><line x1="169" y1="46" x2="169" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="169" y="195" font-size="9" text-anchor="middle" fill="currentColor">4</text><line x1="195" y1="46" x2="195" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="195" y="195" font-size="9" text-anchor="middle" fill="currentColor">5</text><line x1="221" y1="46" x2="221" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="221" y="195" font-size="9" text-anchor="middle" fill="currentColor">6</text><line x1="247" y1="46" x2="247" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="247" y="195" font-size="9" text-anchor="middle" fill="currentColor">7</text><line x1="273" y1="46" x2="273" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="273" y="195" font-size="9" text-anchor="middle" fill="currentColor">8</text><line x1="299" y1="46" x2="299" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="299" y="195" font-size="9" text-anchor="middle" fill="currentColor">9</text><line x1="325" y1="46" x2="325" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="325" y="195" font-size="9" text-anchor="middle" fill="currentColor">10</text><text x="3" y="68" font-size="10" text-anchor="start" fill="currentColor">High (P3)</text><text x="3" y="120" font-size="10" text-anchor="start" fill="currentColor">Medium (P2)</text><text x="3" y="172" font-size="10" text-anchor="start" fill="currentColor">Low (P1)</text><rect x="65" y="155" width="52" height="25" rx="3" fill="#d97706" /><text x="91" y="171" font-size="9" text-anchor="middle" fill="white">Lock</text><rect x="117" y="51" width="52" height="25" rx="3" fill="#dc2626" fill-opacity=".09" stroke="#dc2626" stroke-dasharray="3 2"/><text x="143" y="67" font-size="9" text-anchor="middle" fill="#dc2626">Wait</text><rect x="117" y="155" width="52" height="25" rx="3" fill="#16a34a" stroke="#d97706" stroke-dasharray="3 2"/><text x="143" y="171" font-size="9" text-anchor="middle" fill="white">P3</text><rect x="169" y="51" width="52" height="25" rx="3" fill="#16a34a" /><text x="195" y="67" font-size="9" text-anchor="middle" fill="white">Running</text><rect x="221" y="103" width="104" height="25" rx="3" fill="#3b82f6" /><text x="273" y="119" font-size="9" text-anchor="middle" fill="white">Running</text><text x="117" y="34" font-size="9" text-anchor="middle" fill="#dc2626">H requests mutex</text><path d="M117 39 V150" stroke="#dc2626" fill="none" stroke-dasharray="3 3"/><path d="M143 153 V139 H176" stroke="#16a34a" fill="none" /><text x="181" y="142" font-size="10" text-anchor="start" fill="#16a34a">L inherits priority 3</text><path d="M169 154 V80" stroke="#16a34a" fill="none" stroke-dasharray="3 3"/><text x="210" y="91" font-size="9" text-anchor="start" fill="#16a34a">Mutex released</text><path d="M117 204 V211 H169 V204" stroke="#16a34a" fill="none" /><text x="195" y="225" font-size="10" text-anchor="middle" fill="#16a34a">High-priority task blocked for 2 ms</text></svg><div style="font-size:.85em">Task L temporarily executes at priority 3, preventing Task M from preempting it.</div></div>
+
+##### Execution flow
+
+1. Task L acquires the mutex at priority 1.
+2. Task H becomes ready and attempts to acquire the mutex.
+3. Task H blocks because Task L owns the mutex.
+4. The RTOS temporarily increases Task L's effective priority from 1 to 3.
+5. Task M cannot preempt Task L.
+6. Task L completes its critical section.
+7. Task L releases the mutex.
+8. Task L's priority is restored, assuming no other inheritance requirements remain.
+9. Task H acquires the mutex and executes.
+
+| Parameter | Without inheritance | With inheritance |
+|---|---:|---:|
+| Remaining critical section | 2 ms | 2 ms |
+| Medium-priority interference | 4 ms | 0 ms |
+| High-priority task blocking time | 6 ms | 2 ms |
+
+Priority inheritance does not eliminate the necessary resource blocking. It eliminates interference from intermediate-priority tasks in this example.
+
+#### 4. How does priority inheritance work internally?
+
+The RTOS typically maintains both a base priority and an effective priority for each task.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 240" width="100%" role="img" aria-label="Task L TCB base priority remains 1, effective priority increases to 3"><text x="85" y="16" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Before inheritance</text><rect x="10" y="28" width="150" height="145" rx="5" fill="#3b82f6" fill-opacity=".06" stroke="#8793a4"/><text x="85" y="46" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task L TCB</text><rect x="18" y="56" width="134" height="30" rx="3" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="24" y="75" font-size="10" text-anchor="start" fill="currentColor">Base priority</text><text x="140" y="75" font-size="12" text-anchor="end" fill="currentColor" font-weight="bold">1</text><rect x="18" y="90" width="134" height="30" rx="3" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="24" y="109" font-size="10" text-anchor="start" fill="currentColor">Effective priority</text><text x="140" y="109" font-size="12" text-anchor="end" fill="currentColor" font-weight="bold">1</text><rect x="18" y="124" width="134" height="30" rx="3" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="24" y="143" font-size="10" text-anchor="start" fill="currentColor">Mutexes held</text><text x="140" y="143" font-size="12" text-anchor="end" fill="currentColor" font-weight="bold">1</text><text x="265" y="16" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">During inheritance</text><rect x="190" y="28" width="150" height="145" rx="5" fill="#3b82f6" fill-opacity=".06" stroke="#8793a4"/><text x="265" y="46" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task L TCB</text><rect x="198" y="56" width="134" height="30" rx="3" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="204" y="75" font-size="10" text-anchor="start" fill="currentColor">Base priority</text><text x="320" y="75" font-size="12" text-anchor="end" fill="currentColor" font-weight="bold">1</text><rect x="198" y="90" width="134" height="30" rx="3" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="204" y="109" font-size="10" text-anchor="start" fill="currentColor">Effective priority</text><text x="320" y="109" font-size="12" text-anchor="end" fill="#16a34a" font-weight="bold">3</text><rect x="198" y="124" width="134" height="30" rx="3" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="204" y="143" font-size="10" text-anchor="start" fill="currentColor">Mutexes held</text><text x="320" y="143" font-size="12" text-anchor="end" fill="currentColor" font-weight="bold">1</text><path d="M164 105 H185 m-5-4 5 4-5 4" stroke="#16a34a" fill="none" stroke-width="2"/><rect x="94" y="190" width="162" height="38" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="175" y="205" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Scheduler</text><text x="175" y="219" font-size="10" text-anchor="middle" fill="currentColor">Uses effective priority</text><path d="M265 173 V181 H175 V190" stroke="#16a34a" fill="none" /></svg><div style="font-size:.85em">The base priority remains unchanged. The effective scheduling priority is temporarily increased.</div></div>
+
+Conceptually, a task's inherited priority is determined by the highest-priority task waiting for resources it owns.
+
+<p style="text-align:center">P<sub>effective</sub> = max(P<sub>base</sub>, P<sub>inherited</sub>)</p>
+
+A complete implementation may also need to propagate inherited priorities through chains of tasks waiting on multiple mutexes.
+
+##### Simplified priority inheritance logic in C
+
+```c
+#include <stdint.h>
+
+typedef struct
+{
+    uint32_t basePriority;
+    uint32_t effectivePriority;
+
+} Task;
+
+typedef struct
+{
+    Task *owner;
+
+} Mutex;
+
+void inheritPriority(Mutex *mutex, Task *waitingTask)
+{
+    if (mutex->owner == 0)
+    {
+        return;
+    }
+
+    // Check if the waiting task has higher priority
+    if (waitingTask->effectivePriority >
+        mutex->owner->effectivePriority)
+    {
+        // Temporarily increase owner's priority
+        mutex->owner->effectivePriority =
+            waitingTask->effectivePriority;
+    }
+}
+
+void restorePriority(Task *task)
+{
+    // Restore original priority
+    task->effectivePriority = task->basePriority;
+}
+```
+
+This is conceptual code for a simplified single-mutex scenario.
+
+An actual RTOS must also update scheduler ready lists, maintain waiting-task information, synchronize priority changes and account for other held mutexes before restoring priority.
+
+#### 5. Priority inheritance in FreeRTOS
+
+FreeRTOS mutexes support priority inheritance automatically.
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "semphr.h"
+
+SemaphoreHandle_t resourceMutex;
+
+// Low-priority task
+void LowPriorityTask(void *pvParameters)
+{
+    while (1)
+    {
+        if (xSemaphoreTake(resourceMutex,
+                           portMAX_DELAY) == pdTRUE)
+        {
+            // Access shared resource
+            access_shared_resource();
+
+            // Release mutex
+            xSemaphoreGive(resourceMutex);
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+// Medium-priority task
+void MediumPriorityTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Independent processing
+        process_sensor_data();
+
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+}
+
+// High-priority task
+void HighPriorityTask(void *pvParameters)
+{
+    while (1)
+    {
+        if (xSemaphoreTake(resourceMutex,
+                           portMAX_DELAY) == pdTRUE)
+        {
+            // Access time-critical shared resource
+            access_shared_resource();
+
+            // Release mutex
+            xSemaphoreGive(resourceMutex);
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
+int main(void)
+{
+    // Create mutex with priority inheritance
+    resourceMutex = xSemaphoreCreateMutex();
+
+    xTaskCreate(LowPriorityTask, "Low",
+                256, NULL, 1, NULL);
+
+    xTaskCreate(MediumPriorityTask, "Medium",
+                256, NULL, 2, NULL);
+
+    xTaskCreate(HighPriorityTask, "High",
+                256, NULL, 3, NULL);
+
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+When the high-priority task blocks on a mutex held by the low-priority task, FreeRTOS automatically applies priority inheritance.
+
+The exact occurrence of priority inversion depends on task timing and resource acquisition order.
+
+##### Important FreeRTOS internal fields
+
+| TCB member | Purpose |
+|---|---|
+| `uxPriority` | Current effective task priority |
+| `uxBasePriority` | Original task priority |
+| `uxMutexesHeld` | Number of mutexes held by the task |
+
+Some internal kernel functions involved are:
+
+- `xTaskPriorityInherit()`
+- `xTaskPriorityDisinherit()`
+- `vTaskPriorityDisinheritAfterTimeout()`
+
+FreeRTOS implements a simplified priority inheritance mechanism to reduce kernel complexity and memory overhead. When a task holds multiple mutexes, it can retain its inherited priority until all its mutexes have been released. [FreeRTOS mutex documentation](https://freertos.org/Real-time-embedded-RTOS-mutexes.html) · [FreeRTOS Kernel Book, Chapter 8](https://github.com/FreeRTOS/FreeRTOS-Kernel-Book/blob/main/ch08.md)
+
+Binary and counting semaphores do not provide priority inheritance in standard FreeRTOS.
+
+#### 6. Priority Ceiling Protocol (PCP)
+
+**Priority Ceiling Protocol is a resource synchronization protocol in which each protected resource is assigned a priority ceiling equal to the highest priority of any task that may access that resource.**
+
+<p style="text-align:center">Ceiling(R) = max<sub>i ∈ Users(R)</sub>(P<sub>i</sub>)</p>
+
+Unlike basic priority inheritance, ceiling protocols require resource usage and task priorities to be known in advance.
+
+##### Practical example
+
+Consider three shared resources:
+
+| Resource | Tasks accessing it | Priority ceiling |
+|---|---|---:|
+| SPI controller | Task L (1), Task H (3) | 3 |
+| I2C controller | Task L (1), Task M (2) | 2 |
+| Logging buffer | Task L (1) | 1 |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 218" width="100%" role="img" aria-label="SPI ceiling 3, I2C ceiling 2, logging ceiling 1"><rect x="10" y="8" width="100" height="44" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="60" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task H</text><text x="60" y="41" font-size="10" text-anchor="middle" fill="currentColor">Priority 3</text><rect x="125" y="8" width="100" height="44" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="175" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task M</text><text x="175" y="41" font-size="10" text-anchor="middle" fill="currentColor">Priority 2</text><rect x="240" y="8" width="100" height="44" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="290" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task L</text><text x="290" y="41" font-size="10" text-anchor="middle" fill="currentColor">Priority 1</text><path d="M60 52 V124 M290 52 V70 H60 V124 M175 52 V124 M290 52 V92 H175 V124 M290 52 V124" stroke="#8793a4" fill="none" stroke-width="1.3"/><rect x="10" y="124" width="100" height="72" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="60" y="143" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">SPI</text><text x="60" y="163" font-size="10" text-anchor="middle" fill="currentColor">Priority ceiling</text><text x="60" y="184" font-size="17" text-anchor="middle" fill="#16a34a" font-weight="bold">3</text><rect x="125" y="124" width="100" height="72" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="175" y="143" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">I2C</text><text x="175" y="163" font-size="10" text-anchor="middle" fill="currentColor">Priority ceiling</text><text x="175" y="184" font-size="17" text-anchor="middle" fill="#3b82f6" font-weight="bold">2</text><rect x="240" y="124" width="100" height="72" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="290" y="143" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Logging</text><text x="290" y="163" font-size="10" text-anchor="middle" fill="currentColor">Priority ceiling</text><text x="290" y="184" font-size="17" text-anchor="middle" fill="#d97706" font-weight="bold">1</text><text x="175" y="214" font-size="10" text-anchor="middle" fill="currentColor">Ceiling = highest priority of all potential users</text></svg></div>
+
+There are two important variants of the priority ceiling protocol.
+
+##### A. Original Priority Ceiling Protocol (OCPP)
+
+The original protocol maintains a system ceiling based on resources currently locked by other tasks.
+
+A task can acquire a resource only when:
+
+- The requested resource is available.
+- Its effective priority is strictly higher than the ceiling of resources held by other tasks.
+
+If the task is blocked by the ceiling rule, the relevant blocking task inherits its priority.
+
+This prevents unsafe combinations of resource acquisitions.
+
+##### B. Immediate Priority Ceiling Protocol (ICPP)
+
+In the immediate ceiling protocol, a task's effective priority is raised to at least the resource's ceiling as soon as it acquires the resource.
+
+It does not wait for a higher-priority task to request the mutex. [Priority ceiling protocol reference](https://algorithm.tamnd.com/priority-ceiling-protocol/)
+
+For example, when Task L acquires the SPI mutex:
+
+```text
+Task L base priority    = 1
+SPI priority ceiling    = 3
+
+Task L acquires SPI mutex
+             ↓
+Effective priority      = 3
+             ↓
+Completes critical section
+             ↓
+Releases SPI mutex
+             ↓
+Effective priority      = 1
+```
+
+This example assumes Task L holds no other resource requiring an elevated priority.
+
+#### 7. How does immediate priority ceiling prevent inversion?
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 235" width="100%" role="img" aria-label="Immediate ceiling boosts low priority owner immediately at acquisition"><text x="175" y="15" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Immediate priority ceiling</text><line x1="65" y1="46" x2="65" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="65" y="195" font-size="9" text-anchor="middle" fill="currentColor">0</text><line x1="91" y1="46" x2="91" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="91" y="195" font-size="9" text-anchor="middle" fill="currentColor">1</text><line x1="117" y1="46" x2="117" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="117" y="195" font-size="9" text-anchor="middle" fill="currentColor">2</text><line x1="143" y1="46" x2="143" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="143" y="195" font-size="9" text-anchor="middle" fill="currentColor">3</text><line x1="169" y1="46" x2="169" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="169" y="195" font-size="9" text-anchor="middle" fill="currentColor">4</text><line x1="195" y1="46" x2="195" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="195" y="195" font-size="9" text-anchor="middle" fill="currentColor">5</text><line x1="221" y1="46" x2="221" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="221" y="195" font-size="9" text-anchor="middle" fill="currentColor">6</text><line x1="247" y1="46" x2="247" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="247" y="195" font-size="9" text-anchor="middle" fill="currentColor">7</text><line x1="273" y1="46" x2="273" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="273" y="195" font-size="9" text-anchor="middle" fill="currentColor">8</text><line x1="299" y1="46" x2="299" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="299" y="195" font-size="9" text-anchor="middle" fill="currentColor">9</text><line x1="325" y1="46" x2="325" y2="181" stroke="currentColor" stroke-opacity=".12" stroke-dasharray="3 3"/><text x="325" y="195" font-size="9" text-anchor="middle" fill="currentColor">10</text><text x="3" y="68" font-size="10" text-anchor="start" fill="currentColor">High (P3)</text><text x="3" y="120" font-size="10" text-anchor="start" fill="currentColor">Medium (P2)</text><text x="3" y="172" font-size="10" text-anchor="start" fill="currentColor">Low (P1)</text><rect x="65" y="155" width="104" height="25" rx="3" fill="#16a34a" stroke="#d97706" stroke-dasharray="4 2"/><text x="117" y="171" font-size="9" text-anchor="middle" fill="white">Running at P3</text><rect x="117" y="51" width="52" height="25" rx="3" fill="#d97706" fill-opacity=".12" stroke="#d97706" stroke-dasharray="3 2"/><text x="143" y="67" font-size="9" text-anchor="middle" fill="#d97706">Ready</text><rect x="169" y="51" width="52" height="25" rx="3" fill="#16a34a" /><text x="195" y="67" font-size="9" text-anchor="middle" fill="white">Running</text><rect x="221" y="103" width="104" height="25" rx="3" fill="#3b82f6" /><text x="273" y="119" font-size="9" text-anchor="middle" fill="white">Running</text><path d="M65 150 V36 H100" stroke="#16a34a" fill="none" stroke-dasharray="3 3"/><text x="105" y="39" font-size="9" text-anchor="start" fill="#16a34a">L locks mutex and gets P3</text><path d="M169 153 V80" stroke="#16a34a" fill="none" stroke-dasharray="3 3"/><text x="174" y="142" font-size="10" text-anchor="start" fill="#16a34a">Mutex released</text><path d="M117 204 V211 H169 V204" stroke="#d97706" fill="none" /><text x="195" y="225" font-size="10" text-anchor="middle" fill="#d97706">H delayed by remaining 2 ms</text></svg><div style="font-size:.85em">Task L is boosted immediately upon acquiring the resource. This example assumes equal-priority tasks do not preempt the ceiling-boosted resource owner.</div></div>
+
+##### Execution flow
+
+1. Task L acquires the mutex.
+2. Its priority immediately increases from 1 to the resource ceiling of 3.
+3. Task H becomes ready.
+4. Task M cannot preempt Task L.
+5. Task L completes its critical section.
+6. Task L releases the mutex and returns to its original priority.
+7. Task H executes.
+
+The difference is that priority inheritance is **reactive**, whereas immediate priority ceiling is **proactive**.
+
+#### 8. Interactive comparison of all three mechanisms
+
+Change the remaining critical section duration and medium-priority workload to observe how each mechanism affects the high-priority task.
+
+<div class="rtos-pcp-comparison" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label style="display:block">Remaining critical section: <strong data-pcp="critical-label">2 ms</strong><input type="range" min="1" max="10" value="2" step="1" data-pcp="critical" style="width:100%"></label><label style="display:block">Medium-priority workload: <strong data-pcp="medium-label">4 ms</strong><input type="range" min="0" max="20" value="4" step="1" data-pcp="medium" style="width:100%"></label><hr><div style="margin:12px 0"><div style="display:flex;justify-content:space-between"><strong>Without protection</strong><strong data-pcp="value0">6 ms</strong></div><div style="display:flex;height:22px;border-radius:4px;overflow:hidden;background:#8793a426;margin-top:5px"><div data-pcp="bar0" style="background:#dc2626;width:33.3333%"></div><div data-pcp="interference" style="background:#d97706;width:66.6667%"></div></div></div><div style="margin:12px 0"><div style="display:flex;justify-content:space-between"><strong>Priority inheritance</strong><strong data-pcp="value1">2 ms</strong></div><div style="display:flex;height:22px;border-radius:4px;overflow:hidden;background:#8793a426;margin-top:5px"><div data-pcp="bar1" style="background:#16a34a;width:33.3333%"></div></div></div><div style="margin:12px 0"><div style="display:flex;justify-content:space-between"><strong>Immediate priority ceiling</strong><strong data-pcp="value2">2 ms</strong></div><div style="display:flex;height:22px;border-radius:4px;overflow:hidden;background:#8793a426;margin-top:5px"><div data-pcp="bar2" style="background:#3b82f6;width:33.3333%"></div></div></div><p style="font-size:.85em;color:#d97706">■ Additional medium-priority interference</p><hr><div>High-priority task delay eliminated by either protocol in this example</div><strong data-pcp="saving" style="font-size:1.5em;color:#16a34a">4 ms (66.7%)</strong><p style="font-size:.85em">Simplified single-core model with one shared mutex, no additional higher-priority tasks and negligible scheduling overhead.</p></div><script>(function(){document.querySelectorAll('.rtos-pcp-comparison').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-pcp="'+k+'"]');};function update(){var c=Number(get('critical').value),m=Number(get('medium').value),t=c+m;get('critical-label').textContent=c+' ms';get('medium-label').textContent=m+' ms';[t,c,c].forEach(function(v,i){get('value'+i).textContent=v+' ms';get('bar'+i).style.width=c/t*100+'%';});get('interference').style.width=m/t*100+'%';get('saving').textContent=m+' ms ('+(m/t*100).toFixed(1)+'%)';}root.addEventListener('input',update);update();});})();</script>
+
+#### 9. Priority inheritance vs Priority ceiling
+
+| Feature | Priority inheritance | Priority ceiling |
+|---|---|---|
+| Full form | Priority Inheritance Protocol | Priority Ceiling Protocol |
+| Priority assignment | Based on blocked higher-priority tasks | Based on predefined resource ceilings |
+| Priority boost | When higher-priority task blocks | On locking in ICPP; on blocking in OCPP |
+| Nature | Reactive | Proactive in immediate ceiling variant |
+| Resource usage information | Not required in advance | Required in advance |
+| Deadlock prevention | No | Yes, under classical protocol assumptions |
+| Multiple resource blocking | Possible | Bounded to at most one lower-priority critical section under classical assumptions |
+| Implementation | Relatively simpler for single mutexes | Requires ceiling configuration and protocol enforcement |
+| Predictability | Improved | Stronger blocking guarantees |
+| Standard FreeRTOS mutex support | Simplified implementation available | Not provided by standard mutexes |
+| Typical application | General real-time multitasking | Systems requiring rigorous timing guarantees |
+
+The stronger blocking and deadlock-prevention guarantees of ceiling protocols depend on their scheduling assumptions and correct implementation. [Sha, Rajkumar and Lehoczky: Priority Inheritance Protocols](https://research.ibm.com/publications/priority-inheritance-protocols-an-approach-to-real-time-synchronization)
+
+#### 10. How does priority ceiling prevent deadlock?
+
+Consider two tasks and two resources.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 220" width="100%" role="img" aria-label="Task A holds mutex 1 and waits for mutex 2; task B holds mutex 2 and waits for mutex 1"><defs><marker id="rtos-q14-pcpdeadlock" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="#dc2626"/></marker></defs><rect x="20" y="20" width="110" height="45" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><rect x="220" y="20" width="110" height="45" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><rect x="20" y="148" width="110" height="45" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><rect x="220" y="148" width="110" height="45" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="75" y="39" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task A</text><text x="75" y="53" font-size="10" text-anchor="middle" fill="currentColor">Priority 3</text><text x="275" y="39" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task B</text><text x="275" y="53" font-size="10" text-anchor="middle" fill="currentColor">Priority 1</text><text x="75" y="167" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Mutex 1</text><text x="75" y="181" font-size="10" text-anchor="middle" fill="currentColor">Held by A</text><text x="275" y="167" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Mutex 2</text><text x="275" y="181" font-size="10" text-anchor="middle" fill="currentColor">Held by B</text><path d="M75 148 V65 M275 148 V65" stroke="#16a34a" fill="none" stroke-width="1.5"/><path d="M130 48 H165 V171 H219 M220 38 H185 V161 H131" stroke="#dc2626" fill="none" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#rtos-q14-pcpdeadlock)"/><text x="175" y="11" font-size="11" text-anchor="middle" fill="#dc2626">Circular waiting</text><text x="175" y="213" font-size="11" text-anchor="middle" fill="#dc2626">Both tasks wait indefinitely</text></svg><div style="font-size:.85em">Basic priority inheritance does not prevent circular resource dependencies.</div></div>
+
+Without a ceiling protocol:
+
+1. Task A holds Mutex 1 and waits for Mutex 2.
+2. Task B holds Mutex 2 and waits for Mutex 1.
+3. Neither task can proceed.
+4. Priority inheritance cannot resolve the circular dependency.
+
+Under the original ceiling protocol, if both mutexes have ceiling priority 3 and Task B already holds Mutex 2, Task A cannot acquire Mutex 1 because its priority does not strictly exceed the existing system ceiling.
+
+Task A is blocked before it can create the circular dependency, allowing Task B to finish and release its resource.
+
+**Priority inheritance manages blocking priorities. Priority ceiling additionally controls resource acquisition to prevent unsafe locking sequences.**
+
+#### 11. Simplified immediate priority ceiling implementation in C
+
+```c
+#include <stdint.h>
+
+typedef struct
+{
+    uint32_t basePriority;
+    uint32_t effectivePriority;
+
+} Task;
+
+typedef struct
+{
+    uint32_t ceilingPriority;
+    Task *owner;
+
+} CeilingMutex;
+
+int lockMutex(CeilingMutex *mutex, Task *task)
+{
+    // Check if mutex is already owned
+    if (mutex->owner != 0)
+    {
+        return 0;
+    }
+
+    // Assign ownership
+    mutex->owner = task;
+
+    // Immediately raise priority to resource ceiling
+    if (task->effectivePriority <
+        mutex->ceilingPriority)
+    {
+        task->effectivePriority =
+            mutex->ceilingPriority;
+    }
+
+    return 1;
+}
+
+int unlockMutex(CeilingMutex *mutex, Task *task)
+{
+    // Only owner can release mutex
+    if (mutex->owner != task)
+    {
+        return 0;
+    }
+
+    // Release ownership
+    mutex->owner = 0;
+
+    // Restore base priority
+    task->effectivePriority = task->basePriority;
+
+    return 1;
+}
+```
+
+**Time complexity:** O(1) for these simplified operations.
+
+**Auxiliary space complexity:** O(1).
+
+This is conceptual code for a single-resource example, not a complete priority ceiling implementation.
+
+A production implementation must provide atomic lock acquisition, waiting lists, scheduler integration, correct handling of nested locks and effective priority recalculation across all held resources.
+
+Simply calling `vTaskPrioritySet()` before and after a FreeRTOS mutex operation does not automatically implement a correct priority ceiling protocol.
+
+#### 12. Impact of priority inversion on real-time deadlines
+
+Priority inversion introduces blocking time into the worst-case response time of a real-time task.
+
+For fixed-priority scheduling, response time can be calculated using:
+
+<p style="text-align:center">R<sub>i</sub> = C<sub>i</sub> + B<sub>i</sub> + Σ<sub>j∈hp(i)</sub> ⌈R<sub>i</sub>/T<sub>j</sub>⌉ C<sub>j</sub></p>
+
+Where:
+
+| Parameter | Meaning |
+|---|---|
+| R<sub>i</sub> | Worst-case response time |
+| C<sub>i</sub> | Worst-case execution time |
+| B<sub>i</sub> | Worst-case resource blocking time |
+| hp(i) | Set of higher-priority tasks |
+| T<sub>j</sub> | Period of a higher-priority task |
+| C<sub>j</sub> | Execution time of a higher-priority task |
+
+For the highest-priority task, ignoring interrupt and scheduling overhead:
+
+<p style="text-align:center">R<sub>H</sub> = C<sub>H</sub> + B<sub>H</sub></p>
+
+Suppose Task H has an execution time of 2 ms and a deadline of 5 ms.
+
+<div style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><strong>Deadline impact</strong><div style="margin:12px 0"><strong>Without priority inheritance</strong><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 44" width="100%" role="img" aria-label="Without priority inheritance: response time 8 ms, deadline 5 ms"><rect x="0" y="5" width="320" height="24" rx="3" fill="#8793a4" fill-opacity=".09"/><rect x="0" y="5" width="240" height="24" rx="3" fill="#d97706" /><rect x="240" y="5" width="80" height="24" rx="3" fill="#dc2626" /><text x="120" y="21" font-size="10" text-anchor="middle" fill="white">Blocking: 6 ms</text><text x="280" y="21" font-size="10" text-anchor="middle" fill="white">Exec: 2 ms</text><line x1="200" y1="0" x2="200" y2="33" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2"/><text x="200" y="43" font-size="9" text-anchor="middle" fill="currentColor">Deadline: 5 ms</text></svg><div style="display:flex;justify-content:space-between;font-size:.9em"><span>Response time: 8 ms</span><strong style="color:#dc2626">Deadline missed</strong></div></div><div style="margin:12px 0"><strong>With priority inheritance</strong><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 44" width="100%" role="img" aria-label="With priority inheritance: response time 4 ms, deadline 5 ms"><rect x="0" y="5" width="320" height="24" rx="3" fill="#8793a4" fill-opacity=".09"/><rect x="0" y="5" width="80" height="24" rx="3" fill="#d97706" /><rect x="80" y="5" width="80" height="24" rx="3" fill="#16a34a" /><text x="40" y="21" font-size="10" text-anchor="middle" fill="white">Blocking: 2 ms</text><text x="120" y="21" font-size="10" text-anchor="middle" fill="white">Exec: 2 ms</text><line x1="200" y1="0" x2="200" y2="33" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2"/><text x="200" y="43" font-size="9" text-anchor="middle" fill="currentColor">Deadline: 5 ms</text></svg><div style="display:flex;justify-content:space-between;font-size:.9em"><span>Response time: 4 ms</span><strong style="color:#16a34a">Deadline met</strong></div></div><div style="margin:12px 0"><strong>With immediate priority ceiling</strong><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 44" width="100%" role="img" aria-label="With immediate priority ceiling: response time 4 ms, deadline 5 ms"><rect x="0" y="5" width="320" height="24" rx="3" fill="#8793a4" fill-opacity=".09"/><rect x="0" y="5" width="80" height="24" rx="3" fill="#d97706" /><rect x="80" y="5" width="80" height="24" rx="3" fill="#16a34a" /><text x="40" y="21" font-size="10" text-anchor="middle" fill="white">Blocking: 2 ms</text><text x="120" y="21" font-size="10" text-anchor="middle" fill="white">Exec: 2 ms</text><line x1="200" y1="0" x2="200" y2="33" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2"/><text x="200" y="43" font-size="9" text-anchor="middle" fill="currentColor">Deadline: 5 ms</text></svg><div style="display:flex;justify-content:space-between;font-size:.9em"><span>Response time: 4 ms</span><strong style="color:#16a34a">Deadline met</strong></div></div></div>
+
+This is why synchronization protocols are particularly important in hard real-time embedded systems.
+
+#### 13. Real-world example: Mars Pathfinder
+
+The 1997 Mars Pathfinder mission experienced repeated system resets associated with a priority inversion problem in its VxWorks-based software.
+
+A low-priority task held a shared resource needed by a high-priority task. Intermediate-priority execution delayed the resource owner, eventually leading to watchdog-triggered resets.
+
+The problem was addressed by enabling priority inheritance for the relevant synchronization mechanism.
+
+This is one of the most widely discussed examples of why priority inversion matters in real-time systems.
+
+#### 14. How can priority inversion be prevented or minimized?
+
+- Use mutexes supporting priority inheritance.
+- Use priority ceiling protocols where appropriate.
+- Keep critical sections short and bounded.
+- Avoid unnecessary blocking while holding mutexes.
+- Avoid unnecessary nested mutex acquisition.
+- Maintain a consistent lock acquisition order.
+- Perform worst-case response time analysis.
+- Use scheduler tracing to measure resource blocking.
+- Avoid using binary semaphores as mutex replacements when priority inheritance is required.
+
+#### 15. Frequently asked interview follow-up questions
+
+| Question | Answer |
+|---|---|
+| Does priority inheritance eliminate priority inversion completely? | No. Necessary resource blocking remains. |
+| Does priority inheritance prevent deadlock? | No. |
+| Does priority ceiling prevent deadlock? | Yes, under the classical protocol assumptions and correct implementation. |
+| Can binary semaphores cause priority inversion? | Yes, when used for shared resource protection. |
+| Does FreeRTOS support priority inheritance? | Yes, through mutexes. |
+| Does FreeRTOS automatically support priority ceiling? | No, not through its standard mutex APIs. |
+| Is the task's base priority permanently changed? | No. Its effective priority is temporarily elevated. |
+| What happens if multiple high-priority tasks wait for the same mutex? | The owner can inherit the highest relevant waiting priority. |
+| Is priority inversion the same as starvation? | No. Priority inversion concerns priority-related resource blocking; starvation concerns prolonged denial of execution or resources. |
+| Does disabling interrupts solve priority inversion? | It may prevent certain preemptions temporarily, but it is not a general resource synchronization solution and increases interrupt latency. |
+
+#### Interview-ready answer
+
+Priority inversion occurs when a high-priority task is blocked waiting for a resource held by a lower-priority task, while intermediate-priority tasks may further delay the resource owner.
+
+Priority inheritance solves this problem by temporarily increasing the lower-priority task's effective priority to that of the blocked higher-priority task, allowing it to complete its critical section without intermediate-priority interference.
+
+Priority ceiling assigns each resource a predefined ceiling based on the highest-priority task that may access it. Original ceiling protocols enforce resource acquisition rules, while immediate ceiling protocols raise the owner's priority as soon as it acquires the resource. These protocols provide stronger blocking guarantees and can prevent deadlocks under their classical assumptions.
+
+**Remember:**
+
+- **Priority inversion:** High-priority task indirectly delayed by lower-priority execution.
+- **Priority inheritance:** Boost priority when a higher-priority task blocks.
+- **Immediate priority ceiling:** Boost priority when the resource is acquired.
+- **Priority inheritance:** Controls priority-related interference.
+- **Priority ceiling:** Controls blocking and prevents unsafe resource acquisition patterns.
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
@@ -2977,30 +3494,6 @@ SemaphoreHandle_t sem = xSemaphoreCreateCounting(3, 3);
 Check creation failure. Use xSemaphoreTake and xSemaphoreGive in supported task contexts; use ISR variants where permitted.
 
 **Interview takeaway:** A binary semaphore carries at most one pending token. A counting semaphore preserves multiple tokens up to capacity, but can overflow if producers outpace consumers.
-
-### What is priority inversion? {M}
-Priority inversion occurs when a high-priority task is blocked on a resource owned by a lower-priority task. A medium-priority task can prolong the delay by preempting the resource owner.
-
-#### 1. Example
-
-```text
-L: low-priority task locks mutex
-H: high-priority task tries mutex, blocks
-M: medium-priority task preempts L
-H: cannot run until L gets CPU and unlocks
-```
-
-The medium-priority task indirectly delays the higher-priority task even though it does not use the mutex.
-
-#### 2. Priority inheritance
-
-When H blocks on L's mutex, the kernel may temporarily raise L's effective priority to H's. L completes the critical section, releases the mutex, and H can proceed. The inherited priority is removed according to the kernel's protocol.
-
-#### 3. Limitations
-
-Inheritance reduces interference from intermediate-priority tasks but cannot eliminate the actual time needed to release the resource. Long critical sections, nested locks and unbounded I/O can still violate deadlines.
-
-**Interview takeaway:** Priority inversion is a resource dependency problem, not merely incorrect priority assignment. Use appropriate mutex protocols and keep critical sections bounded.
 
 ### How do priority inheritance and priority ceiling solve priority inversion? {H}
 Priority inheritance and priority ceiling are synchronization protocols intended to bound priority inversion in real-time systems.
