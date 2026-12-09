@@ -87,7 +87,7 @@ def write(path, content):
 
 # ---------------------------------------------------------------- layout
 NAV = [("Topics", "topics/"), ("Questions", "questions/"), ("Coding Practice", "problems/"),
-       ("Quiz", "quiz/"), ("Articles", "articles/"), ("Companies", "companies/"), ("Forum", "forum/"), ("Roadmap", "roadmap/")]
+       ("Quiz", "quiz/"), ("Articles", "articles/"), ("Companies", "companies/"), ("Forum", "forum/"), ("Roadmap", "roadmap/"), ("AI Mock Interview", "mock-interview/")]
 
 
 AUTHOR = {"@type": "Person", "name": "Brijesh Pratap Singh", "url": "https://embeddedinterview.com/about/",
@@ -917,6 +917,11 @@ def main():
     nquiz = build_quiz()
     build_home(topics, problems, articles, nquiz)
     build_forum()
+    mock_config = json.load(open(os.path.join(CONTENT, "mock-interview-config.json"), encoding="utf-8"))
+    mock_body = open(os.path.join(CONTENT, "pages", "mock-interview.html"), encoding="utf-8").read()
+    mock_body = mock_body.replace("__MOCK_API__", html.escape(mock_config.get("api", ""), quote=True))
+    write("mock-interview/index.html", page("mock-interview/index.html", "AI Mock Interview", mock_body,
+          "Practice a resume-based voice interview with adaptive AI follow-up questions and detailed feedback.", "mock-interview/"))
     companies = build_companies()
     for name in ["roadmap", "about", "contact", "privacy", "terms"]:
         meta, body = front_matter(open(os.path.join(CONTENT, "pages", name + ".md"), encoding="utf-8").read())
