@@ -10212,6 +10212,796 @@ Heap monitoring:
 
 **The fundamental rule is that stack memory must be sized for worst-case execution, while heap memory must be managed with predictable allocation behavior, explicit ownership and proper failure handling.**
 
+### What is the difference between static and dynamic memory allocation? How can memory fragmentation be avoided? {M}
+
+#### What is the difference between static and dynamic memory allocation? How can memory fragmentation be avoided?
+
+**Static memory allocation reserves memory before it is needed, typically at compile or link time, whereas dynamic memory allocation requests memory at runtime from a heap or another allocator.**
+
+In an RTOS, static allocation is often preferred because it provides predictable memory usage, avoids runtime allocation failures for preallocated objects and improves timing determinism.
+
+Memory fragmentation can be avoided or reduced using static allocation, fixed-size memory pools, suitable allocation algorithms and controlled allocation lifetimes.
+
+#### 1. Static vs dynamic memory allocation
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 255" width="100%" role="img" aria-label="Static versus dynamic memory organization"><text x="85" y="17" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Static allocation</text><rect x="10" y="30" width="150" height="35" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6" /><text x="85" y="52" font-size="11" fill="currentColor" text-anchor="middle">Compile / Link time</text><path d="M85 65 V85" stroke="#8793a4" fill="none" /><rect x="10" y="86" width="150" height="130" rx="4" fill="#3b82f6" fill-opacity=".05" stroke="#3b82f6" /><text x="265" y="17" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Dynamic allocation</text><rect x="190" y="30" width="150" height="35" rx="4" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="265" y="52" font-size="11" fill="currentColor" text-anchor="middle">Runtime</text><path d="M265 65 V85" stroke="#8793a4" fill="none" /><rect x="190" y="86" width="150" height="130" rx="4" fill="#7c3aed" fill-opacity=".05" stroke="#7c3aed" /><rect x="17" y="94" width="136" height="34" rx="3" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6" /><text x="85" y="115" font-size="10" fill="currentColor" text-anchor="middle">Buffer A — 256 B</text><rect x="17" y="132" width="136" height="34" rx="3" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6" /><text x="85" y="153" font-size="10" fill="currentColor" text-anchor="middle">Buffer B — 128 B</text><rect x="17" y="170" width="136" height="34" rx="3" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6" /><text x="85" y="191" font-size="10" fill="currentColor" text-anchor="middle">Task stack — 512 B</text><rect x="197" y="94" width="136" height="27" rx="0" fill="#7c3aed" fill-opacity=".13" stroke="#7c3aed" /><text x="265" y="111.5" font-size="10" fill="currentColor" text-anchor="middle">Allocated — 128 B</text><rect x="197" y="121" width="136" height="20" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="265" y="135" font-size="10" fill="currentColor" text-anchor="middle">Free — 64 B</text><rect x="197" y="141" width="136" height="43" rx="0" fill="#7c3aed" fill-opacity=".13" stroke="#7c3aed" /><text x="265" y="166.5" font-size="10" fill="currentColor" text-anchor="middle">Allocated — 256 B</text><rect x="197" y="184" width="136" height="25" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="265" y="200.5" font-size="10" fill="currentColor" text-anchor="middle">Free memory</text><text x="85" y="235" font-size="10" fill="#3b82f6" text-anchor="middle">Preallocated memory</text><text x="265" y="235" font-size="10" fill="#7c3aed" text-anchor="middle">Allocator-managed memory</text><text x="175" y="252" font-size="9" fill="currentColor" text-anchor="middle">Conceptual memory organization</text></svg></div>
+
+| Feature | Static allocation | Dynamic allocation |
+|---|---|---|
+| Allocation time | Typically compile/link time | Runtime |
+| Memory size | Predetermined | Can be selected at runtime |
+| Memory location | Typically `.data` or `.bss` | Heap or allocator-managed pool |
+| Memory lifetime | Entire program for static-storage objects | Until explicitly released |
+| Allocation overhead | No runtime heap allocation | Depends on allocator |
+| External heap fragmentation | None for statically allocated objects | Possible |
+| Memory utilization | May reserve unused memory | More flexible |
+| Timing predictability | High | Allocator-dependent |
+| Allocation failure | Memory budget checked during linking for ordinary static objects | Possible at runtime |
+| RTOS suitability | Deterministic and safety-critical systems | Flexible application requirements |
+| FreeRTOS example | `xTaskCreateStatic()` | `xTaskCreate()` |
+
+#### 2. Static memory allocation in C
+
+```c
+#include <stdint.h>
+
+// Initialized static-storage variable
+uint32_t systemMode = 1;
+
+// Zero-initialized global buffer
+uint8_t rxBuffer[1024];
+
+// Static-storage transmit buffer
+static uint8_t txBuffer[512];
+
+void process_data(void)
+{
+    // Retains its value across function calls
+    static uint32_t count = 0;
+
+    count++;
+}
+```
+
+The memory requirements of these objects are known before runtime.
+
+##### Where is static memory stored?
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 242" width="100%" role="img" aria-label="Conceptual embedded memory sections"><rect x="15" y="8" width="320" height="45" rx="0" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" /><text x="175" y="25" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">.text / .rodata</text><text x="175" y="41" font-size="10" fill="currentColor" text-anchor="middle">Program instructions and read-only data</text><rect x="15" y="53" width="320" height="45" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="70" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">.data</text><text x="175" y="86" font-size="10" fill="currentColor" text-anchor="middle">Initialized static-storage variables</text><rect x="15" y="98" width="320" height="45" rx="0" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="115" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">.bss</text><text x="175" y="131" font-size="10" fill="currentColor" text-anchor="middle">Zero-initialized static-storage variables</text><rect x="15" y="143" width="320" height="45" rx="0" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="160" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Heap</text><text x="175" y="176" font-size="10" fill="currentColor" text-anchor="middle">Dynamic memory allocations</text><rect x="15" y="188" width="320" height="45" rx="0" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="205" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Stack</text><text x="175" y="221" font-size="10" fill="currentColor" text-anchor="middle">Automatic variables and function context</text></svg><div style="font-size:.85em">Conceptual embedded memory sections. Actual Flash and RAM placement is determined by the linker script and platform.</div></div>
+
+| Memory section | Example |
+|---|---|
+| `.data` | `static int count = 10;` |
+| `.bss` | `static int count = 0;` |
+| `.rodata` | Read-only constants, depending on compiler and linker |
+| Stack | Ordinary local automatic variables |
+| Heap | Memory returned by `malloc()` |
+
+**Important interview point:** A local array with a fixed size is not necessarily statically allocated.
+
+```c
+void example(void)
+{
+    // Automatic storage duration, typically on stack
+    uint8_t buffer1[1024];
+
+    // Static storage duration, typically in .bss
+    static uint8_t buffer2[1024];
+}
+```
+
+Both arrays have a fixed size, but their storage duration and memory placement differ.
+
+#### 3. Dynamic memory allocation in C
+
+Dynamic memory allocation allows the application to request memory based on runtime requirements.
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+
+void process_packet(size_t packetSize)
+{
+    // Allocate memory at runtime
+    uint8_t *buffer = malloc(packetSize);
+
+    // Check allocation result
+    if (buffer == NULL)
+    {
+        printf("Allocation failed\n");
+        return;
+    }
+
+    // Use allocated memory
+    receive_packet(buffer, packetSize);
+
+    process_data(buffer);
+
+    // Release allocated memory
+    free(buffer);
+
+    buffer = NULL;
+}
+```
+
+##### Standard C memory allocation APIs
+
+| API | Purpose |
+|---|---|
+| `malloc()` | Allocate uninitialized memory |
+| `calloc()` | Allocate memory and initialize its bytes to zero |
+| `realloc()` | Resize an existing allocation |
+| `free()` | Release allocated memory |
+
+Dynamic allocation is useful when the required memory size is not known in advance, or when objects have different lifetimes.
+
+However, it introduces additional concerns such as:
+
+- Allocation failure.
+- Memory fragmentation.
+- Memory leaks.
+- Double-free errors.
+- Use-after-free errors.
+- Unpredictable allocation latency.
+- Allocator metadata overhead.
+
+#### 4. Static vs dynamic allocation in FreeRTOS
+
+FreeRTOS supports both allocation mechanisms for tasks, queues, semaphores, mutexes and other kernel objects. [FreeRTOS task API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/task.h)
+
+##### Dynamic task creation
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+
+TaskHandle_t taskHandle;
+
+void create_task(void)
+{
+    // RTOS allocates stack and TCB from heap
+    BaseType_t status = xTaskCreate(
+        SensorTask,
+        "Sensor",
+        256,
+        NULL,
+        2,
+        &taskHandle
+    );
+
+    if (status != pdPASS)
+    {
+        // Handle task creation failure
+    }
+}
+```
+
+##### Static task creation
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+
+#define STACK_DEPTH 256
+
+// Preallocated task stack
+static StackType_t taskStack[STACK_DEPTH];
+
+// Preallocated Task Control Block
+static StaticTask_t taskTCB;
+
+TaskHandle_t taskHandle;
+
+void create_task(void)
+{
+    // No dynamic allocation for this task
+    taskHandle = xTaskCreateStatic(
+        SensorTask,
+        "Sensor",
+        STACK_DEPTH,
+        NULL,
+        2,
+        taskStack,
+        &taskTCB
+    );
+}
+```
+
+##### Static and dynamic allocation configuration
+
+```c
+// FreeRTOSConfig.h
+
+#define configSUPPORT_STATIC_ALLOCATION  1
+
+#define configSUPPORT_DYNAMIC_ALLOCATION 1
+```
+
+Both allocation mechanisms can coexist in the same application.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 225" width="100%" role="img" aria-label="FreeRTOS dynamic versus static task creation"><rect x="8" y="8" width="154" height="40" rx="4" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="85" y="32" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">xTaskCreate()</text><path d="M85 48 V69" stroke="#8793a4" fill="none" /><rect x="8" y="70" width="154" height="38" rx="4" fill="#7c3aed" fill-opacity=".08" stroke="#7c3aed" /><text x="85" y="93" font-size="10" fill="currentColor" text-anchor="middle">RTOS allocator</text><path d="M85 108 V129" stroke="#8793a4" fill="none" /><rect x="15" y="130" width="140" height="33" rx="4" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="85" y="151" font-size="11" fill="currentColor" text-anchor="middle">Task stack</text><rect x="15" y="170" width="140" height="33" rx="4" fill="#d97706" fill-opacity=".12" stroke="#d97706" /><text x="85" y="191" font-size="11" fill="currentColor" text-anchor="middle">Task TCB</text><text x="85" y="219" font-size="10" fill="#7c3aed" text-anchor="middle">Heap allocation</text><rect x="188" y="8" width="154" height="40" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6" /><text x="265" y="32" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">xTaskCreateStatic()</text><path d="M265 48 V69" stroke="#8793a4" fill="none" /><rect x="188" y="70" width="154" height="38" rx="4" fill="#3b82f6" fill-opacity=".08" stroke="#3b82f6" /><text x="265" y="93" font-size="10" fill="currentColor" text-anchor="middle">Application supplies memory</text><path d="M265 108 V129" stroke="#8793a4" fill="none" /><rect x="195" y="130" width="140" height="33" rx="4" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="265" y="151" font-size="11" fill="currentColor" text-anchor="middle">Task stack</text><rect x="195" y="170" width="140" height="33" rx="4" fill="#d97706" fill-opacity=".12" stroke="#d97706" /><text x="265" y="191" font-size="11" fill="currentColor" text-anchor="middle">Task TCB</text><text x="265" y="219" font-size="10" fill="#3b82f6" text-anchor="middle">Preallocated storage</text></svg></div>
+
+Once created, both tasks participate in scheduling in the same way. The primary difference is how their memory is supplied and managed.
+
+#### 5. What is memory fragmentation?
+
+**Memory fragmentation occurs when memory is organized in a way that prevents its efficient utilization.**
+
+There are two major types:
+
+- Internal fragmentation.
+- External fragmentation.
+
+##### A. Internal fragmentation
+
+Internal fragmentation occurs when an allocated memory block is larger than the requested memory.
+
+For example:
+
+```text
+Requested memory = 100 bytes
+Allocated block  = 128 bytes
+Wasted memory    = 28 bytes
+```
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 132" width="100%" role="img" aria-label="100 bytes requested in 128-byte block wastes 28 bytes"><text x="175" y="16" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Allocated block — 128 bytes</text><rect x="10" y="31" width="257.8" height="52" rx="0" fill="#3b82f6" fill-opacity=".2" stroke="#3b82f6" /><rect x="267.8" y="31" width="72.2" height="52" rx="0" fill="#d97706" fill-opacity=".2" stroke="#d97706" /><text x="138.9" y="53" font-size="12" fill="currentColor" text-anchor="middle">Requested memory</text><text x="138.9" y="70" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">100 B</text><text x="303.9" y="53" font-size="10" fill="#d97706" text-anchor="middle">Unused</text><text x="303.9" y="70" font-size="12" fill="#d97706" text-anchor="middle" font-weight="bold">28 B</text><path d="M268 91 V100 H340 V91" stroke="#d97706" fill="none" /><text x="340" y="116" font-size="10" fill="#d97706" text-anchor="end">Internal fragmentation</text></svg></div>
+
+Common causes include fixed-size memory blocks, alignment requirements and allocator allocation granularity.
+
+##### B. External fragmentation
+
+External fragmentation occurs when free memory is divided into separate non-contiguous regions.
+
+Consider a heap of 1024 bytes divided into eight allocations of 128 bytes each.
+
+Suppose every alternate allocation is released.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 224" width="100%" role="img" aria-label="Alternate allocations freed; 512 bytes free but largest block 128 bytes"><text x="8" y="15" font-size="11" fill="currentColor" text-anchor="start" font-weight="bold">Before freeing alternate allocations</text><rect x="7" y="27" width="40" height="44" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="27" y="45" font-size="10" fill="currentColor" text-anchor="middle">A1</text><text x="27" y="61" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="49" y="27" width="40" height="44" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="69" y="45" font-size="10" fill="currentColor" text-anchor="middle">A2</text><text x="69" y="61" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="91" y="27" width="40" height="44" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="111" y="45" font-size="10" fill="currentColor" text-anchor="middle">A3</text><text x="111" y="61" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="133" y="27" width="40" height="44" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="153" y="45" font-size="10" fill="currentColor" text-anchor="middle">A4</text><text x="153" y="61" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="175" y="27" width="40" height="44" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="195" y="45" font-size="10" fill="currentColor" text-anchor="middle">A5</text><text x="195" y="61" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="217" y="27" width="40" height="44" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="237" y="45" font-size="10" fill="currentColor" text-anchor="middle">A6</text><text x="237" y="61" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="259" y="27" width="40" height="44" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="279" y="45" font-size="10" fill="currentColor" text-anchor="middle">A7</text><text x="279" y="61" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="301" y="27" width="40" height="44" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="321" y="45" font-size="10" fill="currentColor" text-anchor="middle">A8</text><text x="321" y="61" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><text x="8" y="94" font-size="11" fill="currentColor" text-anchor="start" font-weight="bold">After freeing alternate allocations</text><rect x="7" y="105" width="40" height="44" rx="2" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="27" y="123" font-size="10" fill="currentColor" text-anchor="middle">Free</text><text x="27" y="139" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="49" y="105" width="40" height="44" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="69" y="123" font-size="10" fill="currentColor" text-anchor="middle">A2</text><text x="69" y="139" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="91" y="105" width="40" height="44" rx="2" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="111" y="123" font-size="10" fill="currentColor" text-anchor="middle">Free</text><text x="111" y="139" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="133" y="105" width="40" height="44" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="153" y="123" font-size="10" fill="currentColor" text-anchor="middle">A4</text><text x="153" y="139" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="175" y="105" width="40" height="44" rx="2" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="195" y="123" font-size="10" fill="currentColor" text-anchor="middle">Free</text><text x="195" y="139" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="217" y="105" width="40" height="44" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="237" y="123" font-size="10" fill="currentColor" text-anchor="middle">A6</text><text x="237" y="139" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="259" y="105" width="40" height="44" rx="2" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="279" y="123" font-size="10" fill="currentColor" text-anchor="middle">Free</text><text x="279" y="139" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="301" y="105" width="40" height="44" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="321" y="123" font-size="10" fill="currentColor" text-anchor="middle">A8</text><text x="321" y="139" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><text x="175" y="170" font-size="12" fill="currentColor" text-anchor="middle">Total free memory = 512 bytes</text><text x="175" y="187" font-size="12" fill="currentColor" text-anchor="middle">Largest contiguous free block = 128 bytes</text><text x="175" y="211" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="bold">256-byte allocation fails</text></svg></div>
+
+Although the heap contains 512 bytes of free memory, a request for 256 contiguous bytes fails.
+
+This is external fragmentation.
+
+##### Internal vs external fragmentation
+
+| Feature | Internal fragmentation | External fragmentation |
+|---|---|---|
+| Wasted memory location | Inside allocated blocks | Between allocated blocks |
+| Primary cause | Allocation rounding and fixed block sizes | Allocation and deallocation of different-sized objects |
+| Memory available for reuse | Not until the containing block is released | Available for sufficiently small allocations |
+| Common solution | Multiple block-size classes | Fixed-size pools or coalescing |
+
+#### 6. Interactive memory fragmentation simulator
+
+Select allocated blocks to release them, then request a new allocation. Observe how an allocation can fail despite sufficient total free memory.
+
+<div class="rtos-q24-frag" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>Total free memory<br><strong data-f="free" style="font-size:1.4em">0 B</strong></div><div>Largest contiguous block<br><strong data-f="largest" style="font-size:1.4em">0 B</strong></div></div><div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:12px 0"><button type="button" data-cell="0" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#3b82f6;color:white">A1</button><button type="button" data-cell="1" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#3b82f6;color:white">A1</button><button type="button" data-cell="2" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#7c3aed;color:white">A2</button><button type="button" data-cell="3" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#7c3aed;color:white">A2</button><button type="button" data-cell="4" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#0891b2;color:white">A3</button><button type="button" data-cell="5" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#0891b2;color:white">A3</button><button type="button" data-cell="6" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#d97706;color:white">A4</button><button type="button" data-cell="7" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#d97706;color:white">A4</button><button type="button" data-cell="8" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#3b82f6;color:white">A5</button><button type="button" data-cell="9" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#3b82f6;color:white">A5</button><button type="button" data-cell="10" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#7c3aed;color:white">A6</button><button type="button" data-cell="11" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#7c3aed;color:white">A6</button><button type="button" data-cell="12" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#0891b2;color:white">A7</button><button type="button" data-cell="13" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#0891b2;color:white">A7</button><button type="button" data-cell="14" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#d97706;color:white">A8</button><button type="button" data-cell="15" style="aspect-ratio:1;border:1px solid #8793a466;border-radius:4px;padding:0;font-size:.75em;background:#d97706;color:white">A8</button></div><p style="font-size:.85em">Each cell represents 64 bytes. Clicking a cell releases its entire allocation.</p><label>Request memory <select data-f="req"><option value="1" >64 bytes</option><option value="2" >128 bytes</option><option value="3" >192 bytes</option><option value="4" selected>256 bytes</option><option value="8" >512 bytes</option></select></label> <button type="button" data-f="alloc">Allocate</button><p data-f="msg" aria-live="polite">Free some allocations to create available memory.</p><button type="button" data-f="fragment">Create fragmentation</button> <button type="button" data-f="reset">Reset</button><p style="font-size:.85em">Conceptual first-fit allocator. Adjacent free cells are treated as one contiguous block. Allocator metadata and alignment overhead are excluded.</p></div><script>(function(){document.querySelectorAll('.rtos-q24-frag').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var b,id,get=function(k){return root.querySelector('[data-f="'+k+'"]');},colors=['#2563eb','#7c3aed','#0891b2','#d97706'];function stats(){var f=0,r=0,m=0;b.forEach(function(v){if(!v){f++;r++;m=Math.max(m,r);}else r=0;});return [f,m];}function msg(t,bad){get('msg').textContent=t;get('msg').style.color=bad?'#dc2626':'';}function update(){var st=stats();get('free').textContent=st[0]*64+' B';get('largest').textContent=st[1]*64+' B';root.querySelectorAll('[data-cell]').forEach(function(el,i){var v=b[i];el.textContent=v?'A'+v:'Free';el.style.background=v?colors[(v-1)%4]:'#8793a414';el.style.color=v?'white':'inherit';el.disabled=!v;el.title=v?'Release allocation A'+v:'Free memory';});}function reset(){b=[1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8];id=9;update();}root.querySelectorAll('[data-cell]').forEach(function(el,i){el.addEventListener('click',function(){var v=b[i];if(v){b=b.map(function(x){return x===v?0:x;});msg('Allocation A'+v+' released.',false);update();}});});get('alloc').addEventListener('click',function(){var n=Number(get('req').value),start=-1;for(var i=0;i<=b.length-n;i++){if(b.slice(i,i+n).every(function(v){return v===0;})){start=i;break;}}if(start<0){msg(stats()[0]>=n?'Allocation failed: external fragmentation.':'Allocation failed: insufficient free memory.',true);return;}for(var j=start;j<start+n;j++)b[j]=id;id++;msg('Successfully allocated '+n*64+' bytes.',false);update();});get('fragment').addEventListener('click',function(){b=[0,0,2,2,0,0,4,4,0,0,6,6,0,0,8,8];id=9;msg('Fragmented heap: try allocating 256 bytes.',false);update();});get('reset').addEventListener('click',function(){reset();msg('Heap reset.',false);});reset();});})();</script>
+
+Try clicking **Create fragmentation**, followed by **Allocate** with a request of 256 bytes. The heap has 512 free bytes, but no contiguous block large enough to satisfy the request.
+
+#### 7. How can memory fragmentation be avoided?
+
+##### Method 1: Use static memory allocation
+
+Allocate all required objects before normal application execution.
+
+```c
+#define RX_BUFFER_SIZE 1024
+#define TX_BUFFER_SIZE 512
+
+static uint8_t rxBuffer[RX_BUFFER_SIZE];
+
+static uint8_t txBuffer[TX_BUFFER_SIZE];
+```
+
+Since these objects are not repeatedly allocated and freed, they do not introduce heap fragmentation.
+
+This is particularly useful for permanent buffers, task stacks, driver structures and RTOS synchronization objects.
+
+##### Method 2: Allocate memory only during initialization
+
+Instead of allocating and freeing memory continuously, allocate all necessary resources during startup and reuse them throughout the application's lifetime.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 215" width="100%" role="img" aria-label="Allocate during startup and reuse"><rect x="30" y="8" width="290" height="42" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="25" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">System initialization</text><text x="175" y="40" font-size="10" fill="currentColor" text-anchor="middle">Allocate required buffers and objects</text><path d="M175 50 V61 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="30" y="62" width="290" height="42" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="79" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Start RTOS scheduler</text><text x="175" y="94" font-size="10" fill="currentColor" text-anchor="middle">Memory requirements established</text><path d="M175 104 V115 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="30" y="116" width="290" height="42" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="133" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Normal application execution</text><text x="175" y="148" font-size="10" fill="currentColor" text-anchor="middle">Reuse preallocated memory</text><path d="M320 137 H338 V170 H175 V158" stroke="#16a34a" fill="none" /><text x="175" y="187" font-size="11" fill="#16a34a" text-anchor="middle">No repeated allocation and freeing</text><text x="175" y="205" font-size="10" fill="currentColor" text-anchor="middle">Predictable memory usage during normal operation</text></svg></div>
+
+FreeRTOS `heap_1` is suitable for this allocation pattern because it provides sequential allocation without supporting deallocation.
+
+##### Method 3: Use fixed-size memory pools
+
+A fixed-size memory pool divides a preallocated memory region into equally sized blocks.
+
+Instead of requesting arbitrary amounts of memory from a general-purpose heap, tasks obtain available blocks from the pool and return them after use.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 231" width="100%" role="img" aria-label="Eight fixed-size blocks of 256 bytes"><text x="175" y="16" font-size="13" fill="currentColor" text-anchor="middle" font-weight="bold">Fixed-size memory pool</text><rect x="8" y="30" width="79" height="51" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="47.5" y="45" font-size="10" fill="currentColor" text-anchor="middle">Block 0</text><text x="47.5" y="59" font-size="10" fill="currentColor" text-anchor="middle">256 B</text><text x="47.5" y="73" font-size="10" fill="#16a34a" text-anchor="middle">Free</text><rect x="93" y="30" width="79" height="51" rx="4" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="132.5" y="45" font-size="10" fill="currentColor" text-anchor="middle">Block 1</text><text x="132.5" y="59" font-size="10" fill="currentColor" text-anchor="middle">256 B</text><text x="132.5" y="73" font-size="10" fill="#3b82f6" text-anchor="middle">Allocated</text><rect x="178" y="30" width="79" height="51" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="217.5" y="45" font-size="10" fill="currentColor" text-anchor="middle">Block 2</text><text x="217.5" y="59" font-size="10" fill="currentColor" text-anchor="middle">256 B</text><text x="217.5" y="73" font-size="10" fill="#16a34a" text-anchor="middle">Free</text><rect x="263" y="30" width="79" height="51" rx="4" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="302.5" y="45" font-size="10" fill="currentColor" text-anchor="middle">Block 3</text><text x="302.5" y="59" font-size="10" fill="currentColor" text-anchor="middle">256 B</text><text x="302.5" y="73" font-size="10" fill="#3b82f6" text-anchor="middle">Allocated</text><rect x="8" y="89" width="79" height="51" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="47.5" y="104" font-size="10" fill="currentColor" text-anchor="middle">Block 4</text><text x="47.5" y="118" font-size="10" fill="currentColor" text-anchor="middle">256 B</text><text x="47.5" y="132" font-size="10" fill="#16a34a" text-anchor="middle">Free</text><rect x="93" y="89" width="79" height="51" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="132.5" y="104" font-size="10" fill="currentColor" text-anchor="middle">Block 5</text><text x="132.5" y="118" font-size="10" fill="currentColor" text-anchor="middle">256 B</text><text x="132.5" y="132" font-size="10" fill="#16a34a" text-anchor="middle">Free</text><rect x="178" y="89" width="79" height="51" rx="4" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="217.5" y="104" font-size="10" fill="currentColor" text-anchor="middle">Block 6</text><text x="217.5" y="118" font-size="10" fill="currentColor" text-anchor="middle">256 B</text><text x="217.5" y="132" font-size="10" fill="#3b82f6" text-anchor="middle">Allocated</text><rect x="263" y="89" width="79" height="51" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="302.5" y="104" font-size="10" fill="currentColor" text-anchor="middle">Block 7</text><text x="302.5" y="118" font-size="10" fill="currentColor" text-anchor="middle">256 B</text><text x="302.5" y="132" font-size="10" fill="#16a34a" text-anchor="middle">Free</text><rect x="25" y="157" width="140" height="42" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="95" y="174" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Allocate block</text><text x="95" y="189" font-size="10" fill="currentColor" text-anchor="middle">Remove from free list</text><rect x="185" y="157" width="140" height="42" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="255" y="174" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Release block</text><text x="255" y="189" font-size="10" fill="currentColor" text-anchor="middle">Return to free list</text><text x="175" y="222" font-size="11" fill="#16a34a" text-anchor="middle">No external fragmentation for single-block requests</text></svg></div>
+
+Advantages:
+
+- Predictable memory consumption.
+- Efficient allocation and deallocation.
+- No external fragmentation for supported single-block requests.
+- Straightforward buffer ownership.
+- Constant-time allocation and release with a suitable free-list implementation.
+
+The main disadvantage is potential internal fragmentation when the requested data is smaller than the block size.
+
+#### 8. Implement a fixed-size memory pool in C using FreeRTOS
+
+A practical implementation uses a statically allocated array of buffers and a queue containing pointers to available buffers.
+
+The queue itself is also statically allocated.
+
+```c
+#include "FreeRTOS.h"
+#include "queue.h"
+#include <stdint.h>
+#include <stddef.h>
+
+#define BLOCK_SIZE  256
+#define BLOCK_COUNT 8
+
+// Preallocated memory blocks
+typedef union
+{
+    max_align_t alignment;
+    uint8_t data[BLOCK_SIZE];
+
+} MemoryBlock;
+
+// Static memory pool
+static MemoryBlock memoryPool[BLOCK_COUNT];
+
+// Queue storage for available block pointers
+static uint8_t queueStorage[
+    BLOCK_COUNT * sizeof(MemoryBlock *)
+];
+
+static StaticQueue_t queueControlBlock;
+
+static QueueHandle_t freeBlockQueue;
+```
+
+##### Initialize memory pool
+
+```c
+BaseType_t memory_pool_init(void)
+{
+    freeBlockQueue = xQueueCreateStatic(
+        BLOCK_COUNT,
+        sizeof(MemoryBlock *),
+        queueStorage,
+        &queueControlBlock
+    );
+
+    if (freeBlockQueue == NULL)
+    {
+        return pdFAIL;
+    }
+
+    // Add all block pointers to the free queue
+    for (size_t i = 0; i < BLOCK_COUNT; i++)
+    {
+        MemoryBlock *block = &memoryPool[i];
+
+        if (xQueueSend(
+                freeBlockQueue,
+                &block,
+                0) != pdPASS)
+        {
+            return pdFAIL;
+        }
+    }
+
+    return pdPASS;
+}
+```
+
+##### Allocate a block
+
+```c
+MemoryBlock *memory_alloc(TickType_t timeout)
+{
+    MemoryBlock *block = NULL;
+
+    // Obtain an available memory block
+    if (xQueueReceive(
+            freeBlockQueue,
+            &block,
+            timeout) == pdTRUE)
+    {
+        return block;
+    }
+
+    // No free block available
+    return NULL;
+}
+```
+
+##### Release a block
+
+```c
+BaseType_t memory_free(MemoryBlock *block)
+{
+    if (block == NULL)
+    {
+        return pdFAIL;
+    }
+
+    // Return block to available queue
+    return xQueueSend(
+        freeBlockQueue,
+        &block,
+        0
+    );
+}
+```
+
+##### Application usage
+
+```c
+void SensorTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Wait for an available memory block
+        MemoryBlock *block =
+            memory_alloc(pdMS_TO_TICKS(100));
+
+        if (block != NULL)
+        {
+            // Use memory block
+            read_sensor_data(
+                block->data,
+                BLOCK_SIZE
+            );
+
+            process_sensor_data(block->data);
+
+            // Release memory block
+            configASSERT(
+                memory_free(block) == pdPASS
+            );
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+```
+
+For production code, execute `memory_free()` separately from `configASSERT()` so that disabling assertions does not remove the release operation. For example:
+
+```c
+BaseType_t status = memory_free(block);
+
+configASSERT(status == pdPASS);
+```
+
+The pool must be initialized successfully before any task uses it. This implementation assumes that callers return only valid pool pointers and never return the same block twice. Production implementations can add allocation-state tracking to detect ownership violations.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 247" width="100%" role="img" aria-label="Free block queue supplies pointers to static pool"><rect x="10" y="8" width="330" height="63" rx="4" fill="#16a34a" fill-opacity=".08" stroke="#16a34a" /><text x="175" y="25" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Free block queue</text><rect x="20" y="34" width="58" height="27" rx="3" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="49" y="51" font-size="11" fill="currentColor" text-anchor="middle">&amp;B0</text><rect x="82" y="34" width="58" height="27" rx="3" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="111" y="51" font-size="11" fill="currentColor" text-anchor="middle">&amp;B2</text><rect x="144" y="34" width="58" height="27" rx="3" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="173" y="51" font-size="11" fill="currentColor" text-anchor="middle">&amp;B4</text><rect x="206" y="34" width="58" height="27" rx="3" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="235" y="51" font-size="11" fill="currentColor" text-anchor="middle">&amp;B5</text><rect x="268" y="34" width="58" height="27" rx="3" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="297" y="51" font-size="11" fill="currentColor" text-anchor="middle">&amp;B7</text><path d="M85 71 V111 m-5-5 5 5 5-5" stroke="#3b82f6" fill="none" stroke-width="1.5"/><text x="75" y="92" font-size="10" fill="#3b82f6" text-anchor="end">Allocate</text><path d="M265 111 V71 m-5 5 5-5 5 5" stroke="#16a34a" fill="none" stroke-width="1.5"/><text x="275" y="92" font-size="10" fill="#16a34a" text-anchor="start">Release</text><rect x="10" y="112" width="330" height="42" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="137" font-size="12" fill="currentColor" text-anchor="middle">RTOS application tasks</text><path d="M175 154 V174" stroke="#8793a4" fill="none" /><rect x="10" y="175" width="330" height="49" rx="4" fill="#7c3aed" fill-opacity=".08" stroke="#7c3aed" /><rect x="17" y="183" width="37" height="33" rx="2" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="35.5" y="203" font-size="10" fill="currentColor" text-anchor="middle">B0</text><rect x="57" y="183" width="37" height="33" rx="2" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="75.5" y="203" font-size="10" fill="currentColor" text-anchor="middle">B1</text><rect x="97" y="183" width="37" height="33" rx="2" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="115.5" y="203" font-size="10" fill="currentColor" text-anchor="middle">B2</text><rect x="137" y="183" width="37" height="33" rx="2" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="155.5" y="203" font-size="10" fill="currentColor" text-anchor="middle">B3</text><rect x="177" y="183" width="37" height="33" rx="2" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="195.5" y="203" font-size="10" fill="currentColor" text-anchor="middle">B4</text><rect x="217" y="183" width="37" height="33" rx="2" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="235.5" y="203" font-size="10" fill="currentColor" text-anchor="middle">B5</text><rect x="257" y="183" width="37" height="33" rx="2" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="275.5" y="203" font-size="10" fill="currentColor" text-anchor="middle">B6</text><rect x="297" y="183" width="37" height="33" rx="2" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="315.5" y="203" font-size="10" fill="currentColor" text-anchor="middle">B7</text><text x="175" y="242" font-size="10" fill="currentColor" text-anchor="middle">Statically allocated buffer pool</text></svg></div>
+
+**Time complexity:** O(1) for the underlying fixed-size block selection and return, excluding kernel scheduling, contention and waiting time.
+
+**Space complexity:** O(N × B), where N is the number of blocks and B is the block size, plus queue metadata and pointer storage.
+
+The eight blocks provide 2048 bytes of usable payload capacity.
+
+#### 9. Interactive fixed-size memory pool calculator
+
+Fixed-size memory pools avoid external fragmentation for single-block allocations, but can waste memory inside allocated blocks.
+
+<div class="rtos-q24-pool" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px">Memory block size<br><label style="display:inline-block;margin-right:12px"><input type="radio" name="q24-pool-size" value="64" > 64 B</label><label style="display:inline-block;margin-right:12px"><input type="radio" name="q24-pool-size" value="128" > 128 B</label><label style="display:inline-block;margin-right:12px"><input type="radio" name="q24-pool-size" value="256" checked> 256 B</label><label style="display:inline-block;margin-right:12px"><input type="radio" name="q24-pool-size" value="512" > 512 B</label><label style="display:block;margin:10px 0">Number of blocks: <strong data-p="count-label">8</strong><input type="range" min="1" max="64" value="8" data-p="count" style="width:100%"></label><label style="display:block;margin:10px 0">Requested payload per block: <strong data-p="payload-label">180 B</strong><input type="range" min="1" max="512" value="180" data-p="payload" style="width:100%"></label><hr>Total pool payload capacity<br><strong data-p="capacity" style="font-size:1.6em">2,048 bytes</strong><div data-p="valid"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0"><div>Unused bytes per allocated block<br><strong data-p="waste">76 B</strong></div><div>Memory utilization<br><strong data-p="util">70.3%</strong></div></div><div style="display:flex;height:34px;border-radius:5px;overflow:hidden"><div data-p="usedbar" style="width:70.3125%;background:#3b82f6"></div><div data-p="wastebar" style="width:29.6875%;background:#d97706"></div></div><div style="display:flex;gap:12px;flex-wrap:wrap"><span style="color:#3b82f6">■ Payload</span><span style="color:#d97706">■ Internal fragmentation</span></div><p data-p="message">If all blocks contain this payload size, total internal fragmentation is 608 bytes.</p></div><p data-p="error" hidden style="color:#dc2626">The requested payload exceeds the block size. Select a larger memory block or use a different allocation strategy.</p><p style="font-size:.85em">Excludes allocator metadata, alignment padding and free-list storage.</p></div><script>(function(){document.querySelectorAll('.rtos-q24-pool').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-p="'+k+'"]');};function update(){var b=Number(root.querySelector('input[type="radio"]:checked').value),n=Number(get('count').value),q=Number(get('payload').value),ok=q<=b,w=b-q,u=q/b*100;get('count-label').textContent=n;get('payload-label').textContent=q+' B';get('capacity').textContent=(b*n).toLocaleString()+' bytes';get('valid').hidden=!ok;get('error').hidden=ok;if(!ok)return;get('waste').textContent=w+' B';get('util').textContent=u.toFixed(1)+'%';get('usedbar').style.width=u+'%';get('wastebar').style.width=(100-u)+'%';get('message').textContent='If all blocks contain this payload size, total internal fragmentation is '+(w*n).toLocaleString()+' bytes.';}root.addEventListener('input',update);root.addEventListener('change',update);update();});})();</script>
+
+#### 10. Method 4: Use multiple memory pools with different block sizes
+
+A single fixed-size pool can waste significant memory when allocation requirements vary.
+
+A better approach is to maintain multiple pools, each containing a particular block size.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 270" width="100%" role="img" aria-label="Multiple fixed-size pool classes"><rect x="65" y="8" width="220" height="36" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="30" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Memory allocation request</text><path d="M175 44 V62 M45 62 H305 M45 62 V80 M132 62 V80 M218 62 V80 M305 62 V80" stroke="#8793a4" fill="none" /><rect x="5" y="80" width="80" height="145" rx="4" fill="#3b82f6" fill-opacity=".05" stroke="#3b82f6" /><text x="45" y="98" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">64 B pool</text><rect x="12" y="109" width="66" height="23" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="45" y="124" font-size="10" fill="currentColor" text-anchor="middle">64 B</text><rect x="12" y="135" width="66" height="23" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="45" y="150" font-size="10" fill="currentColor" text-anchor="middle">64 B</text><rect x="12" y="161" width="66" height="23" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="45" y="176" font-size="10" fill="currentColor" text-anchor="middle">64 B</text><rect x="12" y="187" width="66" height="23" rx="2" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="45" y="202" font-size="10" fill="currentColor" text-anchor="middle">64 B</text><rect x="92" y="80" width="80" height="145" rx="4" fill="#7c3aed" fill-opacity=".05" stroke="#7c3aed" /><text x="132" y="98" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">128 B pool</text><rect x="99" y="109" width="66" height="23" rx="2" fill="#7c3aed" fill-opacity=".15" stroke="#7c3aed" /><text x="132" y="124" font-size="10" fill="currentColor" text-anchor="middle">128 B</text><rect x="99" y="135" width="66" height="23" rx="2" fill="#7c3aed" fill-opacity=".15" stroke="#7c3aed" /><text x="132" y="150" font-size="10" fill="currentColor" text-anchor="middle">128 B</text><rect x="99" y="161" width="66" height="23" rx="2" fill="#7c3aed" fill-opacity=".15" stroke="#7c3aed" /><text x="132" y="176" font-size="10" fill="currentColor" text-anchor="middle">128 B</text><rect x="99" y="187" width="66" height="23" rx="2" fill="#7c3aed" fill-opacity=".15" stroke="#7c3aed" /><text x="132" y="202" font-size="10" fill="currentColor" text-anchor="middle">128 B</text><rect x="179" y="80" width="80" height="145" rx="4" fill="#0891b2" fill-opacity=".05" stroke="#0891b2" /><text x="219" y="98" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">256 B pool</text><rect x="186" y="109" width="66" height="23" rx="2" fill="#0891b2" fill-opacity=".15" stroke="#0891b2" /><text x="219" y="124" font-size="10" fill="currentColor" text-anchor="middle">256 B</text><rect x="186" y="135" width="66" height="23" rx="2" fill="#0891b2" fill-opacity=".15" stroke="#0891b2" /><text x="219" y="150" font-size="10" fill="currentColor" text-anchor="middle">256 B</text><rect x="186" y="161" width="66" height="23" rx="2" fill="#0891b2" fill-opacity=".15" stroke="#0891b2" /><text x="219" y="176" font-size="10" fill="currentColor" text-anchor="middle">256 B</text><rect x="186" y="187" width="66" height="23" rx="2" fill="#0891b2" fill-opacity=".15" stroke="#0891b2" /><text x="219" y="202" font-size="10" fill="currentColor" text-anchor="middle">256 B</text><rect x="266" y="80" width="80" height="145" rx="4" fill="#16a34a" fill-opacity=".05" stroke="#16a34a" /><text x="306" y="98" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">512 B pool</text><rect x="273" y="109" width="66" height="23" rx="2" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="306" y="124" font-size="10" fill="currentColor" text-anchor="middle">512 B</text><rect x="273" y="135" width="66" height="23" rx="2" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="306" y="150" font-size="10" fill="currentColor" text-anchor="middle">512 B</text><rect x="273" y="161" width="66" height="23" rx="2" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="306" y="176" font-size="10" fill="currentColor" text-anchor="middle">512 B</text><rect x="273" y="187" width="66" height="23" rx="2" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="306" y="202" font-size="10" fill="currentColor" text-anchor="middle">512 B</text><text x="175" y="246" font-size="11" fill="currentColor" text-anchor="middle">Select the smallest suitable block-size class</text><text x="175" y="263" font-size="10" fill="#16a34a" text-anchor="middle">Reduced internal and external fragmentation</text></svg></div>
+
+| Allocation request | Selected pool | Unused space |
+|---|---|---:|
+| 40 bytes | 64-byte pool | 24 bytes |
+| 100 bytes | 128-byte pool | 28 bytes |
+| 200 bytes | 256-byte pool | 56 bytes |
+| 400 bytes | 512-byte pool | 112 bytes |
+
+##### Simplified C implementation
+
+```c
+void *allocate_memory(size_t size)
+{
+    if (size == 0)
+        return NULL;
+
+    if (size <= 64)
+        return pool64_alloc();
+
+    if (size <= 128)
+        return pool128_alloc();
+
+    if (size <= 256)
+        return pool256_alloc();
+
+    if (size <= 512)
+        return pool512_alloc();
+
+    // Unsupported allocation size
+    return NULL;
+}
+```
+
+The corresponding release function must return the block to its original pool.
+
+This approach is conceptually similar to slab-based allocation. Zephyr provides fixed-size memory slabs through APIs such as `k_mem_slab_alloc()` and `k_mem_slab_free()`. [Zephyr memory slabs](https://docs.zephyrproject.org/latest/kernel/memory_management/slabs.html)
+
+#### 11. Method 5: Use memory coalescing
+
+Coalescing combines adjacent free memory blocks into a single larger free block.
+
+Consider a simplified memory region containing four blocks.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 255" width="100%" role="img" aria-label="Adjacent free blocks merge into one 256-byte block"><text x="8" y="21" font-size="11" fill="currentColor" text-anchor="start" font-weight="bold">Initial memory layout</text><rect x="8" y="30" width="84" height="36" rx="0" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="50" y="52" font-size="10" fill="currentColor" text-anchor="middle">A</text><rect x="92" y="30" width="84" height="36" rx="0" fill="#7c3aed" fill-opacity=".15" stroke="#7c3aed" /><text x="134" y="52" font-size="10" fill="currentColor" text-anchor="middle">B</text><rect x="176" y="30" width="84" height="36" rx="0" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="218" y="52" font-size="10" fill="currentColor" text-anchor="middle">Free</text><rect x="260" y="30" width="82" height="36" rx="0" fill="#d97706" fill-opacity=".15" stroke="#d97706" /><text x="301" y="52" font-size="10" fill="currentColor" text-anchor="middle">D</text><text x="8" y="95" font-size="11" fill="currentColor" text-anchor="start" font-weight="bold">Release block B</text><rect x="8" y="104" width="84" height="36" rx="0" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="50" y="126" font-size="10" fill="currentColor" text-anchor="middle">A</text><rect x="92" y="104" width="84" height="36" rx="0" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="134" y="126" font-size="10" fill="currentColor" text-anchor="middle">Free</text><rect x="176" y="104" width="84" height="36" rx="0" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="218" y="126" font-size="10" fill="currentColor" text-anchor="middle">Free</text><rect x="260" y="104" width="82" height="36" rx="0" fill="#d97706" fill-opacity=".15" stroke="#d97706" /><text x="301" y="126" font-size="10" fill="currentColor" text-anchor="middle">D</text><text x="8" y="169" font-size="11" fill="currentColor" text-anchor="start" font-weight="bold">Coalesce adjacent free blocks</text><rect x="8" y="178" width="84" height="36" rx="0" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="50" y="200" font-size="10" fill="currentColor" text-anchor="middle">A</text><rect x="92" y="178" width="168" height="36" rx="0" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="176" y="200" font-size="10" fill="currentColor" text-anchor="middle">Free — 256 B</text><rect x="260" y="178" width="82" height="36" rx="0" fill="#d97706" fill-opacity=".15" stroke="#d97706" /><text x="301" y="200" font-size="10" fill="currentColor" text-anchor="middle">D</text><text x="175" y="235" font-size="11" fill="#16a34a" text-anchor="middle">Two adjacent 128-byte blocks become one</text><text x="175" y="250" font-size="10" fill="currentColor" text-anchor="middle">Illustrative sizes, excluding allocator metadata</text></svg></div>
+
+FreeRTOS `heap_4` and `heap_5` use this technique to reduce external fragmentation. [FreeRTOS heap_4](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/MemMang/heap_4.c) · [FreeRTOS heap_5](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/MemMang/heap_5.c)
+
+However, non-adjacent free blocks cannot be merged without relocating the allocated objects between them.
+
+**Coalescing reduces fragmentation but does not completely eliminate it.**
+
+#### 12. FreeRTOS heap allocation algorithms
+
+FreeRTOS provides five standard heap management implementations.
+
+| Heap implementation | Algorithm | Supports free | Fragmentation characteristics |
+|---|---|---|---|
+| `heap_1.c` | Sequential allocation | No | No external fragmentation from freeing |
+| `heap_2.c` | Best fit | Yes | No adjacent block coalescing |
+| `heap_3.c` | Standard C library allocator | Yes | Depends on C library |
+| `heap_4.c` | First fit | Yes | Coalesces adjacent free blocks |
+| `heap_5.c` | First fit across multiple regions | Yes | Coalesces free blocks within regions |
+
+[FreeRTOS heap implementations](https://github.com/FreeRTOS/FreeRTOS-Kernel/tree/main/portable/MemMang)
+
+##### First fit vs best fit
+
+Suppose the allocator has the following free blocks:
+
+```text
+Block A = 256 bytes
+Block B = 128 bytes
+Block C = 512 bytes
+
+Allocation request = 100 bytes
+```
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 180" width="100%" role="img" aria-label="First fit selects 256 bytes, best fit selects 128 bytes"><text x="8" y="20" font-size="12" fill="currentColor" text-anchor="start" font-weight="bold">First fit</text><rect x="8" y="30" width="95" height="39" rx="3" fill="#3b82f6" fill-opacity=".23" stroke="#3b82f6" stroke-width="2"/><text x="55.5" y="47" font-size="11" fill="currentColor" text-anchor="middle">256 B</text><text x="55.5" y="61" font-size="9" fill="#3b82f6" text-anchor="middle">Selected</text><rect x="110" y="30" width="76" height="39" rx="3" fill="#8793a4" fill-opacity=".06" stroke="#8793a4" stroke-width="1"/><text x="148" y="47" font-size="11" fill="currentColor" text-anchor="middle">128 B</text><rect x="193" y="30" width="149" height="39" rx="3" fill="#8793a4" fill-opacity=".06" stroke="#8793a4" stroke-width="1"/><text x="267.5" y="47" font-size="11" fill="currentColor" text-anchor="middle">512 B</text><text x="8" y="84" font-size="10" fill="currentColor" text-anchor="start">First sufficiently large block</text><text x="8" y="107" font-size="12" fill="currentColor" text-anchor="start" font-weight="bold">Best fit</text><rect x="8" y="117" width="95" height="39" rx="3" fill="#8793a4" fill-opacity=".06" stroke="#8793a4" stroke-width="1"/><text x="55.5" y="134" font-size="11" fill="currentColor" text-anchor="middle">256 B</text><rect x="110" y="117" width="76" height="39" rx="3" fill="#7c3aed" fill-opacity=".23" stroke="#7c3aed" stroke-width="2"/><text x="148" y="134" font-size="11" fill="currentColor" text-anchor="middle">128 B</text><text x="148" y="148" font-size="9" fill="#7c3aed" text-anchor="middle">Selected</text><rect x="193" y="117" width="149" height="39" rx="3" fill="#8793a4" fill-opacity=".06" stroke="#8793a4" stroke-width="1"/><text x="267.5" y="134" font-size="11" fill="currentColor" text-anchor="middle">512 B</text><text x="8" y="171" font-size="10" fill="currentColor" text-anchor="start">Smallest sufficiently large block</text></svg></div>
+
+First fit stops searching when it finds a suitable block. Best fit selects the smallest suitable block.
+
+Neither algorithm universally guarantees less fragmentation. Results depend on the allocation sizes, lifetimes and workload.
+
+#### 13. Other memory allocation strategies
+
+| Strategy | Working principle | Limitation |
+|---|---|---|
+| Bump allocator | Increment an allocation pointer | Individual allocations cannot normally be released |
+| Fixed-size pool | Allocate blocks of identical size | Internal fragmentation |
+| Buddy allocator | Split and merge power-of-two blocks | Allocation rounding |
+| Slab allocator | Maintain caches or pools of similar-sized objects | Memory may be reserved in underutilized pools |
+| TLSF | Two-level segregated free lists | Additional implementation complexity |
+| Arena allocator | Allocate related objects from one region and release them together | Individual object deallocation is usually unsupported |
+
+##### Buddy allocator example
+
+Suppose a buddy allocator manages a 1024-byte memory region and receives a request for 100 bytes.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 230" width="100%" role="img" aria-label="Buddy allocator splits 1024 bytes down to 128 bytes"><rect x="10" y="8" width="330" height="35" rx="4" fill="#8793a4" fill-opacity=".13" stroke="#8793a4" /><text x="175" y="29" font-size="10" fill="currentColor" text-anchor="middle">1024 B</text><rect x="10" y="64" width="163" height="35" rx="4" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="91.5" y="85" font-size="10" fill="currentColor" text-anchor="middle">512 B</text><rect x="177" y="64" width="163" height="35" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="258.5" y="85" font-size="10" fill="currentColor" text-anchor="middle">512 B free</text><rect x="10" y="120" width="80" height="35" rx="4" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="50" y="141" font-size="10" fill="currentColor" text-anchor="middle">256 B</text><rect x="94" y="120" width="79" height="35" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="133.5" y="141" font-size="10" fill="currentColor" text-anchor="middle">256 B free</text><rect x="10" y="176" width="80" height="35" rx="4" fill="#7c3aed" fill-opacity=".13" stroke="#7c3aed" /><text x="50" y="197" font-size="10" fill="currentColor" text-anchor="middle">128 B used</text><rect x="94" y="176" width="79" height="35" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="133.5" y="197" font-size="10" fill="currentColor" text-anchor="middle">128 B free</text><path d="M175 43 V53 H91 V63 M175 53 H258 V63 M91 99 V110 H50 V119 M91 110 H133 V119 M50 155 V166 H133 V175 M50 166 V175" stroke="#8793a4" fill="none" /><text x="256" y="177" font-size="11" fill="currentColor" text-anchor="middle">Request: 100 B</text><text x="256" y="193" font-size="11" fill="#7c3aed" text-anchor="middle">Allocated: 128 B</text><text x="256" y="209" font-size="10" fill="#d97706" text-anchor="middle">Unused: 28 B</text><text x="175" y="226" font-size="10" fill="currentColor" text-anchor="middle">Free buddies can merge when both become available</text></svg></div>
+
+Buddy allocation simplifies splitting and merging operations but introduces internal fragmentation due to power-of-two allocation sizes.
+
+#### 14. Why is dynamic memory allocation discouraged in hard real-time systems?
+
+A hard real-time system must complete its operations within a guaranteed deadline.
+
+General-purpose dynamic memory allocation can introduce variable execution time because the allocator may need to:
+
+- Search free memory blocks.
+- Split large blocks.
+- Merge adjacent free blocks.
+- Acquire internal synchronization locks.
+- Handle allocation failure.
+- Wait for allocator access under contention.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 200" width="100%" role="img" aria-label="Illustrative allocation latency comparison"><text x="175" y="15" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Illustrative allocation latency</text><text x="8" y="38" font-size="11" fill="currentColor" text-anchor="start" font-weight="bold">Fixed-size pool</text><rect x="83" y="46" width="63" height="9" rx="2" fill="#16a34a" fill-opacity=".8" stroke="#16a34a" /><text x="76" y="54" font-size="9" fill="currentColor" text-anchor="end">Call 1</text><rect x="83" y="59" width="63" height="9" rx="2" fill="#16a34a" fill-opacity=".8" stroke="#16a34a" /><text x="76" y="67" font-size="9" fill="currentColor" text-anchor="end">Call 2</text><rect x="83" y="72" width="63" height="9" rx="2" fill="#16a34a" fill-opacity=".8" stroke="#16a34a" /><text x="76" y="80" font-size="9" fill="currentColor" text-anchor="end">Call 3</text><rect x="83" y="85" width="63" height="9" rx="2" fill="#16a34a" fill-opacity=".8" stroke="#16a34a" /><text x="76" y="93" font-size="9" fill="currentColor" text-anchor="end">Call 4</text><text x="8" y="107" font-size="11" fill="currentColor" text-anchor="start" font-weight="bold">General-purpose heap</text><rect x="83" y="115" width="54" height="9" rx="2" fill="#d97706" fill-opacity=".8" stroke="#d97706" /><text x="76" y="123" font-size="9" fill="currentColor" text-anchor="end">Call 1</text><rect x="83" y="128" width="153" height="9" rx="2" fill="#d97706" fill-opacity=".8" stroke="#d97706" /><text x="76" y="136" font-size="9" fill="currentColor" text-anchor="end">Call 2</text><rect x="83" y="141" width="90" height="9" rx="2" fill="#d97706" fill-opacity=".8" stroke="#d97706" /><text x="76" y="149" font-size="9" fill="currentColor" text-anchor="end">Call 3</text><rect x="83" y="154" width="243" height="9" rx="2" fill="#d97706" fill-opacity=".8" stroke="#d97706" /><text x="76" y="162" font-size="9" fill="currentColor" text-anchor="end">Call 4</text><path d="M83 173 H337 m-4-3 4 3-4 3" stroke="#8793a4" fill="none" /><text x="210" y="191" font-size="10" fill="currentColor" text-anchor="middle">Execution time →</text></svg><div style="font-size:.85em">Conceptual comparison, not measured benchmark data. Actual latency depends on the allocator and synchronization design.</div></div>
+
+Dynamic allocation is not inherently incompatible with real-time systems. A suitably designed allocator with proven worst-case timing and memory guarantees can be used when the application requires it.
+
+However, static allocation or bounded memory pools generally make those guarantees easier to establish.
+
+#### 15. Can memory be compacted to remove fragmentation?
+
+Memory compaction relocates allocated objects so that scattered free memory can become one larger contiguous region.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 158" width="100%" role="img" aria-label="Live allocations moved to combine free memory"><text x="8" y="21" font-size="11" fill="currentColor" text-anchor="start" font-weight="bold">Before compaction</text><rect x="8" y="30" width="55" height="36" rx="0" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="35.5" y="52" font-size="10" fill="currentColor" text-anchor="middle">A</text><rect x="63" y="30" width="65" height="36" rx="0" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="95.5" y="52" font-size="10" fill="currentColor" text-anchor="middle">Free</text><rect x="128" y="30" width="55" height="36" rx="0" fill="#7c3aed" fill-opacity=".15" stroke="#7c3aed" /><text x="155.5" y="52" font-size="10" fill="currentColor" text-anchor="middle">B</text><rect x="183" y="30" width="65" height="36" rx="0" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="215.5" y="52" font-size="10" fill="currentColor" text-anchor="middle">Free</text><rect x="248" y="30" width="55" height="36" rx="0" fill="#d97706" fill-opacity=".15" stroke="#d97706" /><text x="275.5" y="52" font-size="10" fill="currentColor" text-anchor="middle">C</text><rect x="303" y="30" width="39" height="36" rx="0" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="322.5" y="52" font-size="10" fill="currentColor" text-anchor="middle">Free</text><text x="8" y="105" font-size="11" fill="currentColor" text-anchor="start" font-weight="bold">After compaction</text><rect x="8" y="114" width="55" height="36" rx="0" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="35.5" y="136" font-size="10" fill="currentColor" text-anchor="middle">A</text><rect x="63" y="114" width="55" height="36" rx="0" fill="#7c3aed" fill-opacity=".15" stroke="#7c3aed" /><text x="90.5" y="136" font-size="10" fill="currentColor" text-anchor="middle">B</text><rect x="118" y="114" width="55" height="36" rx="0" fill="#d97706" fill-opacity=".15" stroke="#d97706" /><text x="145.5" y="136" font-size="10" fill="currentColor" text-anchor="middle">C</text><rect x="173" y="114" width="169" height="36" rx="0" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="257.5" y="136" font-size="10" fill="currentColor" text-anchor="middle">Contiguous free memory</text><path d="M175 67 V87 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /></svg></div>
+
+Compaction is difficult in conventional C-based embedded RTOS applications because:
+
+- Other tasks may hold pointers to allocated memory.
+- Drivers may store physical or DMA addresses.
+- Hardware may actively access allocated buffers.
+- Moving objects introduces additional processing latency.
+- All references to relocated objects must remain valid.
+
+For example:
+
+```c
+uint8_t *buffer = pvPortMalloc(256);
+
+// Another component stores the same address
+uint8_t *driverBuffer = buffer;
+```
+
+If the allocator silently relocates `buffer`, the address stored in `driverBuffer` becomes invalid.
+
+Therefore, ordinary FreeRTOS heap implementations do not compact live allocations. Systems using relocatable handles or specially managed objects may implement compaction under controlled conditions.
+
+#### 16. How do you detect memory fragmentation?
+
+Monitoring the total amount of free heap memory is not sufficient.
+
+For supported FreeRTOS heap implementations, use `vPortGetHeapStats()` to inspect the allocator.
+
+```c
+#include "FreeRTOS.h"
+#include <stdio.h>
+
+void monitor_heap(void)
+{
+    HeapStats_t stats;
+
+    // Read heap statistics
+    vPortGetHeapStats(&stats);
+
+    printf(
+        "Available heap: %lu bytes\n",
+        (unsigned long)
+            stats.xAvailableHeapSpaceInBytes
+    );
+
+    printf(
+        "Largest free block: %lu bytes\n",
+        (unsigned long)
+            stats.xSizeOfLargestFreeBlockInBytes
+    );
+
+    printf(
+        "Number of free blocks: %lu\n",
+        (unsigned long)
+            stats.xNumberOfFreeBlocks
+    );
+}
+```
+
+##### Fragmentation indicator
+
+One commonly used diagnostic indicator is:
+
+<p style="text-align:center">F = (1 − LargestFreeBlock / TotalFreeMemory) × 100</p>
+
+This is a useful heuristic rather than a universal fragmentation measurement.
+
+##### Interactive fragmentation calculator
+
+<div class="rtos-q24-indicator" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label style="display:block;margin:10px 0">Total free heap: <strong data-i="free-label">4,096 B</strong><input type="range" min="256" max="16384" step="256" value="4096" data-i="free" style="width:100%"></label><label style="display:block;margin:10px 0">Largest free block: <strong data-i="max-label">1,024 B</strong><input type="range" min="64" max="4096" step="64" value="1024" data-i="max" style="width:100%"></label><label style="display:block;margin:10px 0">Requested allocation: <strong data-i="request-label">2,048 B</strong><input type="range" min="64" max="16384" step="64" value="2048" data-i="request" style="width:100%"></label><hr>External fragmentation indicator<br><strong data-i="percent" style="font-size:1.6em">75.0%</strong><div style="display:flex;height:30px;border-radius:5px;overflow:hidden;margin:10px 0"><div data-i="largestbar" style="background:#16a34a;width:25%"></div><div data-i="otherbar" style="background:#d97706;width:75%"></div></div><div style="display:flex;gap:12px;flex-wrap:wrap"><span style="color:#16a34a">■ Largest free block</span><span style="color:#d97706">■ Other free blocks</span></div><p data-i="result" aria-live="polite" style="color:#dc2626">Allocation fails: insufficient contiguous memory.</p><p style="font-size:.85em">Allocation estimates exclude metadata, alignment and additional allocator-specific restrictions.</p></div><script>(function(){document.querySelectorAll('.rtos-q24-indicator').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-i="'+k+'"]');};function update(){var f=Number(get('free').value),m=Math.min(f,Number(get('max').value)),r=Number(get('request').value);get('max').max=f;get('max').value=m;[['free',f],['max',m],['request',r]].forEach(function(k){get(k[0]+'-label').textContent=k[1].toLocaleString()+' B';});var p=(1-m/f)*100;get('percent').textContent=p.toFixed(1)+'%';get('largestbar').style.width=m/f*100+'%';get('otherbar').style.width=p+'%';get('result').textContent=r>f?'Allocation fails: insufficient total free memory.':r>m?'Allocation fails: insufficient contiguous memory.':'A sufficiently large free block is available.';get('result').style.color=r>m?'#dc2626':'#16a34a';}root.addEventListener('input',update);update();});})();</script>
+
+If total free memory continuously decreases, investigate memory leaks or increasing allocation requirements.
+
+If total free memory remains relatively stable but the largest free block becomes smaller, investigate fragmentation.
+
+#### 17. Practical embedded system memory architecture
+
+Consider an embedded device containing UART, Ethernet, sensors, display and DMA peripherals.
+
+Instead of allocating every object from a common heap, we can separate memory according to its purpose.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 341" width="100%" role="img" aria-label="Separate memory by purpose"><rect x="55" y="8" width="240" height="42" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="25" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Embedded application</text><text x="175" y="40" font-size="10" fill="currentColor" text-anchor="middle">Memory allocation architecture</text><path d="M175 50 V60 H12 V94 H28" stroke="#8793a4" fill="none" /><rect x="29" y="72" width="313" height="44" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="185.5" y="89" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Static memory</text><text x="185.5" y="104" font-size="10" fill="currentColor" text-anchor="middle">Task stacks, TCBs, permanent buffers</text><path d="M175 50 V60 H12 V149 H28" stroke="#8793a4" fill="none" /><rect x="29" y="127" width="313" height="44" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="185.5" y="144" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Fixed-size memory pools</text><text x="185.5" y="159" font-size="10" fill="currentColor" text-anchor="middle">Network packets, UART messages</text><path d="M175 50 V60 H12 V204 H28" stroke="#8793a4" fill="none" /><rect x="29" y="182" width="313" height="44" rx="4" fill="#0891b2" fill-opacity=".1" stroke="#0891b2" /><text x="185.5" y="199" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Dedicated DMA memory</text><text x="185.5" y="214" font-size="10" fill="currentColor" text-anchor="middle">Aligned, DMA-accessible buffers</text><path d="M175 50 V60 H12 V259 H28" stroke="#8793a4" fill="none" /><rect x="29" y="237" width="313" height="44" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="185.5" y="254" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">General-purpose heap</text><text x="185.5" y="269" font-size="10" fill="currentColor" text-anchor="middle">Occasional variable-size allocations</text><text x="175" y="309" font-size="11" fill="#16a34a" text-anchor="middle" font-weight="bold">Separate allocation requirements by purpose</text><text x="175" y="326" font-size="10" fill="currentColor" text-anchor="middle">Improved predictability and reduced fragmentation</text></svg></div>
+
+| Component | Suitable allocation strategy |
+|---|---|
+| Permanent RTOS tasks | Static allocation |
+| UART receive messages | Fixed-size pool or ring buffer |
+| Ethernet packets | Packet buffer pools |
+| Display framebuffers | Preallocated large buffers |
+| DMA descriptors | Dedicated aligned memory pool |
+| Temporary configuration data | Arena or general-purpose heap |
+| Safety-critical control structures | Static allocation |
+
+For DMA-based systems, memory must also satisfy hardware addressability, alignment, cache coherency and ownership requirements. Ordinary heap memory is not necessarily appropriate for every DMA peripheral.
+
+#### 18. Best practices to avoid memory fragmentation
+
+- Prefer static allocation for permanent objects.
+- Allocate required resources during system initialization.
+- Reuse existing memory buffers.
+- Use fixed-size memory pools for frequently allocated objects.
+- Use multiple block-size classes to reduce internal fragmentation.
+- Separate short-lived and long-lived allocations.
+- Use allocators supporting adjacent free-block coalescing.
+- Avoid unnecessary `malloc()` and `free()` operations inside task loops.
+- Avoid unnecessary buffer resizing using `realloc()`.
+- Avoid ordinary heap allocation inside interrupt handlers.
+- Check every allocation result.
+- Monitor the largest free heap block, not just total free memory.
+- Define a clear ownership and release policy.
+- Stress-test memory allocation patterns over prolonged execution.
+
+#### 19. Frequently asked interview follow-up questions
+
+| Question | Answer |
+|---|---|
+| Is static allocation faster than dynamic allocation? | It avoids runtime heap allocation overhead. |
+| Is every fixed-size array statically allocated? | No. Ordinary local arrays typically have automatic storage duration. |
+| Can static allocation cause stack overflow? | Statically allocated task stacks can still overflow if undersized. |
+| Can static allocation cause heap fragmentation? | Not directly, because the static objects are not allocated from the heap. |
+| Can dynamic allocation avoid external fragmentation? | Yes, for suitable fixed-size pools or allocation patterns without deallocation. |
+| What is internal fragmentation? | Unused memory inside an allocated block. |
+| What is external fragmentation? | Free memory separated into non-contiguous blocks. |
+| Can malloc fail even when sufficient total memory is available? | Yes, because a sufficiently large contiguous block may not exist. |
+| What is memory coalescing? | Combining adjacent free blocks. |
+| Does coalescing eliminate all fragmentation? | No. |
+| Which FreeRTOS heap does not support freeing? | `heap_1`. |
+| Which FreeRTOS heaps support coalescing? | `heap_4` and `heap_5`. |
+| Why are memory pools preferred in RTOS? | Predictable capacity and allocation behavior. |
+| Can memory pools have internal fragmentation? | Yes, when requests are smaller than their block sizes. |
+| Can malloc be used inside an ISR? | Normally no, unless the allocator explicitly supports interrupt context and suitable timing guarantees. |
+| Can dynamic allocation be deterministic? | Yes, with an appropriately designed bounded-time allocator. |
+| What is the difference between fragmentation and a memory leak? | Fragmentation separates or wastes usable memory; a leak retains allocations that are no longer needed. |
+| Can standard FreeRTOS relocate allocated memory? | Its standard heap implementations do not compact live allocations. |
+| Can static and dynamic allocation coexist? | Yes. |
+| What happens when a memory pool is exhausted? | Allocation fails or the requesting task waits, depending on the pool implementation. |
+
+#### Interview-ready answer
+
+Static memory allocation reserves memory in advance, providing fixed memory requirements and predictable allocation behavior. Dynamic memory allocation requests memory at runtime, providing flexibility but introducing allocation overhead, fragmentation and possible allocation failures.
+
+Memory fragmentation is classified into internal and external fragmentation. Internal fragmentation occurs when an allocated block is larger than the requested memory, while external fragmentation occurs when available memory is divided into non-contiguous free blocks.
+
+In an RTOS, fragmentation can be avoided or reduced using static allocation, initialization-time allocation, fixed-size memory pools, multiple block-size classes and memory allocators that coalesce adjacent free blocks.
+
+For hard real-time applications, static allocation and bounded memory pools are generally preferred because they simplify worst-case execution-time and memory-capacity analysis.
+
+**Remember:**
+
+```text
+Static allocation:
+    Predetermined memory
+    Predictable memory usage
+    No runtime heap allocation
+
+Dynamic allocation:
+    Runtime memory allocation
+    Flexible memory requirements
+    Possible fragmentation
+
+Internal fragmentation:
+    Wasted space inside allocated blocks
+
+External fragmentation:
+    Scattered free memory between allocated blocks
+
+Solutions:
+    Static allocation
+    Allocate once and reuse
+    Fixed-size memory pools
+    Multiple block-size classes
+    Memory coalescing
+    Controlled allocation lifetimes
+```
+
+**In embedded RTOS development, memory predictability is often more important than maximum memory utilization.**
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
