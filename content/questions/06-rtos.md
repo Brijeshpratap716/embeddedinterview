@@ -2472,6 +2472,461 @@ Calculate expected idle duration
 
 **Tickless idle does not eliminate RTOS timekeeping; it eliminates unnecessary periodic timer interrupts while the system is idle.**
 
+### What is the difference between a mutex, binary semaphore and counting semaphore? {M}
+
+#### What is the difference between a mutex, binary semaphore and counting semaphore?
+
+Mutexes, binary semaphores and counting semaphores are RTOS synchronization mechanisms used to manage shared resources and coordinate execution between tasks.
+
+The fundamental difference is their purpose:
+
+- **Mutex:** Protects a shared resource through mutual exclusion and ownership.
+- **Binary semaphore:** Used primarily for event signaling and task synchronization.
+- **Counting semaphore:** Manages multiple resource instances or counts pending events.
+
+#### 1. Mutex (Mutual Exclusion)
+
+A mutex is a locking mechanism that allows only one task at a time to access a shared resource.
+
+A mutex has the concept of **ownership**. The task that acquires the mutex must release it.
+
+##### Practical example: Shared I2C bus
+
+Consider three tasks accessing the same I2C controller.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 235" width="100%" role="img" aria-label="Task A owns mutex and exclusively accesses shared I2C controller while tasks B and C are blocked"><rect x="9" y="10" width="102" height="44" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="60" y="28" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task A</text><text x="60" y="43" font-size="10" text-anchor="middle" fill="#16a34a">Mutex owner</text><path d="M60 54 V74 H175 V96" stroke="#16a34a" fill="none" stroke-dasharray="0" stroke-width="1.5"/><rect x="124" y="10" width="102" height="44" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="175" y="28" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task B</text><text x="175" y="43" font-size="10" text-anchor="middle" fill="#d97706">Blocked</text><path d="M175 54 V74 H175 V96" stroke="#8793a4" fill="none" stroke-dasharray="4 3" stroke-width="1.5"/><rect x="239" y="10" width="102" height="44" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="290" y="28" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task C</text><text x="290" y="43" font-size="10" text-anchor="middle" fill="#d97706">Blocked</text><path d="M290 54 V74 H175 V96" stroke="#8793a4" fill="none" stroke-dasharray="4 3" stroke-width="1.5"/><rect x="107" y="96" width="136" height="50" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="117" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Mutex</text><text x="175" y="134" font-size="10" text-anchor="middle" fill="currentColor">Locked by Task A</text><path d="M175 146 V173 m-5-6 5 6 5-6" stroke="#16a34a" fill="none" stroke-width="2"/><rect x="85" y="175" width="180" height="45" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="194" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Shared I2C controller</text><text x="175" y="210" font-size="10" text-anchor="middle" fill="currentColor">Exclusive access</text></svg><div style="font-size:0.85em">Only the mutex owner can access the protected I2C controller. Other tasks wait until the mutex becomes available.</div></div>
+
+**Execution flow:**
+
+1. Task A acquires the mutex.
+2. Task A accesses the I2C controller.
+3. Task B attempts to acquire the mutex.
+4. Task B enters the Blocked state if it requests a blocking wait.
+5. Task A completes its I2C transaction.
+6. Task A releases the mutex.
+7. An eligible waiting task acquires the mutex.
+
+##### FreeRTOS mutex example
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "semphr.h"
+
+SemaphoreHandle_t i2cMutex;
+
+void SensorTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Acquire ownership of the mutex
+        if (xSemaphoreTake(i2cMutex,
+                           portMAX_DELAY) == pdTRUE)
+        {
+            // Protected critical section
+            i2c_read_sensor();
+
+            // Release mutex after accessing resource
+            xSemaphoreGive(i2cMutex);
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+int main(void)
+{
+    // Create mutex
+    i2cMutex = xSemaphoreCreateMutex();
+
+    // Create application task
+    xTaskCreate(SensorTask, "Sensor",
+                256, NULL, 2, NULL);
+
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+Other tasks accessing the same I2C controller must also acquire the same mutex.
+
+##### Important properties of a mutex
+
+- Supports ownership.
+- Provides mutual exclusion.
+- Normally released by the task that acquired it.
+- Supports priority inheritance in FreeRTOS.
+- Cannot be used from an ISR in FreeRTOS.
+- A newly created FreeRTOS mutex is initially available.
+
+#### 2. Binary semaphore
+
+A binary semaphore is a synchronization mechanism that can have two states:
+
+| Value | Meaning |
+|---:|---|
+| 0 | Unavailable |
+| 1 | Available |
+
+Unlike a mutex, a binary semaphore does not have ownership.
+
+One task or ISR can give the semaphore, and another task can take it.
+
+##### Practical example: UART interrupt signaling a task
+
+Suppose a task is waiting for UART data. Instead of continuously polling the UART controller, the task blocks on a binary semaphore.
+
+When UART data arrives, the ISR gives the semaphore, allowing the task to become ready.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 315" width="100%" role="img" aria-label="UART event triggers ISR giving binary semaphore and waking processing task"><rect x="65" y="8" width="220" height="48" rx="5" fill="#64748b" fill-opacity=".1" stroke="#64748b"/><text x="175" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">UART receives data</text><text x="175" y="42" font-size="10" text-anchor="middle" fill="currentColor">Hardware event</text><path d="M175 56 V68 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".5"/><rect x="65" y="69" width="220" height="48" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="87" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">UART ISR</text><text x="175" y="103" font-size="10" text-anchor="middle" fill="currentColor">xSemaphoreGiveFromISR()</text><path d="M175 117 V129 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".5"/><rect x="65" y="130" width="220" height="48" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="175" y="148" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Binary semaphore</text><text x="175" y="164" font-size="10" text-anchor="middle" fill="currentColor">Available: 0 → 1</text><path d="M175 178 V190 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".5"/><rect x="65" y="191" width="220" height="48" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="209" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">UART processing task</text><text x="175" y="225" font-size="10" text-anchor="middle" fill="currentColor">xSemaphoreTake()</text><path d="M175 239 V251 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".5"/><rect x="65" y="252" width="220" height="48" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="270" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Process received data</text><text x="175" y="286" font-size="10" text-anchor="middle" fill="currentColor">Semaphore consumed: 1 → 0</text></svg><div style="font-size:0.85em">Conceptual ISR-to-task synchronization using a binary semaphore.</div></div>
+
+##### FreeRTOS binary semaphore example
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "semphr.h"
+
+SemaphoreHandle_t uartSemaphore;
+
+// UART interrupt handler
+void USART1_IRQHandler(void)
+{
+    BaseType_t higherPriorityTaskWoken = pdFALSE;
+
+    // Read UART data and acknowledge interrupt
+    uart_handle_interrupt();
+
+    // Notify the UART processing task
+    xSemaphoreGiveFromISR(
+        uartSemaphore,
+        &higherPriorityTaskWoken
+    );
+
+    // Request context switch if required
+    portYIELD_FROM_ISR(higherPriorityTaskWoken);
+}
+
+// UART processing task
+void UARTTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Block until UART ISR gives semaphore
+        if (xSemaphoreTake(uartSemaphore,
+                           portMAX_DELAY) == pdTRUE)
+        {
+            // Process received UART data
+            process_uart_data();
+        }
+    }
+}
+
+int main(void)
+{
+    // Create binary semaphore
+    uartSemaphore = xSemaphoreCreateBinary();
+
+    xTaskCreate(UARTTask, "UART",
+                256, NULL, 3, NULL);
+
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+The UART interrupt must be configured at an interrupt priority permitted to call FreeRTOS ISR APIs.
+
+The received data itself must be stored separately, for example, in a ring buffer. A semaphore does not carry data.
+
+##### Important properties of a binary semaphore
+
+- Maximum count is 1.
+- Does not support ownership.
+- Does not provide priority inheritance.
+- Can be used for ISR-to-task synchronization.
+- One task can give it and another task can take it.
+- `xSemaphoreCreateBinary()` creates an initially empty semaphore in FreeRTOS.
+
+#### 3. Counting semaphore
+
+A counting semaphore maintains a count between zero and a configured maximum value.
+
+It is commonly used for:
+
+- Managing multiple instances of a shared resource.
+- Counting pending events.
+- Tracking available memory buffers.
+- Managing connection pools.
+- Limiting concurrent access to hardware resources.
+
+##### Practical example: Three DMA buffers
+
+Suppose an embedded system has three available DMA buffers.
+
+The counting semaphore is initialized with a maximum count of 3 and an initial count of 3.
+
+<div class="rtos-counting-sem-demo" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><strong>Interactive counting semaphore example</strong><div style="display:flex;justify-content:space-between;margin:12px 0"><div>Semaphore count<br><strong data-sem="count" style="font-size:1.5em">3 / 3</strong></div><div>Buffers acquired<br><strong data-sem="acquired" style="font-size:1.5em">0</strong></div></div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 120" width="100%" role="img" aria-label="Three DMA buffers"><g data-sem-buffer="0"><rect x="8" y="12" width="100" height="86" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" data-sem-color="both"/><rect x="35" y="23" width="46" height="30" rx="3" fill="none" stroke="#16a34a" data-sem-color="stroke"/><line x1="42" x2="74" y1="30" y2="30" stroke="#16a34a" data-sem-color="stroke"/><line x1="42" x2="74" y1="38" y2="38" stroke="#16a34a" data-sem-color="stroke"/><line x1="42" x2="74" y1="46" y2="46" stroke="#16a34a" data-sem-color="stroke"/><text x="58" y="70" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">DMA Buffer</text><text x="58" y="85" font-size="10" text-anchor="middle" fill="#16a34a" data-sem-state="1">Available</text></g><g data-sem-buffer="1"><rect x="120" y="12" width="100" height="86" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" data-sem-color="both"/><rect x="147" y="23" width="46" height="30" rx="3" fill="none" stroke="#16a34a" data-sem-color="stroke"/><line x1="154" x2="186" y1="30" y2="30" stroke="#16a34a" data-sem-color="stroke"/><line x1="154" x2="186" y1="38" y2="38" stroke="#16a34a" data-sem-color="stroke"/><line x1="154" x2="186" y1="46" y2="46" stroke="#16a34a" data-sem-color="stroke"/><text x="170" y="70" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">DMA Buffer</text><text x="170" y="85" font-size="10" text-anchor="middle" fill="#16a34a" data-sem-state="1">Available</text></g><g data-sem-buffer="2"><rect x="232" y="12" width="100" height="86" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" data-sem-color="both"/><rect x="259" y="23" width="46" height="30" rx="3" fill="none" stroke="#16a34a" data-sem-color="stroke"/><line x1="266" x2="298" y1="30" y2="30" stroke="#16a34a" data-sem-color="stroke"/><line x1="266" x2="298" y1="38" y2="38" stroke="#16a34a" data-sem-color="stroke"/><line x1="266" x2="298" y1="46" y2="46" stroke="#16a34a" data-sem-color="stroke"/><text x="282" y="70" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">DMA Buffer</text><text x="282" y="85" font-size="10" text-anchor="middle" fill="#16a34a" data-sem-state="1">Available</text></g></svg><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-sem="take" style="padding:6px 12px;border:1px solid #8793a466;border-radius:5px">Take semaphore (−1)</button><button type="button" data-sem="give" disabled style="padding:6px 12px;border:1px solid #8793a466;border-radius:5px">Give semaphore (+1)</button></div><p data-sem="status" aria-live="polite">3 resource instances are available for acquisition.</p><button type="button" data-sem="reset" style="padding:6px 12px;border:1px solid #8793a466;border-radius:5px">↻ Reset</button><p style="font-size:.85em">The semaphore tracks available resource counts, not individual buffer addresses or ownership.</p></div><script>(function(){document.querySelectorAll('.rtos-counting-sem-demo').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var count=3,get=function(k){return root.querySelector('[data-sem="'+k+'"]');};function update(){get('count').textContent=count+' / 3';get('acquired').textContent=3-count;get('take').disabled=count===0;get('give').disabled=count===3;get('status').textContent=count===0?'No buffers available. The next requesting task must wait or return failure, depending on its timeout.':count+' resource '+(count===1?'instance is':'instances are')+' available for acquisition.';root.querySelectorAll('[data-sem-buffer]').forEach(function(g,i){var available=i<count,c=available?'#16a34a':'#d97706';g.querySelectorAll('[data-sem-color]').forEach(function(n){n.setAttribute('stroke',c);if(n.getAttribute('data-sem-color')==='both')n.setAttribute('fill',c);});var label=g.querySelector('[data-sem-state]');label.setAttribute('fill',c);label.textContent=available?'Available':'Acquired';});}get('take').addEventListener('click',function(){count=Math.max(0,count-1);update();});get('give').addEventListener('click',function(){count=Math.min(3,count+1);update();});get('reset').addEventListener('click',function(){count=3;update();});update();});})();</script>
+
+| Operation | Semaphore count |
+|---|---:|
+| Initial state | 3 |
+| Task A acquires a buffer | 2 |
+| Task B acquires a buffer | 1 |
+| Task C acquires a buffer | 0 |
+| Task D requests a buffer | 0 — waits |
+| A task releases a buffer | 1 — available for acquisition |
+| Task D acquires a buffer | 0 |
+
+##### FreeRTOS counting semaphore example
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "semphr.h"
+
+#define MAX_DMA_BUFFERS 3
+
+SemaphoreHandle_t dmaSemaphore;
+
+void DMATask(void *pvParameters)
+{
+    while (1)
+    {
+        // Wait until a DMA buffer is available
+        if (xSemaphoreTake(dmaSemaphore,
+                           portMAX_DELAY) == pdTRUE)
+        {
+            // Obtain an available buffer
+            void *buffer = allocate_dma_buffer();
+
+            if (buffer != NULL)
+            {
+                // Perform DMA operation
+                start_dma_transfer(buffer);
+
+                // Wait until DMA operation completes
+                wait_for_dma_completion();
+
+                // Return buffer to resource pool
+                release_dma_buffer(buffer);
+            }
+
+            // Increment available resource count
+            xSemaphoreGive(dmaSemaphore);
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
+int main(void)
+{
+    // Maximum count = 3
+    // Initial count = 3
+    dmaSemaphore = xSemaphoreCreateCounting(
+        MAX_DMA_BUFFERS,
+        MAX_DMA_BUFFERS
+    );
+
+    xTaskCreate(DMATask, "DMA",
+                256, NULL, 2, NULL);
+
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+The actual DMA buffer allocator must separately maintain buffer addresses and protect its shared metadata against concurrent access.
+
+The counting semaphore only indicates how many buffers are available.
+
+In production code, semaphore creation and task creation return values should also be checked in all three examples.
+
+#### 4. Mutex vs Binary Semaphore vs Counting Semaphore
+
+| Feature | Mutex | Binary semaphore | Counting semaphore |
+|---|---|---|---|
+| Primary purpose | Mutual exclusion | Event signaling | Resource counting and event counting |
+| Value | Locked or unlocked | 0 or 1 | 0 to N |
+| Ownership | Yes | No | No |
+| Priority inheritance | Yes, in FreeRTOS | No | No |
+| ISR usage in FreeRTOS | Not allowed | Allowed with FromISR APIs | Allowed with FromISR APIs |
+| Who can release it? | Owning task | Any permitted task or ISR | Any permitted task or ISR |
+| Number of resource instances | One protected resource at a time | One token | Multiple tokens |
+| Initial state | Available | Empty with `xSemaphoreCreateBinary()` | Configurable |
+| Event counting | No | At most one pending event | Multiple pending events |
+| Typical use case | Shared I2C/SPI controller | Interrupt notification | DMA buffer pool |
+
+#### 5. Why does a mutex support priority inheritance?
+
+Consider three tasks:
+
+| Task | Priority |
+|---|---:|
+| Task H | 3 (High) |
+| Task M | 2 (Medium) |
+| Task L | 1 (Low) |
+
+Task L acquires a mutex. Task H becomes ready and requests the same mutex, but it must wait because Task L owns it.
+
+Meanwhile, Task M can preempt Task L, delaying the release of the mutex and indirectly delaying Task H.
+
+This is called **priority inversion**.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 263" width="100%" role="img" aria-label="Priority inversion timeline without and with priority inheritance"><text x="8" y="15" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Without priority inheritance</text><text x="5" y="42" font-size="10" text-anchor="start" fill="currentColor">High</text><text x="5" y="68" font-size="10" text-anchor="start" fill="currentColor">Medium</text><text x="5" y="94" font-size="10" text-anchor="start" fill="currentColor">Low</text><rect x="62" y="80" width="50" height="18" rx="2" fill="#d97706" /><rect x="112" y="28" width="158" height="18" rx="2" fill="#dc2626" fill-opacity=".09" stroke="#dc2626" stroke-dasharray="3 2"/><text x="191" y="41" font-size="9" text-anchor="middle" fill="#dc2626">Waiting for mutex</text><rect x="112" y="54" width="116" height="18" rx="2" fill="#3b82f6" /><text x="170" y="67" font-size="9" text-anchor="middle" fill="white">Running</text><rect x="228" y="80" width="42" height="18" rx="2" fill="#d97706" /><rect x="270" y="28" width="65" height="18" rx="2" fill="#16a34a" /><text x="303" y="41" font-size="9" text-anchor="middle" fill="white">Running</text><text x="270" y="112" font-size="9" text-anchor="middle" fill="currentColor">Mutex released</text><line x1="8" x2="342" y1="124" y2="124" stroke="currentColor" stroke-opacity=".15"/><text x="8" y="143" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">With priority inheritance</text><text x="5" y="171" font-size="10" text-anchor="start" fill="currentColor">High</text><text x="5" y="197" font-size="10" text-anchor="start" fill="currentColor">Medium</text><text x="5" y="223" font-size="10" text-anchor="start" fill="currentColor">Low</text><rect x="62" y="209" width="50" height="18" rx="2" fill="#d97706" /><rect x="112" y="157" width="42" height="18" rx="2" fill="#dc2626" fill-opacity=".09" stroke="#dc2626" stroke-dasharray="3 2"/><rect x="112" y="209" width="42" height="18" rx="2" fill="#16a34a" stroke="#d97706" stroke-dasharray="3 2"/><rect x="154" y="157" width="65" height="18" rx="2" fill="#16a34a" /><text x="186.5" y="170" font-size="9" text-anchor="middle" fill="white">Running</text><rect x="219" y="183" width="116" height="18" rx="2" fill="#3b82f6" /><text x="277" y="196" font-size="9" text-anchor="middle" fill="white">Running</text><path d="M133 228 V240 H175" stroke="#16a34a" fill="none" /><text x="180" y="244" font-size="9" text-anchor="start" fill="#16a34a">L inherits H's priority</text><text x="175" y="260" font-size="9" text-anchor="middle" fill="currentColor">Time →</text></svg><div style="font-size:0.85em">Priority inheritance temporarily boosts the mutex owner's priority, allowing it to finish its critical section without being preempted by an intermediate-priority task.</div></div>
+
+When Task H blocks on the mutex:
+
+1. Task L temporarily inherits Task H's priority.
+2. Task M cannot preempt Task L.
+3. Task L completes its critical section.
+4. Task L releases the mutex.
+5. Task H becomes eligible to acquire the mutex.
+6. Task L's priority is restored when permitted by the kernel's priority inheritance rules.
+
+Binary and counting semaphores do not provide this mechanism in FreeRTOS because they do not maintain mutex ownership.
+
+#### 6. What happens when multiple interrupts give a binary semaphore?
+
+Consider three interrupts occurring before the receiving task executes.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 190" width="100%" role="img" aria-label="Three interrupts give binary semaphore count 1,1,1 and counting semaphore count 1,2,3"><rect x="70" y="8" width="84" height="30" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="112" y="27" font-size="11" text-anchor="middle" fill="currentColor">Interrupt 1</text><path d="M112 38 V53 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="165" y="8" width="84" height="30" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="207" y="27" font-size="11" text-anchor="middle" fill="currentColor">Interrupt 2</text><path d="M207 38 V53 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="260" y="8" width="84" height="30" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="302" y="27" font-size="11" text-anchor="middle" fill="currentColor">Interrupt 3</text><path d="M302 38 V53 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><text x="7" y="76" font-size="10" text-anchor="start" fill="currentColor" font-weight="bold">Binary</text><rect x="70" y="56" width="84" height="36" rx="4" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="112" y="79" font-size="16" text-anchor="middle" fill="#d97706">1</text><rect x="165" y="56" width="84" height="36" rx="4" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="207" y="79" font-size="16" text-anchor="middle" fill="#d97706">1</text><rect x="260" y="56" width="84" height="36" rx="4" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="302" y="79" font-size="16" text-anchor="middle" fill="#d97706">1</text><text x="207" y="109" font-size="10" text-anchor="middle" fill="#d97706">Only one pending signal retained</text><text x="7" y="146" font-size="10" text-anchor="start" fill="currentColor" font-weight="bold">Counting</text><rect x="70" y="125" width="84" height="36" rx="4" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="112" y="148" font-size="16" text-anchor="middle" fill="#16a34a">1</text><rect x="165" y="125" width="84" height="36" rx="4" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="207" y="148" font-size="16" text-anchor="middle" fill="#16a34a">2</text><rect x="260" y="125" width="84" height="36" rx="4" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="302" y="148" font-size="16" text-anchor="middle" fill="#16a34a">3</text><text x="207" y="180" font-size="10" text-anchor="middle" fill="#16a34a">All three pending signals counted</text></svg><div style="font-size:0.85em">Assumes both semaphores are initially empty, no task consumes them between interrupts, and the counting semaphore has a maximum count of at least three.</div></div>
+
+| Event | Binary semaphore | Counting semaphore |
+|---|---:|---:|
+| Initial count | 0 | 0 |
+| First interrupt | 1 | 1 |
+| Second interrupt | 1 | 2 |
+| Third interrupt | 1 | 3 |
+
+A binary semaphore cannot count more than one pending event. Subsequent give operations fail while it is already full.
+
+A counting semaphore can preserve multiple pending events until its maximum count is reached.
+
+**Therefore, if every interrupt occurrence must be counted, a counting semaphore is generally more suitable than a binary semaphore.** If the actual event data must also be preserved, use an appropriate queue or buffer.
+
+#### 7. How do semaphores work internally?
+
+An RTOS semaphore generally contains:
+
+- Current semaphore count.
+- Maximum allowed count.
+- A list of tasks waiting for the semaphore.
+- Internal synchronization metadata.
+- Ownership and priority inheritance information for mutexes.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 217" width="100%" role="img" aria-label="Conceptual semaphore object with count, maximum count, waiting list and kernel metadata"><text x="170" y="16" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Conceptual semaphore object</text><rect x="35" y="29" width="170" height="31" rx="0" fill="#3b82f6" fill-opacity=".07" stroke="#8793a4"/><rect x="205" y="29" width="100" height="31" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#8793a4"/><text x="45" y="49" font-size="11" text-anchor="start" fill="currentColor">Current count</text><text x="255" y="49" font-size="11" text-anchor="middle" fill="currentColor">0</text><rect x="35" y="60" width="170" height="31" rx="0" fill="#3b82f6" fill-opacity=".07" stroke="#8793a4"/><rect x="205" y="60" width="100" height="31" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#8793a4"/><text x="45" y="80" font-size="11" text-anchor="start" fill="currentColor">Maximum count</text><text x="255" y="80" font-size="11" text-anchor="middle" fill="currentColor">3</text><rect x="35" y="91" width="170" height="31" rx="0" fill="#3b82f6" fill-opacity=".07" stroke="#8793a4"/><rect x="205" y="91" width="100" height="31" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#8793a4"/><text x="45" y="111" font-size="11" text-anchor="start" fill="currentColor">Waiting task list</text><text x="255" y="111" font-size="11" text-anchor="middle" fill="currentColor">Pointer</text><rect x="35" y="122" width="170" height="31" rx="0" fill="#3b82f6" fill-opacity=".07" stroke="#8793a4"/><rect x="205" y="122" width="100" height="31" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#8793a4"/><text x="45" y="142" font-size="11" text-anchor="start" fill="currentColor">Internal metadata</text><text x="255" y="142" font-size="11" text-anchor="middle" fill="currentColor">Kernel state</text><path d="M305 106 H321 V169 H275" stroke="#3b82f6" fill="none" stroke-width="1.5"/><rect x="30" y="169" width="72" height="33" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="66" y="189" font-size="10" text-anchor="middle" fill="currentColor">Task A</text><path d="M102 185 h17 m-4-3 4 3-4 3" stroke="currentColor" fill="none" /><rect x="120" y="169" width="72" height="33" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="156" y="189" font-size="10" text-anchor="middle" fill="currentColor">Task B</text><path d="M192 185 h17 m-4-3 4 3-4 3" stroke="currentColor" fill="none" /><rect x="210" y="169" width="72" height="33" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="246" y="189" font-size="10" text-anchor="middle" fill="currentColor">Task C</text></svg><div style="font-size:0.85em">Conceptual counting semaphore structure with three waiting tasks. Actual kernel implementation and list organization vary.</div></div>
+
+In FreeRTOS, semaphore and mutex implementations are built on the internal queue infrastructure.
+
+##### Semaphore take operation
+
+```text
+Task requests semaphore
+          ↓
+Is count greater than zero?
+      /           \
+    Yes            No
+     ↓              ↓
+Decrement count   Check timeout
+     ↓              ↓
+Continue task     Block or return failure
+```
+
+##### Semaphore give operation
+
+```text
+Task or permitted ISR gives semaphore
+                 ↓
+       Is count below maximum?
+            /          \
+          Yes           No
+           ↓             ↓
+    Increment count   Return failure
+           ↓
+    Check waiting tasks
+           ↓
+    Make eligible task ready
+           ↓
+    Reschedule if required
+```
+
+Mutex operations additionally handle ownership and priority inheritance.
+
+These operations must be internally synchronized to prevent race conditions.
+
+#### 8. Simplified semaphore structure in C
+
+```c
+#include <stdint.h>
+
+typedef struct Semaphore
+{
+    // Current number of available tokens
+    uint32_t count;
+
+    // Maximum allowed tokens
+    uint32_t maxCount;
+
+    // Pointer to waiting task list
+    void *waitingTaskList;
+
+} Semaphore_t;
+
+typedef struct Mutex
+{
+    // Current owner of the mutex
+    void *ownerTCB;
+
+    // Original priority of the owner
+    uint32_t ownerBasePriority;
+
+    // Lock state
+    uint8_t locked;
+
+    // Pointer to waiting task list
+    void *waitingTaskList;
+
+} Mutex_t;
+```
+
+These are conceptual structures for understanding the differences. They are not the actual FreeRTOS internal structures.
+
+#### 9. When should you use each mechanism?
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#3b82f6;color:white;font-size:22px">🔒</span><div><strong>Use a mutex when protecting shared resources.</strong><div style="font-size:.9em;margin-top:6px">Shared I2C bus, SPI controller, global data structure, configuration registers, shared filesystem or critical section.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#d97706;color:white;font-size:22px">🔔</span><div><strong>Use a binary semaphore when signaling an event.</strong><div style="font-size:.9em;margin-top:6px">UART reception, GPIO interrupt, DMA completion, ADC conversion completion or task-to-task notification.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#16a34a;color:white;font-size:22px">▤</span><div><strong>Use a counting semaphore when managing multiple resources or pending events.</strong><div style="font-size:.9em;margin-top:6px">DMA buffer pool, memory pool, connection pool, multiple hardware channels or pending event counter.</div></div></div></div>
+
+#### 10. Frequently asked follow-up questions
+
+| Interview question | Answer |
+|---|---|
+| Can a binary semaphore be used as a mutex? | Yes, for basic mutual exclusion, but it lacks ownership and priority inheritance. |
+| Can a mutex be acquired inside an ISR? | No, not in FreeRTOS. |
+| Can a semaphore be given inside an ISR? | Yes, using `xSemaphoreGiveFromISR()`. |
+| Can a semaphore count become negative? | No, in FreeRTOS. |
+| Can another task release a mutex? | No. Only the owning task should release it. |
+| Does a semaphore transfer data? | No. It transfers synchronization tokens. |
+| Can a mutex cause deadlock? | Yes, particularly when multiple locks are acquired in inconsistent order. |
+| Does priority inheritance prevent deadlock? | No. It addresses priority inversion. |
+| Is a counting semaphore with maximum count 1 equivalent to a binary semaphore? | It has equivalent basic token-counting behavior when initialized identically. |
+| Can a task acquire the same mutex twice? | Not safely with a normal FreeRTOS mutex. A recursive mutex supports repeated acquisition by its owner. |
+
+#### Interview-ready answer
+
+A mutex is an ownership-based synchronization mechanism used to protect shared resources and provides priority inheritance in FreeRTOS. A binary semaphore is a synchronization mechanism with a maximum count of one, commonly used for event signaling between tasks or between an ISR and a task.
+
+A counting semaphore maintains a count between zero and a configured maximum and is used to manage multiple resource instances or count pending events. Unlike mutexes, binary and counting semaphores do not have ownership or priority inheritance.
+
+**Remember:**
+
+- **Mutex:** Who owns the resource?
+- **Binary semaphore:** Has an event occurred?
+- **Counting semaphore:** How many resources or events are available?
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
@@ -2494,33 +2949,6 @@ Ready queues or bitmaps track eligible tasks by priority. Event completion or ti
 RTOS priority numbering varies: FreeRTOS task priorities use higher numbers for higher task priority, whereas Cortex-M interrupt priorities use lower numerical values for higher urgency. Do not confuse the two. Scheduler locks, interrupt masks and SMP affinity can affect dispatch.
 
 **Interview takeaway:** Priority is considered only among eligible tasks. Blocking a high-priority task allows lower-priority ready tasks to execute.
-
-### What is the difference between a mutex and a binary semaphore? {M}
-A mutex protects a shared resource through ownership; a binary semaphore represents a zero-or-one availability/event state and is commonly used for signaling.
-
-| Mutex | Binary semaphore |
-|---|---|
-| Owned by acquiring task | Usually no task ownership |
-| Released by owner | Can be signaled by another permitted context |
-| Often supports priority inheritance | Usually no priority inheritance |
-| Protects shared resources | Signals events or availability |
-
-#### 1. Mutex example
-
-```c
-if (xSemaphoreTake(bus_mutex, timeout) == pdTRUE) {
-    i2c_transfer();
-    xSemaphoreGive(bus_mutex);
-}
-```
-
-The task owns the bus while performing the transfer. Use a bounded timeout and release on every relevant path.
-
-#### 2. Binary semaphore example
-
-A DMA completion ISR gives a binary semaphore using the appropriate FromISR API. A worker waits for it, then processes the completed buffer. A binary semaphore cannot count multiple pending events; repeated signals can merge.
-
-**Interview takeaway:** Use a mutex for task-owned mutual exclusion and a semaphore or notification for signaling. Do not acquire a blocking mutex in an ISR.
 
 ### What is a counting semaphore? {E}
 A counting semaphore stores a count representing available resources or pending events. Taking the semaphore decrements a positive count; giving it increments the count up to a configured maximum.
