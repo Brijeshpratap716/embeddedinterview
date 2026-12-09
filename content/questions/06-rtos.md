@@ -1950,6 +1950,165 @@ RMS is simpler to implement and commonly supported through fixed-priority RTOS s
 - **EDF:** Dynamic priority.
 - **RTA:** Determines whether fixed-priority tasks can meet their deadlines.
 
+### What is task starvation, and how can it be prevented? {M}
+
+#### What is task starvation in an RTOS?
+
+**Task starvation occurs when a task remains ready to execute but is continuously denied CPU time or access to a required resource because other tasks repeatedly receive preference.**
+
+In a priority-based RTOS, starvation commonly occurs when higher-priority tasks continuously execute without blocking, preventing lower-priority tasks from getting CPU time.
+
+#### 1. Practical example
+
+Consider three tasks running on a single-core RTOS.
+
+| Task | Priority | Responsibility |
+|---|---:|---|
+| Task A | 3 (High) | Sensor processing |
+| Task B | 2 (Medium) | Communication |
+| Task C | 1 (Low) | Debug logging |
+
+Suppose Task A continuously executes without blocking or suspending itself.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 181" width="100%" role="img" aria-label="Task A continuously runs while tasks B and C remain ready but starved"><line x1="79" y1="22" x2="79" y2="145" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="79" y="160" font-size="10" text-anchor="middle" fill="currentColor">0</text><line x1="129" y1="22" x2="129" y2="145" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="129" y="160" font-size="10" text-anchor="middle" fill="currentColor">2</text><line x1="179" y1="22" x2="179" y2="145" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="179" y="160" font-size="10" text-anchor="middle" fill="currentColor">4</text><line x1="229" y1="22" x2="229" y2="145" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="229" y="160" font-size="10" text-anchor="middle" fill="currentColor">6</text><line x1="279" y1="22" x2="279" y2="145" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="279" y="160" font-size="10" text-anchor="middle" fill="currentColor">8</text><line x1="329" y1="22" x2="329" y2="145" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="329" y="160" font-size="10" text-anchor="middle" fill="currentColor">10</text><text x="4" y="43" font-size="10" text-anchor="start" fill="currentColor">Task A (P3)</text><rect x="79" y="25" width="250" height="28" rx="4" fill="#16a34a" fill-opacity="0.9" stroke="#16a34a" stroke-dasharray="0"/><text x="204" y="43" font-size="11" text-anchor="middle" fill="white">Continuously running</text><text x="4" y="86" font-size="10" text-anchor="start" fill="currentColor">Task B (P2)</text><rect x="79" y="68" width="250" height="28" rx="4" fill="#dc2626" fill-opacity="0.08" stroke="#dc2626" stroke-dasharray="4 3"/><text x="204" y="86" font-size="11" text-anchor="middle" fill="#dc2626">Ready — starved</text><text x="4" y="129" font-size="10" text-anchor="start" fill="currentColor">Task C (P1)</text><rect x="79" y="111" width="250" height="28" rx="4" fill="#dc2626" fill-opacity="0.08" stroke="#dc2626" stroke-dasharray="4 3"/><text x="204" y="129" font-size="11" text-anchor="middle" fill="#dc2626">Ready — starved</text><text x="204" y="178" font-size="10" text-anchor="middle" fill="currentColor">Time (ms)</text></svg><div style="font-size:0.85em">Task A monopolizes the CPU under strict fixed-priority scheduling. Tasks B and C remain ready but cannot execute.</div></div>
+
+The scheduler always selects Task A because it is the highest-priority ready task. Tasks B and C may never execute.
+
+This condition is called **CPU starvation**.
+
+#### 2. What causes task starvation?
+
+- High-priority tasks executing infinite loops without blocking.
+- Incorrect task priority assignments.
+- Excessive CPU utilization by higher-priority tasks.
+- Unfair resource allocation.
+- Repeated acquisition of shared resources by other tasks.
+- Excessive interrupt processing.
+- Disabled time slicing among continuously ready equal-priority tasks, when no other scheduling points occur.
+
+#### 3. How can task starvation be prevented?
+
+| Mechanism | How it helps |
+|---|---|
+| Aging | Gradually increases the priority of tasks waiting for a long time |
+| Round-robin scheduling | Distributes CPU time among equal-priority ready tasks |
+| Proper priority assignment | Prevents non-critical tasks from monopolizing the CPU |
+| Blocking APIs | Allows other tasks to execute while a task waits |
+| CPU execution budgets | Limits how much CPU time a task can consume |
+| Fair resource allocation | Prevents repeated denial of shared resources |
+| Schedulability analysis | Verifies that tasks receive sufficient execution time |
+
+Aging must be used carefully in hard real-time systems because changing task priorities can affect timing guarantees.
+
+**Round-robin scheduling alone cannot prevent starvation across different priorities in a strict fixed-priority RTOS.**
+
+#### 4. FreeRTOS example: Incorrect implementation
+
+```c
+void HighPriorityTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Continuously perform processing
+        process_data();
+
+        // No blocking or delay
+    }
+}
+```
+
+If this task always remains ready, lower-priority tasks may never execute.
+
+Calling `taskYIELD()` alone does not solve this problem in standard single-core FreeRTOS because the scheduler still selects the highest-priority ready task.
+
+#### 5. FreeRTOS example: Correct implementation
+
+```c
+void HighPriorityTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Perform required processing
+        process_data();
+
+        // Enter Blocked state for a period
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+```
+
+When the high-priority task enters the Blocked state, lower-priority tasks get an opportunity to execute.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 176" width="100%" role="img" aria-label="Higher priority tasks periodically block, allowing other tasks to run"><line x1="79" y1="21" x2="79" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="79" y="153" font-size="10" text-anchor="middle" fill="currentColor">0</text><line x1="129" y1="21" x2="129" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="129" y="153" font-size="10" text-anchor="middle" fill="currentColor">2</text><line x1="179" y1="21" x2="179" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="179" y="153" font-size="10" text-anchor="middle" fill="currentColor">4</text><line x1="229" y1="21" x2="229" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="229" y="153" font-size="10" text-anchor="middle" fill="currentColor">6</text><line x1="279" y1="21" x2="279" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="279" y="153" font-size="10" text-anchor="middle" fill="currentColor">8</text><line x1="329" y1="21" x2="329" y2="137" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="3 3"/><text x="329" y="153" font-size="10" text-anchor="middle" fill="currentColor">10</text><text x="4" y="40" font-size="10" text-anchor="start" fill="currentColor">Task A (P3)</text><text x="4" y="83" font-size="10" text-anchor="start" fill="currentColor">Task B (P2)</text><text x="4" y="126" font-size="10" text-anchor="start" fill="currentColor">Task C (P1)</text><rect x="79" y="23" width="49" height="28" rx="3" fill="#16a34a"/><text x="104" y="40" font-size="10" text-anchor="middle" fill="white">Running</text><rect x="229" y="23" width="49" height="28" rx="3" fill="#16a34a"/><text x="254" y="40" font-size="10" text-anchor="middle" fill="white">Running</text><rect x="129" y="66" width="49" height="28" rx="3" fill="#3b82f6"/><text x="154" y="83" font-size="10" text-anchor="middle" fill="white">Running</text><rect x="279" y="66" width="49" height="28" rx="3" fill="#3b82f6"/><text x="304" y="83" font-size="10" text-anchor="middle" fill="white">Running</text><rect x="179" y="109" width="49" height="28" rx="3" fill="#d97706"/><text x="204" y="126" font-size="10" text-anchor="middle" fill="white">Running</text><text x="204" y="172" font-size="10" text-anchor="middle" fill="currentColor">Time (arbitrary units)</text></svg><div style="font-size:0.85em">Illustrative scheduling when higher-priority tasks periodically block and sufficient CPU time remains for lower-priority tasks.</div></div>
+
+In production firmware, it is generally better to block on an actual event rather than introduce unnecessary delays.
+
+```c
+void HighPriorityTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Block until an ISR or another task
+        // sends a notification
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+        // Process available data
+        process_data();
+    }
+}
+```
+
+This approach avoids unnecessary CPU consumption while waiting for work.
+
+#### 6. What is aging in scheduling?
+
+Aging is a scheduling technique that gradually increases the priority of a task based on how long it has been waiting.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 174" width="100%" role="img" aria-label="Priority increases with waiting time from one to five"><line x1="35" y1="137" x2="320" y2="137" stroke="currentColor" stroke-opacity=".13"/><text x="25" y="141" font-size="10" text-anchor="end" fill="currentColor">1</text><line x1="35" y1="109" x2="320" y2="109" stroke="currentColor" stroke-opacity=".13"/><text x="25" y="113" font-size="10" text-anchor="end" fill="currentColor">2</text><line x1="35" y1="81" x2="320" y2="81" stroke="currentColor" stroke-opacity=".13"/><text x="25" y="85" font-size="10" text-anchor="end" fill="currentColor">3</text><line x1="35" y1="53" x2="320" y2="53" stroke="currentColor" stroke-opacity=".13"/><text x="25" y="57" font-size="10" text-anchor="end" fill="currentColor">4</text><line x1="35" y1="25" x2="320" y2="25" stroke="currentColor" stroke-opacity=".13"/><text x="25" y="29" font-size="10" text-anchor="end" fill="currentColor">5</text><path d="M35 137 H92 V109 H149 V81 H206 V53 H263 V25 H320" fill="none" stroke="#16a34a" stroke-width="2.5"/><text x="35" y="153" font-size="10" text-anchor="middle" fill="currentColor">0</text><text x="92" y="153" font-size="10" text-anchor="middle" fill="currentColor">10</text><text x="149" y="153" font-size="10" text-anchor="middle" fill="currentColor">20</text><text x="206" y="153" font-size="10" text-anchor="middle" fill="currentColor">30</text><text x="263" y="153" font-size="10" text-anchor="middle" fill="currentColor">40</text><text x="320" y="153" font-size="10" text-anchor="middle" fill="currentColor">50</text><text x="12" y="80" transform="rotate(-90 12 80)" font-size="10" text-anchor="middle" fill="currentColor">Priority</text><text x="177" y="170" font-size="10" text-anchor="middle" fill="currentColor">Waiting time (ms)</text></svg><div style="font-size:0.85em">Conceptual aging mechanism: task priority increases as waiting time increases.</div></div>
+
+For example, a task initially assigned priority 1 may have its priority increased every 10 ms while waiting.
+
+Eventually, the task may receive sufficient priority to execute, depending on the scheduler's policy.
+
+FreeRTOS does not provide automatic priority aging in its standard fixed-priority scheduler. It would require additional application or scheduler logic.
+
+#### 7. Starvation vs deadlock vs livelock vs priority inversion
+
+| Feature | Starvation | Deadlock | Livelock | Priority inversion |
+|---|---|---|---|---|
+| Main problem | Task is repeatedly denied resources | Tasks wait indefinitely for each other | Tasks execute but make no useful progress | High-priority task waits for a lower-priority task |
+| System progress | Other tasks continue | Deadlocked tasks cannot progress | Affected tasks remain active | High-priority task is delayed |
+| Common cause | Unfair scheduling | Circular resource dependency | Repeated conflicting actions | Shared resource locking |
+| Common solution | Aging, fair scheduling, bounded workload | Lock ordering | Backoff or coordination | Priority inheritance or priority ceiling |
+
+Priority inheritance helps prevent unbounded priority inversion, but it is not a general solution to CPU starvation.
+
+#### 8. How do you debug task starvation?
+
+In an RTOS-based embedded system, starvation can be investigated using:
+
+- Task state monitoring.
+- Task runtime statistics.
+- CPU utilization measurements.
+- Scheduler tracing.
+- SEGGER SystemView or Tracealyzer.
+- FreeRTOS APIs such as `uxTaskGetSystemState()` and `vTaskGetRunTimeStats()`, when configured.
+
+If a task remains in the Ready state for a long time but receives little or no CPU execution time, it may indicate CPU starvation.
+
+#### Interview-ready answer
+
+Task starvation occurs when a task waits indefinitely for CPU time or a required resource because other tasks repeatedly receive preference. In a priority-based RTOS, this typically happens when higher-priority tasks continuously execute without blocking.
+
+Starvation can be prevented through proper priority assignment, bounded task execution, blocking APIs, fair scheduling, execution budgets and priority aging where appropriate.
+
+**Remember:**
+
+- **Starvation:** Ready but not getting CPU or resources.
+- **Deadlock:** Waiting indefinitely for another task.
+- **Livelock:** Executing but making no useful progress.
+- **Priority inversion:** Higher-priority task waits for a lower-priority task.
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
