@@ -13066,6 +13066,1247 @@ Implement failure recovery
 - [FreeRTOS kernel scheduler implementation](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/tasks.c)
 - [Fixed-priority and EDF schedulability analysis](https://link.springer.com/article/10.1007/s11241-024-09423-7)
 
+### How does a multicore RTOS work? Explain SMP, AMP, CPU affinity, spinlocks and inter-core communication. {H}
+
+#### How does a multicore RTOS work? Explain SMP, AMP, CPU affinity, spinlocks and inter-core communication.
+
+A multicore RTOS manages task execution across multiple processor cores while maintaining real-time scheduling, synchronization, resource protection and predictable response times.
+
+Unlike a single-core RTOS, where only one task executes at a time, a multicore RTOS allows multiple tasks to execute simultaneously on different cores.
+
+There are two primary multicore architectures:
+
+- **SMP (Symmetric Multiprocessing):** A single RTOS instance manages multiple processor cores.
+- **AMP (Asymmetric Multiprocessing):** Different processor cores execute independent software instances, which may be different operating systems, RTOS instances or bare-metal applications.
+
+#### 1. Single-core vs multicore RTOS
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 258" width="100%" role="img" aria-label="Single-core versus multicore RTOS"><text x="82" y="16" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Single-core RTOS</text><text x="265" y="16" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Multicore RTOS</text><rect x="8" y="30" width="150" height="40" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="83" y="54" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">RTOS scheduler</text><path d="M83 70 V91" stroke="#8793a4" fill="none" /><rect x="180" y="30" width="162" height="40" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="261" y="54" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">RTOS scheduler</text><path d="M261 70 V91" stroke="#8793a4" fill="none" /><rect x="8" y="92" width="150" height="65" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="83" y="114" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 0</text><rect x="20" y="126" width="126" height="23" rx="4" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="83" y="141" font-size="11" text-anchor="middle" fill="#16a34a">Task A running</text><rect x="180" y="92" width="78" height="65" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="219" y="114" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Core 0</text><rect x="185" y="126" width="68" height="23" rx="4" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="219" y="141" font-size="10" text-anchor="middle" fill="currentColor">Task A</text><rect x="264" y="92" width="78" height="65" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="303" y="114" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Core 1</text><rect x="269" y="126" width="68" height="23" rx="4" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="303" y="141" font-size="10" text-anchor="middle" fill="currentColor">Task B</text><rect x="8" y="179" width="150" height="44" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="83" y="196" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task B waiting</text><text x="83" y="211" font-size="10" text-anchor="middle" fill="currentColor">Task C waiting</text><rect x="180" y="179" width="162" height="44" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="261" y="205" font-size="11" text-anchor="middle" fill="currentColor">Task C waiting</text><text x="83" y="244" font-size="10" text-anchor="middle" fill="currentColor">Concurrent execution</text><text x="261" y="244" font-size="10" text-anchor="middle" fill="#16a34a">Parallel execution</text></svg></div>
+
+| Feature | Single-core RTOS | Multicore RTOS |
+|---|---|---|
+| Simultaneously executing tasks | One | Up to the number of available cores |
+| Scheduling | One execution context at a time | Multiple execution contexts |
+| Context switching | Within one core | Within cores, potentially with task migration |
+| Resource protection | Interrupt masking, mutexes | Spinlocks, atomics, mutexes, interrupt masking |
+| Task migration | Not applicable | Possible in SMP |
+| Cache coherency | Relatively simpler | More complex |
+| Debugging | Relatively simpler | Cross-core timing and concurrency issues |
+| Real-time analysis | Single-processor interference | Scheduling and shared-hardware interference across cores |
+
+#### 2. What is SMP (Symmetric Multiprocessing)?
+
+In SMP, a single RTOS kernel manages multiple processor cores.
+
+All cores participate in the same operating system and generally share kernel objects, application memory and scheduling information.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 299" width="100%" role="img" aria-label="One RTOS kernel controls multiple cores and shared memory"><rect x="10" y="8" width="330" height="107" rx="4" fill="#7c3aed" fill-opacity=".07" stroke="#7c3aed" /><text x="175" y="26" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Single RTOS kernel</text><rect x="19" y="38" width="100" height="31" rx="3" fill="#7c3aed" fill-opacity=".13" stroke="#7c3aed" /><text x="69" y="57" font-size="10" text-anchor="middle" fill="currentColor">Scheduler</text><rect x="125" y="38" width="100" height="31" rx="3" fill="#7c3aed" fill-opacity=".13" stroke="#7c3aed" /><text x="175" y="57" font-size="10" text-anchor="middle" fill="currentColor">Ready lists</text><rect x="231" y="38" width="100" height="31" rx="3" fill="#7c3aed" fill-opacity=".13" stroke="#7c3aed" /><text x="281" y="57" font-size="10" text-anchor="middle" fill="currentColor">Kernel objects</text><rect x="19" y="78" width="312" height="26" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="95" font-size="11" text-anchor="middle" fill="currentColor">Cross-core synchronization and scheduling</text><path d="M62 115 V135" stroke="#8793a4" fill="none" /><rect x="10" y="136" width="104" height="54" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="62" y="153" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU 0</text><text x="62" y="168" font-size="10" text-anchor="middle" fill="currentColor">Task A</text><rect x="19" y="197" width="86" height="24" rx="4" fill="#0891b2" fill-opacity=".1" stroke="#0891b2" /><text x="62" y="212" font-size="10" text-anchor="middle" fill="currentColor">Local cache</text><path d="M62 221 V236" stroke="#8793a4" fill="none" /><path d="M175 115 V135" stroke="#8793a4" fill="none" /><rect x="123" y="136" width="104" height="54" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="153" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU 1</text><text x="175" y="168" font-size="10" text-anchor="middle" fill="currentColor">Task B</text><rect x="132" y="197" width="86" height="24" rx="4" fill="#0891b2" fill-opacity=".1" stroke="#0891b2" /><text x="175" y="212" font-size="10" text-anchor="middle" fill="currentColor">Local cache</text><path d="M175 221 V236" stroke="#8793a4" fill="none" /><path d="M288 115 V135" stroke="#8793a4" fill="none" /><rect x="236" y="136" width="104" height="54" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="288" y="153" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU 2</text><text x="288" y="168" font-size="10" text-anchor="middle" fill="currentColor">Task C</text><rect x="245" y="197" width="86" height="24" rx="4" fill="#0891b2" fill-opacity=".1" stroke="#0891b2" /><text x="288" y="212" font-size="10" text-anchor="middle" fill="currentColor">Local cache</text><path d="M288 221 V236" stroke="#8793a4" fill="none" /><rect x="10" y="237" width="330" height="22" rx="4" fill="#0891b2" fill-opacity=".1" stroke="#0891b2" /><text x="175" y="252" font-size="10" text-anchor="middle" fill="currentColor">Shared memory interconnect</text><rect x="10" y="266" width="330" height="27" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="283" font-size="11" text-anchor="middle" fill="currentColor">Shared RAM and peripherals</text></svg><div style="font-size:.85em">Conceptual SMP architecture. Cache topology and scheduler implementation depend on the processor and RTOS.</div></div>
+
+##### Characteristics of SMP
+
+- One RTOS instance manages all participating cores.
+- Multiple tasks can execute simultaneously.
+- Tasks may migrate between eligible cores.
+- Kernel synchronization objects can be shared across cores.
+- Each core maintains its own CPU execution context.
+- The scheduler coordinates task selection across cores.
+- Shared kernel data must be protected against concurrent access.
+
+FreeRTOS and Zephyr both support SMP on suitable hardware platforms. [FreeRTOS scheduling](https://developer.freertos.org/Documentation/02-Kernel/02-Kernel-features/01-Tasks-and-co-routines/04-Task-scheduling) · [Zephyr SMP](https://docs.zephyrproject.org/latest/kernel/services/smp/smp.html)
+
+#### 3. What is AMP (Asymmetric Multiprocessing)?
+
+In AMP, each participating processor or processor group runs an independent software instance.
+
+For example, an embedded SoC may contain:
+
+- Cortex-A processors running Embedded Linux.
+- A Cortex-M processor running FreeRTOS.
+- Another processor executing bare-metal firmware.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 303" width="100%" role="img" aria-label="Independent Linux and FreeRTOS instances communicating using shared memory and mailbox"><rect x="8" y="8" width="160" height="169" rx="4" fill="#3b82f6" fill-opacity=".05" stroke="#3b82f6" /><text x="88" y="26" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Cortex-A</text><rect x="16" y="38" width="144" height="25" rx="3" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6" /><text x="88" y="54" font-size="10" text-anchor="middle" fill="currentColor">User applications</text><rect x="16" y="68" width="144" height="25" rx="3" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6" /><text x="88" y="84" font-size="10" text-anchor="middle" fill="currentColor">Networking</text><rect x="16" y="100" width="144" height="33" rx="4" fill="#3b82f6" fill-opacity=".18" stroke="#3b82f6" /><text x="88" y="121" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Embedded Linux</text><rect x="16" y="141" width="144" height="26" rx="4" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" /><text x="88" y="158" font-size="10" text-anchor="middle" fill="currentColor">Private memory regions</text><path d="M88 177 V201" stroke="#8793a4" fill="none" /><rect x="182" y="8" width="160" height="169" rx="4" fill="#7c3aed" fill-opacity=".05" stroke="#7c3aed" /><text x="262" y="26" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Cortex-M</text><rect x="190" y="38" width="144" height="25" rx="3" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="262" y="54" font-size="10" text-anchor="middle" fill="currentColor">Motor control</text><rect x="190" y="68" width="144" height="25" rx="3" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="262" y="84" font-size="10" text-anchor="middle" fill="currentColor">Sensor processing</text><rect x="190" y="100" width="144" height="33" rx="4" fill="#7c3aed" fill-opacity=".18" stroke="#7c3aed" /><text x="262" y="121" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">FreeRTOS</text><rect x="190" y="141" width="144" height="26" rx="4" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" /><text x="262" y="158" font-size="10" text-anchor="middle" fill="currentColor">Private memory regions</text><path d="M262 177 V201" stroke="#8793a4" fill="none" /><rect x="8" y="202" width="334" height="43" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="219" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared memory</text><text x="175" y="234" font-size="10" text-anchor="middle" fill="currentColor">IPC messages and data buffers</text><rect x="8" y="254" width="334" height="34" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="275" font-size="11" text-anchor="middle" fill="currentColor">Hardware mailbox / Inter-core interrupt</text><text x="175" y="301" font-size="9" text-anchor="middle" fill="currentColor">Independent operating systems communicate using IPC</text></svg></div>
+
+##### Characteristics of AMP
+
+- Independent scheduling on each processor.
+- Different operating systems can coexist.
+- Software responsibilities can be partitioned.
+- Tasks do not normally migrate between independent kernels.
+- Shared resources require an explicit ownership agreement.
+- Communication happens through IPC mechanisms.
+- Fault isolation can be improved through hardware memory and peripheral protection.
+
+AMP does not necessarily require heterogeneous processors. Two identical processor cores can also execute independent RTOS instances.
+
+##### Practical example
+
+An automotive or industrial SoC could use the following partitioning:
+
+| Processor | Software | Responsibility |
+|---|---|---|
+| Cortex-A | Linux | Networking, graphics, application processing |
+| Cortex-M7 | FreeRTOS | Motor control and time-critical sensor acquisition |
+| Cortex-M4 | Bare-metal firmware | Monitoring and low-level hardware control |
+
+Linux can handle complex workloads while the RTOS handles timing-critical operations.
+
+#### 4. SMP vs AMP comparison
+
+| Feature | SMP | AMP |
+|---|---|---|
+| RTOS instances | One shared kernel | Multiple independent instances |
+| Scheduling | Coordinated across cores | Independent per instance |
+| Task migration | Supported when eligible | Normally unsupported |
+| Core architecture | Typically compatible cores | Homogeneous or heterogeneous |
+| Memory | Shared kernel address space | Private and explicitly shared regions |
+| Synchronization | Kernel mutexes, spinlocks, atomics | Shared-memory protocols, hardware semaphores |
+| Communication | Ordinary RTOS IPC primitives | Mailboxes, shared memory, RPMsg |
+| Load balancing | Supported by scheduler | Application-defined partitioning |
+| Fault isolation | Shared kernel can be a common failure domain | Potentially stronger with hardware isolation |
+| Timing analysis | Cross-core interference and migration | Partitioned workloads, but shared-hardware interference remains |
+| Typical application | Parallel embedded workloads | Linux + real-time firmware |
+
+**Important interview point:** SMP and AMP describe how software manages processors. Homogeneous and heterogeneous describe the processors themselves.
+
+An SoC can combine both architectures: Linux may run in SMP mode across four Cortex-A cores while communicating with an independent Cortex-M RTOS through AMP.
+
+#### 5. How does scheduling work in an SMP RTOS?
+
+Consider a dual-core RTOS with four Ready tasks.
+
+| Task | Priority | State |
+|---|---:|---|
+| Task A | 5 | Ready |
+| Task B | 4 | Ready |
+| Task C | 3 | Ready |
+| Task D | 1 | Ready |
+
+Assuming unrestricted CPU affinity and a scheduling policy allowing different-priority tasks to execute simultaneously, the scheduler selects Task A and Task B.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 271" width="100%" role="img" aria-label="Select two highest-priority eligible tasks"><rect x="15" y="8" width="320" height="90" rx="4" fill="#7c3aed" fill-opacity=".06" stroke="#7c3aed" /><text x="175" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared Ready-task information</text><rect x="25" y="36" width="70" height="49" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="60" y="53" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task A</text><text x="60" y="68" font-size="10" text-anchor="middle" fill="currentColor">Priority 5</text><rect x="101" y="36" width="70" height="49" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="136" y="53" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task B</text><text x="136" y="68" font-size="10" text-anchor="middle" fill="currentColor">Priority 4</text><rect x="177" y="36" width="70" height="49" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="212" y="53" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task C</text><text x="212" y="68" font-size="10" text-anchor="middle" fill="currentColor">Priority 3</text><rect x="253" y="36" width="70" height="49" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="288" y="53" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task D</text><text x="288" y="68" font-size="10" text-anchor="middle" fill="currentColor">Priority 1</text><path d="M175 98 V115" stroke="#8793a4" fill="none" /><rect x="50" y="116" width="250" height="35" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="138" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">SMP scheduling decision</text><path d="M175 151 V168 H85 V183 M175 168 H265 V183" stroke="#8793a4" fill="none" /><rect x="10" y="184" width="150" height="57" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="85" y="201" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 0</text><text x="85" y="216" font-size="10" text-anchor="middle" fill="currentColor">Task A — P5</text><rect x="190" y="184" width="150" height="57" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="265" y="201" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 1</text><text x="265" y="216" font-size="10" text-anchor="middle" fill="currentColor">Task B — P4</text><text x="175" y="261" font-size="11" text-anchor="middle" fill="#d97706">Task C and Task D remain Ready</text></svg></div>
+
+Now suppose Task A blocks while waiting for a semaphore. Its core becomes available, and the scheduler can select Task C.
+
+| Core | Before Task A blocks | After Task A blocks |
+|---|---|---|
+| Core 0 | Task A | Task C |
+| Core 1 | Task B | Task B |
+
+The exact core assignment depends on the scheduler, affinity constraints and migration policy.
+
+##### Important FreeRTOS SMP configuration
+
+```c
+#define configNUMBER_OF_CORES       2
+
+#define configUSE_PREEMPTION        1
+
+#define configRUN_MULTIPLE_PRIORITIES 1
+```
+
+`configRUN_MULTIPLE_PRIORITIES` controls whether tasks of different priorities can execute concurrently across cores.
+
+| Configuration | Behavior |
+|---|---|
+| `1` | Different-priority tasks can execute simultaneously |
+| `0` | Simultaneously executing application tasks are restricted to the same priority level |
+
+These settings apply to supported upstream FreeRTOS SMP ports. Vendor-specific implementations may differ. [FreeRTOS configuration definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/FreeRTOS.h)
+
+##### Does a single task execute on two cores simultaneously?
+
+Normally, no.
+
+A conventional RTOS task has one stack and one execution context. The scheduler ensures that it is not independently selected by multiple cores at the same time.
+
+To parallelize a computation across four cores, the application generally creates multiple worker tasks.
+
+#### 6. How does context switching work in an SMP RTOS?
+
+Each core has its own processor registers and currently executing task.
+
+The RTOS must maintain per-core scheduling information in addition to shared task information.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 280" width="100%" role="img" aria-label="Independent per-core task context and shared scheduler state"><rect x="8" y="8" width="160" height="44" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="88" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU 0</text><text x="88" y="40" font-size="10" text-anchor="middle" fill="currentColor">Registers, SP, PC</text><path d="M88 52 V69" stroke="#8793a4" fill="none" /><rect x="8" y="70" width="160" height="49" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="88" y="87" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Current task pointer</text><text x="88" y="102" font-size="10" text-anchor="middle" fill="currentColor">Task A TCB</text><path d="M88 119 V136" stroke="#8793a4" fill="none" /><rect x="8" y="137" width="160" height="43" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="88" y="154" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task A stack</text><text x="88" y="169" font-size="10" text-anchor="middle" fill="currentColor">Independent context</text><path d="M88 180 V197 H175 V208" stroke="#8793a4" fill="none" /><rect x="182" y="8" width="160" height="44" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="262" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU 1</text><text x="262" y="40" font-size="10" text-anchor="middle" fill="currentColor">Registers, SP, PC</text><path d="M262 52 V69" stroke="#8793a4" fill="none" /><rect x="182" y="70" width="160" height="49" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="262" y="87" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Current task pointer</text><text x="262" y="102" font-size="10" text-anchor="middle" fill="currentColor">Task B TCB</text><path d="M262 119 V136" stroke="#8793a4" fill="none" /><rect x="182" y="137" width="160" height="43" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="262" y="154" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task B stack</text><text x="262" y="169" font-size="10" text-anchor="middle" fill="currentColor">Independent context</text><path d="M262 180 V197 H175 V208" stroke="#8793a4" fill="none" /><rect x="25" y="209" width="300" height="42" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="226" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared scheduler state</text><text x="175" y="241" font-size="10" text-anchor="middle" fill="currentColor">Protected by cross-core synchronization</text><text x="175" y="270" font-size="10" text-anchor="middle" fill="currentColor">Each core saves and restores its own selected task</text></svg></div>
+
+##### Context-switch sequence
+
+Suppose Core 0 switches from Task A to Task C.
+
+1. Save Task A's CPU registers onto its stack.
+2. Save its stack pointer in Task A's TCB.
+3. Synchronize access to shared scheduler data.
+4. Select an eligible Ready task that is not running on another core.
+5. Mark Task C as selected on Core 0.
+6. Release scheduler synchronization according to the port's design.
+7. Restore Task C's processor context.
+8. Resume Task C.
+
+Meanwhile, Core 1 may continue executing Task B.
+
+The RTOS must also coordinate migration so that a task's outgoing context has been completely saved before another core restores it.
+
+#### 7. What is CPU affinity?
+
+CPU affinity defines the set of processor cores on which a task is permitted to execute.
+
+A task can be pinned to one core or allowed to execute on multiple cores.
+
+For example, in a four-core processor:
+
+| Affinity mask | Binary | Permitted cores |
+|---|---|---|
+| `0x01` | `0001` | Core 0 |
+| `0x02` | `0010` | Core 1 |
+| `0x04` | `0100` | Core 2 |
+| `0x08` | `1000` | Core 3 |
+| `0x03` | `0011` | Core 0 and Core 1 |
+| `0x05` | `0101` | Core 0 and Core 2 |
+| `0x0F` | `1111` | All four cores |
+
+##### Practical application
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 236" width="100%" role="img" aria-label="Partitioned workload by CPU affinity"><rect x="8" y="8" width="160" height="154" rx="4" fill="#7c3aed" fill-opacity=".06" stroke="#7c3aed" /><text x="88" y="27" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Core 0</text><text x="88" y="43" font-size="10" text-anchor="middle" fill="#7c3aed">Real-time workload</text><rect x="18" y="57" width="140" height="35" rx="4" fill="#7c3aed" fill-opacity=".14" stroke="#7c3aed" /><text x="88" y="79" font-size="11" text-anchor="middle" fill="currentColor">Motor control</text><rect x="18" y="101" width="140" height="35" rx="4" fill="#7c3aed" fill-opacity=".14" stroke="#7c3aed" /><text x="88" y="123" font-size="11" text-anchor="middle" fill="currentColor">Sensor acquisition</text><text x="88" y="151" font-size="10" text-anchor="middle" fill="#7c3aed">Affinity mask: 0x01</text><path d="M88 162 V185" stroke="#8793a4" fill="none" /><rect x="182" y="8" width="160" height="154" rx="4" fill="#3b82f6" fill-opacity=".06" stroke="#3b82f6" /><text x="262" y="27" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Core 1</text><text x="262" y="43" font-size="10" text-anchor="middle" fill="#3b82f6">Background workload</text><rect x="192" y="57" width="140" height="35" rx="4" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6" /><text x="262" y="79" font-size="11" text-anchor="middle" fill="currentColor">Networking</text><rect x="192" y="101" width="140" height="35" rx="4" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6" /><text x="262" y="123" font-size="11" text-anchor="middle" fill="currentColor">Diagnostics</text><text x="262" y="151" font-size="10" text-anchor="middle" fill="#3b82f6">Affinity mask: 0x02</text><path d="M262 162 V185" stroke="#8793a4" fill="none" /><rect x="8" y="186" width="334" height="39" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="203" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared RTOS kernel and hardware resources</text><text x="175" y="218" font-size="10" text-anchor="middle" fill="currentColor">Partitioned execution using CPU affinity</text></svg></div>
+
+##### Advantages of CPU affinity
+
+- Reduces unnecessary task migration.
+- Improves cache locality.
+- Helps partition critical and noncritical workloads.
+- Simplifies some real-time scheduling analysis.
+- Can preserve core-local hardware access requirements.
+- Reduces migration-related execution-time variation.
+
+##### Disadvantages
+
+- May cause load imbalance.
+- An available core might remain idle while a pinned task waits.
+- Excessive pinning reduces scheduler flexibility.
+- Shared memory, bus and interrupt interference may still occur.
+
+##### FreeRTOS SMP CPU affinity example
+
+```c
+// FreeRTOSConfig.h
+
+#define configNUMBER_OF_CORES   2
+
+#define configUSE_CORE_AFFINITY 1
+```
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+
+#define CORE_0_MASK (1U << 0)
+#define CORE_1_MASK (1U << 1)
+
+TaskHandle_t motorTask;
+TaskHandle_t networkTask;
+
+void configure_affinity(void)
+{
+    // Pin motor-control task to Core 0
+    vTaskCoreAffinitySet(
+        motorTask,
+        CORE_0_MASK
+    );
+
+    // Pin networking task to Core 1
+    vTaskCoreAffinitySet(
+        networkTask,
+        CORE_1_MASK
+    );
+}
+```
+
+Call this with valid task handles, preferably before starting the scheduler if initial task placement must be controlled.
+
+To allow a task to run on either core:
+
+```c
+vTaskCoreAffinitySet(
+    networkTask,
+    CORE_0_MASK | CORE_1_MASK
+);
+```
+
+The upstream FreeRTOS SMP affinity API is available when core-affinity support is enabled. [FreeRTOS task API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/task.h)
+
+#### 8. Interactive CPU affinity and scheduling simulator
+
+Change the priorities and affinity masks to observe how a dual-core RTOS can select tasks.
+
+<div class="rtos-q27-affinity" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><div style="border-bottom:1px solid #8793a455;padding:9px 0"><div style="display:flex;justify-content:space-between"><strong>Task A</strong><label><input type="checkbox" data-ready="0" checked> Ready</label></div><label style="display:block">Priority: <strong data-pr-label="0">5</strong><input type="range" min="1" max="7" step="1" value="5" data-pr="0" style="width:100%"></label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q27-aff-0" value="1" > Core 0</label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q27-aff-0" value="2" > Core 1</label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q27-aff-0" value="3" checked> Both</label></div><div style="border-bottom:1px solid #8793a455;padding:9px 0"><div style="display:flex;justify-content:space-between"><strong>Task B</strong><label><input type="checkbox" data-ready="1" checked> Ready</label></div><label style="display:block">Priority: <strong data-pr-label="1">4</strong><input type="range" min="1" max="7" step="1" value="4" data-pr="1" style="width:100%"></label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q27-aff-1" value="1" > Core 0</label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q27-aff-1" value="2" > Core 1</label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q27-aff-1" value="3" checked> Both</label></div><div style="border-bottom:1px solid #8793a455;padding:9px 0"><div style="display:flex;justify-content:space-between"><strong>Task C</strong><label><input type="checkbox" data-ready="2" checked> Ready</label></div><label style="display:block">Priority: <strong data-pr-label="2">3</strong><input type="range" min="1" max="7" step="1" value="3" data-pr="2" style="width:100%"></label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q27-aff-2" value="1" > Core 0</label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q27-aff-2" value="2" > Core 1</label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q27-aff-2" value="3" checked> Both</label></div><div style="border-bottom:1px solid #8793a455;padding:9px 0"><div style="display:flex;justify-content:space-between"><strong>Task D</strong><label><input type="checkbox" data-ready="3" checked> Ready</label></div><label style="display:block">Priority: <strong data-pr-label="3">1</strong><input type="range" min="1" max="7" step="1" value="1" data-pr="3" style="width:100%"></label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q27-aff-3" value="1" > Core 0</label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q27-aff-3" value="2" > Core 1</label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q27-aff-3" value="3" checked> Both</label></div><p><label><input type="checkbox" data-a="multi" checked> Allow tasks of different priorities to run simultaneously</label></p><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div style="text-align:center;padding:12px;border:1px solid #8793a466;border-radius:6px"><strong>CPU Core 0</strong><div data-core="0" style="font-size:1.4em;color:#16a34a">Task A</div><div data-core-pr="0">Priority 5</div></div><div style="text-align:center;padding:12px;border:1px solid #8793a466;border-radius:6px"><strong>CPU Core 1</strong><div data-core="1" style="font-size:1.4em;color:#16a34a">Task B</div><div data-core-pr="1">Priority 4</div></div></div><p data-a="waiting" aria-live="polite">Waiting Ready tasks: Task C, Task D</p><button type="button" data-a="reset">Reset simulator</button><p style="font-size:.85em">Illustrative priority-based assignment model. Actual RTOS scheduling decisions depend on current task placement, preemption policy, time slicing, migration costs and kernel implementation.</p></div><script>(function(){document.querySelectorAll('.rtos-q27-affinity').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-a="'+k+'"]');},q=function(k,i){return root.querySelector('[data-'+k+'="'+i+'"]');};function update(){var pr=[],aff=[],order=[];for(var i=0;i<4;i++){pr[i]=Number(q('pr',i).value);aff[i]=Number(root.querySelector('input[name="q27-aff-'+i+'"]:checked').value);q('pr-label',i).textContent=pr[i];if(q('ready',i).checked)order.push(i);}order.sort(function(a,b){return pr[b]-pr[a]||a-b;});var eligible=order.filter(function(i){return get('multi').checked||pr[i]===pr[order[0]];}),choices=[-1].concat(eligible),best=[-1,-1],score=-1;choices.forEach(function(a){choices.forEach(function(b){if((a!==-1&&!(aff[a]&1))||(b!==-1&&!(aff[b]&2))||(a!==-1&&a===b))return;var s=eligible.reduce(function(v,i,k){return v+((i===a||i===b)?Math.pow(2,eligible.length-k):0);},0);if(s>score){score=s;best=[a,b];}});});best.forEach(function(n,i){q('core',i).textContent=n===-1?'Idle':'Task '+'ABCD'[n];q('core',i).style.color=n===-1?'':'#16a34a';q('core-pr',i).textContent=n===-1?'No selected application task':'Priority '+pr[n];});get('waiting').textContent='Waiting Ready tasks: '+(order.filter(function(i){return best.indexOf(i)<0;}).map(function(i){return 'Task '+'ABCD'[i];}).join(', ')||'None');}root.addEventListener('input',update);root.addEventListener('change',update);get('reset').addEventListener('click',function(){[5,4,3,1].forEach(function(v,i){q('pr',i).value=v;q('ready',i).checked=true;root.querySelector('input[name="q27-aff-'+i+'"][value="3"]').checked=true;});get('multi').checked=true;update();});update();});})();</script>
+
+Try pinning Task A and Task B to Core 0. Even if Task B has a higher priority than Task C, Task C may execute on Core 1 while Task B remains Ready.
+
+#### 9. What is a spinlock?
+
+A spinlock is a synchronization mechanism used to protect a shared resource against simultaneous access by multiple execution contexts.
+
+Unlike a blocking mutex, a waiting core repeatedly checks the lock until it becomes available.
+
+This is called **busy waiting** or spinning.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 259" width="100%" role="img" aria-label="Spinlock holder and busy-waiting core"><rect x="8" y="8" width="160" height="48" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="88" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 0</text><text x="88" y="40" font-size="10" text-anchor="middle" fill="currentColor">Acquires spinlock</text><rect x="182" y="8" width="160" height="48" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="262" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 1</text><text x="262" y="40" font-size="10" text-anchor="middle" fill="currentColor">Attempts spinlock</text><path d="M88 56 V75 H175 V89 M262 56 V75 H175" stroke="#8793a4" fill="none" /><rect x="100" y="90" width="150" height="36" rx="4" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" /><text x="175" y="112" font-size="12" text-anchor="middle" fill="#dc2626" font-weight="bold">Lock = 1 (Held)</text><path d="M100 108 H88 V146 M250 108 H262 V146" stroke="#8793a4" fill="none" /><rect x="8" y="147" width="160" height="61" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="88" y="165" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Critical section</text><text x="88" y="181" font-size="10" text-anchor="middle" fill="currentColor">Access shared data</text><text x="88" y="197" font-size="10" text-anchor="middle" fill="#16a34a">Release lock</text><rect x="182" y="147" width="160" height="61" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="262" y="165" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Busy waiting</text><text x="262" y="181" font-size="10" text-anchor="middle" fill="currentColor">Repeatedly checks lock</text><path d="M298 190 H326 V152 H303" stroke="#d97706" fill="none" /><text x="175" y="230" font-size="11" text-anchor="middle" fill="currentColor">After Core 0 releases the lock,</text><text x="175" y="246" font-size="11" text-anchor="middle" fill="#16a34a">Core 1 can acquire it and enter the critical section.</text></svg></div>
+
+Spinlocks are commonly used inside multicore operating systems to protect short operations involving:
+
+- Scheduler Ready lists.
+- Task Control Blocks.
+- Shared interrupt-controller state.
+- Memory allocator metadata.
+- Reference counters and linked data structures.
+- Shared device-driver structures.
+
+They should be held for very short durations because waiting consumes CPU time.
+
+#### 10. Why is disabling interrupts insufficient in a multicore RTOS?
+
+On a single-core processor, disabling interrupts can prevent interrupt handlers and normal interrupt-driven task preemption from interfering with a critical section.
+
+However, disabling interrupts on Core 0 does not automatically disable interrupts or task execution on Core 1.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 232" width="100%" role="img" aria-label="Local interrupt masking does not protect shared data across cores"><rect x="8" y="8" width="160" height="55" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="88" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 0</text><text x="88" y="40" font-size="10" text-anchor="middle" fill="currentColor">Interrupts disabled</text><rect x="182" y="8" width="160" height="55" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="262" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 1</text><text x="262" y="40" font-size="10" text-anchor="middle" fill="currentColor">Continues executing</text><path d="M88 63 V96 H175 V115 M262 63 V96 H175" stroke="#8793a4" fill="none" /><rect x="65" y="116" width="220" height="52" rx="4" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" /><text x="175" y="133" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared variable</text><text x="175" y="148" font-size="10" text-anchor="middle" fill="currentColor">Both cores modify the data</text><text x="175" y="192" font-size="13" text-anchor="middle" fill="#dc2626" font-weight="bold">Race condition!</text><text x="175" y="211" font-size="10" text-anchor="middle" fill="currentColor">Local interrupt masking is not global mutual exclusion</text><text x="175" y="227" font-size="10" text-anchor="middle" fill="#16a34a">Use cross-core synchronization</text></svg></div>
+
+Consider the following shared variable:
+
+```c
+uint32_t sharedCounter = 0;
+```
+
+Both cores execute:
+
+```c
+sharedCounter++;
+```
+
+This operation typically involves a read, modification and write.
+
+##### Race condition example
+
+| Step | Core 0 | Core 1 | Shared value |
+|---|---|---|---:|
+| 1 | Reads 0 | — | 0 |
+| 2 | — | Reads 0 | 0 |
+| 3 | Calculates 1 | Calculates 1 | 0 |
+| 4 | Writes 1 | — | 1 |
+| 5 | — | Writes 1 | 1 |
+
+Expected result: 2.
+
+Actual result in this illustrative interleaving: 1.
+
+In C, unsynchronized concurrent access involving writes to an ordinary shared variable is a data race and results in undefined behavior.
+
+Adding `volatile` does not solve this problem.
+
+A multicore RTOS typically combines local interrupt protection with cross-core synchronization when protecting kernel critical sections.
+
+#### 11. How are spinlocks implemented in C?
+
+A spinlock requires an atomic hardware operation so that two cores cannot successfully acquire the same lock simultaneously.
+
+Common hardware mechanisms include:
+
+| Architecture | Atomic mechanisms |
+|---|---|
+| ARMv7-A and suitable ARMv7-M systems | Exclusive load/store instructions (`LDREX`, `STREX`) |
+| AArch64 | `LDXR` / `STXR`, acquire-release variants, or supported LSE atomic instructions |
+| x86 | Atomic exchange and compare-exchange operations |
+| RISC-V with atomic extension | LR/SC and atomic memory operations |
+| Some microcontrollers | Dedicated hardware spinlock or semaphore peripheral |
+
+##### Simplified spinlock using C11 atomics
+
+```c
+#include <stdatomic.h>
+#include <stdint.h>
+
+// Initially unlocked
+static atomic_flag lock = ATOMIC_FLAG_INIT;
+
+static uint32_t sharedCounter = 0;
+
+void spin_lock(void)
+{
+    // Atomically acquire the lock
+    while (atomic_flag_test_and_set_explicit(
+                &lock,
+                memory_order_acquire))
+    {
+        // Spin until lock becomes available
+    }
+}
+
+void spin_unlock(void)
+{
+    // Publish protected writes before unlocking
+    atomic_flag_clear_explicit(
+        &lock,
+        memory_order_release
+    );
+}
+
+void increment_counter(void)
+{
+    spin_lock();
+
+    // Protected critical section
+    sharedCounter++;
+
+    spin_unlock();
+}
+```
+
+This is a conceptual spinlock implementation, not a complete preemptive RTOS locking primitive.
+
+In a real kernel, the implementation must also handle local interrupts, preemption, lock ownership and architecture-specific memory ordering. Otherwise, an ISR or higher-priority task could preempt a lock owner and spin indefinitely on the same core.
+
+##### Time and space complexity
+
+- Uncontended acquisition and release: O(1).
+- Contended acquisition: depends on the waiting time; not automatically bounded.
+- Space complexity: O(1) for the lock itself.
+
+##### Zephyr spinlock example
+
+Zephyr provides a kernel spinlock API that handles local interrupt masking and cross-core exclusion together. [Zephyr spinlock documentation](https://docs.zephyrproject.org/latest/kernel/services/synchronization/spinlocks.html)
+
+```c
+#include <zephyr/kernel.h>
+#include <stdint.h>
+
+static struct k_spinlock counterLock;
+
+static uint32_t sharedCounter;
+
+void increment_counter(void)
+{
+    // Acquire cross-core lock and save IRQ state
+    k_spinlock_key_t key =
+        k_spin_lock(&counterLock);
+
+    sharedCounter++;
+
+    // Release lock and restore IRQ state
+    k_spin_unlock(&counterLock, key);
+}
+```
+
+Do not sleep, block or voluntarily context-switch while holding such a spinlock.
+
+##### FreeRTOS SMP critical section example
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include <stdint.h>
+
+static uint32_t sharedCounter;
+
+void increment_counter(void)
+{
+    taskENTER_CRITICAL();
+
+    sharedCounter++;
+
+    taskEXIT_CRITICAL();
+}
+```
+
+In supported upstream FreeRTOS SMP ports, the kernel critical-section mechanisms provide cross-core mutual exclusion as well as the necessary local interrupt protection. [FreeRTOS kernel implementation](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/tasks.c)
+
+The exact API and implementation vary across processor ports and vendor-specific FreeRTOS kernels.
+
+#### 12. Spinlock vs mutex vs atomic operation
+
+| Feature | Spinlock | Mutex | Atomic operation |
+|---|---|---|---|
+| Waiting behavior | Busy waiting | Task normally blocks | No explicit lock for a single atomic operation |
+| CPU consumption while waiting | Yes | Usually no | Depends on implementation and contention |
+| Suitable duration | Very short | Potentially longer | Single supported atomic update |
+| Scheduler involvement | Usually limited | Yes | Usually none |
+| Priority inheritance | Generally no | Often supported | Not applicable |
+| ISR suitability | Only with appropriate ISR-safe locking | No blocking mutex | If supported in interrupt context |
+| Typical usage | Kernel structures | Shared devices or application resources | Counters and flags |
+
+For a simple shared counter, an atomic increment may be preferable to acquiring a spinlock.
+
+```c
+#include <stdatomic.h>
+
+static atomic_uint counter = 0;
+
+void increment_counter(void)
+{
+    atomic_fetch_add_explicit(
+        &counter,
+        1,
+        memory_order_relaxed
+    );
+}
+```
+
+Relaxed ordering is sufficient if only the counter's atomic numerical update matters. If the counter also publishes or synchronizes other data, additional memory ordering may be required.
+
+#### 13. What is inter-core communication?
+
+Inter-core communication allows software executing on one processor core to exchange data or events with another core.
+
+There are several common mechanisms:
+
+| Mechanism | Purpose |
+|---|---|
+| Shared memory | Exchange data and buffers |
+| Inter-Processor Interrupt (IPI) | Notify another processor core |
+| Hardware mailbox | Exchange small messages or notifications |
+| Hardware semaphore | Coordinate access to shared hardware resources |
+| Message queue | Transfer data between tasks in a shared RTOS instance |
+| Ring buffer | Efficient streaming of data |
+| RPMsg | Structured communication between independent software instances |
+
+A common design separates communication into two components:
+
+- **Data plane:** Shared memory holds the actual data.
+- **Notification plane:** An interrupt or mailbox informs the receiving core that new data is available.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 240" width="100%" role="img" aria-label="Shared memory data plane and mailbox notification plane"><rect x="8" y="8" width="160" height="50" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="88" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 0</text><text x="88" y="40" font-size="10" text-anchor="middle" fill="currentColor">Producer</text><rect x="182" y="8" width="160" height="50" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="262" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 1</text><text x="262" y="40" font-size="10" text-anchor="middle" fill="currentColor">Consumer</text><path d="M88 58 V92" stroke="#3b82f6" fill="none" stroke-width="2"/><path d="M262 92 V58 m-4 5 4-5 4 5" stroke="#7c3aed" fill="none" stroke-width="2"/><text x="80" y="79" font-size="10" text-anchor="end" fill="#3b82f6">Write</text><text x="270" y="79" font-size="10" text-anchor="start" fill="#7c3aed">Read</text><rect x="8" y="93" width="334" height="57" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="111" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared memory — Data plane</text><rect x="20" y="120" width="48" height="21" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="44" y="134" font-size="9" text-anchor="middle" fill="currentColor">Slot 0</text><rect x="72" y="120" width="48" height="21" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="96" y="134" font-size="9" text-anchor="middle" fill="currentColor">Slot 1</text><rect x="124" y="120" width="48" height="21" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="148" y="134" font-size="9" text-anchor="middle" fill="currentColor">Slot 2</text><rect x="176" y="120" width="48" height="21" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="200" y="134" font-size="9" text-anchor="middle" fill="currentColor">Slot 3</text><rect x="228" y="120" width="48" height="21" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="252" y="134" font-size="9" text-anchor="middle" fill="currentColor">Slot 4</text><rect x="280" y="120" width="48" height="21" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="304" y="134" font-size="9" text-anchor="middle" fill="currentColor">Slot 5</text><rect x="8" y="168" width="334" height="42" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="185" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Mailbox / IPI — Notification plane</text><text x="175" y="200" font-size="10" text-anchor="middle" fill="currentColor">New data available → Notify receiving core</text><text x="175" y="231" font-size="10" text-anchor="middle" fill="currentColor">Large payloads need not travel through interrupt registers</text></svg></div>
+
+#### 14. What is an Inter-Processor Interrupt (IPI)?
+
+An IPI is an interrupt generated by one processor core and delivered to another processor core.
+
+In an SMP RTOS, IPIs are especially important for cross-core rescheduling.
+
+##### Practical scheduling example
+
+Suppose:
+
+| Core | Current task | Priority |
+|---|---|---:|
+| Core 0 | Task A | 5 |
+| Core 1 | Task B | 1 |
+
+Task C, with priority 4, is Blocked and eligible to execute on Core 1.
+
+Task A releases a semaphore that unblocks Task C.
+
+The scheduler needs Core 1 to stop executing Task B and begin executing Task C.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 328" width="100%" role="img" aria-label="Cross-core scheduling using an IPI"><text x="87" y="16" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Core 0</text><text x="263" y="16" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Core 1</text><path d="M87 25 V306 M263 25 V306" stroke="#8793a4" fill="none" stroke-dasharray="3 3"/><rect x="8" y="32" width="158" height="44" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="87" y="49" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task A running</text><text x="87" y="64" font-size="10" text-anchor="middle" fill="currentColor">Priority 5</text><rect x="184" y="32" width="158" height="44" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="263" y="49" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task B running</text><text x="263" y="64" font-size="10" text-anchor="middle" fill="currentColor">Priority 1</text><rect x="8" y="90" width="158" height="44" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="87" y="107" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Give semaphore</text><text x="87" y="122" font-size="10" text-anchor="middle" fill="currentColor">Task C becomes Ready</text><rect x="8" y="148" width="158" height="44" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="87" y="165" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Reschedule Core 1</text><text x="87" y="180" font-size="10" text-anchor="middle" fill="currentColor">Scheduler requests IPI</text><rect x="184" y="206" width="158" height="44" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="263" y="223" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">IPI handler</text><text x="263" y="238" font-size="10" text-anchor="middle" fill="currentColor">Request context switch</text><rect x="184" y="264" width="158" height="44" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="263" y="281" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task C running</text><text x="263" y="296" font-size="10" text-anchor="middle" fill="currentColor">Priority 4</text><path d="M166 169 H263 V204 m-4-5 4 5 4-5" stroke="#7c3aed" fill="none" stroke-width="1.8"/><text x="216" y="159" font-size="11" text-anchor="middle" fill="#7c3aed" font-weight="bold">IPI</text><text x="175" y="324" font-size="10" text-anchor="middle" fill="currentColor">Cross-core preemption without waiting for the next tick</text></svg></div>
+
+##### Complete flow
+
+```text
+Core 0 unblocks Task C
+           ↓
+Shared scheduler state updated
+           ↓
+Core 1 needs rescheduling
+           ↓
+Core 0 sends IPI
+           ↓
+Core 1 enters interrupt handler
+           ↓
+Core 1 performs scheduling operation
+           ↓
+Task B context saved
+           ↓
+Task C context restored
+           ↓
+Task C executes on Core 1
+```
+
+The receiving core must still reach a context where scheduling is permitted. Interrupt masking or a non-preemptible critical section may delay the switch.
+
+On ARM systems, IPI functionality may be implemented through Software Generated Interrupts (SGIs) in a GIC, a mailbox controller or a processor-specific inter-core interrupt peripheral.
+
+#### 15. Inter-core communication using FreeRTOS queues
+
+In SMP, tasks running on separate cores can generally communicate using ordinary RTOS synchronization objects because both tasks belong to the same kernel.
+
+For example, a sensor task on Core 0 sends data to a processing task on Core 1.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 182" width="100%" role="img" aria-label="Shared FreeRTOS queue between two cores"><rect x="8" y="8" width="158" height="51" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="87" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Core 0</text><text x="87" y="40" font-size="10" text-anchor="middle" fill="currentColor">Sensor task</text><rect x="184" y="8" width="158" height="51" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="263" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Core 1</text><text x="263" y="40" font-size="10" text-anchor="middle" fill="currentColor">Processing task</text><path d="M87 59 V98 m-4-5 4 5 4-5 M263 98 V59 m-4 5 4-5 4 5" stroke="#8793a4" fill="none" /><text x="79" y="81" font-size="10" text-anchor="end" fill="#3b82f6">xQueueSend()</text><text x="271" y="81" font-size="9" text-anchor="start" fill="#7c3aed">Receive</text><rect x="8" y="99" width="334" height="65" rx="4" fill="#16a34a" fill-opacity=".08" stroke="#16a34a" /><text x="175" y="116" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared FreeRTOS queue</text><rect x="18" y="126" width="59" height="26" rx="3" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="47.5" y="143" font-size="10" text-anchor="middle" fill="currentColor">Data 1</text><rect x="81" y="126" width="59" height="26" rx="3" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="110.5" y="143" font-size="10" text-anchor="middle" fill="currentColor">Data 2</text><rect x="144" y="126" width="59" height="26" rx="3" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="173.5" y="143" font-size="10" text-anchor="middle" fill="currentColor">Data 3</text><rect x="207" y="126" width="59" height="26" rx="3" fill="#8793a4" fill-opacity=".13" stroke="#8793a4" /><text x="236.5" y="143" font-size="10" text-anchor="middle" fill="currentColor">Empty</text><rect x="270" y="126" width="59" height="26" rx="3" fill="#8793a4" fill-opacity=".13" stroke="#8793a4" /><text x="299.5" y="143" font-size="10" text-anchor="middle" fill="currentColor">Empty</text><text x="175" y="179" font-size="10" text-anchor="middle" fill="currentColor">The RTOS handles cross-core queue synchronization</text></svg></div>
+
+##### Define shared queue
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "queue.h"
+#include <stdint.h>
+
+typedef struct
+{
+    uint32_t sequence;
+    int32_t sensorValue;
+
+} SensorData;
+
+static QueueHandle_t sensorQueue;
+```
+
+##### Producer task — Core 0
+
+```c
+void SensorTask(void *pvParameters)
+{
+    SensorData data;
+
+    uint32_t sequence = 0;
+
+    while (1)
+    {
+        data.sequence = sequence++;
+
+        data.sensorValue = read_sensor();
+
+        // Send data to shared queue
+        if (xQueueSend(
+                sensorQueue,
+                &data,
+                pdMS_TO_TICKS(5)) != pdPASS)
+        {
+            // Queue full: apply overflow policy
+            report_queue_overflow();
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+```
+
+##### Consumer task — Core 1
+
+```c
+void ProcessingTask(void *pvParameters)
+{
+    SensorData data;
+
+    while (1)
+    {
+        // Block until data is available
+        if (xQueueReceive(
+                sensorQueue,
+                &data,
+                portMAX_DELAY) == pdTRUE)
+        {
+            process_sensor_data(
+                data.sensorValue
+            );
+        }
+    }
+}
+```
+
+##### Create queue and assign task affinity
+
+```c
+void create_application(void)
+{
+    TaskHandle_t sensorHandle = NULL;
+    TaskHandle_t processingHandle = NULL;
+
+    sensorQueue = xQueueCreate(
+        16,
+        sizeof(SensorData)
+    );
+
+    if (sensorQueue == NULL)
+    {
+        handle_initialization_failure();
+        return;
+    }
+
+    if (xTaskCreate(
+            SensorTask,
+            "Sensor",
+            256,
+            NULL,
+            3,
+            &sensorHandle) != pdPASS)
+    {
+        handle_initialization_failure();
+        return;
+    }
+
+    if (xTaskCreate(
+            ProcessingTask,
+            "Processing",
+            256,
+            NULL,
+            4,
+            &processingHandle) != pdPASS)
+    {
+        handle_initialization_failure();
+        return;
+    }
+
+    // Pin producer to Core 0
+    vTaskCoreAffinitySet(
+        sensorHandle,
+        1U << 0
+    );
+
+    // Pin consumer to Core 1
+    vTaskCoreAffinitySet(
+        processingHandle,
+        1U << 1
+    );
+
+    vTaskStartScheduler();
+
+    // Unexpected scheduler return
+    handle_initialization_failure();
+}
+```
+
+This example assumes a supported FreeRTOS SMP port with dynamic allocation and core affinity enabled. The initialization-failure policy must prevent incomplete application startup and handle any allocated resources appropriately.
+
+The queue copies `SensorData` into kernel-managed storage, so the producer can safely reuse its local variable after `xQueueSend()` returns successfully.
+
+**Important:** An ordinary FreeRTOS queue handle should not simply be passed to another independent RTOS instance in an AMP system. AMP communication requires a protocol designed for separate kernels.
+
+#### 16. Inter-core communication using shared memory in AMP
+
+In AMP, different processor cores have independent kernels and may have different address spaces.
+
+A shared-memory ring buffer is a common way to transfer data between them.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 261" width="100%" role="img" aria-label="Shared-memory single producer single consumer ring buffer"><rect x="8" y="8" width="158" height="42" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="87" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Processor A</text><text x="87" y="40" font-size="10" text-anchor="middle" fill="currentColor">Producer</text><rect x="184" y="8" width="158" height="42" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="263" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Processor B</text><text x="263" y="40" font-size="10" text-anchor="middle" fill="currentColor">Consumer</text><rect x="8" y="77" width="334" height="150" rx="4" fill="#16a34a" fill-opacity=".04" stroke="#16a34a" /><text x="175" y="94" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared memory region</text><rect x="14" y="132" width="39" height="47" rx="2" fill="#8793a4" fill-opacity=".13" stroke="#8793a4" /><text x="33.5" y="148" font-size="10" text-anchor="middle" fill="currentColor">0</text><text x="33.5" y="167" font-size="9" text-anchor="middle" fill="currentColor">Free</text><rect x="55" y="132" width="39" height="47" rx="2" fill="#8793a4" fill-opacity=".13" stroke="#8793a4" /><text x="74.5" y="148" font-size="10" text-anchor="middle" fill="currentColor">1</text><text x="74.5" y="167" font-size="9" text-anchor="middle" fill="currentColor">Free</text><rect x="96" y="132" width="39" height="47" rx="2" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="115.5" y="148" font-size="10" text-anchor="middle" fill="currentColor">2</text><text x="115.5" y="167" font-size="9" text-anchor="middle" fill="currentColor">Data</text><rect x="137" y="132" width="39" height="47" rx="2" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="156.5" y="148" font-size="10" text-anchor="middle" fill="currentColor">3</text><text x="156.5" y="167" font-size="9" text-anchor="middle" fill="currentColor">Data</text><rect x="178" y="132" width="39" height="47" rx="2" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="197.5" y="148" font-size="10" text-anchor="middle" fill="currentColor">4</text><text x="197.5" y="167" font-size="9" text-anchor="middle" fill="currentColor">Data</text><rect x="219" y="132" width="39" height="47" rx="2" fill="#8793a4" fill-opacity=".13" stroke="#8793a4" /><text x="238.5" y="148" font-size="10" text-anchor="middle" fill="currentColor">5</text><text x="238.5" y="167" font-size="9" text-anchor="middle" fill="currentColor">Free</text><rect x="260" y="132" width="39" height="47" rx="2" fill="#8793a4" fill-opacity=".13" stroke="#8793a4" /><text x="279.5" y="148" font-size="10" text-anchor="middle" fill="currentColor">6</text><text x="279.5" y="167" font-size="9" text-anchor="middle" fill="currentColor">Free</text><rect x="301" y="132" width="39" height="47" rx="2" fill="#8793a4" fill-opacity=".13" stroke="#8793a4" /><text x="320.5" y="148" font-size="10" text-anchor="middle" fill="currentColor">7</text><text x="320.5" y="167" font-size="9" text-anchor="middle" fill="currentColor">Free</text><path d="M238.5 109 V130 m-4-5 4 5 4-5" stroke="#3b82f6" fill="none" /><text x="238.5" y="105" font-size="10" text-anchor="middle" fill="#3b82f6" font-weight="bold">Head = 5</text><path d="M115.5 199 V181 m-4 5 4-5 4 5" stroke="#7c3aed" fill="none" /><text x="115.5" y="213" font-size="10" text-anchor="middle" fill="#7c3aed" font-weight="bold">Tail = 2</text><path d="M87 50 V65 H239 V99 M263 50 V65 H310 V196 H125" stroke="#8793a4" fill="none" /><text x="175" y="243" font-size="10" text-anchor="middle" fill="currentColor">Producer updates head; consumer updates tail</text><text x="175" y="257" font-size="10" text-anchor="middle" fill="currentColor">Each side publishes changes using correct memory ordering</text></svg></div>
+
+##### Single-producer, single-consumer ring buffer in C
+
+The following example demonstrates the synchronization logic for a coherent shared-memory system with compatible atomic operations.
+
+```c
+#include <stdint.h>
+#include <stdbool.h>
+#include <stdatomic.h>
+
+#define RING_SIZE 16U
+
+typedef struct
+{
+    atomic_uint head;
+    atomic_uint tail;
+
+    uint32_t data[RING_SIZE];
+
+} SharedRing;
+```
+
+The `SharedRing` structure must be placed in a memory region accessible to both processors.
+
+##### Producer implementation
+
+```c
+bool ring_push(
+    SharedRing *ring,
+    uint32_t value)
+{
+    unsigned int head =
+        atomic_load_explicit(
+            &ring->head,
+            memory_order_relaxed
+        );
+
+    unsigned int next =
+        (head + 1U) % RING_SIZE;
+
+    unsigned int tail =
+        atomic_load_explicit(
+            &ring->tail,
+            memory_order_acquire
+        );
+
+    // Check whether ring is full
+    if (next == tail)
+    {
+        return false;
+    }
+
+    // Write payload into shared memory
+    ring->data[head] = value;
+
+    // Publish payload before updating head
+    atomic_store_explicit(
+        &ring->head,
+        next,
+        memory_order_release
+    );
+
+    return true;
+}
+```
+
+##### Consumer implementation
+
+```c
+bool ring_pop(
+    SharedRing *ring,
+    uint32_t *value)
+{
+    unsigned int tail =
+        atomic_load_explicit(
+            &ring->tail,
+            memory_order_relaxed
+        );
+
+    unsigned int head =
+        atomic_load_explicit(
+            &ring->head,
+            memory_order_acquire
+        );
+
+    // Check whether ring is empty
+    if (tail == head)
+    {
+        return false;
+    }
+
+    // Read published payload
+    *value = ring->data[tail];
+
+    unsigned int next =
+        (tail + 1U) % RING_SIZE;
+
+    // Publish completion of buffer access
+    atomic_store_explicit(
+        &ring->tail,
+        next,
+        memory_order_release
+    );
+
+    return true;
+}
+```
+
+##### Notify the receiving processor
+
+```c
+void send_to_remote_core(
+    SharedRing *ring,
+    uint32_t value)
+{
+    if (ring_push(ring, value))
+    {
+        // Platform-specific ordering before MMIO
+        platform_ipc_write_barrier();
+
+        // Trigger remote processor notification
+        trigger_remote_mailbox();
+    }
+    else
+    {
+        report_ipc_queue_full();
+    }
+}
+```
+
+##### Complexity
+
+- Push: O(1).
+- Pop: O(1).
+- Space: O(N).
+- Usable capacity: 15 elements for a 16-element ring because one slot is reserved to distinguish full from empty.
+
+**Important implementation requirements:** This is an illustrative SPSC algorithm, not a portable AMP transport implementation. Both sides must agree on structure layout, atomic representation, alignment, initialization and shared-memory attributes. The atomic operations must be suitable for cross-processor use without relying on unrelated kernel-local locks.
+
+Non-coherent systems additionally require platform-specific cache maintenance or appropriate non-cacheable shared-memory mappings.
+
+#### 17. What is cache coherency in multicore systems?
+
+Modern processors may have private data caches for each core.
+
+When one core modifies shared data, another core must eventually observe the updated value.
+
+Cache coherency is the mechanism that maintains a consistent view of shared memory among participating processors.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 271" width="100%" role="img" aria-label="Stale data on non-coherent processors"><rect x="8" y="8" width="160" height="33" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="88" y="29" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Core 0</text><path d="M88 41 V58" stroke="#8793a4" fill="none" /><rect x="8" y="59" width="160" height="54" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="88" y="77" font-size="11" text-anchor="middle" fill="currentColor">Private cache</text><text x="88" y="98" font-size="14" text-anchor="middle" fill="#3b82f6" font-weight="bold">X = 20</text><rect x="182" y="8" width="160" height="33" rx="4" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" /><text x="262" y="29" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Core 1</text><path d="M262 41 V58" stroke="#8793a4" fill="none" /><rect x="182" y="59" width="160" height="54" rx="4" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" /><text x="262" y="77" font-size="11" text-anchor="middle" fill="currentColor">Private cache</text><text x="262" y="98" font-size="14" text-anchor="middle" fill="#dc2626" font-weight="bold">X = 10</text><path d="M88 113 V137 H175 M262 113 V137 H175 V156" stroke="#8793a4" fill="none" /><rect x="40" y="157" width="270" height="35" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="179" font-size="11" text-anchor="middle" fill="currentColor">Shared interconnect</text><path d="M175 192 V207" stroke="#8793a4" fill="none" /><rect x="40" y="208" width="270" height="35" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="230" font-size="11" text-anchor="middle" fill="currentColor">Shared RAM — X = 10</text><text x="175" y="263" font-size="10" text-anchor="middle" fill="#dc2626">Possible stale data on a non-coherent system</text></svg></div>
+
+##### Coherent vs non-coherent processors
+
+| Feature | Hardware-coherent system | Non-coherent system |
+|---|---|---|
+| Cache consistency | Hardware maintains coherence for appropriate memory regions | Software must manage visibility |
+| Shared buffer access | Atomic operations and synchronization still required | Synchronization plus cache maintenance may be required |
+| Producer publishes data | Release operation or appropriate barriers | Cache clean, barriers and ownership protocol |
+| Consumer reads data | Acquire operation | Cache invalidate and appropriate barriers |
+
+##### Why are memory barriers required even with cache coherency?
+
+Cache coherency does not automatically guarantee ordering of accesses to different memory locations.
+
+Consider:
+
+```c
+sharedData = 100;
+
+dataReady = 1;
+```
+
+Without proper synchronization, the receiving processor may not observe these updates in the intended order. Ordinary concurrent access to these variables can also constitute a C data race.
+
+##### Correct publication using release-acquire semantics
+
+```c
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdbool.h>
+
+static uint32_t sharedData;
+
+static atomic_bool dataReady = false;
+
+// One-time publication from producer
+void producer(void)
+{
+    sharedData = 100;
+
+    atomic_store_explicit(
+        &dataReady,
+        true,
+        memory_order_release
+    );
+}
+
+bool consumer(uint32_t *value)
+{
+    if (atomic_load_explicit(
+            &dataReady,
+            memory_order_acquire))
+    {
+        *value = sharedData;
+
+        return true;
+    }
+
+    return false;
+}
+```
+
+This one-time publication example assumes coherent memory and that the producer does not modify the data again while the consumer is reading it. Repeated communication requires a suitable ownership or acknowledgment protocol.
+
+##### ARM memory barrier instructions
+
+| Instruction | Purpose |
+|---|---|
+| `DMB` | Enforces ordering of memory accesses within the applicable scope |
+| `DSB` | Waits for relevant preceding operations to complete before execution proceeds |
+| `ISB` | Synchronizes subsequent instruction execution with architectural state changes |
+
+Memory barriers are not substitutes for cache cleaning or invalidation on non-coherent systems.
+
+#### 18. Interactive spinlock timing simulator
+
+Observe how lock contention can increase the execution latency of a task running on another core.
+
+<div class="rtos-q27-spin" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label style="display:block;margin:10px 0">Core 0 lock-hold time: <strong data-t="hold-label">30 µs</strong><input type="range" min="1" max="100" step="1" value="30" data-t="hold" style="width:100%"></label><label style="display:block;margin:10px 0">Core 1 lock-request time: <strong data-t="arrival-label">10 µs</strong><input type="range" min="0" max="100" step="1" value="10" data-t="arrival" style="width:100%"></label><label style="display:block;margin:10px 0">Core 1 protected execution time: <strong data-t="work-label">15 µs</strong><input type="range" min="1" max="50" step="1" value="15" data-t="work" style="width:100%"></label><hr><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 185" width="100%" role="img" aria-label="Spinlock timing simulator"><text x="8" y="35" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Core 0</text><text x="8" y="89" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Core 1</text><rect x="76" y="17" width="156" height="31" rx="3" fill="#3b82f6" data-t="hold-bar"/><text x="154" y="36" font-size="10" fill="white" text-anchor="middle" data-t="hold-text">Lock held</text><rect x="128" y="70" width="104" height="31" rx="3" fill="#d97706" data-t="wait-bar"/><text x="180" y="89" font-size="10" fill="white" text-anchor="middle" data-t="wait-text">Spinning</text><rect x="232" y="70" width="78" height="31" rx="3" fill="#16a34a" data-t="work-bar"/><text x="271" y="89" font-size="10" fill="white" text-anchor="middle" data-t="work-text">Work</text><path d="M232 8 V112" stroke="#8793a4" stroke-dasharray="3 3" data-t="release-line"/><text x="232" y="125" font-size="10" text-anchor="middle" fill="currentColor" data-t="release-text">Release</text><path d="M76 145 H342 m-4-4 4 4-4 4" stroke="currentColor" fill="none" /><text x="76" y="160" font-size="10" text-anchor="start" fill="currentColor">0</text><text x="310" y="160" font-size="10" text-anchor="middle" fill="currentColor" data-t="end-text">45 µs</text><text x="210" y="179" font-size="10" text-anchor="middle" fill="currentColor">Time</text></svg><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>Core 1 busy-wait time<br><strong data-t="wait" style="font-size:1.6em;color:#d97706">20 µs</strong></div><div>Request-to-completion latency<br><strong data-t="latency" style="font-size:1.6em">35 µs</strong></div></div><p style="font-size:.85em">Assumes one lock owner, one waiter, no interrupts or additional contention, and negligible lock acquisition overhead.</p></div><script>(function(){document.querySelectorAll('.rtos-q27-spin').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-t="'+k+'"]');};function update(){var h=Number(get('hold').value),a=Number(get('arrival').value),w=Number(get('work').value),wait=Math.max(0,h-a),acq=Math.max(h,a),end=acq+w,scale=260/Math.max(end+5,h+5);[['hold',h],['arrival',a],['work',w]].forEach(function(v){get(v[0]+'-label').textContent=v[1]+' µs';});[['hold',0,h,'Lock held',54],['wait',a,wait,'Spinning',42],['work',acq,w,'Work',38]].forEach(function(v){var bar=get(v[0]+'-bar'),t=get(v[0]+'-text');bar.setAttribute('x',76+v[1]*scale);bar.setAttribute('width',v[2]*scale);t.setAttribute('x',76+(v[1]+v[2]/2)*scale);t.textContent=v[2]*scale>v[4]?v[3]:'';});get('release-line').setAttribute('d','M'+(76+h*scale)+' 8 V112');get('release-text').setAttribute('x',76+h*scale);get('end-text').setAttribute('x',76+end*scale);get('end-text').textContent=end+' µs';get('wait').textContent=wait+' µs';get('wait').style.color=wait?'#d97706':'#16a34a';get('latency').textContent=(wait+w)+' µs';}root.addEventListener('input',update);update();});})();</script>
+
+The key point is that a spinlock held by another core can increase a task's response time even when its own CPU core has sufficient processing capacity.
+
+#### 19. What is OpenAMP? Explain RPMsg and remoteproc.
+
+OpenAMP is a framework used for communication and lifecycle management in asymmetric multiprocessing systems.
+
+A common implementation involves Linux running on Cortex-A and an RTOS running on Cortex-M.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 330" width="100%" role="img" aria-label="Linux to RTOS OpenAMP RPMsg stack"><rect x="8" y="8" width="160" height="181" rx="4" fill="#3b82f6" fill-opacity=".05" stroke="#3b82f6" /><text x="88" y="27" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Cortex-A / Linux</text><rect x="16" y="39" width="144" height="36" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6" /><text x="88" y="61" font-size="11" text-anchor="middle" fill="currentColor">Linux application</text><path d="M88 75 V87" stroke="#8793a4" fill="none" /><rect x="16" y="88" width="144" height="36" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6" /><text x="88" y="110" font-size="11" text-anchor="middle" fill="currentColor">RPMsg driver</text><path d="M88 124 V136" stroke="#8793a4" fill="none" /><rect x="16" y="137" width="144" height="36" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6" /><text x="88" y="159" font-size="11" text-anchor="middle" fill="currentColor">VirtIO / Vring</text><path d="M88 189 V208" stroke="#8793a4" fill="none" /><rect x="182" y="8" width="160" height="181" rx="4" fill="#7c3aed" fill-opacity=".05" stroke="#7c3aed" /><text x="262" y="27" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Cortex-M / RTOS</text><rect x="190" y="39" width="144" height="36" rx="4" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="262" y="61" font-size="11" text-anchor="middle" fill="currentColor">RTOS application</text><path d="M262 75 V87" stroke="#8793a4" fill="none" /><rect x="190" y="88" width="144" height="36" rx="4" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="262" y="110" font-size="11" text-anchor="middle" fill="currentColor">OpenAMP RPMsg</text><path d="M262 124 V136" stroke="#8793a4" fill="none" /><rect x="190" y="137" width="144" height="36" rx="4" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="262" y="159" font-size="11" text-anchor="middle" fill="currentColor">VirtIO / Vring</text><path d="M262 189 V208" stroke="#8793a4" fill="none" /><rect x="8" y="209" width="334" height="65" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="226" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared memory</text><rect x="18" y="237" width="102" height="26" rx="3" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="69" y="254" font-size="10" text-anchor="middle" fill="currentColor">TX Vring</text><rect x="124" y="237" width="102" height="26" rx="3" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="175" y="254" font-size="10" text-anchor="middle" fill="currentColor">RX Vring</text><rect x="230" y="237" width="102" height="26" rx="3" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="281" y="254" font-size="10" text-anchor="middle" fill="currentColor">Data buffers</text><rect x="8" y="283" width="334" height="31" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="302" font-size="11" text-anchor="middle" fill="currentColor">Mailbox interrupts / Inter-core notifications</text><text x="175" y="328" font-size="9" text-anchor="middle" fill="currentColor">Conceptual Linux-to-RTOS OpenAMP communication stack</text></svg></div>
+
+| Component | Responsibility |
+|---|---|
+| `remoteproc` | Manage remote processor firmware and lifecycle, where supported |
+| `RPMsg` | Message-oriented communication between processors |
+| `VirtIO` | Standardized shared communication interface |
+| `Vring` | Descriptor-ring mechanism for managing shared message buffers |
+| Mailbox | Notify the remote processor of communication events |
+| Shared memory | Store descriptors and message payloads |
+
+OpenAMP uses shared-memory rings and can use inter-core interrupts to notify the remote processor of updated buffers. [OpenAMP RPMsg protocol documentation](https://openamp.readthedocs.io/en/latest/protocol_details/rpmsg.html) · [Linux RPMsg documentation](https://docs.kernel.org/staging/rpmsg.html)
+
+##### Practical example: Linux sends a command to FreeRTOS
+
+```text
+Linux user-space application
+             ↓
+RPMsg character device / kernel driver
+             ↓
+RPMsg message
+             ↓
+VirtIO descriptor and shared buffer
+             ↓
+Mailbox interrupt to Cortex-M
+             ↓
+OpenAMP interrupt processing
+             ↓
+RPMsg receive callback
+             ↓
+FreeRTOS application task
+             ↓
+Perform requested operation
+```
+
+The FreeRTOS processor can send a response through the reverse communication channel.
+
+This architecture is useful for industrial controllers, automotive systems, robotics and heterogeneous embedded SoCs.
+
+#### 20. How does multicore RTOS booting work?
+
+In many SMP implementations, one primary core initializes the system before starting the secondary cores.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 340" width="100%" role="img" aria-label="Multicore RTOS primary and secondary core startup"><rect x="15" y="8" width="320" height="43" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Primary core starts</text><text x="175" y="40" font-size="10" text-anchor="middle" fill="currentColor">Reset vector and startup code</text><path d="M175 51 V62 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="15" y="63" width="320" height="43" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="80" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Initialize system resources</text><text x="175" y="95" font-size="10" text-anchor="middle" fill="currentColor">Memory, clocks, interrupts and shared state</text><path d="M175 106 V117 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="15" y="118" width="320" height="43" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="135" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Initialize RTOS kernel</text><text x="175" y="150" font-size="10" text-anchor="middle" fill="currentColor">Ready lists, locks and per-core structures</text><path d="M175 161 V172 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="15" y="173" width="320" height="43" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="190" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Release secondary cores</text><text x="175" y="205" font-size="10" text-anchor="middle" fill="currentColor">Platform-specific startup mechanism</text><path d="M175 216 V227 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="15" y="228" width="320" height="43" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="245" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Secondary core initialization</text><text x="175" y="260" font-size="10" text-anchor="middle" fill="currentColor">Local stack, interrupt controller and CPU state</text><path d="M175 271 V282 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="15" y="283" width="320" height="43" rx="4" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="300" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Start multicore scheduling</text><text x="175" y="315" font-size="10" text-anchor="middle" fill="currentColor">All participating cores execute eligible tasks</text></svg></div>
+
+Typical initialization requirements include:
+
+- Initialize each core's stack.
+- Configure vector tables and exception handlers.
+- Initialize local interrupt-controller interfaces.
+- Configure caches, memory attributes and coherency.
+- Initialize cross-core synchronization.
+- Configure inter-processor interrupts.
+- Establish the RTOS timekeeping mechanism.
+- Synchronize core startup.
+
+In AMP, each processor initializes its own kernel or firmware environment. One processor may load and release another processor from reset, depending on the platform.
+
+#### 21. How do you design a predictable real-time multicore system?
+
+Simply adding more cores does not guarantee that all real-time deadlines will be met.
+
+Multiple cores can introduce new sources of interference.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 266" width="100%" role="img" aria-label="Shared timing interference across processor cores"><rect x="8" y="8" width="160" height="48" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="88" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Core 0</text><text x="88" y="40" font-size="10" text-anchor="middle" fill="currentColor">Real-time control</text><rect x="182" y="8" width="160" height="48" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="262" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Core 1</text><text x="262" y="40" font-size="10" text-anchor="middle" fill="currentColor">Networking / AI</text><path d="M88 56 V72 H175 V88 M262 56 V72 H175" stroke="#8793a4" fill="none" /><rect x="8" y="89" width="334" height="154" rx="4" fill="#dc2626" fill-opacity=".04" stroke="#dc2626" /><text x="175" y="107" font-size="12" text-anchor="middle" fill="#dc2626" font-weight="bold">Shared sources of timing interference</text><rect x="20" y="116" width="310" height="21" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="130" font-size="10" text-anchor="middle" fill="currentColor">Memory bus contention</text><rect x="20" y="140" width="310" height="21" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="154" font-size="10" text-anchor="middle" fill="currentColor">Shared cache interference</text><rect x="20" y="164" width="310" height="21" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="178" font-size="10" text-anchor="middle" fill="currentColor">Spinlock contention</text><rect x="20" y="188" width="310" height="21" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="202" font-size="10" text-anchor="middle" fill="currentColor">Interrupt and DMA interference</text><rect x="20" y="212" width="310" height="21" rx="4" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="226" font-size="10" text-anchor="middle" fill="currentColor">Shared peripheral access</text><text x="175" y="260" font-size="10" text-anchor="middle" fill="currentColor">CPU affinity alone does not eliminate shared-resource interference</text></svg></div>
+
+##### Practical dual-core system design
+
+Suppose we are designing an industrial controller.
+
+| Task | WCET | Period | Assigned core | Utilization |
+|---|---:|---:|---|---:|
+| Motor control | 0.2 ms | 1 ms | Core 0 | 20% |
+| Sensor acquisition | 0.5 ms | 2 ms | Core 0 | 25% |
+| Communication | 2 ms | 5 ms | Core 1 | 40% |
+| Diagnostics | 3 ms | 10 ms | Core 1 | 30% |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 184" width="100%" role="img" aria-label="Per-core utilization 45 and 70 percent"><text x="8" y="18" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Core 0 — Real-time control</text><text x="342" y="18" font-size="11" text-anchor="end" fill="currentColor" font-weight="bold">45%</text><rect x="8" y="25" width="334" height="24" rx="4" fill="#8793a4" fill-opacity=".18" stroke="#8793a4" /><rect x="8" y="25" width="66.8" height="24" rx="0" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="74.8" y="25" width="83.5" height="24" rx="0" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="41.4" y="41" font-size="10" text-anchor="middle" fill="white">20%</text><text x="116.55" y="41" font-size="10" text-anchor="middle" fill="white">25%</text><text x="250.15" y="41" font-size="10" text-anchor="middle" fill="currentColor">55% free</text><text x="8" y="62" font-size="10" text-anchor="start" fill="currentColor">Motor control: 20% · Sensor acquisition: 25%</text><text x="8" y="83" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Core 1 — Communication</text><text x="342" y="83" font-size="11" text-anchor="end" fill="currentColor" font-weight="bold">70%</text><rect x="8" y="90" width="334" height="24" rx="4" fill="#8793a4" fill-opacity=".18" stroke="#8793a4" /><rect x="8" y="90" width="133.6" height="24" rx="0" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><rect x="141.6" y="90" width="100.2" height="24" rx="0" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="74.8" y="106" font-size="10" text-anchor="middle" fill="white">40%</text><text x="191.7" y="106" font-size="10" text-anchor="middle" fill="white">30%</text><text x="291.9" y="106" font-size="10" text-anchor="middle" fill="currentColor">30% free</text><text x="8" y="127" font-size="10" text-anchor="start" fill="currentColor">Communication: 40% · Diagnostics: 30%</text><text x="8" y="151" font-size="11" text-anchor="start" fill="currentColor">Combined demand</text><text x="342" y="151" font-size="11" text-anchor="end" fill="currentColor" font-weight="bold">115% of one core</text><text x="8" y="173" font-size="11" text-anchor="start" fill="currentColor">Average utilization across two cores</text><text x="342" y="173" font-size="11" text-anchor="end" fill="currentColor" font-weight="bold">57.5%</text></svg></div>
+
+The workload requires more than the capacity of one core but fits within the total processing capacity of two cores.
+
+However, utilization alone does not prove schedulability.
+
+For partitioned fixed-priority scheduling, I would perform response-time analysis separately for each core and include bounded cross-core interference.
+
+A conceptual timing model is:
+
+<p style="text-align:center">R<sub>i</sub> = C<sub>i</sub> + B<sub>i</sub> + I<sub>local</sub>(R<sub>i</sub>) + I<sub>remote</sub>(R<sub>i</sub>) + O<sub>i</sub></p>
+
+Where:
+
+| Component | Meaning |
+|---|---|
+| C<sub>i</sub> | Worst-case task execution time |
+| B<sub>i</sub> | Resource blocking time |
+| I<sub>local</sub> | Local higher-priority task and interrupt interference |
+| I<sub>remote</sub> | Bounded interference from other cores |
+| O<sub>i</sub> | Additional scheduling and communication overhead |
+
+This is a conceptual accounting model, not a universally applicable multicore schedulability formula. Actual bounds depend on scheduling policy, resource-sharing protocols and hardware architecture. Overlapping interference must be accounted for appropriately.
+
+The requirement remains:
+
+<p style="text-align:center">R<sub>i</sub> ≤ D<sub>i</sub></p>
+
+##### Design strategies
+
+- Pin highly time-critical tasks to appropriate cores.
+- Reserve CPU capacity for critical interrupts.
+- Keep spinlock hold times short and bounded.
+- Avoid unnecessary task migration.
+- Reduce shared-cache and memory-bus interference.
+- Use dedicated DMA buffers and peripheral ownership.
+- Bound communication queues and IPC processing.
+- Account for worst-case cross-core synchronization delays.
+- Validate timing under simultaneous maximum workloads.
+
+#### 22. Common multicore RTOS problems and debugging
+
+| Problem | Possible cause | Debugging approach |
+|---|---|---|
+| Task not executing | CPU affinity restriction | Inspect affinity mask and per-core Ready tasks |
+| Core remains idle | Load imbalance | Inspect task placement and scheduler policy |
+| Incorrect shared counter | Data race | Check atomic operations and locking |
+| Random data corruption | Missing synchronization | Inspect ownership and shared-memory access |
+| Stale IPC data | Cache coherency problem | Verify memory attributes and cache maintenance |
+| Task never wakes on another core | Missing IPI or mailbox notification | Inspect interrupt generation and delivery |
+| CPU stuck in spinlock | Deadlock or unreleased lock | Identify lock owner and acquisition order |
+| High scheduling latency | Long critical sections | Measure spinlock hold time and interrupt masking |
+| Excessive task migrations | Scheduling policy or unrestricted affinity | Inspect task-switch trace |
+| Deadline misses despite low utilization | Shared-hardware interference | Measure bus, cache, DMA and cross-core blocking |
+| Secondary core never starts | Incorrect boot synchronization | Inspect reset state, startup code and boot flags |
+
+##### Spinlock deadlock example
+
+Consider two locks, Lock A and Lock B.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 204" width="100%" role="img" aria-label="Two cores wait on each other's locks"><rect x="8" y="8" width="160" height="59" rx="4" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="88" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Core 0</text><text x="88" y="43" font-size="11" text-anchor="middle" fill="currentColor">Owns Lock A</text><text x="88" y="57" font-size="10" text-anchor="middle" fill="#dc2626">Waiting for Lock B</text><rect x="182" y="8" width="160" height="59" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="262" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Core 1</text><text x="262" y="43" font-size="11" text-anchor="middle" fill="currentColor">Owns Lock B</text><text x="262" y="57" font-size="10" text-anchor="middle" fill="#dc2626">Waiting for Lock A</text><path d="M88 67 V90 H262 V69 m-4 5 4-5 4 5 M262 67 V106 H88 V69 m-4 5 4-5 4 5" stroke="#dc2626" fill="none" stroke-width="1.5"/><rect x="65" y="124" width="220" height="34" rx="4" fill="#dc2626" fill-opacity=".1" stroke="#dc2626" /><text x="175" y="145" font-size="13" text-anchor="middle" fill="#dc2626" font-weight="bold">Circular wait — Deadlock</text><text x="175" y="179" font-size="11" text-anchor="middle" fill="#16a34a">Solution: Consistent lock acquisition order</text><text x="175" y="196" font-size="10" text-anchor="middle" fill="currentColor">Both cores acquire Lock A before Lock B</text></svg></div>
+
+Incorrect locking:
+
+```c
+// Core 0
+spin_lock_A();
+spin_lock_B();
+
+// Core 1
+spin_lock_B();
+spin_lock_A();
+```
+
+Correct approach:
+
+```c
+// Both cores follow the same lock order
+spin_lock_A();
+spin_lock_B();
+
+// Access protected resources
+
+spin_unlock_B();
+spin_unlock_A();
+```
+
+Consistent lock ordering prevents circular wait involving these locks, provided all execution paths follow the same ordering and other dependencies are also considered.
+
+##### Useful debugging tools
+
+| Tool | Purpose |
+|---|---|
+| Lauterbach Trace32 | Simultaneous multicore debugging and RTOS awareness |
+| GDB / OpenOCD | Per-core registers, breakpoints and memory |
+| SEGGER SystemView | Task and interrupt execution timelines |
+| Percepio Tracealyzer | RTOS scheduling and synchronization events |
+| ARM ETM | Instruction tracing where supported |
+| DWT / PMU counters | Execution-time and hardware performance measurements |
+| Logic analyzer | Inter-core signaling and external timing measurements |
+
+When debugging multicore systems, halt-and-inspect operations must be used carefully. Halting only one core while another continues running can create artificial spinlock waits, timeouts or watchdog failures.
+
+#### 23. Best practices for multicore RTOS development
+
+- Use SMP when tasks benefit from a shared scheduler and flexible processor assignment.
+- Use AMP when independent software environments or explicit functional partitioning are required.
+- Never assume that a lower-priority task cannot execute concurrently with a higher-priority task.
+- Protect shared kernel and application data correctly.
+- Do not rely on `volatile` for thread safety.
+- Do not rely solely on local interrupt masking for cross-core exclusion.
+- Use atomic operations for simple shared-state updates.
+- Keep spinlock-protected operations short.
+- Never block while holding a spinlock.
+- Maintain consistent lock acquisition ordering.
+- Use CPU affinity where it improves predictability.
+- Design explicit buffer ownership and IPC protocols.
+- Configure shared-memory cacheability and coherency correctly.
+- Account for memory ordering and cache maintenance separately.
+- Analyze shared-hardware interference when calculating WCET.
+- Stress-test all cores concurrently under worst-case workloads.
+
+#### 24. Frequently asked interview follow-up questions
+
+| Question | Answer |
+|---|---|
+| What is SMP? | One operating system instance manages multiple processor cores. |
+| What is AMP? | Processor cores or groups execute independent software instances. |
+| Can SMP execute multiple tasks simultaneously? | Yes, on different cores. |
+| Can one conventional RTOS task execute on two cores simultaneously? | No. It has one execution context at a time. |
+| Can SMP tasks migrate between cores? | Yes, subject to scheduling and affinity constraints. |
+| What is CPU affinity? | The set of cores on which a task is permitted to execute. |
+| Does CPU affinity guarantee real-time deadlines? | No. Other scheduling and hardware interference remain. |
+| What is a spinlock? | A lock that uses busy waiting until the resource becomes available. |
+| Why are spinlocks used in multicore kernels? | To protect short shared-data operations across processors. |
+| Can a task sleep while holding a kernel spinlock? | Normally no. |
+| Is disabling interrupts sufficient for multicore mutual exclusion? | No. Other cores continue executing. |
+| Does `volatile` make a variable thread-safe? | No. |
+| What is an IPI? | An interrupt generated by one processor core for another core. |
+| Why does an SMP scheduler use IPIs? | To request cross-core scheduling or other processor-local operations. |
+| Can a low-priority task execute while a high-priority task is running? | Yes, on separate cores when the scheduling policy permits it. |
+| What is a hardware semaphore? | A hardware-supported synchronization primitive for shared-resource ownership. |
+| What is cache coherency? | Maintaining consistent views of shared memory among participating processors and caches. |
+| Are memory barriers sufficient on non-coherent systems? | No. Cache maintenance or suitable memory attributes may also be necessary. |
+| What is false sharing? | Independent data accessed by different cores occupies the same cache line, causing unnecessary coherence traffic. |
+| What is RPMsg? | A message-based communication protocol commonly used between independent processors. |
+| What is remoteproc? | A framework for remote processor firmware and lifecycle management. |
+| Can Linux and FreeRTOS run together on one SoC? | Yes, commonly using AMP. |
+| Can SMP improve throughput but worsen latency? | Yes, due to contention, migration and shared-hardware interference. |
+| Can SMP and AMP coexist in one SoC? | Yes. Different processor groups can use different multiprocessing models. |
+| How do you prevent multicore deadlocks? | Use correct synchronization, bounded critical sections and consistent lock ordering. |
+
+#### Interview-ready answer
+
+A multicore RTOS manages multiple processor cores to execute tasks simultaneously. In SMP, a single RTOS kernel manages all participating cores, shares scheduling information and allows tasks to migrate between eligible processors. In AMP, different processors execute independent operating systems, RTOS instances or bare-metal firmware.
+
+CPU affinity defines which processor cores a task can execute on, helping improve cache locality, workload partitioning and timing predictability.
+
+Spinlocks protect short shared-resource operations across cores using atomic hardware instructions. Unlike mutexes, spinlocks use busy waiting. Disabling interrupts alone is insufficient in multicore systems because other cores can continue accessing shared resources.
+
+Inter-core communication is implemented using shared memory, hardware mailboxes, IPIs and message-passing mechanisms. In SMP, IPIs can trigger cross-core rescheduling, while ordinary RTOS queues can transfer messages between tasks. In AMP, frameworks such as OpenAMP and RPMsg provide communication between independent software instances.
+
+To ensure predictable real-time behavior, we must also handle cache coherency, memory ordering, task migration, resource contention and shared-hardware interference.
+
+**Remember:**
+
+```text
+Multicore RTOS
+    |
+    +-- SMP
+    |     Single RTOS kernel
+    |     Shared scheduling
+    |     Task migration
+    |     CPU affinity
+    |
+    +-- AMP
+    |     Independent software instances
+    |     Separate scheduling
+    |     Shared memory IPC
+    |     OpenAMP / RPMsg
+    |
+    +-- Synchronization
+    |     Spinlocks
+    |     Atomic operations
+    |     Mutexes
+    |     Hardware semaphores
+    |
+    +-- Inter-core communication
+    |     IPI
+    |     Mailbox
+    |     Message queue
+    |     Ring buffer
+    |
+    +-- Memory consistency
+    |     Cache coherency
+    |     Memory barriers
+    |     Cache maintenance
+    |
+    +-- Real-time challenges
+          Lock contention
+          Shared hardware interference
+          Task migration
+          Deadline guarantees
+```
+
+**The fundamental difference between single-core and multicore RTOS development is that multiple tasks can actually access shared resources at the same instant, making cross-core synchronization, memory ordering and timing interference essential design considerations.**
+
+##### Technical references
+
+- [FreeRTOS single-core, SMP and AMP scheduling](https://developer.freertos.org/Documentation/02-Kernel/02-Kernel-features/01-Tasks-and-co-routines/04-Task-scheduling)
+- [FreeRTOS SMP configuration and porting guide](https://github.com/FreeRTOS/FreeRTOS-SMP-Demos)
+- [Zephyr symmetric multiprocessing documentation](https://docs.zephyrproject.org/latest/kernel/services/smp/smp.html)
+- [Zephyr spinlock documentation](https://docs.zephyrproject.org/latest/kernel/services/synchronization/spinlocks.html)
+- [OpenAMP RPMsg protocol documentation](https://openamp.readthedocs.io/en/latest/protocol_details/rpmsg.html)
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
