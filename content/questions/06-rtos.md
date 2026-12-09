@@ -9157,6 +9157,1061 @@ Normal scheduling:
 | PendSV | The RTOS context switcher |
 | SVC | The RTOS supervisor-service entry point |
 
+### How does an RTOS manage task stacks and heap memory? How do you detect stack overflow? {M}
+
+#### How does an RTOS manage task stacks and heap memory? How do you detect stack overflow?
+
+An RTOS manages memory primarily through two mechanisms:
+
+- **Task stacks:** Each task has its own stack for local variables, function calls, return addresses and saved processor context.
+- **Heap memory:** Used for dynamic allocation of tasks, Task Control Blocks (TCBs), queues, semaphores, mutexes and application buffers.
+
+Stack overflow occurs when a task uses more stack memory than allocated to it, potentially corrupting adjacent memory, kernel objects or other tasks.
+
+#### 1. RTOS memory architecture
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 360" width="100%" role="img" aria-label="Conceptual RTOS memory layout"><text x="105" y="15" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">Microcontroller RAM</text><rect x="8" y="26" width="194" height="40" rx="0" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" /><text x="105" y="41" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">.data section</text><text x="105" y="55" font-size="9" fill="currentColor" text-anchor="middle">Initialized global variables</text><rect x="8" y="66" width="194" height="40" rx="0" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" /><text x="105" y="81" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">.bss section</text><text x="105" y="95" font-size="9" fill="currentColor" text-anchor="middle">Zero-initialized globals</text><rect x="8" y="106" width="194" height="157" rx="0" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="105" y="121" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">RTOS heap</text><text x="105" y="135" font-size="9" fill="currentColor" text-anchor="middle">Dynamic allocations</text><rect x="8" y="263" width="194" height="37" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="105" y="278" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">Other application RAM</text><text x="105" y="292" font-size="9" fill="currentColor" text-anchor="middle">Static buffers and objects</text><rect x="8" y="300" width="194" height="40" rx="0" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="105" y="315" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">Main stack — MSP</text><text x="105" y="329" font-size="9" fill="currentColor" text-anchor="middle">Interrupts and startup</text><rect x="25" y="145" width="160" height="17" rx="2" fill="#3b82f6" fill-opacity=".16" stroke="#3b82f6" /><text x="105" y="157" font-size="9" fill="currentColor" text-anchor="middle">Task A TCB</text><rect x="25" y="163" width="160" height="17" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="105" y="175" font-size="9" fill="currentColor" text-anchor="middle">Task A stack</text><rect x="25" y="181" width="160" height="17" rx="2" fill="#3b82f6" fill-opacity=".16" stroke="#3b82f6" /><text x="105" y="193" font-size="9" fill="currentColor" text-anchor="middle">Task B TCB</text><rect x="25" y="199" width="160" height="17" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="105" y="211" font-size="9" fill="currentColor" text-anchor="middle">Task B stack</text><rect x="25" y="217" width="160" height="17" rx="2" fill="#d97706" fill-opacity=".16" stroke="#d97706" /><text x="105" y="229" font-size="9" fill="currentColor" text-anchor="middle">Queues / Semaphores</text><rect x="25" y="235" width="160" height="17" rx="2" fill="#8793a4" fill-opacity=".16" stroke="#8793a4" /><text x="105" y="247" font-size="9" fill="currentColor" text-anchor="middle">Free heap memory</text><path d="M202 106 H216 V263 H202" stroke="#7c3aed" fill="none" /><text x="224" y="162" font-size="11" fill="#7c3aed" text-anchor="start" font-weight="bold">RTOS-managed</text><text x="224" y="178" font-size="11" fill="currentColor" text-anchor="start">dynamic memory</text><text x="224" y="194" font-size="10" fill="currentColor" text-anchor="start">Allocated using</text><text x="224" y="209" font-size="10" fill="currentColor" text-anchor="start">pvPortMalloc()</text><text x="175" y="355" font-size="9" fill="currentColor" text-anchor="middle">Conceptual memory layout — actual placement depends on linker and port</text></svg><div style="font-size:.85em">Task stacks can be allocated dynamically from the RTOS heap or supplied statically by the application. The interrupt stack is generally managed separately.</div></div>
+
+#### 2. How does an RTOS manage individual task stacks?
+
+Every RTOS task requires its own stack because tasks can be interrupted, blocked or preempted at different points in their execution.
+
+The task stack stores:
+
+- Local automatic variables.
+- Function parameters where passed on the stack.
+- Function return addresses.
+- Temporary register values.
+- Nested function call information.
+- Saved CPU context during context switching.
+- Floating-point context where required.
+
+Consider three tasks running on an ARM Cortex-M processor.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 256" width="100%" role="img" aria-label="Independent task stacks and TCBs"><rect x="8" y="8" width="104" height="43" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="60" y="25" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task A</text><text x="60" y="40" font-size="10" fill="#16a34a" text-anchor="middle">Running</text><path d="M60 51 V65" stroke="#8793a4" fill="none" /><rect x="8" y="66" width="104" height="42" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="60" y="82" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">TCB</text><text x="60" y="97" font-size="9" fill="currentColor" text-anchor="middle">Saved stack pointer</text><path d="M60 108 V124" stroke="#8793a4" fill="none" /><rect x="8" y="125" width="104" height="95" rx="4" fill="#8793a4" fill-opacity=".05" stroke="#8793a4" /><rect x="11" y="128" width="98" height="29" rx="2" fill="#3b82f6" fill-opacity=".17" stroke="#3b82f6" /><text x="60" y="146" font-size="10" fill="currentColor" text-anchor="middle">Function data</text><rect x="11" y="159" width="98" height="27" rx="2" fill="#7c3aed" fill-opacity=".13" stroke="#7c3aed" /><text x="60" y="176" font-size="10" fill="currentColor" text-anchor="middle">Active context</text><text x="60" y="206" font-size="10" fill="currentColor" text-anchor="middle">Free space</text><text x="60" y="235" font-size="11" fill="currentColor" text-anchor="middle">Private stack</text><rect x="123" y="8" width="104" height="43" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="25" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task B</text><text x="175" y="40" font-size="10" fill="#d97706" text-anchor="middle">Blocked</text><path d="M175 51 V65" stroke="#8793a4" fill="none" /><rect x="123" y="66" width="104" height="42" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="82" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">TCB</text><text x="175" y="97" font-size="9" fill="currentColor" text-anchor="middle">Saved stack pointer</text><path d="M175 108 V124" stroke="#8793a4" fill="none" /><rect x="123" y="125" width="104" height="95" rx="4" fill="#8793a4" fill-opacity=".05" stroke="#8793a4" /><rect x="126" y="128" width="98" height="29" rx="2" fill="#3b82f6" fill-opacity=".17" stroke="#3b82f6" /><text x="175" y="146" font-size="10" fill="currentColor" text-anchor="middle">Function data</text><rect x="126" y="159" width="98" height="27" rx="2" fill="#7c3aed" fill-opacity=".13" stroke="#7c3aed" /><text x="175" y="176" font-size="10" fill="currentColor" text-anchor="middle">Saved context</text><text x="175" y="206" font-size="10" fill="currentColor" text-anchor="middle">Free space</text><text x="175" y="235" font-size="11" fill="currentColor" text-anchor="middle">Private stack</text><rect x="238" y="8" width="104" height="43" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="290" y="25" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task C</text><text x="290" y="40" font-size="10" fill="#3b82f6" text-anchor="middle">Ready</text><path d="M290 51 V65" stroke="#8793a4" fill="none" /><rect x="238" y="66" width="104" height="42" rx="4" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="290" y="82" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">TCB</text><text x="290" y="97" font-size="9" fill="currentColor" text-anchor="middle">Saved stack pointer</text><path d="M290 108 V124" stroke="#8793a4" fill="none" /><rect x="238" y="125" width="104" height="95" rx="4" fill="#8793a4" fill-opacity=".05" stroke="#8793a4" /><rect x="241" y="128" width="98" height="29" rx="2" fill="#3b82f6" fill-opacity=".17" stroke="#3b82f6" /><text x="290" y="146" font-size="10" fill="currentColor" text-anchor="middle">Function data</text><rect x="241" y="159" width="98" height="27" rx="2" fill="#7c3aed" fill-opacity=".13" stroke="#7c3aed" /><text x="290" y="176" font-size="10" fill="currentColor" text-anchor="middle">Saved context</text><text x="290" y="206" font-size="10" fill="currentColor" text-anchor="middle">Free space</text><text x="290" y="235" font-size="11" fill="currentColor" text-anchor="middle">Private stack</text><text x="175" y="252" font-size="10" fill="currentColor" text-anchor="middle">Each task has an independent execution context</text></svg></div>
+
+The TCB typically maintains information such as:
+
+| TCB field | Purpose |
+|---|---|
+| Task stack pointer | Saved processor stack position |
+| Stack base address | Identifies allocated stack memory |
+| Task priority | Used by the scheduler |
+| Task state/list information | Ready, blocked or suspended |
+| Task name | Identification and debugging |
+| Stack boundary information | Used for stack management where supported |
+
+During a context switch, the RTOS saves the outgoing task's stack pointer in its TCB and restores the selected task's stack pointer.
+
+#### 3. Dynamic task stack allocation in FreeRTOS
+
+FreeRTOS provides the `xTaskCreate()` API to dynamically allocate the memory required for a task.
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+
+TaskHandle_t taskHandle = NULL;
+
+void SensorTask(void *pvParameters)
+{
+    while (1)
+    {
+        read_sensor();
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+void create_sensor_task(void)
+{
+    BaseType_t status;
+
+    status = xTaskCreate(
+        SensorTask,       // Task function
+        "Sensor",         // Task name
+        256,              // Stack depth
+        NULL,             // Task parameters
+        2,                // Task priority
+        &taskHandle       // Task handle
+    );
+
+    if (status != pdPASS)
+    {
+        // Task creation failed
+        // Possibly insufficient heap memory
+    }
+}
+```
+
+##### Important interview point: Stack size in words vs bytes
+
+In standard FreeRTOS, the stack depth parameter represents the number of `StackType_t` elements, not bytes.
+
+On a typical 32-bit Cortex-M processor:
+
+```c
+sizeof(StackType_t) = 4 bytes
+```
+
+Therefore:
+
+<p style="text-align:center">StackSize = 256 × 4 = 1024 bytes</p>
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 185" width="100%" role="img" aria-label="Stack depth 256 elements of four bytes equals 1024 bytes"><rect x="10" y="8" width="330" height="37" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="31" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">xTaskCreate(..., 256, ...)</text><path d="M175 45 V66" stroke="#8793a4" fill="none" /><rect x="10" y="67" width="330" height="42" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="84" font-size="12" fill="currentColor" text-anchor="middle">256 stack elements</text><text x="175" y="99" font-size="11" fill="currentColor" text-anchor="middle">Each element = 4 bytes</text><path d="M175 109 V130" stroke="#8793a4" fill="none" /><rect x="65" y="131" width="220" height="40" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="156" font-size="16" fill="#16a34a" text-anchor="middle" font-weight="bold">1024 bytes = 1 KB</text></svg></div>
+
+Some vendor-specific FreeRTOS implementations, such as ESP-IDF, use bytes for stack size parameters. Always verify the API documentation for the target platform.
+
+#### 4. Static task stack allocation
+
+For safety-critical and deterministic embedded systems, static allocation is often preferred.
+
+FreeRTOS provides `xTaskCreateStatic()`, which allows the application to supply the task stack and TCB memory.
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+
+#define STACK_DEPTH 256
+
+// Statically allocated task stack
+static StackType_t sensorStack[STACK_DEPTH];
+
+// Statically allocated TCB
+static StaticTask_t sensorTCB;
+
+static TaskHandle_t sensorTaskHandle;
+
+void SensorTask(void *pvParameters)
+{
+    while (1)
+    {
+        read_sensor();
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+void create_sensor_task(void)
+{
+    sensorTaskHandle = xTaskCreateStatic(
+        SensorTask,
+        "Sensor",
+        STACK_DEPTH,
+        NULL,
+        2,
+        sensorStack,
+        &sensorTCB
+    );
+
+    if (sensorTaskHandle == NULL)
+    {
+        // Handle task creation failure
+    }
+}
+```
+
+Enable static allocation in `FreeRTOSConfig.h`:
+
+```c
+#define configSUPPORT_STATIC_ALLOCATION 1
+```
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 230" width="100%" role="img" aria-label="Dynamic versus static task stack allocation"><text x="85" y="16" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Dynamic allocation</text><rect x="8" y="30" width="154" height="35" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="85" y="52" font-size="11" fill="currentColor" text-anchor="middle">xTaskCreate()</text><path d="M85 65 V84" stroke="#8793a4" fill="none" /><rect x="8" y="85" width="154" height="113" rx="5" fill="#7c3aed" fill-opacity=".05" stroke="#7c3aed" /><text x="85" y="101" font-size="11" fill="#7c3aed" text-anchor="middle">RTOS heap</text><rect x="18" y="111" width="134" height="30" rx="3" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="85" y="130" font-size="11" fill="currentColor" text-anchor="middle">Task stack</text><rect x="18" y="150" width="134" height="30" rx="3" fill="#d97706" fill-opacity=".12" stroke="#d97706" /><text x="85" y="169" font-size="11" fill="currentColor" text-anchor="middle">Task TCB</text><text x="85" y="219" font-size="10" fill="currentColor" text-anchor="middle">Allocated at runtime</text><text x="265" y="16" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Static allocation</text><rect x="188" y="30" width="154" height="35" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="265" y="52" font-size="11" fill="currentColor" text-anchor="middle">xTaskCreateStatic()</text><path d="M265 65 V84" stroke="#8793a4" fill="none" /><rect x="188" y="85" width="154" height="113" rx="5" fill="#3b82f6" fill-opacity=".05" stroke="#3b82f6" /><text x="265" y="101" font-size="11" fill="#3b82f6" text-anchor="middle">Application memory</text><rect x="198" y="111" width="134" height="30" rx="3" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="265" y="130" font-size="11" fill="currentColor" text-anchor="middle">Task stack</text><rect x="198" y="150" width="134" height="30" rx="3" fill="#d97706" fill-opacity=".12" stroke="#d97706" /><text x="265" y="169" font-size="11" fill="currentColor" text-anchor="middle">Task TCB</text><text x="265" y="219" font-size="10" fill="currentColor" text-anchor="middle">Preallocated by application</text></svg></div>
+
+| Feature | Dynamic allocation | Static allocation |
+|---|---|---|
+| Memory source | RTOS allocator | Application-supplied memory |
+| Allocation time | Runtime | Usually reserved at compile/link time |
+| Heap required | Yes | Not for that object |
+| Heap fragmentation risk | Depends on allocator | None for statically allocated objects |
+| Memory predictability | Lower | Higher |
+| API | `xTaskCreate()` | `xTaskCreateStatic()` |
+| Typical application | Flexible task creation | Safety-critical firmware |
+
+Static allocation does not automatically prevent stack overflow. The supplied stack must still be appropriately sized.
+
+#### 5. How does the RTOS initialize a task stack?
+
+Before a newly created task executes, the RTOS prepares an artificial processor context on its stack.
+
+For a typical Cortex-M3 RTOS port, the initial stack contains the following information.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 310" width="100%" role="img" aria-label="Initial task register stack"><text x="175" y="16" font-size="13" fill="currentColor" text-anchor="middle" font-weight="bold">Initial task stack</text><rect x="22" y="27" width="86" height="27" rx="0" fill="#3b82f6" fill-opacity=".16" stroke="#3b82f6" /><rect x="108" y="27" width="220" height="27" rx="0" fill="#3b82f6" fill-opacity=".07" stroke="#3b82f6" /><text x="65" y="45" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">xPSR</text><text x="218" y="45" font-size="11" fill="currentColor" text-anchor="middle">0x01000000</text><rect x="22" y="54" width="86" height="27" rx="0" fill="#3b82f6" fill-opacity=".16" stroke="#3b82f6" /><rect x="108" y="54" width="220" height="27" rx="0" fill="#3b82f6" fill-opacity=".07" stroke="#3b82f6" /><text x="65" y="72" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">PC</text><text x="218" y="72" font-size="11" fill="currentColor" text-anchor="middle">Task function address</text><rect x="22" y="81" width="86" height="27" rx="0" fill="#3b82f6" fill-opacity=".16" stroke="#3b82f6" /><rect x="108" y="81" width="220" height="27" rx="0" fill="#3b82f6" fill-opacity=".07" stroke="#3b82f6" /><text x="65" y="99" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">LR</text><text x="218" y="99" font-size="11" fill="currentColor" text-anchor="middle">Task exit handler</text><rect x="22" y="108" width="86" height="27" rx="0" fill="#3b82f6" fill-opacity=".16" stroke="#3b82f6" /><rect x="108" y="108" width="220" height="27" rx="0" fill="#3b82f6" fill-opacity=".07" stroke="#3b82f6" /><text x="65" y="126" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">R12</text><text x="218" y="126" font-size="11" fill="currentColor" text-anchor="middle">Initial register value</text><rect x="22" y="135" width="86" height="27" rx="0" fill="#3b82f6" fill-opacity=".16" stroke="#3b82f6" /><rect x="108" y="135" width="220" height="27" rx="0" fill="#3b82f6" fill-opacity=".07" stroke="#3b82f6" /><text x="65" y="153" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">R3</text><text x="218" y="153" font-size="11" fill="currentColor" text-anchor="middle">Initial register value</text><rect x="22" y="162" width="86" height="27" rx="0" fill="#3b82f6" fill-opacity=".16" stroke="#3b82f6" /><rect x="108" y="162" width="220" height="27" rx="0" fill="#3b82f6" fill-opacity=".07" stroke="#3b82f6" /><text x="65" y="180" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">R2</text><text x="218" y="180" font-size="11" fill="currentColor" text-anchor="middle">Initial register value</text><rect x="22" y="189" width="86" height="27" rx="0" fill="#3b82f6" fill-opacity=".16" stroke="#3b82f6" /><rect x="108" y="189" width="220" height="27" rx="0" fill="#3b82f6" fill-opacity=".07" stroke="#3b82f6" /><text x="65" y="207" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">R1</text><text x="218" y="207" font-size="11" fill="currentColor" text-anchor="middle">Initial register value</text><rect x="22" y="216" width="86" height="27" rx="0" fill="#3b82f6" fill-opacity=".16" stroke="#3b82f6" /><rect x="108" y="216" width="220" height="27" rx="0" fill="#3b82f6" fill-opacity=".07" stroke="#3b82f6" /><text x="65" y="234" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">R0</text><text x="218" y="234" font-size="11" fill="currentColor" text-anchor="middle">Task parameter</text><rect x="22" y="243" width="86" height="27" rx="0" fill="#7c3aed" fill-opacity=".16" stroke="#7c3aed" /><rect x="108" y="243" width="220" height="27" rx="0" fill="#7c3aed" fill-opacity=".07" stroke="#7c3aed" /><text x="65" y="261" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">R4–R11</text><text x="218" y="261" font-size="11" fill="currentColor" text-anchor="middle">Software-saved registers</text><path d="M5 270 H21 m-4-3 4 3-4 3" stroke="#16a34a" fill="none" /><text x="175" y="290" font-size="11" fill="#16a34a" text-anchor="middle">Initial stack pointer saved in TCB</text><text x="175" y="305" font-size="9" fill="currentColor" text-anchor="middle">Additional context depends on architecture and RTOS port</text></svg></div>
+
+The processor-specific FreeRTOS function responsible for preparing this context is commonly:
+
+```c
+pxPortInitialiseStack();
+```
+
+When the scheduler selects the task for the first time, restoring this artificial context causes the task function to begin executing.
+
+Cortex-M4F ports also account for EXC_RETURN and floating-point context requirements.
+
+#### 6. How are task stacks and interrupt stacks different?
+
+On ARM Cortex-M, ordinary RTOS tasks typically execute using PSP, while exception handlers execute using MSP.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 245" width="100%" role="img" aria-label="PSP task stacks and MSP interrupt stack"><rect x="10" y="8" width="150" height="48" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="85" y="26" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Thread mode</text><text x="85" y="41" font-size="10" fill="currentColor" text-anchor="middle">RTOS tasks</text><path d="M85 56 V74" stroke="#8793a4" fill="none" /><rect x="10" y="75" width="150" height="32" rx="5" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6" /><text x="85" y="95" font-size="13" fill="currentColor" text-anchor="middle" font-weight="bold">PSP</text><path d="M85 107 V125" stroke="#8793a4" fill="none" /><rect x="190" y="8" width="150" height="48" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="265" y="26" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Handler mode</text><text x="265" y="41" font-size="10" fill="currentColor" text-anchor="middle">ISRs and exceptions</text><path d="M265 56 V74" stroke="#8793a4" fill="none" /><rect x="190" y="75" width="150" height="32" rx="5" fill="#d97706" fill-opacity=".14" stroke="#d97706" /><text x="265" y="95" font-size="13" fill="currentColor" text-anchor="middle" font-weight="bold">MSP</text><path d="M265 107 V125" stroke="#8793a4" fill="none" /><rect x="10" y="126" width="150" height="29" rx="3" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="85" y="145" font-size="11" fill="currentColor" text-anchor="middle">Task A stack</text><rect x="10" y="159" width="150" height="29" rx="3" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="85" y="178" font-size="11" fill="currentColor" text-anchor="middle">Task B stack</text><rect x="10" y="192" width="150" height="29" rx="3" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="85" y="211" font-size="11" fill="currentColor" text-anchor="middle">Task C stack</text><rect x="190" y="126" width="150" height="95" rx="4" fill="#d97706" fill-opacity=".08" stroke="#d97706" /><text x="265" y="153" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Interrupt stack</text><text x="265" y="172" font-size="10" fill="currentColor" text-anchor="middle">Nested exception frames</text><text x="265" y="189" font-size="10" fill="currentColor" text-anchor="middle">ISR local variables</text><text x="265" y="206" font-size="10" fill="currentColor" text-anchor="middle">Handler function calls</text><text x="175" y="239" font-size="10" fill="currentColor" text-anchor="middle">Both task stacks and interrupt stacks require sizing</text></svg></div>
+
+When an interrupt occurs while a task executes using PSP:
+
+1. Hardware saves the initial exception frame onto the task stack.
+2. The processor enters Handler mode.
+3. The ISR executes using MSP.
+4. Nested interrupts consume additional MSP stack space.
+5. If a context switch occurs, PendSV saves the remaining task context.
+
+**Monitoring task stack usage alone does not guarantee that the interrupt stack cannot overflow.**
+
+#### 7. How does an RTOS manage heap memory?
+
+The RTOS heap is a memory region used for dynamic memory allocation.
+
+FreeRTOS provides two primary memory management APIs:
+
+```c
+void *pvPortMalloc(size_t xSize);
+
+void vPortFree(void *pv);
+```
+
+These APIs are used by the kernel to allocate memory for objects such as:
+
+- Task stacks and TCBs.
+- Message queues.
+- Semaphores and mutexes.
+- Event groups.
+- Software timers.
+- Stream buffers.
+- Dynamically allocated application buffers.
+
+##### Configuring the FreeRTOS heap
+
+In `FreeRTOSConfig.h`:
+
+```c
+#define configSUPPORT_DYNAMIC_ALLOCATION 1
+
+#define configTOTAL_HEAP_SIZE (32 * 1024)
+```
+
+For heap implementations that use `configTOTAL_HEAP_SIZE`, this configures a 32 KiB heap.
+
+The actual heap region must fit within the available physical RAM.
+
+##### Dynamic memory allocation example
+
+```c
+#include "FreeRTOS.h"
+#include <stdint.h>
+
+void process_packet(void)
+{
+    // Allocate 512 bytes from RTOS heap
+    uint8_t *buffer = pvPortMalloc(512);
+
+    if (buffer == NULL)
+    {
+        // Handle memory allocation failure
+        return;
+    }
+
+    // Use allocated memory
+    receive_packet(buffer, 512);
+
+    process_data(buffer);
+
+    // Release allocated memory
+    vPortFree(buffer);
+
+    buffer = NULL;
+}
+```
+
+Unlike a task stack, heap-allocated memory can remain allocated after the function that requested it returns.
+
+#### 8. FreeRTOS heap management schemes
+
+FreeRTOS provides five standard heap implementations. The appropriate implementation is selected when building the application. [FreeRTOS heap implementations](https://github.com/FreeRTOS/FreeRTOS-Kernel/tree/main/portable/MemMang)
+
+| Heap scheme | Allocation algorithm | Supports freeing | Coalesces adjacent free blocks |
+|---|---|---|---|
+| `heap_1.c` | Sequential allocation | No | Not applicable |
+| `heap_2.c` | Best fit | Yes | No |
+| `heap_3.c` | Standard C library allocator | Yes | Library-dependent |
+| `heap_4.c` | First fit | Yes | Yes |
+| `heap_5.c` | First fit, multiple memory regions | Yes | Yes, within regions |
+
+##### heap_1 — Simple sequential allocation
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 126" width="100%" role="img" aria-label="Sequential heap allocation"><text x="175" y="15" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Sequential memory allocation</text><rect x="8" y="33" width="70" height="43" rx="0" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6" /><text x="43" y="59" font-size="11" fill="currentColor" text-anchor="middle">Task A</text><rect x="78" y="33" width="90" height="43" rx="0" fill="#7c3aed" fill-opacity=".14" stroke="#7c3aed" /><text x="123" y="59" font-size="11" fill="currentColor" text-anchor="middle">Task B</text><rect x="168" y="33" width="64" height="43" rx="0" fill="#d97706" fill-opacity=".14" stroke="#d97706" /><text x="200" y="59" font-size="11" fill="currentColor" text-anchor="middle">Queue</text><rect x="232" y="33" width="110" height="43" rx="0" fill="#16a34a" fill-opacity=".14" stroke="#16a34a" /><text x="287" y="59" font-size="11" fill="currentColor" text-anchor="middle">Free</text><path d="M232 99 V78 m-4 5 4-5 4 5" stroke="#16a34a" fill="none" /><text x="232" y="112" font-size="10" fill="#16a34a" text-anchor="middle">Next allocation</text></svg></div>
+
+- Very simple allocation mechanism.
+- Predictable allocation overhead.
+- No external fragmentation caused by freeing blocks.
+- Allocated memory cannot be reclaimed.
+- Suitable when objects are created during initialization and never deleted.
+
+##### heap_2 — Best-fit allocation
+
+It selects a suitable free block with the smallest fitting size.
+
+Memory can be freed, but adjacent free blocks are not merged. Repeated allocations and deallocations of different sizes can lead to fragmentation.
+
+##### heap_3 — Standard C library allocator
+
+This implementation wraps the standard C library functions:
+
+```c
+malloc();
+
+free();
+```
+
+Its allocation behavior and fragmentation characteristics depend on the underlying C library allocator.
+
+##### heap_4 — First-fit allocation with coalescing
+
+`heap_4` searches for the first suitable free block and merges adjacent free blocks when memory is released.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 224" width="100%" role="img" aria-label="Adjacent free blocks merge after freeing block B"><text x="8" y="21" font-size="11" fill="currentColor" text-anchor="start" font-weight="bold">Before freeing block B</text><rect x="8" y="31" width="70" height="32" rx="0" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6" /><text x="43" y="51" font-size="11" fill="currentColor" text-anchor="middle">A</text><rect x="78" y="31" width="80" height="32" rx="0" fill="#7c3aed" fill-opacity=".14" stroke="#7c3aed" /><text x="118" y="51" font-size="11" fill="currentColor" text-anchor="middle">B</text><rect x="158" y="31" width="90" height="32" rx="0" fill="#16a34a" fill-opacity=".14" stroke="#16a34a" /><text x="203" y="51" font-size="11" fill="currentColor" text-anchor="middle">Free</text><rect x="248" y="31" width="94" height="32" rx="0" fill="#d97706" fill-opacity=".14" stroke="#d97706" /><text x="295" y="51" font-size="11" fill="currentColor" text-anchor="middle">C</text><text x="8" y="96" font-size="11" fill="currentColor" text-anchor="start" font-weight="bold">After freeing block B</text><rect x="8" y="106" width="70" height="32" rx="0" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6" /><text x="43" y="126" font-size="11" fill="currentColor" text-anchor="middle">A</text><rect x="78" y="106" width="80" height="32" rx="0" fill="#16a34a" fill-opacity=".14" stroke="#16a34a" /><text x="118" y="126" font-size="11" fill="currentColor" text-anchor="middle">Free</text><rect x="158" y="106" width="90" height="32" rx="0" fill="#16a34a" fill-opacity=".14" stroke="#16a34a" /><text x="203" y="126" font-size="11" fill="currentColor" text-anchor="middle">Free</text><rect x="248" y="106" width="94" height="32" rx="0" fill="#d97706" fill-opacity=".14" stroke="#d97706" /><text x="295" y="126" font-size="11" fill="currentColor" text-anchor="middle">C</text><text x="8" y="171" font-size="11" fill="currentColor" text-anchor="start" font-weight="bold">After coalescing adjacent blocks</text><rect x="8" y="181" width="70" height="32" rx="0" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6" /><text x="43" y="201" font-size="11" fill="currentColor" text-anchor="middle">A</text><rect x="78" y="181" width="170" height="32" rx="0" fill="#16a34a" fill-opacity=".14" stroke="#16a34a" /><text x="163" y="201" font-size="11" fill="currentColor" text-anchor="middle">Merged free block</text><rect x="248" y="181" width="94" height="32" rx="0" fill="#d97706" fill-opacity=".14" stroke="#d97706" /><text x="295" y="201" font-size="11" fill="currentColor" text-anchor="middle">C</text></svg><div style="font-size:.85em">Coalescing combines neighboring free memory blocks into a larger free block, reducing external fragmentation.</div></div>
+
+`heap_4` is a common general-purpose choice for FreeRTOS applications requiring dynamic allocation and deallocation.
+
+However, it does not eliminate fragmentation or guarantee constant-time allocation.
+
+##### heap_5 — Multiple non-contiguous memory regions
+
+Some microcontrollers contain multiple physical RAM regions.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 205" width="100%" role="img" aria-label="Multiple memory regions managed by heap_5"><rect x="10" y="8" width="160" height="45" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="90" y="26" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">SRAM Region 1</text><text x="90" y="41" font-size="10" fill="currentColor" text-anchor="middle">64 KiB</text><path d="M170 30 H190 V88 H207" stroke="#8793a4" fill="none" /><rect x="10" y="66" width="160" height="45" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="90" y="84" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">SRAM Region 2</text><text x="90" y="99" font-size="10" fill="currentColor" text-anchor="middle">32 KiB</text><path d="M170 88 H190 V88 H207" stroke="#8793a4" fill="none" /><rect x="10" y="124" width="160" height="45" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="90" y="142" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">External RAM</text><text x="90" y="157" font-size="10" fill="currentColor" text-anchor="middle">128 KiB</text><path d="M170 146 H190 V88 H207" stroke="#8793a4" fill="none" /><rect x="208" y="52" width="134" height="73" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="275" y="74" font-size="13" fill="currentColor" text-anchor="middle" font-weight="bold">heap_5</text><text x="275" y="94" font-size="12" fill="#16a34a" text-anchor="middle">224 KiB total</text><text x="275" y="109" font-size="9" fill="currentColor" text-anchor="middle">Before overhead</text><text x="175" y="191" font-size="10" fill="currentColor" text-anchor="middle">One allocator manages multiple physical memory regions</text></svg></div>
+
+`heap_5` allows multiple non-contiguous memory regions to be managed by one allocator. A single allocated block cannot span a gap between those regions.
+
+The regions must be configured using `vPortDefineHeapRegions()` before dynamic kernel objects are created.
+
+#### 9. What is heap fragmentation?
+
+Heap fragmentation occurs when available memory is divided into smaller blocks, making it difficult to satisfy larger allocation requests.
+
+##### External fragmentation
+
+Consider an illustrative heap containing eight blocks of 128 bytes each.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 172" width="100%" role="img" aria-label="512 bytes free but no contiguous 256-byte block"><rect x="7" y="12" width="40" height="53" rx="3" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="27" y="32" font-size="9" fill="currentColor" text-anchor="middle">Free</text><text x="27" y="49" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="49" y="12" width="40" height="53" rx="3" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="69" y="32" font-size="9" fill="currentColor" text-anchor="middle">Used</text><text x="69" y="49" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="91" y="12" width="40" height="53" rx="3" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="111" y="32" font-size="9" fill="currentColor" text-anchor="middle">Free</text><text x="111" y="49" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="133" y="12" width="40" height="53" rx="3" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="153" y="32" font-size="9" fill="currentColor" text-anchor="middle">Used</text><text x="153" y="49" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="175" y="12" width="40" height="53" rx="3" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="195" y="32" font-size="9" fill="currentColor" text-anchor="middle">Free</text><text x="195" y="49" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="217" y="12" width="40" height="53" rx="3" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="237" y="32" font-size="9" fill="currentColor" text-anchor="middle">Used</text><text x="237" y="49" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="259" y="12" width="40" height="53" rx="3" fill="#16a34a" fill-opacity=".15" stroke="#16a34a" /><text x="279" y="32" font-size="9" fill="currentColor" text-anchor="middle">Free</text><text x="279" y="49" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><rect x="301" y="12" width="40" height="53" rx="3" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><text x="321" y="32" font-size="9" fill="currentColor" text-anchor="middle">Used</text><text x="321" y="49" font-size="9" fill="currentColor" text-anchor="middle">128 B</text><text x="175" y="87" font-size="12" fill="currentColor" text-anchor="middle">Total free memory = 512 bytes</text><text x="175" y="106" font-size="12" fill="currentColor" text-anchor="middle">Largest free block = 128 bytes</text><rect x="55" y="119" width="240" height="40" rx="5" fill="#dc2626" fill-opacity=".08" stroke="#dc2626" /><text x="175" y="135" font-size="11" fill="currentColor" text-anchor="middle">Request: 256 contiguous bytes</text><text x="175" y="151" font-size="11" fill="#dc2626" text-anchor="middle" font-weight="bold">Allocation fails</text></svg></div>
+
+Even though 512 bytes are available in total, a request for 256 contiguous bytes cannot be satisfied.
+
+##### Internal fragmentation
+
+Internal fragmentation occurs when the allocator reserves more memory than the application requests.
+
+For example, a fixed-block allocator may allocate a 64-byte block for a 50-byte request.
+
+```text
+Allocated memory = 64 bytes
+Requested memory = 50 bytes
+Unused memory    = 14 bytes
+```
+
+Alignment requirements and allocation granularity can contribute to internal fragmentation.
+
+##### Interactive heap fragmentation demonstration
+
+Allocate and free memory blocks to observe the difference between total free memory and the largest contiguous free block.
+
+<div class="rtos-q23-heap" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>Total free memory<br><strong data-heap="free" style="font-size:1.4em">384 B</strong></div><div>Largest free block<br><strong data-heap="largest" style="font-size:1.4em">384 B</strong></div></div><div data-heap="cells" style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:12px 0"><button type="button" data-cell="0" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#2563eb;color:white">A1</button><button type="button" data-cell="1" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#2563eb;color:white">A1</button><button type="button" data-cell="2" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#7c3aed;color:white">A2</button><button type="button" data-cell="3" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#7c3aed;color:white">A2</button><button type="button" data-cell="4" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#d97706;color:white">A3</button><button type="button" data-cell="5" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#d97706;color:white">A3</button><button type="button" data-cell="6" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#0891b2;color:white">A4</button><button type="button" data-cell="7" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#0891b2;color:white">A4</button><button type="button" data-cell="8" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#64748b;color:white">A5</button><button type="button" data-cell="9" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#64748b;color:white">A5</button><button type="button" data-cell="10" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#8793a414;color:inherit">Free</button><button type="button" data-cell="11" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#8793a414;color:inherit">Free</button><button type="button" data-cell="12" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#8793a414;color:inherit">Free</button><button type="button" data-cell="13" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#8793a414;color:inherit">Free</button><button type="button" data-cell="14" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#8793a414;color:inherit">Free</button><button type="button" data-cell="15" style="aspect-ratio:1;border-radius:4px;border:1px solid #8793a466;padding:0;font-size:.75em;background:#8793a414;color:inherit">Free</button></div><p style="font-size:.85em">Each cell represents 64 bytes. Clicking an allocated cell releases its entire allocation.</p><div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap"><label>Allocation request<br><select data-heap="request"><option value="1" >64 bytes</option><option value="2" >128 bytes</option><option value="3" selected>192 bytes</option><option value="4" >256 bytes</option><option value="6" >384 bytes</option><option value="8" >512 bytes</option></select></label><button type="button" data-heap="allocate">Allocate</button></div><p data-heap="message" aria-live="polite">Select an allocated block to free it.</p><button type="button" data-heap="reset">Reset heap</button><p style="font-size:.85em">Simplified first-fit allocator with automatic merging of adjacent free cells. Real allocators also require metadata and alignment.</p></div><script>(function(){document.querySelectorAll('.rtos-q23-heap').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var b,id,colors=['#2563eb','#7c3aed','#d97706','#0891b2','#64748b'],get=function(k){return root.querySelector('[data-heap="'+k+'"]');};function stats(){var free=0,run=0,max=0;b.forEach(function(v){if(v===0){free++;run++;max=Math.max(max,run);}else run=0;});return [free,max];}function update(){var st=stats();get('free').textContent=st[0]*64+' B';get('largest').textContent=st[1]*64+' B';root.querySelectorAll('[data-cell]').forEach(function(el,i){var v=b[i];el.textContent=v?'A'+v:'Free';el.style.background=v?colors[(v-1)%5]:'#8793a414';el.style.color=v?'white':'inherit';el.title=v?'Free allocation A'+v:'Free block';el.disabled=v===0;});}function reset(){b=[1,1,2,2,3,3,4,4,5,5,0,0,0,0,0,0];id=6;update();}root.querySelectorAll('[data-cell]').forEach(function(el,i){el.addEventListener('click',function(){var v=b[i];if(!v)return;b=b.map(function(x){return x===v?0:x;});get('message').textContent='Allocation A'+v+' released.';update();});});get('allocate').addEventListener('click',function(){var n=Number(get('request').value),start=-1;for(var i=0;i<=b.length-n;i++){if(b.slice(i,i+n).every(function(x){return x===0;})){start=i;break;}}if(start<0){get('message').textContent=stats()[0]>=n?'Allocation failed: insufficient contiguous free memory.':'Allocation failed: insufficient total free memory.';return;}for(var j=start;j<start+n;j++)b[j]=id;id++;get('message').textContent='Allocated '+n*64+' bytes successfully.';update();});get('reset').addEventListener('click',function(){reset();get('message').textContent='Heap reset.';});reset();});})();</script>
+
+#### 10. What is stack overflow?
+
+**Stack overflow occurs when the stack grows beyond the memory region allocated to it.**
+
+On Cortex-M, the stack generally grows from higher memory addresses towards lower memory addresses.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 277" width="100%" role="img" aria-label="Normal task stack versus stack overflow into adjacent memory"><text x="85" y="17" font-size="12" fill="#16a34a" text-anchor="middle" font-weight="bold">Normal stack</text><text x="265" y="17" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="bold">Stack overflow</text><rect x="10" y="32" width="150" height="155" rx="0" fill="#8793a4" fill-opacity=".04" stroke="#8793a4" /><rect x="10" y="187" width="150" height="60" rx="0" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" /><text x="85" y="227" font-size="11" fill="currentColor" text-anchor="middle">Adjacent memory</text><rect x="190" y="32" width="150" height="155" rx="0" fill="#8793a4" fill-opacity=".04" stroke="#8793a4" /><rect x="190" y="187" width="150" height="60" rx="0" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" /><text x="265" y="227" font-size="11" fill="currentColor" text-anchor="middle">Adjacent memory</text><rect x="11" y="33" width="148" height="77" rx="0" fill="#3b82f6" fill-opacity=".18" stroke="#3b82f6" /><text x="85" y="72" font-size="12" fill="currentColor" text-anchor="middle">Used stack</text><text x="85" y="146" font-size="12" fill="#16a34a" text-anchor="middle">Free stack</text><rect x="191" y="33" width="148" height="154" rx="0" fill="#3b82f6" fill-opacity=".18" stroke="#3b82f6" /><text x="265" y="110" font-size="12" fill="currentColor" text-anchor="middle">Used stack</text><rect x="191" y="187" width="148" height="31" rx="0" fill="#dc2626" fill-opacity=".27" stroke="#dc2626" /><text x="265" y="206" font-size="11" fill="#dc2626" text-anchor="middle" font-weight="bold">Corrupted memory</text><path d="M10 187 H340" stroke="#dc2626" fill="none" stroke-dasharray="4 3"/><path d="M161 110 H174 M161 218 H189" stroke="#dc2626" fill="none" /><text x="85" y="263" font-size="10" fill="#16a34a" text-anchor="middle">Within stack boundary</text><text x="265" y="263" font-size="10" fill="#dc2626" text-anchor="middle">Stack boundary exceeded</text></svg></div>
+
+Unlike a typical Linux user-space process with protected virtual memory, a conventional Cortex-M RTOS task may not have hardware-enforced stack isolation.
+
+Therefore, a stack overflow can silently corrupt another task's memory instead of immediately generating a fault.
+
+##### Common causes of stack overflow
+
+- Large local arrays.
+- Deeply nested function calls.
+- Uncontrolled recursion.
+- Heavy `printf()` or formatted logging operations.
+- Complex library functions.
+- Floating-point processing.
+- Insufficient space for saved processor context.
+- Incorrect task stack size configuration.
+- Excessive interrupt nesting on the interrupt stack.
+
+#### 11. Practical example of stack overflow
+
+Suppose a task has a stack depth of 256 words on a 32-bit Cortex-M processor.
+
+```c
+xTaskCreate(
+    SensorTask,
+    "Sensor",
+    256,
+    NULL,
+    2,
+    NULL
+);
+```
+
+Its allocated stack size is 1024 bytes.
+
+Now consider the following task:
+
+```c
+void SensorTask(void *pvParameters)
+{
+    // Large local variable: 2048 bytes
+    uint8_t buffer[2048];
+
+    while (1)
+    {
+        read_sensor_data(
+            buffer,
+            sizeof(buffer)
+        );
+
+        process_sensor_data(buffer);
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+```
+
+The local buffer alone requires 2048 bytes, which exceeds the allocated stack size if the compiler places the buffer on the stack.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 150" width="100%" role="img" aria-label="2048-byte buffer exceeds 1024-byte task stack"><text x="8" y="16" font-size="11" fill="currentColor" text-anchor="start">Allocated task stack</text><text x="342" y="16" font-size="11" fill="currentColor" text-anchor="end" font-weight="bold">1024 B</text><rect x="8" y="25" width="334" height="30" rx="3" fill="#8793a4" fill-opacity=".08" stroke="#8793a4" /><rect x="8" y="25" width="167" height="30" rx="3" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="8" y="77" font-size="11" fill="currentColor" text-anchor="start">Local buffer requirement</text><text x="342" y="77" font-size="11" fill="currentColor" text-anchor="end" font-weight="bold">2048 B</text><rect x="8" y="85" width="167" height="30" rx="0" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><rect x="175" y="85" width="167" height="30" rx="0" fill="#dc2626" fill-opacity="1" stroke="#dc2626" /><rect x="8" y="128" width="10" height="10" rx="0" fill="#dc2626" fill-opacity="1" stroke="#dc2626" /><text x="24" y="137" font-size="9" fill="currentColor" text-anchor="start">1024 bytes beyond allocated stack, even before other stack usage</text></svg></div>
+
+##### Possible solution 1: Increase the task stack size
+
+```c
+xTaskCreate(
+    SensorTask,
+    "Sensor",
+    768,       // 3072 bytes on 32-bit Cortex-M
+    NULL,
+    2,
+    NULL
+);
+```
+
+The actual required size must still be validated through analysis and testing.
+
+##### Possible solution 2: Use a static buffer
+
+```c
+void SensorTask(void *pvParameters)
+{
+    // Stored in static memory, not task stack
+    static uint8_t buffer[2048];
+
+    while (1)
+    {
+        read_sensor_data(
+            buffer,
+            sizeof(buffer)
+        );
+
+        process_sensor_data(buffer);
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+```
+
+If multiple tasks execute the same task function, they will share this static buffer. Appropriate synchronization or separate buffers may be necessary.
+
+##### Possible solution 3: Allocate the buffer from the heap
+
+```c
+void SensorTask(void *pvParameters)
+{
+    uint8_t *buffer = pvPortMalloc(2048);
+
+    if (buffer == NULL)
+    {
+        // Allocation failed
+        vTaskDelete(NULL);
+        return;
+    }
+
+    while (1)
+    {
+        read_sensor_data(buffer, 2048);
+
+        process_sensor_data(buffer);
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+```
+
+Here, the large buffer resides in heap memory rather than the task stack. The pointer itself may occupy stack or register space.
+
+The buffer is retained for the task's lifetime. If the task is later deleted, the application must arrange to release the buffer.
+
+#### 12. How does FreeRTOS detect stack overflow?
+
+FreeRTOS provides configurable software-based stack overflow detection.
+
+In `FreeRTOSConfig.h`:
+
+```c
+#define configCHECK_FOR_STACK_OVERFLOW 2
+```
+
+The commonly supported detection methods are:
+
+| Configuration | Detection mechanism |
+|---|---|
+| `0` | Software stack overflow checking disabled |
+| `1` | Check saved stack pointer against stack boundary |
+| `2` | Additional stack boundary fill-pattern checking |
+
+Some processor ports provide additional checking options, including interrupt stack checks. These are port-specific. [FreeRTOS stack checking macros](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/stack_macros.h) · [FreeRTOS task implementation](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/tasks.c)
+
+##### Method 1: Stack pointer boundary checking
+
+```c
+#define configCHECK_FOR_STACK_OVERFLOW 1
+```
+
+During context switching, the RTOS checks whether the task's saved stack pointer has reached or exceeded the permitted stack boundary.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 212" width="100%" role="img" aria-label="Stack pointer boundary checking"><text x="80" y="16" font-size="11" fill="#16a34a" text-anchor="middle" font-weight="bold">Valid stack pointer</text><rect x="15" y="30" width="130" height="132" rx="0" fill="#8793a4" fill-opacity=".05" stroke="#8793a4" /><rect x="15" y="30" width="130" height="76" rx="0" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6" /><path d="M173 106 H147 m5-4 -5 4 5 4" stroke="#16a34a" fill="none" stroke-width="1.6"/><text x="171" y="100" font-size="9" fill="#16a34a" text-anchor="end">SP</text><path d="M15 162 H145" stroke="#dc2626" fill="none" stroke-width="1.5"/><text x="255" y="16" font-size="11" fill="#dc2626" text-anchor="middle" font-weight="bold">Invalid stack pointer</text><rect x="190" y="30" width="130" height="132" rx="0" fill="#8793a4" fill-opacity=".05" stroke="#8793a4" /><rect x="190" y="30" width="130" height="132" rx="0" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6" /><path d="M348 180 H322 m5-4 -5 4 5 4" stroke="#dc2626" fill="none" stroke-width="1.6"/><text x="346" y="174" font-size="9" fill="#dc2626" text-anchor="end">SP</text><path d="M190 162 H320" stroke="#dc2626" fill="none" stroke-width="1.5"/><text x="175" y="200" font-size="11" fill="currentColor" text-anchor="middle">Red line = Lower stack boundary</text></svg></div>
+
+A conceptual implementation for a downward-growing stack is:
+
+```c
+void check_stack_pointer(
+    uintptr_t stackPointer,
+    uintptr_t stackLowerBoundary)
+{
+    if (stackPointer <= stackLowerBoundary)
+    {
+        // Stack boundary exceeded or exhausted
+        report_stack_overflow();
+    }
+}
+```
+
+Actual kernel implementations also account for port-specific stack layout and reserved safety space.
+
+**Limitation:** If the stack temporarily overflows and returns to a valid position before the next check, the overflow may remain undetected.
+
+##### Method 2: Stack fill-pattern checking
+
+```c
+#define configCHECK_FOR_STACK_OVERFLOW 2
+```
+
+FreeRTOS can initialize task stack memory with a known byte pattern, commonly `0xA5`.
+
+The kernel inspects a reserved area at the stack boundary to determine whether the pattern has been overwritten.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 251" width="100%" role="img" aria-label="Stack fill pattern guard before and after overflow"><text x="60" y="15" font-size="10" fill="currentColor" text-anchor="middle" font-weight="bold">Initial stack</text><rect x="10" y="28" width="100" height="23" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="60" y="44" font-size="11" fill="currentColor" text-anchor="middle">0xA5A5</text><rect x="10" y="51" width="100" height="23" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="60" y="67" font-size="11" fill="currentColor" text-anchor="middle">0xA5A5</text><rect x="10" y="74" width="100" height="23" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="60" y="90" font-size="11" fill="currentColor" text-anchor="middle">0xA5A5</text><rect x="10" y="97" width="100" height="23" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="60" y="113" font-size="11" fill="currentColor" text-anchor="middle">0xA5A5</text><rect x="10" y="120" width="100" height="23" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="60" y="136" font-size="11" fill="currentColor" text-anchor="middle">0xA5A5</text><rect x="10" y="143" width="100" height="23" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="60" y="159" font-size="11" fill="currentColor" text-anchor="middle">0xA5A5</text><rect x="10" y="166" width="100" height="23" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="60" y="182" font-size="11" fill="currentColor" text-anchor="middle">0xA5A5</text><rect x="10" y="189" width="100" height="23" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="60" y="205" font-size="11" fill="currentColor" text-anchor="middle">0xA5A5</text><rect x="8" y="165" width="104" height="48" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-dasharray="3 2"/><text x="60" y="231" font-size="10" fill="#16a34a" text-anchor="middle">Guard intact</text><text x="175" y="15" font-size="10" fill="currentColor" text-anchor="middle" font-weight="bold">Normal usage</text><rect x="125" y="28" width="100" height="23" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="175" y="44" font-size="11" fill="currentColor" text-anchor="middle">Used data</text><rect x="125" y="51" width="100" height="23" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="175" y="67" font-size="11" fill="currentColor" text-anchor="middle">Used data</text><rect x="125" y="74" width="100" height="23" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="175" y="90" font-size="11" fill="currentColor" text-anchor="middle">Used data</text><rect x="125" y="97" width="100" height="23" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="175" y="113" font-size="11" fill="currentColor" text-anchor="middle">Used data</text><rect x="125" y="120" width="100" height="23" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="175" y="136" font-size="11" fill="currentColor" text-anchor="middle">0xA5A5</text><rect x="125" y="143" width="100" height="23" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="175" y="159" font-size="11" fill="currentColor" text-anchor="middle">0xA5A5</text><rect x="125" y="166" width="100" height="23" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="175" y="182" font-size="11" fill="currentColor" text-anchor="middle">0xA5A5</text><rect x="125" y="189" width="100" height="23" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="175" y="205" font-size="11" fill="currentColor" text-anchor="middle">0xA5A5</text><rect x="123" y="165" width="104" height="48" fill="none" stroke="#16a34a" stroke-width="1.7" stroke-dasharray="3 2"/><text x="175" y="231" font-size="10" fill="#16a34a" text-anchor="middle">Guard intact</text><text x="290" y="15" font-size="10" fill="currentColor" text-anchor="middle" font-weight="bold">Overflow</text><rect x="240" y="28" width="100" height="23" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="290" y="44" font-size="11" fill="currentColor" text-anchor="middle">Used data</text><rect x="240" y="51" width="100" height="23" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="290" y="67" font-size="11" fill="currentColor" text-anchor="middle">Used data</text><rect x="240" y="74" width="100" height="23" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="290" y="90" font-size="11" fill="currentColor" text-anchor="middle">Used data</text><rect x="240" y="97" width="100" height="23" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="290" y="113" font-size="11" fill="currentColor" text-anchor="middle">Used data</text><rect x="240" y="120" width="100" height="23" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="290" y="136" font-size="11" fill="currentColor" text-anchor="middle">Used data</text><rect x="240" y="143" width="100" height="23" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" /><text x="290" y="159" font-size="11" fill="currentColor" text-anchor="middle">Used data</text><rect x="240" y="166" width="100" height="23" rx="0" fill="#dc2626" fill-opacity=".13" stroke="#dc2626" /><text x="290" y="182" font-size="11" fill="#dc2626" text-anchor="middle">Used data</text><rect x="240" y="189" width="100" height="23" rx="0" fill="#dc2626" fill-opacity=".13" stroke="#dc2626" /><text x="290" y="205" font-size="11" fill="#dc2626" text-anchor="middle">Used data</text><rect x="238" y="165" width="104" height="48" fill="none" stroke="#dc2626" stroke-width="1.7" stroke-dasharray="3 2"/><text x="290" y="231" font-size="10" fill="#dc2626" text-anchor="middle">Pattern corrupted</text><text x="175" y="247" font-size="9" fill="currentColor" text-anchor="middle">Dashed region represents conceptual boundary guard bytes</text></svg></div>
+
+This method can detect some stack overflows that a stack-pointer-only check would miss.
+
+However, neither software method guarantees detection of every overflow. Memory corruption or a processor fault can occur before the kernel performs its check.
+
+#### 13. Stack overflow hook in FreeRTOS
+
+When the kernel detects a stack overflow, it invokes the application-provided hook:
+
+```c
+void vApplicationStackOverflowHook(
+    TaskHandle_t xTask,
+    char *pcTaskName
+);
+```
+
+##### Example implementation
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include <stdint.h>
+
+// Variables for debugger inspection
+volatile TaskHandle_t overflowTask;
+volatile uint32_t stackOverflowDetected;
+
+void vApplicationStackOverflowHook(
+    TaskHandle_t xTask,
+    char *pcTaskName)
+{
+    // Prevent ordinary kernel-aware activity
+    taskDISABLE_INTERRUPTS();
+
+    // Record minimal diagnostic information
+    overflowTask = xTask;
+    stackOverflowDetected = 1;
+
+    // Task name may be inspected if still valid
+    (void)pcTaskName;
+
+    // Halt system for debugging
+    while (1)
+    {
+    }
+}
+```
+
+In production firmware, the appropriate response may involve entering a safe state, recording minimal crash information or resetting the system through a watchdog.
+
+Avoid complex logging, additional memory allocation and unnecessary function calls inside the overflow hook because stack or kernel memory may already be corrupted.
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Task exceeds allocated stack</strong><div style="font-size:.9em">Stack pointer or boundary pattern becomes invalid.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Kernel performs overflow check</strong><div style="font-size:.9em">Usually during a context-switching operation.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Stack overflow detected</strong><div style="font-size:.9em">Kernel invokes the application overflow hook.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Capture diagnostic information</strong><div style="font-size:.9em">Identify the offending task where possible.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Enter safe failure state</strong><div style="font-size:.9em">Halt, reset or follow the system's recovery policy.</div></div></div></div>
+
+#### 14. What is stack high-water mark?
+
+The stack high-water mark represents the smallest amount of unused stack memory observed during the task's lifetime.
+
+FreeRTOS provides:
+
+```c
+uxTaskGetStackHighWaterMark();
+```
+
+Enable the API in `FreeRTOSConfig.h`:
+
+```c
+#define INCLUDE_uxTaskGetStackHighWaterMark 1
+```
+
+##### Example implementation
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include <stdio.h>
+
+void monitor_task_stack(TaskHandle_t taskHandle)
+{
+    UBaseType_t freeStackWords;
+
+    // Get minimum unused stack space
+    freeStackWords =
+        uxTaskGetStackHighWaterMark(taskHandle);
+
+    // Convert stack words into bytes
+    size_t freeStackBytes =
+        freeStackWords * sizeof(StackType_t);
+
+    printf(
+        "Minimum free stack: %lu bytes\n",
+        (unsigned long)freeStackBytes
+    );
+}
+```
+
+To monitor the currently executing task:
+
+```c
+uxTaskGetStackHighWaterMark(NULL);
+```
+
+In standard FreeRTOS, the returned value is expressed in stack elements rather than bytes. Some vendor-specific implementations return bytes.
+
+The related `uxTaskGetStackHighWaterMark2()` API provides a configurable return type suitable for larger stack depths. [FreeRTOS task API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/task.h) · [ESP-IDF FreeRTOS documentation](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/system/freertos_idf.html)
+
+##### Practical example
+
+Assume a task has an allocated stack of 1024 bytes and its high-water mark indicates 64 unused stack words.
+
+<p style="text-align:center">MinimumFreeStack = 64 × 4 = 256 bytes</p>
+
+<p style="text-align:center">PeakObservedUsage = 1024 − 256 = 768 bytes</p>
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 112" width="100%" role="img" aria-label="Peak observed stack use 768 bytes and free 256 bytes"><text x="8" y="15" font-size="11" fill="currentColor" text-anchor="start">Peak observed usage</text><text x="8" y="38" font-size="22" fill="currentColor" text-anchor="start" font-weight="bold">768 B</text><text x="342" y="15" font-size="11" fill="currentColor" text-anchor="end">Minimum free stack</text><text x="342" y="38" font-size="20" fill="currentColor" text-anchor="end" font-weight="bold">256 B</text><rect x="8" y="49" width="250.5" height="38" rx="0" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><rect x="258.5" y="49" width="83.5" height="38" rx="0" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="133" y="72" font-size="13" fill="white" text-anchor="middle" font-weight="bold">75%</text><text x="300" y="72" font-size="13" fill="white" text-anchor="middle" font-weight="bold">25%</text><text x="175" y="106" font-size="10" fill="currentColor" text-anchor="middle">Total allocated stack: 1024 bytes</text></svg></div>
+
+**The high-water mark is not the current amount of free stack.** It reflects historical stack usage as estimated from the remaining untouched fill pattern.
+
+It may underestimate actual stack consumption if stack space is reserved but not written. It also cannot predict an execution path that has not yet been exercised.
+
+#### 15. Interactive stack usage calculator
+
+Change the configured stack depth, processor stack element size and observed high-water mark.
+
+<div class="rtos-q23-stack" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label style="display:block">Allocated stack depth: <strong data-stack="depth-label">256 elements</strong><input type="range" min="64" max="2048" step="32" value="256" data-stack="depth" style="width:100%"></label><div style="margin:8px 0">Size of StackType_t<br><label style="display:inline-block;margin-right:10px"><input type="radio" name="q23-word" value="1" > 1 byte</label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q23-word" value="2" > 2 bytes</label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q23-word" value="4" checked> 4 bytes</label><label style="display:inline-block;margin-right:10px"><input type="radio" name="q23-word" value="8" > 8 bytes</label></div><label style="display:block">High-water mark: <strong data-stack="water-label">64 elements</strong><input type="range" min="0" max="256" step="1" value="64" data-stack="water" style="width:100%"></label><hr><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px"><div>Allocated<br><strong data-stack="allocated">1,024 B</strong></div><div>Peak usage<br><strong data-stack="used">768 B</strong></div><div>Minimum free<br><strong data-stack="free">256 B</strong></div></div><div style="display:flex;height:36px;border-radius:5px;overflow:hidden;margin:12px 0"><div data-stack="usedbar" style="width:75%;background:#3b82f6;color:white;display:flex;align-items:center;justify-content:center">75.0%</div><div data-stack="freebar" style="width:25%;background:#16a34a"></div></div><p data-stack="message" aria-live="polite">25.0% of allocated stack remains untouched in the observed workload.</p><button type="button" data-stack="reset">Reset calculator</button><p style="font-size:.85em">The warning threshold is illustrative, not a universal safety criterion.</p></div><script>(function(){document.querySelectorAll('.rtos-q23-stack').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-stack="'+k+'"]');};function update(){var d=Number(get('depth').value),w=Number(root.querySelector('input[type="radio"]:checked').value),h=Math.min(d,Number(get('water').value));get('water').max=d;get('water').value=h;var total=d*w,free=h*w,used=total-free,p=used/total*100;get('depth-label').textContent=d+' elements';get('water-label').textContent=h+' elements';get('allocated').textContent=total.toLocaleString()+' B';get('used').textContent=used.toLocaleString()+' B';get('free').textContent=free.toLocaleString()+' B';get('usedbar').style.width=p+'%';get('usedbar').style.background=p>=90?'#dc2626':'#3b82f6';get('usedbar').textContent=p>15?p.toFixed(1)+'%':'';get('freebar').style.width=(100-p)+'%';get('message').textContent=h===0?'No untouched stack margin remains. Investigate possible stack exhaustion immediately.':p>=90?'Very little observed stack margin remains. Review stack sizing and worst-case execution paths.':(100-p).toFixed(1)+'% of allocated stack remains untouched in the observed workload.';get('message').style.color=h===0?'#dc2626':p>=90?'#d97706':'';}root.addEventListener('input',update);root.addEventListener('change',update);get('reset').addEventListener('click',function(){get('depth').value=256;root.querySelector('input[type="radio"][value="4"]').checked=true;get('water').max=256;get('water').value=64;update();});update();});})();</script>
+
+#### 16. Hardware-based stack overflow detection
+
+Software checks can detect corruption after it happens. Hardware-assisted protection can often detect an invalid stack access closer to the point of failure.
+
+##### Method 1: Memory Protection Unit (MPU)
+
+An MPU can configure a protected memory region adjacent to the task stack.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 253" width="100%" role="img" aria-label="MPU stack guard catches invalid access"><text x="105" y="15" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task memory region</text><rect x="15" y="28" width="180" height="125" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="105" y="75" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task stack</text><text x="105" y="94" font-size="10" fill="currentColor" text-anchor="middle">Read / Write permitted</text><rect x="15" y="153" width="180" height="34" rx="0" fill="#dc2626" fill-opacity=".17" stroke="#dc2626" /><text x="105" y="174" font-size="11" fill="#dc2626" text-anchor="middle" font-weight="bold">MPU guard — No access</text><rect x="15" y="187" width="180" height="37" rx="0" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" /><text x="105" y="210" font-size="11" fill="currentColor" text-anchor="middle">Adjacent memory</text><path d="M105 112 V149 m-5-5 5 5 5-5" stroke="#dc2626" fill="none" stroke-width="2"/><path d="M195 170 H211 V109 H223" stroke="#dc2626" fill="none" /><rect x="224" y="84" width="118" height="50" rx="5" fill="#dc2626" fill-opacity=".08" stroke="#dc2626" /><text x="283" y="103" font-size="12" fill="#dc2626" text-anchor="middle" font-weight="bold">Memory fault</text><text x="283" y="119" font-size="9" fill="currentColor" text-anchor="middle">Invalid stack access</text><text x="175" y="246" font-size="10" fill="currentColor" text-anchor="middle">Hardware checks access permissions</text></svg></div>
+
+When a stack access violates the MPU region permissions, the processor can generate a memory-management fault or an escalated HardFault.
+
+The effectiveness depends on MPU configuration, privilege level, alignment, region size and how the overflow accesses memory.
+
+##### Method 2: Hardware stack limit registers
+
+Supported Armv8-M processors provide hardware stack limit registers:
+
+| Register | Purpose |
+|---|---|
+| `PSPLIM` | Process stack lower limit |
+| `MSPLIM` | Main stack lower limit |
+
+For example, on a supported processor and security state:
+
+```c
+// Conceptual port-level configuration
+
+__set_PSPLIM(taskStackLowerBoundary);
+
+__set_MSPLIM(interruptStackLowerBoundary);
+```
+
+The RTOS can update the process stack limit when switching tasks.
+
+Unlike Cortex-M4, which implements Armv7E-M, suitable Armv8-M processors provide dedicated architectural stack-limit checking.
+
+##### Method 3: Hardware watchpoints
+
+A debugger can configure a hardware data watchpoint at the stack boundary.
+
+When a matching memory write occurs, the debugger can halt execution or trigger configured debug handling.
+
+This is useful for finding the exact instruction responsible for overwriting stack boundary memory.
+
+#### 17. How do you monitor RTOS heap usage?
+
+FreeRTOS provides heap monitoring APIs for supported heap implementations.
+
+```c
+xPortGetFreeHeapSize();
+
+xPortGetMinimumEverFreeHeapSize();
+```
+
+##### Example
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include <stdio.h>
+
+void MemoryMonitorTask(void *pvParameters)
+{
+    while (1)
+    {
+        size_t freeHeap =
+            xPortGetFreeHeapSize();
+
+        size_t minimumHeap =
+            xPortGetMinimumEverFreeHeapSize();
+
+        printf(
+            "Current free heap: %lu bytes\n",
+            (unsigned long)freeHeap
+        );
+
+        printf(
+            "Minimum ever free heap: %lu bytes\n",
+            (unsigned long)minimumHeap
+        );
+
+        vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+}
+```
+
+| API | Purpose |
+|---|---|
+| `xPortGetFreeHeapSize()` | Current total unallocated heap memory |
+| `xPortGetMinimumEverFreeHeapSize()` | Lowest recorded free heap amount |
+| `vPortGetHeapStats()` | Detailed allocator statistics on supported implementations |
+
+For `heap_4` and `heap_5`, detailed heap statistics can also provide information about fragmentation. [FreeRTOS heap_4 implementation](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/MemMang/heap_4.c) · [FreeRTOS heap_5 implementation](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/MemMang/heap_5.c)
+
+```c
+HeapStats_t stats;
+
+vPortGetHeapStats(&stats);
+
+printf(
+    "Largest free block: %lu bytes\n",
+    (unsigned long)
+        stats.xSizeOfLargestFreeBlockInBytes
+);
+
+printf(
+    "Number of free blocks: %lu\n",
+    (unsigned long)
+        stats.xNumberOfFreeBlocks
+);
+```
+
+The total free heap size alone is insufficient to determine whether a large contiguous allocation will succeed.
+
+#### 18. How do you detect heap allocation failure?
+
+Enable the malloc failure hook in `FreeRTOSConfig.h`.
+
+```c
+#define configUSE_MALLOC_FAILED_HOOK 1
+```
+
+Implement the hook:
+
+```c
+void vApplicationMallocFailedHook(void)
+{
+    // Record allocation failure
+    record_memory_failure();
+
+    // Follow application-specific failure policy
+    taskDISABLE_INTERRUPTS();
+
+    while (1)
+    {
+    }
+}
+```
+
+The diagnostic function should avoid allocating additional heap memory.
+
+##### Stack overflow hook vs malloc failure hook
+
+| Feature | Stack overflow hook | Malloc failure hook |
+|---|---|---|
+| Function | `vApplicationStackOverflowHook()` | `vApplicationMallocFailedHook()` |
+| Trigger | Detected task stack overflow | Dynamic allocation failure |
+| Configuration | `configCHECK_FOR_STACK_OVERFLOW` | `configUSE_MALLOC_FAILED_HOOK` |
+| Typical cause | Insufficient task stack | Heap exhaustion or fragmentation |
+| Diagnostic approach | Inspect task stack and TCB | Inspect allocator statistics and requested size |
+
+A malloc failure does not necessarily mean that the heap has zero free memory. Fragmentation, allocator overhead or an invalid allocation size may also prevent a request from succeeding.
+
+#### 19. What happens to memory when a task is deleted?
+
+FreeRTOS provides the `vTaskDelete()` API.
+
+```c
+vTaskDelete(taskHandle);
+```
+
+For self-deletion:
+
+```c
+vTaskDelete(NULL);
+```
+
+When a dynamically allocated task deletes itself, the idle task is responsible for reclaiming its kernel-allocated stack and TCB memory.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 230" width="100%" role="img" aria-label="Idle task reclaims self-deleted task memory"><rect x="25" y="8" width="300" height="42" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="26" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task calls vTaskDelete(NULL)</text><text x="175" y="41" font-size="10" fill="currentColor" text-anchor="middle">Task stops participating in scheduling</text><path d="M175 50 V63 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="64" width="300" height="42" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="82" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Task pending cleanup</text><text x="175" y="97" font-size="10" fill="currentColor" text-anchor="middle">Kernel retains resources temporarily</text><path d="M175 106 V119 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="120" width="300" height="42" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="138" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Idle task performs cleanup</text><text x="175" y="153" font-size="10" fill="currentColor" text-anchor="middle">Releases dynamically allocated stack and TCB</text><path d="M175 162 V175 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="176" width="300" height="42" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="194" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">Memory available for reuse</text><text x="175" y="209" font-size="10" fill="currentColor" text-anchor="middle">Subject to allocator capabilities</text></svg></div>
+
+Deletion of another task may reclaim kernel-allocated memory directly, depending on its execution state and port.
+
+Important considerations:
+
+- Application-allocated heap buffers are not automatically reclaimed when a task is deleted.
+- Statically allocated task memory remains owned by the application.
+- The idle task must receive CPU time to perform deferred cleanup.
+- An allocator such as `heap_1` cannot reclaim allocated blocks.
+
+The application should release its resources before task deletion. [FreeRTOS task API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/task.h)
+
+#### 20. How do you calculate the required task stack size?
+
+Task stack sizing must account for the maximum stack consumption along possible execution paths.
+
+A conceptual calculation is:
+
+<p style="text-align:center">S<sub>required</sub> ≥ S<sub>functions</sub> + S<sub>context</sub> + S<sub>additional</sub> + S<sub>margin</sub></p>
+
+Where:
+
+| Component | Description |
+|---|---|
+| Function stack usage | Maximum nested function stack requirements |
+| Processor context | Hardware and software saved registers |
+| Additional context | Alignment, FPU state and port-specific information |
+| Safety margin | Additional space for uncertainty and future changes |
+
+##### Practical example
+
+Assume a Cortex-M task has the following estimated requirements:
+
+<div style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><div style="display:flex;justify-content:space-between;margin-top:10px"><span>Maximum function call stack</span><strong>512 B</strong></div><div style="height:8px;background:#8793a414;border-radius:4px"><div style="height:8px;width:100%;background:#3b82f6;border-radius:4px"></div></div><div style="display:flex;justify-content:space-between;margin-top:10px"><span>Large local variables</span><strong>256 B</strong></div><div style="height:8px;background:#8793a414;border-radius:4px"><div style="height:8px;width:50%;background:#7c3aed;border-radius:4px"></div></div><div style="display:flex;justify-content:space-between;margin-top:10px"><span>Processor context</span><strong>64 B</strong></div><div style="height:8px;background:#8793a414;border-radius:4px"><div style="height:8px;width:12.5%;background:#d97706;border-radius:4px"></div></div><div style="display:flex;justify-content:space-between;margin-top:10px"><span>Additional context allowance</span><strong>128 B</strong></div><div style="height:8px;background:#8793a414;border-radius:4px"><div style="height:8px;width:25%;background:#0891b2;border-radius:4px"></div></div><div style="display:flex;justify-content:space-between;margin-top:10px"><span>Safety margin</span><strong>256 B</strong></div><div style="height:8px;background:#8793a414;border-radius:4px"><div style="height:8px;width:50%;background:#16a34a;border-radius:4px"></div></div><hr>Estimated stack requirement<br><strong style="font-size:1.6em">1,216 bytes</strong><div style="font-size:.85em">Equivalent to 304 stack elements on a 32-bit Cortex-M port.</div></div>
+
+A possible initial configuration would be:
+
+```c
+#define TASK_STACK_DEPTH 320
+```
+
+This allocates 1280 bytes on a port with four-byte stack elements.
+
+The example assumes local variable usage is counted separately from the estimated function-call overhead. Do not count the same stack consumption twice when using compiler-generated stack reports.
+
+The configured size must be validated against actual worst-case behavior.
+
+##### Stack analysis techniques
+
+| Technique | Purpose |
+|---|---|
+| GCC `-fstack-usage` | Generate per-function stack usage reports |
+| GCC `-Wframe-larger-than=N` | Warn about large stack frames |
+| Call graph analysis | Estimate nested function stack consumption |
+| Stack high-water mark | Measure observed stack usage |
+| MPU guard region | Detect prohibited memory accesses |
+| Hardware watchpoint | Identify stack boundary writes |
+| Stress testing | Exercise worst-case workload |
+| RTOS-aware debugger | Inspect individual task stack information |
+
+Example GCC compiler options:
+
+```bash
+arm-none-eabi-gcc -fstack-usage \
+    -Wframe-larger-than=256 \
+    -c application.c
+```
+
+Compiler reports alone may not fully account for indirect function calls, recursion, assembly functions, interrupt context and dynamically sized stack allocations.
+
+#### 21. Stack overflow vs heap overflow vs memory leak
+
+| Feature | Stack overflow | Heap buffer overflow | Memory leak | Heap exhaustion |
+|---|---|---|---|---|
+| Cause | Stack boundary exceeded | Write beyond allocated heap buffer | Allocated memory not released | Insufficient suitable heap memory |
+| Memory affected | Task or interrupt stack | Dynamically allocated memory | Heap capacity | Heap capacity |
+| Possible result | Memory corruption or fault | Memory corruption or fault | Gradually reduced free memory | Allocation failure |
+| Detection | Stack guard, MPU, high-water mark | Watchpoints, memory instrumentation | Allocation tracking | Heap statistics, malloc failure hook |
+| Solution | Correct stack sizing | Buffer bounds checking | Correct ownership and cleanup | Improve allocation strategy or memory budget |
+
+A stack overflow can corrupt heap allocator metadata, causing a crash much later inside `pvPortMalloc()` or `vPortFree()`.
+
+Therefore, a crash inside the allocator does not necessarily mean that the allocator itself contains a bug.
+
+#### 22. How do you debug a stack overflow on ARM Cortex-M?
+
+Consider a system experiencing random HardFaults during task switching.
+
+A practical debugging sequence is:
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Identify the faulting execution context</strong><div style="font-size:.9em">Inspect IPSR and EXC_RETURN to distinguish task and handler context.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Inspect stack pointers</strong><div style="font-size:.9em">Read PSP and MSP and compare them with valid memory boundaries.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Inspect current task TCB</strong><div style="font-size:.9em">Check pxCurrentTCB, saved stack pointer and task stack address.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Examine stack fill pattern</strong><div style="font-size:.9em">Identify overwritten boundary bytes and remaining untouched memory.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Inspect fault registers</strong><div style="font-size:.9em">Check CFSR, HFSR, MMFAR and BFAR where applicable.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">6</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Analyze call stack and disassembly</strong><div style="font-size:.9em">Look for large stack allocations, recursion and invalid memory writes.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">7</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Configure hardware watchpoint</strong><div style="font-size:.9em">Detect writes near the offending stack boundary.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">8</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Correct and validate stack sizing</strong><div style="font-size:.9em">Stress-test all relevant execution paths and monitor high-water marks.</div></div></div></div>
+
+##### Important Cortex-M debugging registers
+
+| Register | Purpose |
+|---|---|
+| PSP | Current task stack pointer |
+| MSP | Interrupt and main stack pointer |
+| LR / EXC_RETURN | Exception return context |
+| PC | Instruction execution address |
+| CFSR | Configurable fault status |
+| HFSR | HardFault status |
+| MMFAR | Memory-management fault address when valid |
+| BFAR | Bus fault address when valid |
+| PSPLIM | Process stack limit on supported processors |
+| MSPLIM | Main stack limit on supported processors |
+
+RTOS-aware debugging tools such as Trace32, GDB, SEGGER Ozone and Percepio Tracealyzer can help identify task stack corruption and memory usage problems.
+
+#### 23. Best practices for RTOS memory management
+
+- Prefer static allocation when predictable memory usage is required.
+- Avoid unnecessary task creation and deletion during normal operation.
+- Avoid large automatic arrays on small task stacks.
+- Avoid uncontrolled recursion.
+- Enable stack overflow detection during development.
+- Monitor task stack high-water marks.
+- Monitor minimum-ever free heap memory.
+- Check every dynamic allocation result.
+- Use fixed-size memory pools for frequently allocated objects.
+- Allocate DMA buffers in suitable memory regions with appropriate alignment.
+- Avoid ordinary dynamic memory allocation inside ISRs.
+- Size interrupt stacks separately.
+- Enable MPU or hardware stack limit protection where available.
+- Validate worst-case stack consumption before production deployment.
+
+#### 24. Frequently asked interview follow-up questions
+
+| Question | Answer |
+|---|---|
+| Does every RTOS task have its own stack? | Yes, conventional independently scheduled tasks require independent stack contexts. |
+| Where are dynamically allocated task stacks stored? | Normally in memory supplied by the RTOS allocator. |
+| Can a task stack grow dynamically in FreeRTOS? | Normally no. The stack has a configured fixed capacity. |
+| Is FreeRTOS stack size specified in bytes? | Standard FreeRTOS uses `StackType_t` elements. Vendor-specific ports may differ. |
+| What is the stack high-water mark? | An estimate of the minimum unused stack space during observed execution. |
+| Does a high-water mark of zero guarantee an overflow? | No, but it indicates no remaining untouched stack margin and requires investigation. |
+| What is `0xA5` used for? | A known stack initialization pattern used for stack analysis and checking. |
+| What is the difference between overflow checking methods 1 and 2? | Method 1 checks the stack pointer; method 2 adds boundary pattern checks. |
+| Can software detect every stack overflow? | No. Corruption can occur between checks. |
+| Can static allocation prevent stack overflow? | No. Static stacks must still be sized correctly. |
+| Which heap implementation does not support freeing? | `heap_1`. |
+| Which heap implementations merge adjacent free blocks? | `heap_4` and `heap_5`. |
+| Which heap supports multiple non-contiguous memory regions? | `heap_5`. |
+| Does `heap_4` eliminate fragmentation? | No. Coalescing reduces external fragmentation. |
+| Can allocation fail even when free heap memory is available? | Yes, due to fragmentation or other allocation requirements. |
+| Who reclaims memory after a dynamically allocated task deletes itself? | The idle task, with a suitable allocator. |
+| Does deleting a task free its application-allocated buffers? | No. The application must manage those resources. |
+| Which stack is used by Cortex-M interrupt handlers? | MSP in Handler mode. |
+| Can an interrupt stack overflow? | Yes, particularly with excessive nesting or large handler stack frames. |
+| Can MPU protection detect stack overflow? | It can detect accesses that violate configured stack guard permissions. |
+| Can a stack overflow corrupt the heap? | Yes, if the overflow writes into adjacent allocator memory. |
+| Does `configMINIMAL_STACK_SIZE` determine every task's stack size? | No. It is commonly used for the idle task and as a reference for other task stack sizes. |
+
+#### Interview-ready answer
+
+An RTOS allocates an independent stack for each task to store local variables, function calls and saved processor context. The Task Control Block maintains the saved stack pointer, which is updated during context switching.
+
+FreeRTOS supports both dynamic allocation using `xTaskCreate()` and static allocation using `xTaskCreateStatic()`. Heap memory is managed through `pvPortMalloc()` and `vPortFree()`, with different allocator implementations such as `heap_1` through `heap_5`.
+
+Stack overflow occurs when a task exceeds its allocated stack boundary. FreeRTOS detects it using stack pointer boundary checks and stack fill-pattern checks, configured through `configCHECK_FOR_STACK_OVERFLOW`. When an overflow is detected, the kernel invokes `vApplicationStackOverflowHook()`.
+
+Stack consumption can be monitored using `uxTaskGetStackHighWaterMark()`, while MPU guard regions, hardware watchpoints and supported hardware stack limit registers provide additional protection.
+
+**Remember:**
+
+```text
+Task stack:
+    Local variables
+    Function calls
+    Return addresses
+    Saved processor context
+
+RTOS heap:
+    Task stacks
+    TCBs
+    Queues
+    Semaphores
+    Dynamic buffers
+
+Stack overflow detection:
+    Stack pointer boundary checking
+    Stack fill pattern (0xA5)
+    Stack overflow hook
+    Stack high-water mark monitoring
+    MPU guard region
+    Hardware stack limit registers
+
+Heap monitoring:
+    xPortGetFreeHeapSize()
+    xPortGetMinimumEverFreeHeapSize()
+    vPortGetHeapStats()
+    vApplicationMallocFailedHook()
+```
+
+**The fundamental rule is that stack memory must be sized for worst-case execution, while heap memory must be managed with predictable allocation behavior, explicit ownership and proper failure handling.**
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
