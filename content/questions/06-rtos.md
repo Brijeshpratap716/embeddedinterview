@@ -7674,6 +7674,686 @@ Higher-priority task executes
 
 **An interrupt temporarily changes the processor's execution context. A task context switch changes which RTOS task owns the processor. An interrupt can trigger a task context switch, but the two operations are not the same.**
 
+### Why should blocking APIs and mutexes not be used inside an ISR? {M}
+
+#### Why should blocking APIs and mutexes not be used inside an ISR?
+
+**An Interrupt Service Routine (ISR) executes in interrupt context, not task context. It cannot enter the Blocked state and allow another task to execute while waiting for a resource.**
+
+Using blocking APIs or mutexes inside an ISR can cause:
+
+- Deadlock.
+- Invalid scheduler operations.
+- Kernel assertion failures.
+- Increased interrupt latency.
+- Missed real-time deadlines.
+- System hangs or unpredictable behavior.
+
+Instead, an ISR should use non-blocking, interrupt-safe synchronization APIs and delegate lengthy processing to an RTOS task.
+
+#### 1. Difference between task context and interrupt context
+
+| Feature | Task context | Interrupt context |
+|---|---|---|
+| Execution managed by | RTOS scheduler | Processor and interrupt controller |
+| Task Control Block (TCB) | Yes | No independent task TCB |
+| Can enter Blocked state | Yes | No |
+| Can call delay APIs | Yes | No |
+| Can acquire FreeRTOS mutex | Yes | No |
+| Can be preempted by | Tasks and interrupts, subject to scheduling rules | Eligible higher-urgency interrupts |
+| Execution duration | Application-dependent | Preferably short and bounded |
+| Cortex-M stack | Typically PSP | MSP |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 244" width="100%" role="img" aria-label="Task can block and scheduler runs another task; ISR cannot block"><text x="85" y="17" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task context</text><rect x="10" y="30" width="150" height="36" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="85" y="52" font-size="12" text-anchor="middle" fill="currentColor">Task A running</text><path d="M85 66 V84" stroke="#8793a4" fill="none" /><rect x="10" y="85" width="150" height="36" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="85" y="107" font-size="11" text-anchor="middle" fill="currentColor">Resource unavailable</text><path d="M85 121 V139" stroke="#8793a4" fill="none" /><rect x="10" y="140" width="150" height="40" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="85" y="156" font-size="11" text-anchor="middle" fill="#16a34a">Task A blocks</text><text x="85" y="170" font-size="10" text-anchor="middle" fill="currentColor">Scheduler runs Task B</text><path d="M85 180 V198" stroke="#8793a4" fill="none" /><text x="85" y="215" font-size="11" text-anchor="middle" fill="#16a34a" font-weight="bold">Other tasks can run</text><text x="265" y="17" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Interrupt context</text><rect x="190" y="30" width="150" height="36" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="265" y="52" font-size="12" text-anchor="middle" fill="currentColor">ISR running</text><path d="M265 66 V84" stroke="#8793a4" fill="none" /><rect x="190" y="85" width="150" height="36" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="265" y="107" font-size="11" text-anchor="middle" fill="currentColor">Resource unavailable</text><path d="M265 121 V139" stroke="#8793a4" fill="none" /><rect x="190" y="140" width="150" height="40" rx="5" fill="#dc2626" fill-opacity=".1" stroke="#dc2626"/><text x="265" y="156" font-size="11" text-anchor="middle" fill="#dc2626">ISR cannot block</text><text x="265" y="170" font-size="10" text-anchor="middle" fill="currentColor">No independent task state</text><path d="M265 180 V198" stroke="#8793a4" fill="none" /><text x="265" y="215" font-size="11" text-anchor="middle" fill="#dc2626" font-weight="bold">Invalid blocking operation</text><path d="M175 5 V232" stroke="currentColor" fill="none" stroke-opacity=".15" stroke-dasharray="4 3"/></svg></div>
+
+When a normal task blocks, the RTOS can save its context, update its TCB and select another Ready task.
+
+An ISR does not have an independent task TCB that the scheduler can place into a waiting list.
+
+#### 2. How does a blocking API work internally?
+
+Consider a task acquiring a mutex:
+
+```c
+xSemaphoreTake(resourceMutex, portMAX_DELAY);
+```
+
+If the mutex is unavailable, the RTOS normally performs the following operations:
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Check resource availability</strong><div style="font-size:.9em">Determine whether the mutex can be acquired.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Resource is unavailable</strong><div style="font-size:.9em">The calling task cannot proceed.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Update task scheduling state</strong><div style="font-size:.9em">Remove the task from the ready list.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Place task in a waiting state</strong><div style="font-size:.9em">Track the resource dependency and timeout.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Request context switch</strong><div style="font-size:.9em">Allow another Ready task to execute.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">6</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Resource becomes available</strong><div style="font-size:.9em">The waiting task becomes Ready and can resume.</div></div></div></div>
+
+This mechanism requires a schedulable task context.
+
+An ISR cannot follow the same blocking sequence because it must complete its exception-handling operation before ordinary task execution can resume on that processor core.
+
+#### 3. What happens if an ISR tries to acquire a mutex?
+
+Consider a task accessing a shared I2C controller.
+
+```c
+SemaphoreHandle_t i2cMutex;
+
+void TaskA(void *pvParameters)
+{
+    while (1)
+    {
+        // Acquire I2C mutex
+        xSemaphoreTake(i2cMutex, portMAX_DELAY);
+
+        // Access I2C peripheral
+        i2c_transaction();
+
+        // Release mutex
+        xSemaphoreGive(i2cMutex);
+    }
+}
+```
+
+Now suppose an interrupt occurs while Task A holds the mutex.
+
+The ISR also attempts to acquire the same mutex.
+
+##### Incorrect ISR implementation
+
+```c
+void EXTI_IRQHandler(void)
+{
+    // Incorrect: blocking on a mutex inside ISR
+    xSemaphoreTake(i2cMutex, portMAX_DELAY);
+
+    i2c_transaction();
+
+    xSemaphoreGive(i2cMutex);
+}
+```
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 270" width="100%" role="img" aria-label="Interrupted task holds I2C mutex and ISR waits for it, causing deadlock risk"><rect x="10" y="10" width="150" height="65" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="85" y="30" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Task A</text><text x="85" y="47" font-size="11" text-anchor="middle" fill="currentColor">Owns I2C mutex</text><text x="85" y="62" font-size="10" text-anchor="middle" fill="#dc2626">Interrupted</text><rect x="190" y="10" width="150" height="65" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="265" y="30" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">ISR</text><text x="265" y="47" font-size="11" text-anchor="middle" fill="currentColor">Attempts mutex take</text><text x="265" y="62" font-size="10" text-anchor="middle" fill="#dc2626">Resource unavailable</text><path d="M160 42 H189 m-5-4 5 4-5 4" stroke="#dc2626" fill="none" /><path d="M85 75 V103 H175 V119" stroke="#16a34a" fill="none" stroke-width="1.8"/><path d="M265 75 V103 H175 V119" stroke="#dc2626" fill="none" stroke-dasharray="4 3"/><rect x="100" y="119" width="150" height="44" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="175" y="138" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">I2C mutex</text><text x="175" y="153" font-size="11" text-anchor="middle" fill="currentColor">Owned by Task A</text><rect x="20" y="185" width="310" height="55" rx="5" fill="#dc2626" fill-opacity=".08" stroke="#dc2626"/><text x="175" y="203" font-size="11" text-anchor="middle" fill="#dc2626">ISR waits for Task A to release mutex</text><text x="175" y="220" font-size="11" text-anchor="middle" fill="#dc2626">Task A waits for ISR to complete</text><text x="175" y="261" font-size="15" text-anchor="middle" fill="#dc2626" font-weight="bold">Deadlock</text></svg><div style="font-size:.85em">Conceptual deadlock if an ISR attempts to wait for a mutex held by the task it interrupted.</div></div>
+
+##### Execution sequence
+
+1. Task A acquires the mutex.
+2. A hardware interrupt occurs.
+3. The processor suspends Task A.
+4. The ISR attempts to acquire the mutex.
+5. The mutex is unavailable because Task A owns it.
+6. The ISR cannot complete until the mutex becomes available.
+7. Task A cannot resume until the ISR completes.
+8. Neither execution context can proceed.
+
+In practice, FreeRTOS may detect the invalid API usage and trigger an assertion rather than allowing this exact deadlock sequence to occur.
+
+#### 4. Why does mutex priority inheritance not work inside an ISR?
+
+A mutex has an ownership mechanism. FreeRTOS maintains information about the task that currently owns the mutex and supports priority inheritance.
+
+Consider:
+
+| Task | Base priority | State |
+|---|---:|---|
+| Low-priority Task L | 1 | Owns mutex |
+| Medium-priority Task M | 2 | Ready |
+| High-priority Task H | 3 | Waiting for mutex |
+
+When Task H waits for the mutex, priority inheritance can temporarily increase Task L's effective priority to 3.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 218" width="100%" role="img" aria-label="Task priority inheritance does not apply to ISR interrupt priorities"><text x="175" y="16" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Task-based priority inheritance</text><rect x="10" y="31" width="150" height="51" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="85" y="50" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task L</text><text x="85" y="68" font-size="11" text-anchor="middle" fill="currentColor">Priority 1 → 3</text><rect x="190" y="31" width="150" height="51" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="265" y="50" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task H</text><text x="265" y="68" font-size="11" text-anchor="middle" fill="currentColor">Priority 3</text><path d="M190 57 H161 m5-4 -5 4 5 4" stroke="#16a34a" fill="none" stroke-width="2"/><text x="175" y="100" font-size="10" text-anchor="middle" fill="#16a34a">Task priority inheritance</text><path d="M10 115 H340" stroke="currentColor" fill="none" stroke-opacity=".18"/><rect x="10" y="132" width="150" height="47" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="85" y="150" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task L</text><text x="85" y="166" font-size="10" text-anchor="middle" fill="currentColor">RTOS task priority</text><rect x="190" y="132" width="150" height="47" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="265" y="150" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">ISR</text><text x="265" y="166" font-size="10" text-anchor="middle" fill="currentColor">NVIC interrupt priority</text><path d="M190 155 H160" stroke="#dc2626" fill="none" stroke-dasharray="3 2"/><circle cx="175" cy="155" r="9" fill="#dc2626"/><path d="M171 151 L179 159 M179 151 L171 159" stroke="white" fill="none" stroke-width="1.8"/><text x="175" y="207" font-size="11" text-anchor="middle" fill="#dc2626">Different priority and execution models</text></svg></div>
+
+Interrupt priorities are managed by the processor and interrupt controller, whereas task priorities are managed by the RTOS scheduler.
+
+An ISR does not have an independent RTOS task priority or mutex ownership context.
+
+Furthermore, increasing the interrupted task's priority cannot make it execute while the ISR remains active on the same core.
+
+These are fundamental reasons why FreeRTOS does not support mutex operations from interrupt context. [FreeRTOS semaphore API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/semphr.h) · [FreeRTOS kernel queue implementation](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/queue.c)
+
+#### 5. What if we use a mutex with zero timeout inside an ISR?
+
+This is a common interview follow-up question.
+
+```c
+void USART1_IRQHandler(void)
+{
+    // Still incorrect in FreeRTOS
+    if (xSemaphoreTake(resourceMutex, 0) == pdTRUE)
+    {
+        access_resource();
+
+        xSemaphoreGive(resourceMutex);
+    }
+}
+```
+
+**This is still invalid in FreeRTOS.**
+
+Although the timeout is zero, the mutex API may perform operations involving:
+
+- Mutex ownership.
+- Current task identification.
+- Priority inheritance.
+- Priority restoration.
+- Internal kernel synchronization.
+
+The problem is not simply the blocking duration. The mutex operation itself requires a valid task context.
+
+| Operation | Allowed inside FreeRTOS ISR? |
+|---|---|
+| `xSemaphoreTake(mutex, portMAX_DELAY)` | No |
+| `xSemaphoreTake(mutex, 0)` | No |
+| `xSemaphoreGive(mutex)` | No |
+| `xSemaphoreTakeFromISR(mutex, ...)` | No |
+| `xSemaphoreGiveFromISR(mutex, ...)` | No |
+| `xSemaphoreGiveFromISR(binarySemaphore, ...)` | Yes |
+| `xSemaphoreTakeFromISR(countingSemaphore, ...)` | Yes, non-blocking |
+
+The `FromISR` semaphore APIs support appropriate binary and counting semaphores, but not mutexes. [FreeRTOS semaphore API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/semphr.h)
+
+#### 6. Interactive ISR synchronization demonstration
+
+Observe what happens when an ISR interrupts a task that may already hold a mutex.
+
+<div class="rtos-q21-isr" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label><input type="checkbox" data-isr="held" checked> Task A already owns the resource mutex</label><label style="display:block;margin:6px 0"><input type="radio" name="q21-isr-method" value="mutex" checked> Blocking mutex acquisition</label><label style="display:block;margin:6px 0"><input type="radio" name="q21-isr-method" value="trymutex" > Mutex acquisition with zero timeout</label><label style="display:block;margin:6px 0"><input type="radio" name="q21-isr-method" value="semaphore" > Give binary semaphore from ISR</label><label style="display:block;margin:6px 0"><input type="radio" name="q21-isr-method" value="notify" > Direct task notification from ISR</label><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 224" width="100%" role="img" aria-label="ISR synchronization demonstration"><rect x="8" y="8" width="150" height="55" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="83" y="28" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task A</text><text x="83" y="46" font-size="11" text-anchor="middle" fill="currentColor" data-isr="owner">Owns mutex</text><rect x="182" y="8" width="150" height="55" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="257" y="28" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">ISR</text><text x="257" y="46" font-size="10" text-anchor="middle" fill="currentColor">Interrupt arrives</text><path d="M158 35 H181 m-4-3 4 3-4 3" stroke="#d97706" fill="none" /><path d="M257 63 V83 H170 V97" stroke="#8793a4" fill="none" /><g data-isr="api-box"><rect x="30" y="97" width="280" height="45" rx="5" fill="#dc2626" fill-opacity=".1" stroke="#dc2626"/><text x="170" y="115" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor" data-isr="api">xSemaphoreTake(mutex, MAX_DELAY)</text><text x="170" y="131" font-size="10" text-anchor="middle" fill="#dc2626" data-isr="api-status">Unsupported ISR operation</text></g><path d="M170 142 V163" stroke="#8793a4" fill="none" /><g data-isr="result-box"><rect x="30" y="164" width="280" height="43" rx="5" fill="#dc2626" fill-opacity=".08" stroke="#dc2626"/><text x="170" y="181" font-size="12" font-weight="bold" text-anchor="middle" fill="#dc2626" data-isr="result">Deadlock risk / assertion</text><text x="170" y="196" font-size="10" text-anchor="middle" fill="currentColor" data-isr="detail">Mutex operations require task context</text></g></svg><p data-isr="message" aria-live="polite" style="color:#dc2626">The interrupted task cannot release the mutex while the ISR waits. FreeRTOS may detect invalid usage and assert.</p><button type="button" data-isr="reset">Reset demonstration</button><p style="font-size:.85em">Assumes a single-core FreeRTOS system. Successful ISR signaling also requires a valid kernel object and permitted interrupt priority.</p></div><script>(function(){document.querySelectorAll('.rtos-q21-isr').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-isr="'+k+'"]');};function update(){var held=get('held').checked,m=root.querySelector('input[type="radio"]:checked').value,bad=m==='mutex'||m==='trymutex',dead=m==='mutex'&&held,c=bad?'#dc2626':'#16a34a';get('owner').textContent=held?'Owns mutex':'Mutex not owned';get('api').textContent={mutex:'xSemaphoreTake(mutex, MAX_DELAY)',trymutex:'xSemaphoreTake(mutex, 0)',semaphore:'xSemaphoreGiveFromISR()',notify:'vTaskNotifyGiveFromISR()'}[m];get('api-status').textContent=bad?'Unsupported ISR operation':'Non-blocking task signaling';get('result').textContent=dead?'Deadlock risk / assertion':bad?'Invalid API usage':'ISR can complete normally';get('detail').textContent=bad?'Mutex operations require task context':'Worker task handles the resource';['api-box','result-box'].forEach(function(k){var r=get(k).querySelector('rect');r.setAttribute('fill',c);r.setAttribute('stroke',c);});['api-status','result'].forEach(function(k){get(k).setAttribute('fill',c);});get('message').textContent=dead?'The interrupted task cannot release the mutex while the ISR waits. FreeRTOS may detect invalid usage and assert.':bad?'FreeRTOS mutex APIs are unsupported from interrupt context, even when the mutex is available.':'The ISR signals a worker task without acquiring the mutex. The worker can acquire the resource later in task context.';get('message').style.color=c;}root.addEventListener('change',update);get('reset').addEventListener('click',function(){get('held').checked=true;root.querySelector('input[value="mutex"]').checked=true;update();});update();});})();</script>
+
+#### 7. Correct approach: Use a binary semaphore
+
+A binary semaphore can be used to signal an RTOS task when a hardware interrupt occurs.
+
+The ISR gives the semaphore, and the task waits for it.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 275" width="100%" role="img" aria-label="ISR gives binary semaphore and worker task processes event"><rect x="45" y="8" width="260" height="42" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="175" y="24" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Hardware interrupt</text><text x="175" y="39" font-size="10" text-anchor="middle" fill="currentColor">Peripheral generates interrupt</text><path d="M175 50 V61 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="45" y="62" width="260" height="42" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="175" y="78" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Interrupt Service Routine</text><text x="175" y="93" font-size="10" text-anchor="middle" fill="currentColor">xSemaphoreGiveFromISR()</text><path d="M175 104 V115 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="45" y="116" width="260" height="42" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="175" y="132" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Binary semaphore</text><text x="175" y="147" font-size="10" text-anchor="middle" fill="currentColor">Signal becomes available</text><path d="M175 158 V169 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="45" y="170" width="260" height="42" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="186" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Worker task becomes Ready</text><text x="175" y="201" font-size="10" text-anchor="middle" fill="currentColor">xSemaphoreTake() can complete</text><path d="M175 212 V223 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="45" y="224" width="260" height="42" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="240" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Worker task processes event</text><text x="175" y="255" font-size="10" text-anchor="middle" fill="currentColor">Can acquire mutex if required</text></svg></div>
+
+##### FreeRTOS implementation in C
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "semphr.h"
+
+SemaphoreHandle_t eventSemaphore;
+SemaphoreHandle_t resourceMutex;
+
+void EXTI_IRQHandler(void)
+{
+    BaseType_t higherPriorityTaskWoken =
+        pdFALSE;
+
+    // Acknowledge hardware interrupt
+    clear_interrupt();
+
+    // Signal the worker task
+    xSemaphoreGiveFromISR(
+        eventSemaphore,
+        &higherPriorityTaskWoken
+    );
+
+    // Request context switch if required
+    portYIELD_FROM_ISR(
+        higherPriorityTaskWoken
+    );
+}
+
+void WorkerTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Wait for interrupt event
+        if (xSemaphoreTake(
+                eventSemaphore,
+                portMAX_DELAY) == pdTRUE)
+        {
+            // Mutex is acquired in task context
+            if (xSemaphoreTake(
+                    resourceMutex,
+                    portMAX_DELAY) == pdTRUE)
+            {
+                // Access shared hardware resource
+                process_hardware_event();
+
+                // Release resource
+                xSemaphoreGive(resourceMutex);
+            }
+        }
+    }
+}
+
+int main(void)
+{
+    // Create synchronization objects
+    eventSemaphore = xSemaphoreCreateBinary();
+
+    resourceMutex = xSemaphoreCreateMutex();
+
+    if (eventSemaphore == NULL ||
+        resourceMutex == NULL)
+    {
+        while (1);
+    }
+
+    xTaskCreate(WorkerTask,
+                "Worker",
+                256,
+                NULL,
+                3,
+                NULL);
+
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+Here, the ISR never waits for a resource. The worker task can safely block if the mutex is unavailable.
+
+A binary semaphore can coalesce repeated events while it is already available. If every event must be retained, use a suitable counting semaphore, message queue or data buffer.
+
+Hardware initialization and task creation error handling must be completed before enabling the interrupt.
+
+#### 8. Correct approach: Use direct task notifications
+
+Direct task notifications are particularly suitable when an ISR needs to wake one specific task.
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+
+TaskHandle_t workerTaskHandle;
+
+void DMA_IRQHandler(void)
+{
+    BaseType_t taskWoken = pdFALSE;
+
+    // Acknowledge DMA interrupt
+    clear_dma_interrupt();
+
+    // Notify the waiting task
+    vTaskNotifyGiveFromISR(
+        workerTaskHandle,
+        &taskWoken
+    );
+
+    // Request context switch if required
+    portYIELD_FROM_ISR(taskWoken);
+}
+
+void WorkerTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Block until notified by ISR
+        ulTaskNotifyTake(
+            pdTRUE,
+            portMAX_DELAY
+        );
+
+        // Process completed DMA transfer
+        process_dma_buffer();
+    }
+}
+```
+
+The task handle must be initialized before the interrupt is enabled.
+
+This example assumes an appropriate DMA buffer ownership protocol and a dedicated notification entry.
+
+##### Binary semaphore vs task notification
+
+| Feature | Binary semaphore | Task notification |
+|---|---|---|
+| Separate kernel object | Required | Not required |
+| Receiver | Tasks waiting on semaphore | Specific task |
+| Memory overhead | Separate semaphore allocation | Notification state in TCB |
+| Signaling overhead | Generally low | Generally lower in FreeRTOS |
+| ISR support | Yes | Yes |
+| Suitable use | General event signaling | Direct ISR-to-task signaling |
+
+#### 9. Correct approach: Send data using a message queue
+
+When an ISR needs to transfer actual data rather than simply signal an event, a queue can be used.
+
+##### UART interrupt example
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "queue.h"
+#include <stdint.h>
+
+QueueHandle_t uartQueue;
+
+void USART1_IRQHandler(void)
+{
+    BaseType_t taskWoken = pdFALSE;
+
+    // Read received byte
+    uint8_t data = uart_read_byte();
+
+    // Send data without blocking
+    if (xQueueSendFromISR(
+            uartQueue,
+            &data,
+            &taskWoken) != pdPASS)
+    {
+        // Queue full
+        // Record overflow or drop data
+    }
+
+    portYIELD_FROM_ISR(taskWoken);
+}
+
+void UARTTask(void *pvParameters)
+{
+    uint8_t data;
+
+    while (1)
+    {
+        // Task can safely block
+        if (xQueueReceive(
+                uartQueue,
+                &data,
+                portMAX_DELAY) == pdTRUE)
+        {
+            process_uart_data(data);
+        }
+    }
+}
+```
+
+Initialize the queue before enabling UART interrupts.
+
+```c
+uartQueue = xQueueCreate(128, sizeof(uint8_t));
+```
+
+Unlike a normal queue send operation with a blocking timeout, `xQueueSendFromISR()` returns failure if the queue does not have sufficient space. [FreeRTOS queue API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/queue.h)
+
+#### 10. How can shared data between a task and an ISR be protected?
+
+A mutex protects against competing task-level accesses. It does not automatically protect a resource against interrupt handlers.
+
+For short shared-data operations, compatible critical sections can be used.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 220" width="100%" role="img" aria-label="Task and ISR use compatible critical sections for shared counter"><rect x="10" y="10" width="150" height="52" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="85" y="30" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">RTOS task</text><text x="85" y="47" font-size="10" text-anchor="middle" fill="currentColor">Read and reset counter</text><rect x="190" y="10" width="150" height="52" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="265" y="30" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">ISR</text><text x="265" y="47" font-size="10" text-anchor="middle" fill="currentColor">Increment counter</text><path d="M85 62 V80 H175 V94 M265 62 V80 H175 V94" stroke="#8793a4" fill="none" /><rect x="40" y="94" width="270" height="47" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="113" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Compatible critical sections</text><text x="175" y="129" font-size="10" text-anchor="middle" fill="currentColor">No blocking mutex acquisition</text><path d="M175 141 V165" stroke="#16a34a" fill="none" /><rect x="80" y="166" width="190" height="35" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="175" y="188" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared counter</text></svg></div>
+
+##### FreeRTOS critical section implementation
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include <stdint.h>
+
+volatile uint32_t interruptCount = 0;
+
+void EXTI_IRQHandler(void)
+{
+    // Save and apply interrupt mask
+    UBaseType_t savedMask =
+        taskENTER_CRITICAL_FROM_ISR();
+
+    // Update shared resource
+    interruptCount++;
+
+    // Restore previous interrupt state
+    taskEXIT_CRITICAL_FROM_ISR(savedMask);
+
+    clear_interrupt();
+}
+
+uint32_t read_and_reset_count(void)
+{
+    uint32_t count;
+
+    taskENTER_CRITICAL();
+
+    // Protected read-modify operation
+    count = interruptCount;
+    interruptCount = 0;
+
+    taskEXIT_CRITICAL();
+
+    return count;
+}
+```
+
+This implementation assumes a supported single-core FreeRTOS port and an interrupt priority covered by the applicable interrupt masks.
+
+For multicore systems, appropriate SMP-aware synchronization or ISR-safe atomic operations may also be required.
+
+#### 11. Can atomic operations be used inside an ISR?
+
+Yes, provided the atomic implementation is safe for interrupt context on the target platform.
+
+```c
+#include <stdatomic.h>
+#include <stdint.h>
+
+_Atomic uint32_t interruptCount = 0;
+
+void EXTI_IRQHandler(void)
+{
+    // Atomic increment
+    atomic_fetch_add_explicit(
+        &interruptCount,
+        1,
+        memory_order_relaxed
+    );
+
+    clear_interrupt();
+}
+
+uint32_t read_and_reset_count(void)
+{
+    // Atomically read previous value and reset
+    return atomic_exchange_explicit(
+        &interruptCount,
+        0,
+        memory_order_relaxed
+    );
+}
+```
+
+The atomic exchange ensures that reading and resetting the counter happens as one atomic operation.
+
+However, some compiler-provided atomic operations may internally use locks or library functions. Verify that the implementation is ISR-safe and has acceptable worst-case execution time.
+
+`volatile` alone does not guarantee atomicity or mutual exclusion.
+
+#### 12. Can an ISR use a spinlock?
+
+A spinlock is different from a blocking mutex because it busy-waits instead of placing a task into the Blocked state.
+
+However, an ordinary spinlock can still cause deadlock inside an ISR.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 200" width="100%" role="img" aria-label="ISR spinning on interrupted task's lock creates self-deadlock"><rect x="10" y="10" width="145" height="55" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="82.5" y="29" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Interrupted task</text><text x="82.5" y="46" font-size="11" text-anchor="middle" fill="currentColor">Owns spinlock</text><rect x="195" y="10" width="145" height="55" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="267.5" y="29" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">ISR</text><text x="267.5" y="46" font-size="11" text-anchor="middle" fill="#dc2626">Spins on same lock</text><path d="M82 65 V88 H175 V105 M268 65 V88 H175 V105" stroke="#dc2626" fill="none" stroke-dasharray="4 3"/><rect x="100" y="105" width="150" height="42" rx="5" fill="#dc2626" fill-opacity=".1" stroke="#dc2626"/><text x="175" y="122" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Spinlock = locked</text><text x="175" y="138" font-size="10" text-anchor="middle" fill="currentColor">Owner cannot resume</text><text x="175" y="177" font-size="13" text-anchor="middle" fill="#dc2626" font-weight="bold">Self-deadlock</text><text x="175" y="193" font-size="10" text-anchor="middle" fill="currentColor">Non-blocking scheduling does not mean deadlock-free</text></svg></div>
+
+For multicore systems, RTOS-provided IRQ-safe spinlocks may be used with appropriate local interrupt masking, preemption control and bounded lock contention.
+
+The key requirement is that an ISR must never wait for a lock held by an execution context that cannot resume until that ISR finishes.
+
+#### 13. Normal FreeRTOS APIs vs FromISR APIs
+
+| Task-context API | ISR-safe alternative |
+|---|---|
+| `xQueueSend()` | `xQueueSendFromISR()` |
+| `xQueueReceive()` | `xQueueReceiveFromISR()` |
+| `xSemaphoreGive()` | `xSemaphoreGiveFromISR()` |
+| `xSemaphoreTake()` | `xSemaphoreTakeFromISR()` for supported semaphore types |
+| `xTaskNotify()` | `xTaskNotifyFromISR()` |
+| `xTaskNotifyGive()` | `vTaskNotifyGiveFromISR()` |
+| `xEventGroupSetBits()` | `xEventGroupSetBitsFromISR()` |
+| `xStreamBufferSend()` | `xStreamBufferSendFromISR()` |
+| `xTimerStart()` | `xTimerStartFromISR()` |
+| `taskENTER_CRITICAL()` | `taskENTER_CRITICAL_FROM_ISR()` |
+| `vTaskDelay()` | No blocking ISR equivalent |
+| `xSemaphoreCreateMutex()` | No ISR equivalent |
+| Mutex acquisition and release | No ISR equivalent |
+
+Not every FreeRTOS API has an ISR-safe variant. Always verify the API documentation and interrupt priority restrictions.
+
+#### 14. How does an ISR-safe API work internally?
+
+Consider:
+
+```c
+xSemaphoreGiveFromISR(
+    eventSemaphore,
+    &higherPriorityTaskWoken
+);
+```
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Enter ISR-safe kernel operation</strong><div style="font-size:.9em">Protect relevant kernel data using architecture-specific synchronization.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Update semaphore state</strong><div style="font-size:.9em">Make a semaphore token available if possible.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Check waiting tasks</strong><div style="font-size:.9em">Identify a task waiting for the semaphore.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Update scheduling state</strong><div style="font-size:.9em">Make the eligible waiting task Ready, or defer the update where necessary.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Set yield-request flag</strong><div style="font-size:.9em">Indicate whether a scheduling operation is required.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">6</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Return immediately</strong><div style="font-size:.9em">The ISR continues without blocking.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">7</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Perform deferred context switch</strong><div style="font-size:.9em">If requested, the RTOS schedules the appropriate task when interrupt handling permits.</div></div></div></div>
+
+The ISR-safe API updates kernel state without placing the ISR into a task waiting list.
+
+The `higherPriorityTaskWoken` flag allows the ISR to request scheduling after completing its hardware processing.
+
+```c
+portYIELD_FROM_ISR(higherPriorityTaskWoken);
+```
+
+On Cortex-M FreeRTOS ports, this commonly requests PendSV.
+
+#### 15. Can every interrupt call FromISR APIs?
+
+**No.**
+
+On supported Cortex-M FreeRTOS ports, interrupt priorities must comply with `configMAX_SYSCALL_INTERRUPT_PRIORITY`.
+
+For example, assume four implemented priority bits and a logical priority threshold of 5.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 252" width="100%" role="img" aria-label="NVIC priorities zero to four prohibited; five through fifteen permitted to call eligible FromISR APIs"><rect x="35" y="8" width="120" height="13" rx="2" fill="#dc2626" fill-opacity=".2"/><text x="26" y="18" font-size="10" text-anchor="end" fill="currentColor">0</text><text x="95" y="18" font-size="10" text-anchor="middle" fill="currentColor">Priority 0</text><rect x="35" y="22" width="120" height="13" rx="2" fill="#dc2626" fill-opacity=".2"/><text x="26" y="32" font-size="10" text-anchor="end" fill="currentColor">1</text><text x="95" y="32" font-size="10" text-anchor="middle" fill="currentColor">Priority 1</text><rect x="35" y="36" width="120" height="13" rx="2" fill="#dc2626" fill-opacity=".2"/><text x="26" y="46" font-size="10" text-anchor="end" fill="currentColor">2</text><text x="95" y="46" font-size="10" text-anchor="middle" fill="currentColor">Priority 2</text><rect x="35" y="50" width="120" height="13" rx="2" fill="#dc2626" fill-opacity=".2"/><text x="26" y="60" font-size="10" text-anchor="end" fill="currentColor">3</text><text x="95" y="60" font-size="10" text-anchor="middle" fill="currentColor">Priority 3</text><rect x="35" y="64" width="120" height="13" rx="2" fill="#dc2626" fill-opacity=".2"/><text x="26" y="74" font-size="10" text-anchor="end" fill="currentColor">4</text><text x="95" y="74" font-size="10" text-anchor="middle" fill="currentColor">Priority 4</text><rect x="35" y="78" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".2"/><text x="26" y="88" font-size="10" text-anchor="end" fill="currentColor">5</text><text x="95" y="88" font-size="10" text-anchor="middle" fill="currentColor">Priority 5</text><rect x="35" y="92" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".2"/><text x="26" y="102" font-size="10" text-anchor="end" fill="currentColor">6</text><text x="95" y="102" font-size="10" text-anchor="middle" fill="currentColor">Priority 6</text><rect x="35" y="106" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".2"/><text x="26" y="116" font-size="10" text-anchor="end" fill="currentColor">7</text><text x="95" y="116" font-size="10" text-anchor="middle" fill="currentColor">Priority 7</text><rect x="35" y="120" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".2"/><text x="26" y="130" font-size="10" text-anchor="end" fill="currentColor">8</text><text x="95" y="130" font-size="10" text-anchor="middle" fill="currentColor">Priority 8</text><rect x="35" y="134" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".2"/><text x="26" y="144" font-size="10" text-anchor="end" fill="currentColor">9</text><text x="95" y="144" font-size="10" text-anchor="middle" fill="currentColor">Priority 9</text><rect x="35" y="148" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".2"/><text x="26" y="158" font-size="10" text-anchor="end" fill="currentColor">10</text><text x="95" y="158" font-size="10" text-anchor="middle" fill="currentColor">Priority 10</text><rect x="35" y="162" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".2"/><text x="26" y="172" font-size="10" text-anchor="end" fill="currentColor">11</text><text x="95" y="172" font-size="10" text-anchor="middle" fill="currentColor">Priority 11</text><rect x="35" y="176" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".2"/><text x="26" y="186" font-size="10" text-anchor="end" fill="currentColor">12</text><text x="95" y="186" font-size="10" text-anchor="middle" fill="currentColor">Priority 12</text><rect x="35" y="190" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".2"/><text x="26" y="200" font-size="10" text-anchor="end" fill="currentColor">13</text><text x="95" y="200" font-size="10" text-anchor="middle" fill="currentColor">Priority 13</text><rect x="35" y="204" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".2"/><text x="26" y="214" font-size="10" text-anchor="end" fill="currentColor">14</text><text x="95" y="214" font-size="10" text-anchor="middle" fill="currentColor">Priority 14</text><rect x="35" y="218" width="120" height="13" rx="2" fill="#16a34a" fill-opacity=".2"/><text x="26" y="228" font-size="10" text-anchor="end" fill="currentColor">15</text><text x="95" y="228" font-size="10" text-anchor="middle" fill="currentColor">Priority 15</text><path d="M162 8 H172 V77 H162" stroke="#dc2626" fill="none" /><text x="183" y="30" font-size="11" text-anchor="start" fill="#dc2626" font-weight="bold">API calls prohibited</text><text x="183" y="46" font-size="10" text-anchor="start" fill="currentColor">Higher-urgency ISRs</text><path d="M162 78 H172 V231 H162" stroke="#16a34a" fill="none" /><text x="183" y="145" font-size="11" text-anchor="start" fill="#16a34a" font-weight="bold">FromISR APIs allowed</text><text x="183" y="161" font-size="10" text-anchor="start" fill="currentColor">Eligible interrupt priorities</text><path d="M30 78 H340" stroke="#d97706" fill="none" stroke-dasharray="4 3"/><text x="183" y="92" font-size="10" text-anchor="start" fill="#d97706">Threshold = 5</text><text x="175" y="248" font-size="10" text-anchor="middle" fill="currentColor">Lower numerical priority means higher interrupt urgency</text></svg></div>
+
+| NVIC priority | FromISR API allowed? |
+|---|---|
+| 0–4 | No |
+| 5–15 | Yes, for eligible application interrupts |
+
+This is an illustrative configuration. The actual threshold and priority encoding depend on the processor and RTOS port.
+
+Higher-urgency interrupts that cannot call FreeRTOS APIs may instead use appropriately designed hardware mechanisms, ISR-safe atomics or deferred signaling through an eligible lower-urgency interrupt.
+
+#### 16. Why must ISR execution time be short?
+
+Long-running ISRs increase interference with other interrupts and delay RTOS task execution.
+
+Consider a system with a periodic interrupt occurring every 100 microseconds.
+
+If its ISR consumes 20 microseconds, its approximate processor utilization is:
+
+<p style="text-align:center">U<sub>ISR</sub> = (C<sub>ISR</sub> / T<sub>ISR</sub>) × 100</p>
+
+<p style="text-align:center">U<sub>ISR</sub> = (20 / 100) × 100 = 20%</p>
+
+##### Interactive interrupt CPU utilization calculator
+
+<div class="rtos-q21-util" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><label style="display:block;margin:8px 0">Interrupt period: <strong data-util="period-label">100 µs</strong><input type="range" min="10" max="1000" step="10" value="100" data-util="period" style="width:100%"></label><label style="display:block;margin:8px 0">ISR execution time: <strong data-util="execution-label">20 µs</strong><input type="range" min="1" max="200" step="1" value="20" data-util="execution" style="width:100%"></label><hr><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div>ISR CPU demand<br><strong data-util="demand" style="font-size:1.6em">20.0%</strong></div><div>Remaining CPU capacity<br><strong data-util="remaining" style="font-size:1.6em">80.0%</strong></div></div><div style="display:flex;height:30px;border-radius:5px;overflow:hidden;margin:10px 0"><div data-util="isrbar" style="width:20%;background:#d97706"></div><div data-util="restbar" style="width:80%;background:#3b82f6"></div></div><div style="display:flex;gap:12px;flex-wrap:wrap"><span style="color:#d97706">■ Interrupt processing</span><span style="color:#3b82f6">■ Remaining CPU capacity</span></div><p data-util="message" aria-live="polite">Interrupt frequency: 10,000 Hz.</p><p style="font-size:.85em">Assumes one periodic interrupt source, constant ISR execution time and a single CPU core. Other interrupts, kernel overhead and task workloads are excluded.</p></div><script>(function(){document.querySelectorAll('.rtos-q21-util').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-util="'+k+'"]');};function update(){var p=Number(get('period').value),e=Number(get('execution').value),u=e/p*100,r=Math.max(0,100-u);get('period-label').textContent=p+' µs';get('execution-label').textContent=e+' µs';get('demand').textContent=u.toFixed(1)+'%';get('demand').style.color=u>=100?'#dc2626':'';get('remaining').textContent=r.toFixed(1)+'%';get('isrbar').style.width=Math.min(100,u)+'%';get('restbar').style.width=r+'%';get('message').textContent=u>=100?'The interrupt workload alone consumes or exceeds the available CPU capacity.':'Interrupt frequency: '+(1000000/p).toLocaleString('en-US',{maximumFractionDigits:1})+' Hz.';get('message').style.color=u>=100?'#dc2626':'';}root.addEventListener('input',update);update();});})();</script>
+
+An ISR that waits indefinitely for a resource makes its worst-case execution time unbounded, which is incompatible with deterministic hard real-time behavior.
+
+#### 17. Deferred interrupt processing architecture
+
+The recommended architecture is to divide interrupt processing into two parts.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 290" width="100%" role="img" aria-label="Top half ISR signals bottom half worker task"><rect x="10" y="8" width="330" height="96" rx="5" fill="#d97706" fill-opacity=".08" stroke="#d97706"/><text x="175" y="27" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Top half — ISR</text><text x="25" y="45" font-size="11" text-anchor="start" fill="currentColor">• Read hardware status</text><text x="25" y="60" font-size="11" text-anchor="start" fill="currentColor">• Capture urgent data</text><text x="25" y="75" font-size="11" text-anchor="start" fill="currentColor">• Acknowledge interrupt</text><text x="25" y="90" font-size="11" text-anchor="start" fill="currentColor">• Notify worker task</text><path d="M175 104 V143 m-5-5 5 5 5-5" stroke="#16a34a" fill="none" stroke-width="1.8"/><text x="185" y="121" font-size="10" text-anchor="start" fill="#16a34a">Queue / Notification</text><rect x="10" y="144" width="330" height="113" rx="5" fill="#16a34a" fill-opacity=".08" stroke="#16a34a"/><text x="175" y="164" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Bottom half — Worker task</text><text x="25" y="183" font-size="11" text-anchor="start" fill="currentColor">• Acquire mutex</text><text x="25" y="198" font-size="11" text-anchor="start" fill="currentColor">• Access shared peripheral</text><text x="25" y="213" font-size="11" text-anchor="start" fill="currentColor">• Perform lengthy processing</text><text x="25" y="228" font-size="11" text-anchor="start" fill="currentColor">• Handle errors and timeouts</text><text x="25" y="243" font-size="11" text-anchor="start" fill="currentColor">• Release mutex</text><text x="175" y="280" font-size="11" text-anchor="middle" fill="#16a34a" font-weight="bold">Keep interrupt context short and non-blocking</text></svg></div>
+
+This is conceptually similar to deferred interrupt handling using threaded interrupts and workqueues in Linux device drivers.
+
+| Immediate ISR processing | Deferred task processing |
+|---|---|
+| Acknowledge interrupt | Acquire mutex |
+| Read urgent hardware status | Perform I2C or SPI transactions |
+| Capture data or buffer descriptor | Process network packets |
+| Signal worker task | Perform application calculations |
+| Request scheduling | Handle recovery and timeouts |
+
+#### 18. Which synchronization mechanism should be used inside an ISR?
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#16a34a;color:white;font-size:22px">⚡</span><div><strong>Wake one specific task</strong><div style="font-size:.9em;margin-top:4px">Use direct task notifications.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#3b82f6;color:white;font-size:22px">♢</span><div><strong>Signal an event</strong><div style="font-size:.9em;margin-top:4px">Use a binary semaphore with xSemaphoreGiveFromISR().</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#7c3aed;color:white;font-size:22px">#</span><div><strong>Count repeated events</strong><div style="font-size:.9em;margin-top:4px">Use a counting semaphore or counting task notification.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#d97706;color:white;font-size:22px">☷</span><div><strong>Transfer actual data</strong><div style="font-size:.9em;margin-top:4px">Use an ISR-safe message queue or a suitable ring buffer.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#0891b2;color:white;font-size:22px">◆</span><div><strong>Protect short shared-data operations</strong><div style="font-size:.9em;margin-top:4px">Use compatible critical sections or ISR-safe atomic operations.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#64748b;color:white;font-size:22px">🔒</span><div><strong>Access a mutex-protected peripheral</strong><div style="font-size:.9em;margin-top:4px">Notify a worker task and let that task acquire the mutex.</div></div></div></div>
+
+#### 19. Common mistakes in ISR implementation
+
+- Calling `vTaskDelay()` inside an ISR.
+- Taking or releasing a mutex from interrupt context.
+- Assuming a zero timeout makes every API ISR-safe.
+- Using normal task-context queue APIs.
+- Calling `FromISR` APIs from an unsupported interrupt priority.
+- Busy-waiting indefinitely for hardware or software events.
+- Using a spinlock held by the interrupted task.
+- Forgetting to request a context switch when required.
+- Ignoring queue-full or semaphore-full conditions.
+- Performing lengthy peripheral transactions inside an ISR.
+- Using non-reentrant logging or memory allocation functions without verifying ISR safety.
+- Assuming volatile variables prevent race conditions.
+
+#### 20. Frequently asked interview follow-up questions
+
+| Question | Answer |
+|---|---|
+| Why cannot an ISR block? | It does not have an independent schedulable task context. |
+| Can an ISR acquire a FreeRTOS mutex with zero timeout? | No. |
+| Can an ISR release a mutex owned by a task? | No. Mutexes have ownership rules. |
+| Can an ISR give a binary semaphore? | Yes, using `xSemaphoreGiveFromISR()`. |
+| Can an ISR take a binary semaphore? | Yes, using `xSemaphoreTakeFromISR()`, without blocking. |
+| Can an ISR take a counting semaphore? | Yes, using the supported ISR-safe API without blocking. |
+| Can an ISR trigger a context switch? | Yes, by requesting scheduling after updating task readiness. |
+| Why is priority inheritance unsuitable for ISRs? | It operates on task ownership and task priorities. |
+| Can an ISR use atomic operations? | Yes, if the implementation is ISR-safe. |
+| Can an ISR use a spinlock? | Only with an appropriate IRQ-safe locking design. |
+| Can an ISR call `malloc()`? | Generally avoid it unless the allocator explicitly supports ISR usage and suitable timing guarantees. |
+| Can an ISR call `printf()`? | Generally avoid it because it may involve blocking, locking or unpredictable execution time. |
+| Does disabling the scheduler prevent ISR execution? | No. |
+| Can a mutex prevent an interrupt from occurring? | No. |
+| What happens if a queue is full inside an ISR? | The ISR-safe send operation returns failure without blocking. |
+| What is the preferred ISR-to-task signaling mechanism? | Direct task notification when there is one specific receiving task. |
+| Can every interrupt call FromISR APIs? | No. Interrupt priority and port restrictions apply. |
+
+#### Interview-ready answer
+
+Blocking APIs and mutexes should not be used inside an ISR because an ISR executes in interrupt context rather than task context. It cannot enter the Blocked state and allow another task to execute while waiting for a resource.
+
+If an ISR attempts to acquire a mutex held by the interrupted task, a circular dependency can occur because the ISR waits for the mutex while the owning task cannot resume until the ISR completes.
+
+Additionally, mutex ownership and priority inheritance depend on task-specific scheduling information, which is not available as an independent task context inside an ISR.
+
+Therefore, ISRs should use non-blocking ISR-safe APIs such as `xSemaphoreGiveFromISR()`, `xQueueSendFromISR()` and `vTaskNotifyGiveFromISR()`. Lengthy processing and mutex acquisition should be deferred to an RTOS worker task.
+
+**Remember:**
+
+```text
+Incorrect approach:
+
+    Hardware interrupt
+             ↓
+    ISR attempts to acquire mutex
+             ↓
+    Mutex owned by interrupted task
+             ↓
+    ISR waits for task
+             ↓
+    Task cannot resume
+             ↓
+    Deadlock risk
+
+
+Correct approach:
+
+    Hardware interrupt
+             ↓
+    ISR acknowledges hardware
+             ↓
+    ISR signals worker task
+             ↓
+    ISR completes
+             ↓
+    Scheduler executes worker task
+             ↓
+    Worker task acquires mutex
+             ↓
+    Worker task processes data
+             ↓
+    Worker task releases mutex
+```
+
+**An ISR should signal, not sleep; notify, not wait; and defer lengthy resource operations to task context.**
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
