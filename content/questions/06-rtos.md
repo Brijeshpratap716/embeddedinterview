@@ -592,6 +592,186 @@ A task in an RTOS is an independent unit of execution with its own stack, priori
 - **Blocked:** Waiting for an event or timeout.
 - **Suspended:** Waiting for an explicit resume.
 
+### What is a Task Control Block (TCB), and what information does it contain? {E}
+
+#### What is a Task Control Block (TCB)?
+
+A **Task Control Block (TCB) is a kernel-maintained data structure that stores all the information required by an RTOS to manage, schedule, suspend and resume a task.**
+
+Whenever a task is created, the RTOS creates or initializes a corresponding TCB.
+
+Each task has its own TCB and stack, which allow the scheduler to manage tasks independently.
+
+#### 1. What information does a TCB contain?
+
+<div style="max-width:650px;margin:16px 0;border:1px solid #8793a466;border-radius:8px;padding:12px"><div style="font-weight:bold;text-align:center;margin-bottom:8px">Task Control Block (TCB)</div><div style="border-left:4px solid #64748b;padding:8px 12px;border-bottom:1px solid #8793a433"><strong>Task ID / Name</strong><div style="font-size:0.9em">Unique identification of the task</div></div><div style="border-left:4px solid #16a34a;padding:8px 12px;border-bottom:1px solid #8793a433"><strong>Saved Stack Pointer</strong><div style="font-size:0.9em">Points to the saved execution context</div></div><div style="border-left:4px solid #3b82f6;padding:8px 12px;border-bottom:1px solid #8793a433"><strong>Task Priority</strong><div style="font-size:0.9em">Used by the scheduler to select tasks</div></div><div style="border-left:4px solid #3b82f6;padding:8px 12px;border-bottom:1px solid #8793a433"><strong>Task State</strong><div style="font-size:0.9em">Ready, Running, Blocked or Suspended</div></div><div style="border-left:4px solid #16a34a;padding:8px 12px;border-bottom:1px solid #8793a433"><strong>Stack Base / Limits</strong><div style="font-size:0.9em">Stack memory information and boundaries</div></div><div style="border-left:4px solid #7c3aed;padding:8px 12px;border-bottom:1px solid #8793a433"><strong>Scheduling Information</strong><div style="font-size:0.9em">Ready list and event list membership</div></div><div style="border-left:4px solid #d97706;padding:8px 12px;border-bottom:1px solid #8793a433"><strong>Timing Information</strong><div style="font-size:0.9em">Delay, timeout and runtime statistics</div></div><div style="border-left:4px solid #7c3aed;padding:8px 12px;border-bottom:1px solid #8793a433"><strong>Task Notifications</strong><div style="font-size:0.9em">Task-specific synchronization information</div></div><div style="border-left:4px solid #64748b;padding:8px 12px;border-bottom:1px solid #8793a433"><strong>Additional Information</strong><div style="font-size:0.9em">Mutex ownership count, CPU affinity, MPU settings, etc.</div></div><div style="font-size:0.85em;margin-top:8px">Conceptual TCB structure. Actual fields depend on the RTOS, architecture and kernel configuration.</div></div>
+
+| Information | Purpose |
+|---|---|
+| Task ID | Identifies the task |
+| Task name | Debugging and identification |
+| Stack pointer | Locates the saved CPU context |
+| Task priority | Scheduling decisions |
+| Base priority | Used in mechanisms such as priority inheritance |
+| Task state | Tracks current execution status |
+| Stack base address | Identifies allocated stack memory |
+| List pointers | Links the task to scheduler and event lists |
+| Timing information | Manages delays and timeouts |
+| Runtime statistics | Measures CPU utilization |
+| Task notifications | Inter-task communication and synchronization |
+| CPU affinity | Controls eligible CPU cores in SMP systems |
+
+Some RTOS implementations represent task state through list membership rather than storing a separate state variable.
+
+#### 2. Relationship between TCB and task stack
+
+The TCB usually does not store all CPU registers directly. Instead, the CPU execution context is typically saved on the task's stack, and the TCB stores a pointer to that context.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 310" width="100%" role="img" aria-label="Task TCB saved stack pointer points to a Cortex-M task stack containing saved CPU registers and function frames">
+<defs><marker id="rtos-q6-tcbptr" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="#16a34a"/></marker></defs>
+<text x="80" y="20" font-size="13" font-weight="bold" text-anchor="middle" fill="currentColor">Task TCB</text>
+<rect x="8" y="33" width="144" height="35" fill="#64748b" fill-opacity="0.06" stroke="#8793a4" stroke-opacity=".7"/><text x="80" y="54" font-size="11" text-anchor="middle" fill="currentColor">Task Name</text><rect x="8" y="68" width="144" height="35" fill="#16a34a" fill-opacity="0.17" stroke="#16a34a" stroke-opacity=".7"/><text x="80" y="89" font-size="11" text-anchor="middle" fill="currentColor">Stack Pointer</text><rect x="8" y="103" width="144" height="35" fill="#64748b" fill-opacity="0.06" stroke="#8793a4" stroke-opacity=".7"/><text x="80" y="124" font-size="11" text-anchor="middle" fill="currentColor">Priority</text><rect x="8" y="138" width="144" height="35" fill="#64748b" fill-opacity="0.06" stroke="#8793a4" stroke-opacity=".7"/><text x="80" y="159" font-size="11" text-anchor="middle" fill="currentColor">Task State</text><rect x="8" y="173" width="144" height="35" fill="#64748b" fill-opacity="0.06" stroke="#8793a4" stroke-opacity=".7"/><text x="80" y="194" font-size="11" text-anchor="middle" fill="currentColor">List Pointers</text><rect x="8" y="208" width="144" height="35" fill="#64748b" fill-opacity="0.06" stroke="#8793a4" stroke-opacity=".7"/><text x="80" y="229" font-size="11" text-anchor="middle" fill="currentColor">Other Metadata</text>
+<text x="262" y="20" font-size="13" font-weight="bold" text-anchor="middle" fill="currentColor">Task Stack</text>
+<rect x="205" y="68" width="134" height="28" fill="#16a34a" fill-opacity=".10" stroke="#8793a4" stroke-opacity=".7"/><text x="272" y="86" font-size="10.5" text-anchor="middle" fill="currentColor">R4 – R11</text><rect x="205" y="96" width="134" height="28" fill="#16a34a" fill-opacity=".10" stroke="#8793a4" stroke-opacity=".7"/><text x="272" y="114" font-size="10.5" text-anchor="middle" fill="currentColor">R0 – R3</text><rect x="205" y="124" width="134" height="28" fill="#16a34a" fill-opacity=".10" stroke="#8793a4" stroke-opacity=".7"/><text x="272" y="142" font-size="10.5" text-anchor="middle" fill="currentColor">R12</text><rect x="205" y="152" width="134" height="28" fill="#16a34a" fill-opacity=".10" stroke="#8793a4" stroke-opacity=".7"/><text x="272" y="170" font-size="10.5" text-anchor="middle" fill="currentColor">LR</text><rect x="205" y="180" width="134" height="28" fill="#16a34a" fill-opacity=".10" stroke="#8793a4" stroke-opacity=".7"/><text x="272" y="198" font-size="10.5" text-anchor="middle" fill="currentColor">PC</text><rect x="205" y="208" width="134" height="28" fill="#16a34a" fill-opacity=".10" stroke="#8793a4" stroke-opacity=".7"/><text x="272" y="226" font-size="10.5" text-anchor="middle" fill="currentColor">xPSR</text><rect x="205" y="236" width="134" height="28" fill="#64748b" fill-opacity=".10" stroke="#8793a4" stroke-opacity=".7"/><text x="272" y="254" font-size="10.5" text-anchor="middle" fill="currentColor">Local Variables</text><rect x="205" y="264" width="134" height="28" fill="#64748b" fill-opacity=".10" stroke="#8793a4" stroke-opacity=".7"/><text x="272" y="282" font-size="10.5" text-anchor="middle" fill="currentColor">Function Frames</text>
+<path d="M152 85 H177 V68 H204" stroke="#16a34a" stroke-width="2" marker-end="url(#rtos-q6-tcbptr)" fill="none"/>
+<text x="178" y="55" text-anchor="middle" font-size="10" fill="#16a34a">SP</text>
+</svg><div style="font-size:0.85em">Illustrative Cortex-M task stack with a saved CPU context. Exact stack layout depends on the processor and RTOS port.</div></div>
+
+**TCB:** Stores task management and scheduling information.
+
+**Task stack:** Stores saved registers, local variables, function call frames and return addresses.
+
+#### 3. Simplified TCB structure in C
+
+```c
+#include <stdint.h>
+
+// Possible task states
+typedef enum
+{
+    TASK_READY,
+    TASK_RUNNING,
+    TASK_BLOCKED,
+    TASK_SUSPENDED
+} TaskState;
+
+// Simplified Task Control Block
+typedef struct TCB
+{
+    uint32_t *stackPointer;   // Saved stack pointer
+    uint32_t *stackBase;      // Base of task stack
+
+    uint32_t taskID;          // Unique task ID
+    char taskName[16];        // Task name
+
+    uint32_t priority;        // Current task priority
+    uint32_t basePriority;    // Original priority
+
+    TaskState state;          // Current task state
+
+    uint32_t wakeupTick;      // Task wake-up time
+
+    struct TCB *next;         // Next task in list
+    struct TCB *prev;         // Previous task in list
+
+} TCB_t;
+```
+
+This is a conceptual implementation for understanding the TCB, not the actual FreeRTOS kernel structure.
+
+#### 4. How is the TCB used during a context switch?
+
+Consider two tasks, Task A and Task B. Task A is currently running, and Task B becomes ready with a higher priority.
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;align-items:center"><span style="min-width:30px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;padding:8px;border:1px solid #8793a466;border-radius:6px;"><strong>Task A is running</strong><div style="font-size:0.9em">CPU registers contain Task A's execution context.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:30px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;padding:8px;border:1px solid #8793a466;border-radius:6px;"><strong>Context switch is triggered</strong><div style="font-size:0.9em">A higher-priority task becomes ready.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:30px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;padding:8px;border:1px solid #8793a466;border-radius:6px;"><strong>Save Task A's CPU registers</strong><div style="font-size:0.9em">Save the execution context onto Task A's stack.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:30px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;padding:8px;border:1px solid #8793a466;border-radius:6px;background:#8793a414"><strong>Update Task A's TCB</strong><div style="font-size:0.9em">Store the current stack pointer and update scheduling information.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:30px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;padding:8px;border:1px solid #8793a466;border-radius:6px;"><strong>Scheduler selects Task B</strong><div style="font-size:0.9em">The scheduler selects Task B's TCB.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:30px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">6</span><div style="flex:1;padding:8px;border:1px solid #8793a466;border-radius:6px;background:#8793a414"><strong>Restore Task B's stack pointer</strong><div style="font-size:0.9em">Load the saved stack pointer from Task B's TCB.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:30px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">7</span><div style="flex:1;padding:8px;border:1px solid #8793a466;border-radius:6px;"><strong>Restore Task B's CPU registers</strong><div style="font-size:0.9em">Restore the previously saved execution context.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:30px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">8</span><div style="flex:1;padding:8px;border:1px solid #8793a466;border-radius:6px;"><strong>Task B starts or resumes execution</strong><div style="font-size:0.9em">CPU continues executing Task B.</div></div></div></div>
+
+On Cortex-M processors, FreeRTOS typically uses the **PendSV exception** to perform task context switching.
+
+#### 5. TCB in FreeRTOS
+
+FreeRTOS maintains a TCB structure internally in `tasks.c`.
+
+Some important members are:
+
+| FreeRTOS member | Purpose |
+|---|---|
+| `pxTopOfStack` | Saved stack pointer |
+| `pxStack` | Base address of the stack |
+| `uxPriority` | Current task priority |
+| `uxBasePriority` | Original priority for priority inheritance |
+| `pcTaskName` | Task name |
+| `xStateListItem` | Task membership in scheduling lists |
+| `xEventListItem` | Task membership in event waiting lists |
+| `ulNotifiedValue` | Task notification values |
+| `ucNotifyState` | Task notification states |
+| `uxMutexesHeld` | Number of mutexes held by the task |
+| `ulRunTimeCounter` | Task runtime statistics |
+
+Some fields are conditionally compiled depending on the FreeRTOS configuration and version.
+
+The `TaskHandle_t` returned by `xTaskCreate()` is an opaque handle referring to the task's TCB.
+
+```c
+TaskHandle_t taskHandle = NULL;
+
+// Create task and obtain its handle
+xTaskCreate(
+    SensorTask,     // Task function
+    "Sensor",       // Task name
+    256,            // Stack depth
+    NULL,           // Task argument
+    3,              // Task priority
+    &taskHandle     // Task handle
+);
+
+// Change task priority
+vTaskPrioritySet(taskHandle, 4);
+
+// Suspend task
+vTaskSuspend(taskHandle);
+
+// Resume task
+vTaskResume(taskHandle);
+
+// Delete task
+vTaskDelete(taskHandle);
+```
+
+The application uses the task handle to perform operations without directly accessing the internal TCB fields.
+
+#### 6. TCB vs Task Stack
+
+| Feature | TCB | Task Stack |
+|---|---|---|
+| Purpose | Task management | Execution context and temporary storage |
+| Contains | Priority, state, stack pointer, metadata | Registers, local variables, return addresses |
+| Managed by | RTOS kernel | CPU, compiler and RTOS |
+| Size | Generally fixed for a given kernel configuration | Configurable per task |
+| Lifetime | Task lifetime | Task lifetime |
+| Context switching | Identifies and tracks the saved context | Stores the saved execution context |
+
+#### 7. What happens if a TCB gets corrupted?
+
+TCB corruption can cause serious system issues, including:
+
+- Invalid stack pointer restoration.
+- HardFault or processor exceptions.
+- Incorrect task scheduling.
+- Unexpected task priorities.
+- Scheduler list corruption.
+- Random system crashes.
+- System hangs.
+
+Common causes include stack overflow, buffer overflow, dangling pointers and incorrect memory accesses.
+
+Stack overflow detection, MPU-based memory protection, stack watermark monitoring and careful memory management help prevent or detect such problems.
+
+#### Interview-ready answer
+
+A Task Control Block is a kernel-maintained data structure that contains all the information required to manage and schedule a task, including its stack pointer, priority, task identification, scheduling information and synchronization metadata. During a context switch, the RTOS saves the outgoing task's CPU context onto its stack, updates its TCB and restores the incoming task's context using its TCB.
+
+**Remember: The TCB manages the task, while the task stack preserves its execution context.**
+
 ### What is pre-emptive versus cooperative scheduling? {E}
 Preemptive scheduling allows the scheduler to replace the currently running task when a higher-priority task becomes ready. Cooperative scheduling depends on tasks voluntarily yielding or blocking, subject to the kernel's rules.
 
