@@ -8354,6 +8354,809 @@ Correct approach:
 
 **An ISR should signal, not sleep; notify, not wait; and defer lengthy resource operations to task context.**
 
+### Explain the role of SysTick, PendSV and SVC in an ARM Cortex-M RTOS port. {M}
+
+#### Explain the role of SysTick, PendSV and SVC in an ARM Cortex-M RTOS port
+
+ARM Cortex-M processors provide three system exceptions that are commonly used by RTOS kernels to implement scheduling, context switching and supervisor services.
+
+| Exception | Full name | Primary purpose |
+|---|---|---|
+| SysTick | System Tick | Maintain RTOS time and trigger scheduling decisions |
+| PendSV | Pendable Service Call | Perform task context switching |
+| SVC | Supervisor Call | Start the first task or request privileged services |
+
+**SysTick determines when scheduling may be needed, PendSV performs the context switch, and SVC provides synchronous entry into Handler mode for supervisor services.**
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 280" width="100%" role="img" aria-label="ARM Cortex-M RTOS exception architecture"><rect x="5" y="10" width="106" height="58" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706" /><text x="58" y="32" font-size="14" text-anchor="middle" fill="#d97706" font-weight="bold">SysTick</text><text x="58" y="50" font-size="10" text-anchor="middle" fill="currentColor">Hardware timer</text><path d="M58 68 V100 H175 V120" stroke="#d97706" fill="none" stroke-width="1.5"/><rect x="122" y="10" width="106" height="58" rx="5" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="175" y="32" font-size="14" text-anchor="middle" fill="#7c3aed" font-weight="bold">PendSV</text><text x="175" y="50" font-size="10" text-anchor="middle" fill="currentColor">Deferred exception</text><path d="M175 68 V100 H175 V120" stroke="#7c3aed" fill="none" stroke-width="1.5"/><rect x="239" y="10" width="106" height="58" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6" /><text x="292" y="32" font-size="14" text-anchor="middle" fill="#3b82f6" font-weight="bold">SVC</text><text x="292" y="50" font-size="10" text-anchor="middle" fill="currentColor">Software instruction</text><path d="M292 68 V100 H175 V120" stroke="#3b82f6" fill="none" stroke-width="1.5"/><rect x="65" y="121" width="220" height="48" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="139" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">RTOS kernel</text><text x="175" y="155" font-size="10" text-anchor="middle" fill="currentColor">Scheduling and task management</text><path d="M175 169 V192 H58 V212" stroke="#8793a4" fill="none" /><rect x="5" y="213" width="106" height="39" rx="5" fill="#3b82f6" fill-opacity=".08" stroke="#3b82f6" /><text x="58" y="237" font-size="12" text-anchor="middle" fill="currentColor">Task A</text><path d="M175 169 V192 H175 V212" stroke="#8793a4" fill="none" /><rect x="122" y="213" width="106" height="39" rx="5" fill="#3b82f6" fill-opacity=".08" stroke="#3b82f6" /><text x="175" y="237" font-size="12" text-anchor="middle" fill="currentColor">Task B</text><path d="M175 169 V192 H292 V212" stroke="#8793a4" fill="none" /><rect x="239" y="213" width="106" height="39" rx="5" fill="#3b82f6" fill-opacity=".08" stroke="#3b82f6" /><text x="292" y="237" font-size="12" text-anchor="middle" fill="currentColor">Task C</text><text x="175" y="273" font-size="10" text-anchor="middle" fill="currentColor">ARM Cortex-M RTOS exception architecture</text></svg></div>
+
+#### 1. Position in the Cortex-M exception vector table
+
+These three exceptions are part of the processor's system exception architecture, rather than external peripheral interrupts.
+
+| Exception number | Exception | Vector offset |
+|---:|---|---|
+| 0 | Initial MSP value | `0x00` |
+| 1 | Reset | `0x04` |
+| 2 | NMI | `0x08` |
+| 3 | HardFault | `0x0C` |
+| 11 | SVCall | `0x2C` |
+| 14 | PendSV | `0x38` |
+| 15 | SysTick | `0x3C` |
+| 16 | External IRQ 0 | `0x40` |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 303" width="100%" role="img" aria-label="Cortex-M vector table showing SVC, PendSV and SysTick offsets"><text x="175" y="15" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Exception vector table</text><text x="65" y="43" font-size="11" text-anchor="end" fill="currentColor">0x00</text><rect x="77" y="25" width="245" height="25" rx="0" fill="#8793a4" fill-opacity=".12" stroke="#8793a4" /><text x="199" y="42" font-size="11" text-anchor="middle" fill="currentColor">Initial MSP</text><text x="65" y="68" font-size="11" text-anchor="end" fill="currentColor">0x04</text><rect x="77" y="50" width="245" height="25" rx="0" fill="#8793a4" fill-opacity=".12" stroke="#8793a4" /><text x="199" y="67" font-size="11" text-anchor="middle" fill="currentColor">Reset_Handler</text><text x="65" y="93" font-size="11" text-anchor="end" fill="currentColor">0x08</text><rect x="77" y="75" width="245" height="25" rx="0" fill="#8793a4" fill-opacity=".12" stroke="#8793a4" /><text x="199" y="92" font-size="11" text-anchor="middle" fill="currentColor">NMI_Handler</text><text x="65" y="118" font-size="11" text-anchor="end" fill="currentColor">0x0C</text><rect x="77" y="100" width="245" height="25" rx="0" fill="#8793a4" fill-opacity=".12" stroke="#8793a4" /><text x="199" y="117" font-size="11" text-anchor="middle" fill="currentColor">HardFault_Handler</text><text x="65" y="143" font-size="11" text-anchor="end" fill="currentColor">...</text><rect x="77" y="125" width="245" height="25" rx="0" fill="#8793a4" fill-opacity=".12" stroke="#8793a4" /><text x="199" y="142" font-size="11" text-anchor="middle" fill="currentColor">Other exceptions</text><text x="65" y="168" font-size="11" text-anchor="end" fill="currentColor">0x2C</text><rect x="77" y="150" width="245" height="25" rx="0" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6" /><text x="199" y="167" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">SVC_Handler</text><text x="65" y="193" font-size="11" text-anchor="end" fill="currentColor">...</text><rect x="77" y="175" width="245" height="25" rx="0" fill="#8793a4" fill-opacity=".12" stroke="#8793a4" /><text x="199" y="192" font-size="11" text-anchor="middle" fill="currentColor">Other entries</text><text x="65" y="218" font-size="11" text-anchor="end" fill="currentColor">0x38</text><rect x="77" y="200" width="245" height="25" rx="0" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed" /><text x="199" y="217" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">PendSV_Handler</text><text x="65" y="243" font-size="11" text-anchor="end" fill="currentColor">0x3C</text><rect x="77" y="225" width="245" height="25" rx="0" fill="#d97706" fill-opacity=".12" stroke="#d97706" /><text x="199" y="242" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">SysTick_Handler</text><text x="65" y="268" font-size="11" text-anchor="end" fill="currentColor">0x40</text><rect x="77" y="250" width="245" height="25" rx="0" fill="#8793a4" fill-opacity=".12" stroke="#8793a4" /><text x="199" y="267" font-size="11" text-anchor="middle" fill="currentColor">External IRQ 0</text><text x="175" y="294" font-size="10" text-anchor="middle" fill="currentColor">Offsets relative to the vector table base address</text></svg></div>
+
+The RTOS port installs or maps the appropriate handlers into these vector table entries.
+
+Typical FreeRTOS handler mappings are:
+
+```c
+#define vPortSVCHandler     SVC_Handler
+#define xPortPendSVHandler  PendSV_Handler
+#define xPortSysTickHandler SysTick_Handler
+```
+
+The exact handler integration depends on the port and startup code.
+
+#### 2. SysTick — RTOS timekeeping and scheduling
+
+**SysTick is a 24-bit hardware down-counter integrated into Cortex-M processors that implement the SysTick timer. It is commonly used to generate periodic RTOS tick interrupts.**
+
+The RTOS uses these interrupts for:
+
+- Updating the system tick count.
+- Managing task delays.
+- Handling synchronization timeouts.
+- Moving expired delayed tasks into the Ready state.
+- Supporting time slicing between equal-priority tasks.
+- Requesting a context switch when necessary.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 200" width="100%" role="img" aria-label="SysTick down-counter reloads at zero"><text x="175" y="16" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">SysTick down-counter</text><path d="M40 35 V133 H337" stroke="currentColor" fill="none" stroke-opacity=".5"/><path d="M40 39 L138 131 V39 L237 131 V39 L336 131" stroke="#3b82f6" fill="none" stroke-width="2"/><text x="34" y="43" font-size="10" text-anchor="end" fill="currentColor">LOAD</text><text x="34" y="135" font-size="10" text-anchor="end" fill="currentColor">0</text><path d="M138 131 V153" stroke="#d97706" fill="none" stroke-dasharray="3 2"/><circle cx="138" cy="131" r="3" fill="#d97706"/><text x="134" y="165" font-size="10" text-anchor="end" fill="#d97706">Tick 1</text><path d="M237 131 V153" stroke="#d97706" fill="none" stroke-dasharray="3 2"/><circle cx="237" cy="131" r="3" fill="#d97706"/><text x="233" y="165" font-size="10" text-anchor="end" fill="#d97706">Tick 2</text><path d="M336 131 V153" stroke="#d97706" fill="none" stroke-dasharray="3 2"/><circle cx="336" cy="131" r="3" fill="#d97706"/><text x="332" y="165" font-size="10" text-anchor="end" fill="#d97706">Tick 3</text><path d="M40 176 V183 H138 V176" stroke="#16a34a" fill="none" /><text x="89" y="196" font-size="10" text-anchor="middle" fill="#16a34a">One tick period</text></svg><div style="font-size:.85em">When the counter reaches zero, SysTick can generate an exception and reload for the next counting period.</div></div>
+
+##### SysTick hardware registers
+
+| Register | Address | Purpose |
+|---|---|---|
+| `SysTick->CTRL` | `0xE000E010` | Control and status |
+| `SysTick->LOAD` | `0xE000E014` | Reload value |
+| `SysTick->VAL` | `0xE000E018` | Current counter value |
+| `SysTick->CALIB` | `0xE000E01C` | Calibration information |
+
+Important bits in the `CTRL` register:
+
+| Bit | Name | Purpose |
+|---:|---|---|
+| 0 | ENABLE | Enable the timer |
+| 1 | TICKINT | Enable SysTick exception generation |
+| 2 | CLKSOURCE | Select the timer clock source |
+| 16 | COUNTFLAG | Indicates that the counter has reached zero since the flag was last cleared |
+
+##### Configuring SysTick
+
+Consider an STM32 Cortex-M4 processor running at 168 MHz with an RTOS tick frequency of 1000 Hz.
+
+<p style="text-align:center">Reload = ClockFrequency / TickFrequency − 1</p>
+
+<p style="text-align:center">Reload = 168000000 / 1000 − 1</p>
+
+<p style="text-align:center">Reload = 167999</p>
+
+Therefore, a SysTick interrupt occurs every 1 millisecond.
+
+```c
+void systick_init(void)
+{
+    // Configure 1 ms tick at 168 MHz
+    SysTick->LOAD = 167999U;
+
+    // Clear current counter value
+    SysTick->VAL = 0;
+
+    // Select processor clock,
+    // enable interrupt and start timer
+    SysTick->CTRL =
+        SysTick_CTRL_CLKSOURCE_Msk |
+        SysTick_CTRL_TICKINT_Msk   |
+        SysTick_CTRL_ENABLE_Msk;
+}
+```
+
+This is an illustrative hardware configuration. FreeRTOS normally configures its own tick source during scheduler startup.
+
+##### Interactive SysTick configuration calculator
+
+<div class="rtos-q22-tick" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><label>SysTick clock (MHz)<input type="number" value="168" data-tick="clock" style="width:100%"></label><label>Requested tick rate (Hz)<input type="number" value="1000" data-tick="hz" style="width:100%"></label></div><hr><div data-tick="valid">SysTick LOAD register<br><strong data-tick="load" style="font-size:1.6em">167,999</strong><div data-tick="hex">Hexadecimal: 0x2903F</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0"><div>Actual tick period<br><strong data-tick="period">1.0000 ms</strong></div><div>Actual tick frequency<br><strong data-tick="freq">1000.00 Hz</strong></div></div><pre data-tick="code">SysTick-&gt;LOAD = 167999U;
+SysTick-&gt;VAL = 0;
+SysTick-&gt;CTRL = 0x07U;</pre><button type="button" data-tick="copy">Copy configuration</button><span data-tick="copied" aria-live="polite"></span></div><p data-tick="error" hidden style="color:#dc2626">Invalid configuration or reload value outside the supported 24-bit timer range.</p><p style="font-size:.85em">Assumes the selected SysTick clock is the processor clock. Integer reload values may introduce frequency rounding.</p></div><script>(function(){document.querySelectorAll('.rtos-q22-tick').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-tick="'+k+'"]');};function update(){var clk=Number(get('clock').value)*1000000,hz=Number(get('hz').value),n=hz>0?Math.floor(clk/hz):0,ok=Number.isFinite(n)&&n>=2&&n<=16777216&&hz>0;get('valid').hidden=!ok;get('error').hidden=ok;get('copied').textContent='';if(!ok)return;get('load').textContent=(n-1).toLocaleString('en-US');get('hex').textContent='Hexadecimal: 0x'+(n-1).toString(16).toUpperCase();get('period').textContent=(n/clk*1000).toFixed(4)+' ms';get('freq').textContent=(clk/n).toFixed(2)+' Hz';get('code').textContent='SysTick->LOAD = '+(n-1)+'U;\nSysTick->VAL = 0;\nSysTick->CTRL = 0x07U;';}root.addEventListener('input',update);get('copy').addEventListener('click',function(){if(navigator.clipboard){navigator.clipboard.writeText(get('code').textContent).then(function(){get('copied').textContent=' Copied';},function(){get('copied').textContent=' Copy failed; select the code manually.';});}else get('copied').textContent=' Select the code manually.';});update();});})();</script>
+
+#### 3. How does the FreeRTOS SysTick handler work?
+
+The SysTick handler calls the kernel's tick-processing function and requests PendSV if a scheduling decision requires it.
+
+##### Simplified implementation
+
+```c
+void SysTick_Handler(void)
+{
+    UBaseType_t savedMask;
+
+    // Protect kernel data structures
+    savedMask = portSET_INTERRUPT_MASK_FROM_ISR();
+
+    // Increment tick and check delayed tasks
+    if (xTaskIncrementTick() != pdFALSE)
+    {
+        // Request context switch
+        SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
+    }
+
+    // Restore previous interrupt mask
+    portCLEAR_INTERRUPT_MASK_FROM_ISR(savedMask);
+}
+```
+
+This is conceptual port-level code. The actual implementation depends on the FreeRTOS port.
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>SysTick counter reaches zero</strong><div style="font-size:.9em">Processor receives SysTick exception.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>SysTick handler executes</strong><div style="font-size:.9em">Protect relevant kernel data structures.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Increment RTOS tick count</strong><div style="font-size:.9em">Update the kernel's timekeeping information.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Check delayed tasks and timeouts</strong><div style="font-size:.9em">Move eligible tasks to the Ready state.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Determine whether scheduling is needed</strong><div style="font-size:.9em">Check priority and time-slicing requirements.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">6</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Pend PendSV if necessary</strong><div style="font-size:.9em">Request deferred context switching.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">7</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Exit SysTick handler</strong><div style="font-size:.9em">PendSV executes when eligible, or the interrupted task resumes.</div></div></div></div>
+
+##### Practical example
+
+```c
+void TaskA(void *pvParameters)
+{
+    while (1)
+    {
+        process_data();
+
+        // Block for the specified tick duration
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+```
+
+At a tick frequency of 1000 Hz, a delay of 100 milliseconds corresponds to 100 ticks.
+
+When the task's wake-up tick is reached, the kernel makes the task Ready. If it should preempt the current task, the tick handler requests PendSV.
+
+The actual wall-clock delay depends on tick alignment and scheduling latency.
+
+**Does every SysTick interrupt cause a context switch?**
+
+No. SysTick requests a context switch only when required by the scheduler's configuration and current task states.
+
+#### 4. PendSV — Task context switching
+
+**PendSV is a software-pendable system exception used to perform deferred context switching between RTOS tasks.**
+
+Unlike SysTick, PendSV does not require a periodic hardware timer. Software explicitly requests it.
+
+##### How is PendSV triggered?
+
+The Interrupt Control and State Register (ICSR) contains the PendSV control bits.
+
+| Register | Address |
+|---|---|
+| SCB ICSR | `0xE000ED04` |
+
+| Bit | Name | Purpose |
+|---:|---|---|
+| 28 | PENDSVSET | Set PendSV pending |
+| 27 | PENDSVCLR | Clear PendSV pending |
+
+Using CMSIS:
+
+```c
+SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
+```
+
+Using direct register access:
+
+```c
+#include <stdint.h>
+
+#define ICSR_REG \
+    (*(volatile uint32_t *)0xE000ED04UL)
+
+#define PENDSVSET (1UL << 28)
+
+void request_context_switch(void)
+{
+    // Set PendSV pending
+    ICSR_REG = PENDSVSET;
+}
+```
+
+In a FreeRTOS application, use the appropriate RTOS yield APIs rather than directly manipulating this register.
+
+##### What can trigger PendSV?
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 250" width="100%" role="img" aria-label="Scheduling events trigger PendSV"><rect x="5" y="8" width="160" height="48" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="85" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">SysTick</text><text x="85" y="42" font-size="10" text-anchor="middle" fill="currentColor">Task becomes Ready</text><rect x="185" y="8" width="160" height="48" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="265" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Peripheral ISR</text><text x="265" y="42" font-size="10" text-anchor="middle" fill="currentColor">Wakes higher-priority task</text><rect x="5" y="72" width="160" height="48" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="85" y="90" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">taskYIELD()</text><text x="85" y="106" font-size="10" text-anchor="middle" fill="currentColor">Voluntary scheduling</text><rect x="185" y="72" width="160" height="48" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="265" y="90" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Blocking RTOS API</text><text x="265" y="106" font-size="10" text-anchor="middle" fill="currentColor">Current task cannot run</text><path d="M165 32 H175 V143 M185 32 H175 M165 96 H175 M185 96 H175" stroke="#8793a4" fill="none" /><rect x="75" y="144" width="200" height="39" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="162" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">PendSV pending</text><text x="175" y="178" font-size="10" text-anchor="middle" fill="currentColor">ICSR.PENDSVSET = 1</text><path d="M175 183 V199" stroke="#7c3aed" fill="none" /><rect x="75" y="200" width="200" height="39" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="224" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Context switch handler</text></svg></div>
+
+PendSV allows different scheduling events to use a common context-switching mechanism.
+
+#### 5. Why is PendSV configured at the lowest interrupt priority?
+
+PendSV is normally assigned the lowest configurable exception priority so that it cannot preempt higher-urgency interrupt handlers.
+
+Consider a UART interrupt executing when a scheduling request occurs.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 254" width="100%" role="img" aria-label="PendSV waits for UART ISR to complete"><text x="5" y="52" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Task A</text><path d="M75 62 H340" stroke="currentColor" fill="none" stroke-opacity=".12"/><text x="5" y="102" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">UART ISR</text><path d="M75 112 H340" stroke="currentColor" fill="none" stroke-opacity=".12"/><text x="5" y="152" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">PendSV</text><path d="M75 162 H340" stroke="currentColor" fill="none" stroke-opacity=".12"/><text x="5" y="202" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Task B</text><path d="M75 212 H340" stroke="currentColor" fill="none" stroke-opacity=".12"/><rect x="75" y="35" width="65" height="27" rx="3" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="107.5" y="52.5" font-size="10" text-anchor="middle" fill="white">Running</text><rect x="140" y="85" width="100" height="27" rx="3" fill="#d97706" fill-opacity="1" stroke="#d97706" /><text x="190" y="102.5" font-size="10" text-anchor="middle" fill="white">ISR executes</text><rect x="180" y="135" width="60" height="27" rx="3" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" stroke-dasharray="4 3"/><text x="210" y="152.5" font-size="10" text-anchor="middle" fill="#7c3aed">Pending</text><rect x="240" y="135" width="40" height="27" rx="3" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><text x="260" y="152.5" font-size="10" text-anchor="middle" fill="white">Switch</text><rect x="280" y="185" width="60" height="27" rx="3" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="310" y="202.5" font-size="10" text-anchor="middle" fill="white">Running</text><path d="M140 22 V216 M180 77 V172 M240 77 V216 M280 127 V216" stroke="#8793a4" fill="none" stroke-dasharray="3 3"/><text x="140" y="15" font-size="10" text-anchor="middle" fill="#d97706">IRQ arrives</text><text x="180" y="126" font-size="9" text-anchor="middle" fill="#7c3aed">Yield requested</text><text x="240" y="74" font-size="10" text-anchor="middle" fill="#d97706">ISR ends</text><path d="M75 232 H340 m-5-4 5 4-5 4" stroke="currentColor" fill="none" /><text x="205" y="248" font-size="10" text-anchor="middle" fill="currentColor">Time →</text></svg><div style="font-size:.85em">PendSV remains pending while the UART ISR executes and performs the context switch after interrupt handling permits it.</div></div>
+
+If PendSV were allowed to preempt an ordinary ISR, a conventional RTOS context-switch handler could encounter an unexpected interrupt context rather than the expected task context.
+
+Keeping PendSV at the lowest priority provides a safe scheduling boundary and avoids unnecessary interference with interrupt processing.
+
+The separation of tick processing and context switching is an important feature of Cortex-M RTOS design. [FreeRTOS Cortex-M4F port](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/GCC/ARM_CM4F/port.c)
+
+#### 6. How does PendSV save and restore task context?
+
+When an exception interrupts a task running with PSP, the processor automatically saves eight basic registers onto that task's stack.
+
+The RTOS saves the remaining registers required to resume the task correctly.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 335" width="100%" role="img" aria-label="Hardware and software saved Cortex-M task context"><text x="108" y="16" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Task stack</text><rect x="28" y="27" width="160" height="23" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="108" y="43" font-size="11" text-anchor="middle" fill="currentColor">xPSR</text><rect x="28" y="50" width="160" height="23" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="108" y="66" font-size="11" text-anchor="middle" fill="currentColor">PC</text><rect x="28" y="73" width="160" height="23" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="108" y="89" font-size="11" text-anchor="middle" fill="currentColor">LR</text><rect x="28" y="96" width="160" height="23" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="108" y="112" font-size="11" text-anchor="middle" fill="currentColor">R12</text><rect x="28" y="119" width="160" height="23" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="108" y="135" font-size="11" text-anchor="middle" fill="currentColor">R3</text><rect x="28" y="142" width="160" height="23" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="108" y="158" font-size="11" text-anchor="middle" fill="currentColor">R2</text><rect x="28" y="165" width="160" height="23" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="108" y="181" font-size="11" text-anchor="middle" fill="currentColor">R1</text><rect x="28" y="188" width="160" height="23" rx="0" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="108" y="204" font-size="11" text-anchor="middle" fill="currentColor">R0</text><path d="M197 27 H207 V211 H197" stroke="#3b82f6" fill="none" /><text x="216" y="101" font-size="11" text-anchor="start" fill="#3b82f6" font-weight="bold">Hardware saved</text><text x="216" y="118" font-size="10" text-anchor="start" fill="currentColor">8 registers</text><text x="216" y="134" font-size="11" text-anchor="start" fill="currentColor">32 bytes</text><rect x="28" y="211" width="160" height="52" rx="0" fill="#7c3aed" fill-opacity=".13" stroke="#7c3aed" /><text x="108" y="231" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">R4–R11</text><text x="108" y="250" font-size="11" text-anchor="middle" fill="currentColor">8 registers</text><path d="M197 211 H207 V263 H197" stroke="#7c3aed" fill="none" /><text x="216" y="232" font-size="11" text-anchor="start" fill="#7c3aed" font-weight="bold">Software saved</text><text x="216" y="249" font-size="11" text-anchor="start" fill="currentColor">32 bytes</text><path d="M8 263 H27 m-4-3 4 3-4 3" stroke="#16a34a" fill="none" /><rect x="28" y="285" width="294" height="33" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="306" font-size="11" text-anchor="middle" fill="currentColor">Updated stack pointer stored in task TCB</text><path d="M108 263 V284" stroke="#16a34a" fill="none" /></svg><div style="font-size:.85em">Simplified Cortex-M3 integer-register context: 64 bytes, excluding alignment padding, additional saved state and floating-point context. Actual Cortex-M4F ports also preserve EXC_RETURN and required FPU registers.</div></div>
+
+##### PendSV execution flow
+
+1. Read the current task's PSP.
+2. Save registers R4–R11.
+3. Save the updated stack pointer in the current task's TCB.
+4. Invoke the scheduler.
+5. Select the next Ready task.
+6. Retrieve the selected task's stack pointer.
+7. Restore its software-saved registers.
+8. Update PSP.
+9. Execute exception return.
+10. Hardware restores the remaining registers.
+11. The selected task resumes execution.
+
+##### Simplified PendSV assembly implementation
+
+```asm
+PendSV_Handler:
+
+    ; Read current task stack pointer
+    MRS     R0, PSP
+
+    ; Save R4-R11 on task stack
+    STMDB   R0!, {R4-R11}
+
+    ; Get current task TCB
+    LDR     R3, =pxCurrentTCB
+    LDR     R2, [R3]
+
+    ; Save updated task stack pointer
+    STR     R0, [R2]
+
+    ; Preserve handler registers on MSP
+    PUSH    {R3, LR}
+
+    ; Mask kernel-aware interrupts
+    MOV     R0, #0x50
+    MSR     BASEPRI, R0
+    DSB
+    ISB
+
+    ; Select next task
+    BL      vTaskSwitchContext
+
+    ; Remove kernel interrupt mask
+    MOV     R0, #0
+    MSR     BASEPRI, R0
+
+    POP     {R3, LR}
+
+    ; Get next task TCB
+    LDR     R2, [R3]
+
+    ; Load next task stack pointer
+    LDR     R0, [R2]
+
+    ; Restore R4-R11
+    LDMIA   R0!, {R4-R11}
+
+    ; Restore PSP
+    MSR     PSP, R0
+    ISB
+
+    ; Exception return
+    BX      LR
+```
+
+This educational Cortex-M3-style implementation assumes a specific TCB layout, compatible EXC_RETURN state, no floating-point context and a configured BASEPRI threshold of `0x50`. It is not a production-ready RTOS port.
+
+#### 7. SVC — Supervisor Call
+
+**SVC is a synchronous exception generated when the processor executes the `SVC` instruction. It allows software to enter Handler mode and execute supervisor services.**
+
+Unlike SysTick and PendSV, SVC is directly associated with an executed instruction.
+
+```asm
+SVC #0
+```
+
+Typical uses include:
+
+- Starting the first RTOS task.
+- Requesting privileged kernel services from unprivileged tasks.
+- Implementing system calls in MPU-enabled RTOS ports.
+- Providing controlled access to protected kernel operations.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 245" width="100%" role="img" aria-label="SVC enters privileged Handler mode and returns to Thread mode"><rect x="10" y="8" width="330" height="60" rx="5" fill="#3b82f6" fill-opacity=".08" stroke="#3b82f6" /><text x="175" y="27" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Thread mode</text><text x="175" y="45" font-size="11" text-anchor="middle" fill="currentColor">Task requests supervisor service</text><text x="175" y="59" font-size="10" text-anchor="middle" fill="#3b82f6">SVC #service_number</text><path d="M175 68 V96 m-5-5 5 5 5-5" stroke="#7c3aed" fill="none" /><rect x="10" y="97" width="330" height="64" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="116" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Handler mode — Privileged</text><text x="175" y="134" font-size="11" text-anchor="middle" fill="currentColor">SVC handler validates request</text><text x="175" y="150" font-size="10" text-anchor="middle" fill="currentColor">Executes permitted kernel service</text><path d="M175 161 V188 m-5-5 5 5 5-5" stroke="#16a34a" fill="none" /><rect x="10" y="189" width="330" height="39" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="213" font-size="12" text-anchor="middle" fill="currentColor">Exception return to Thread mode</text><text x="175" y="242" font-size="10" text-anchor="middle" fill="currentColor">Controlled supervisor-service entry</text></svg></div>
+
+Entering privileged Handler mode does not automatically give the calling task permanent privileged access. The kernel must enforce the intended privilege and memory-protection policies.
+
+##### Does FreeRTOS use SVC for every kernel API?
+
+No.
+
+In a conventional non-MPU FreeRTOS Cortex-M port, ordinary task APIs are direct C function calls. SVC is commonly used during startup to restore the first task.
+
+MPU-enabled ports can use SVC as part of their protected system-call mechanism. [FreeRTOS MPU-enabled Cortex-M4 port](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/GCC/ARM_CM4_MPU/port.c)
+
+#### 8. How does SVC start the first RTOS task?
+
+Before starting the scheduler, FreeRTOS creates task stacks containing artificial register contexts.
+
+These contexts are prepared to resemble the saved state of previously interrupted tasks.
+
+When `vTaskStartScheduler()` executes, the Cortex-M port uses SVC to restore the initial context of the first selected task.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 375" width="100%" role="img" aria-label="FreeRTOS scheduler startup using SVC"><rect x="25" y="5" width="300" height="42" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="23" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">main()</text><text x="175" y="39" font-size="10" text-anchor="middle" fill="currentColor">Initialize hardware and application</text><path d="M175 47 V57 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="58" width="300" height="42" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="76" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">xTaskCreate()</text><text x="175" y="92" font-size="10" text-anchor="middle" fill="currentColor">Create TCB and initial task stack</text><path d="M175 100 V110 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="111" width="300" height="42" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="129" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">vTaskStartScheduler()</text><text x="175" y="145" font-size="10" text-anchor="middle" fill="currentColor">Initialize scheduler and select first task</text><path d="M175 153 V163 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="164" width="300" height="42" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="182" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">xPortStartScheduler()</text><text x="175" y="198" font-size="10" text-anchor="middle" fill="currentColor">Configure exception priorities and tick source</text><path d="M175 206 V216 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="217" width="300" height="42" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="235" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">prvPortStartFirstTask()</text><text x="175" y="251" font-size="10" text-anchor="middle" fill="currentColor">Prepare processor and execute SVC #0</text><path d="M175 259 V269 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="270" width="300" height="42" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="175" y="288" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">SVC handler</text><text x="175" y="304" font-size="10" text-anchor="middle" fill="currentColor">Restore initial task context and PSP</text><path d="M175 312 V322 m-4-4 4 4 4-4" stroke="#8793a4" fill="none" /><rect x="25" y="323" width="300" height="42" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="175" y="341" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">First task starts executing</text><text x="175" y="357" font-size="10" text-anchor="middle" fill="currentColor">Exception return to Thread mode</text></svg><div style="font-size:.85em">Typical startup sequence for a conventional Cortex-M FreeRTOS port.</div></div>
+
+##### Initial task stack preparation
+
+Suppose the application creates the following task:
+
+```c
+void TaskA(void *pvParameters)
+{
+    while (1)
+    {
+        process_data();
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+int main(void)
+{
+    xTaskCreate(
+        TaskA,
+        "TaskA",
+        256,
+        NULL,
+        2,
+        NULL
+    );
+
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+During task creation, the RTOS initializes the stack with register values required to begin executing `TaskA()`.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 300" width="100%" role="img" aria-label="Artificial initial task stack"><text x="175" y="16" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Artificial initial task stack</text><rect x="20" y="28" width="85" height="27" rx="0" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><rect x="105" y="28" width="225" height="27" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#3b82f6" /><text x="62.5" y="46" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">xPSR</text><text x="217.5" y="46" font-size="11" text-anchor="middle" fill="currentColor">0x01000000</text><rect x="20" y="55" width="85" height="27" rx="0" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><rect x="105" y="55" width="225" height="27" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#3b82f6" /><text x="62.5" y="73" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">PC</text><text x="217.5" y="73" font-size="11" text-anchor="middle" fill="currentColor">TaskA address</text><rect x="20" y="82" width="85" height="27" rx="0" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><rect x="105" y="82" width="225" height="27" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#3b82f6" /><text x="62.5" y="100" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">LR</text><text x="217.5" y="100" font-size="11" text-anchor="middle" fill="currentColor">Task exit handler</text><rect x="20" y="109" width="85" height="27" rx="0" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><rect x="105" y="109" width="225" height="27" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#3b82f6" /><text x="62.5" y="127" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">R12</text><text x="217.5" y="127" font-size="11" text-anchor="middle" fill="currentColor">Initial value</text><rect x="20" y="136" width="85" height="27" rx="0" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><rect x="105" y="136" width="225" height="27" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#3b82f6" /><text x="62.5" y="154" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">R3</text><text x="217.5" y="154" font-size="11" text-anchor="middle" fill="currentColor">Initial value</text><rect x="20" y="163" width="85" height="27" rx="0" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><rect x="105" y="163" width="225" height="27" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#3b82f6" /><text x="62.5" y="181" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">R2</text><text x="217.5" y="181" font-size="11" text-anchor="middle" fill="currentColor">Initial value</text><rect x="20" y="190" width="85" height="27" rx="0" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><rect x="105" y="190" width="225" height="27" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#3b82f6" /><text x="62.5" y="208" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">R1</text><text x="217.5" y="208" font-size="11" text-anchor="middle" fill="currentColor">Initial value</text><rect x="20" y="217" width="85" height="27" rx="0" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6" /><rect x="105" y="217" width="225" height="27" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#3b82f6" /><text x="62.5" y="235" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">R0</text><text x="217.5" y="235" font-size="11" text-anchor="middle" fill="currentColor">pvParameters</text><rect x="20" y="244" width="85" height="27" rx="0" fill="#7c3aed" fill-opacity=".15" stroke="#7c3aed" /><rect x="105" y="244" width="225" height="27" rx="0" fill="#7c3aed" fill-opacity=".06" stroke="#7c3aed" /><text x="62.5" y="262" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">R4–R11</text><text x="217.5" y="262" font-size="11" text-anchor="middle" fill="currentColor">Initial register context</text><text x="175" y="290" font-size="10" text-anchor="middle" fill="currentColor">Initial stack pointer is stored in the task TCB</text></svg><div style="font-size:.85em">Simplified initial integer-only task context. The xPSR T-bit is initialized for Thumb execution. Additional fields depend on the processor and port.</div></div>
+
+##### Simplified SVC handler assembly
+
+```asm
+SVC_Handler:
+
+    ; Get selected task TCB
+    LDR     R3, =pxCurrentTCB
+    LDR     R1, [R3]
+
+    ; Load initial task stack pointer
+    LDR     R0, [R1]
+
+    ; Restore software-saved registers
+    LDMIA   R0!, {R4-R11}
+
+    ; Set Process Stack Pointer
+    MSR     PSP, R0
+    ISB
+
+    ; Enable interrupts masked by BASEPRI
+    MOV     R0, #0
+    MSR     BASEPRI, R0
+
+    ; Return to Thread mode using PSP
+    LDR     LR, =0xFFFFFFFD
+
+    ; Hardware restores remaining context
+    BX      LR
+```
+
+This is a simplified ARMv7-M integer-only example. A Cortex-M4F implementation must match its actual stack layout, including the saved EXC_RETURN value and any required floating-point context.
+
+Once exception return occurs, the processor restores the initial PC from the artificial stack and starts executing the selected task function.
+
+#### 9. What is EXC_RETURN?
+
+EXC_RETURN is a special value placed into LR during exception entry. It tells the processor how to return from an exception.
+
+Common ARMv7-M basic-frame EXC_RETURN values are:
+
+| EXC_RETURN | Return mode | Stack used for unstacking |
+|---|---|---|
+| `0xFFFFFFF1` | Handler mode | MSP |
+| `0xFFFFFFF9` | Thread mode | MSP |
+| `0xFFFFFFFD` | Thread mode | PSP |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 210" width="100%" role="img" aria-label="EXC_RETURN selects MSP or PSP and return mode"><rect x="45" y="8" width="260" height="40" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed" /><text x="175" y="32" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">BX LR with EXC_RETURN</text><path d="M175 48 V75" stroke="#8793a4" fill="none" /><rect x="45" y="76" width="260" height="39" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="175" y="100" font-size="12" text-anchor="middle" fill="currentColor">Hardware decodes return state</text><path d="M175 115 V132 H87 V146 M175 132 H263 V146" stroke="#8793a4" fill="none" /><rect x="7" y="147" width="160" height="45" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="87" y="165" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Restore from MSP</text><text x="87" y="181" font-size="10" text-anchor="middle" fill="currentColor">Handler or Thread mode</text><rect x="183" y="147" width="160" height="45" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><text x="263" y="165" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Restore from PSP</text><text x="263" y="181" font-size="10" text-anchor="middle" fill="currentColor">Thread mode</text></svg></div>
+
+The value `0xFFFFFFFD` is particularly relevant to a conventional Cortex-M RTOS task because the task normally executes in Thread mode using PSP.
+
+Processors supporting floating-point extensions or Armv8-M security features have additional EXC_RETURN encodings and state requirements.
+
+#### 10. How do MSP and PSP work together?
+
+Cortex-M provides two stack pointers.
+
+| Feature | MSP | PSP |
+|---|---|---|
+| Full name | Main Stack Pointer | Process Stack Pointer |
+| Typical RTOS usage | Kernel startup and interrupt handlers | Individual RTOS task stacks |
+| Used after reset | Yes | No |
+| Used in Handler mode | Yes | No |
+| Used by ordinary RTOS tasks | Usually no | Usually yes |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 272" width="100%" role="img" aria-label="MSP for handlers and PSP for task stacks"><rect x="10" y="8" width="150" height="44" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706" /><text x="85" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Handler mode</text><text x="85" y="42" font-size="10" text-anchor="middle" fill="currentColor">SVC / PendSV / SysTick</text><rect x="190" y="8" width="150" height="44" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="265" y="26" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Thread mode</text><text x="265" y="42" font-size="10" text-anchor="middle" fill="currentColor">RTOS tasks</text><path d="M85 52 V80 M265 52 V80" stroke="#8793a4" fill="none" /><rect x="10" y="81" width="150" height="37" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706" /><text x="85" y="104" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">MSP</text><rect x="190" y="81" width="150" height="37" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6" /><text x="265" y="104" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">PSP</text><path d="M85 118 V153 M265 118 V153" stroke="#8793a4" fill="none" /><rect x="15" y="154" width="140" height="90" rx="5" fill="#d97706" fill-opacity=".07" stroke="#d97706" /><text x="85" y="186" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Interrupt stack</text><text x="85" y="204" font-size="10" text-anchor="middle" fill="currentColor">Nested ISR frames</text><text x="85" y="220" font-size="10" text-anchor="middle" fill="currentColor">Handler local data</text><rect x="190" y="154" width="150" height="28" rx="5" fill="#3b82f6" fill-opacity=".2" stroke="#3b82f6" /><text x="265" y="172" font-size="11" text-anchor="middle" fill="currentColor">Task A stack</text><rect x="190" y="186" width="150" height="28" rx="5" fill="#3b82f6" fill-opacity=".05" stroke="#3b82f6" /><text x="265" y="204" font-size="11" text-anchor="middle" fill="currentColor">Task B stack</text><rect x="190" y="218" width="150" height="28" rx="5" fill="#3b82f6" fill-opacity=".05" stroke="#3b82f6" /><text x="265" y="236" font-size="11" text-anchor="middle" fill="currentColor">Task C stack</text><text x="175" y="265" font-size="10" text-anchor="middle" fill="currentColor">PSP is changed when the scheduler switches tasks</text></svg></div>
+
+When an interrupt occurs while a task is running using PSP:
+
+- Hardware saves the interrupted task's exception frame using PSP.
+- The handler executes using MSP.
+- Nested exceptions save their frames on MSP.
+- PendSV accesses PSP explicitly to save and restore task contexts.
+
+#### 11. Complete execution example: SVC, SysTick and PendSV working together
+
+Consider two tasks:
+
+| Task | Priority | Description |
+|---|---:|---|
+| Task A | 3 | Periodic sensor processing |
+| Task B | 1 | Background processing |
+
+Task A executes and then calls `vTaskDelay()` for three ticks.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 282" width="100%" role="img" aria-label="SVC starts task A, PendSV switches to task B, three ticks wake task A"><text x="5" y="59" font-size="10" text-anchor="start" fill="currentColor" font-weight="bold">Task A</text><text x="5" y="115" font-size="10" text-anchor="start" fill="currentColor" font-weight="bold">Task B</text><text x="5" y="171" font-size="10" text-anchor="start" fill="currentColor" font-weight="bold">Exceptions</text><rect x="78" y="42" width="55" height="27" rx="3" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="105.5" y="59.5" font-size="10" text-anchor="middle" fill="white">Running</text><rect x="133" y="42" width="170" height="27" rx="3" fill="#d97706" fill-opacity=".1" stroke="#d97706" stroke-dasharray="4 3"/><text x="218" y="59.5" font-size="10" text-anchor="middle" fill="#d97706">Blocked for 3 ticks</text><rect x="303" y="42" width="40" height="27" rx="3" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="323" y="59.5" font-size="10" text-anchor="middle" fill="white">Runs</text><rect x="155" y="98" width="34" height="27" rx="2" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><rect x="197" y="98" width="39" height="27" rx="2" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><rect x="244" y="98" width="39" height="27" rx="2" fill="#16a34a" fill-opacity="1" stroke="#16a34a" /><text x="218" y="91" font-size="10" text-anchor="middle" fill="#16a34a">Task B runs between tick interrupts</text><rect x="62" y="154" width="16" height="27" rx="2" fill="#3b82f6" fill-opacity="1" stroke="#3b82f6" /><text x="70" y="196" font-size="8" text-anchor="middle" fill="#3b82f6">SVC</text><rect x="133" y="154" width="22" height="27" rx="2" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><text x="144" y="196" font-size="8" text-anchor="middle" fill="#7c3aed">PSV</text><rect x="189" y="154" width="8" height="27" rx="2" fill="#d97706" fill-opacity="1" stroke="#d97706" /><text x="193" y="196" font-size="8" text-anchor="middle" fill="#d97706">T1</text><rect x="236" y="154" width="8" height="27" rx="2" fill="#d97706" fill-opacity="1" stroke="#d97706" /><text x="240" y="196" font-size="8" text-anchor="middle" fill="#d97706">T2</text><rect x="283" y="154" width="8" height="27" rx="2" fill="#d97706" fill-opacity="1" stroke="#d97706" /><text x="287" y="196" font-size="8" text-anchor="middle" fill="#d97706">T3</text><rect x="291" y="154" width="12" height="27" rx="2" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><text x="297" y="196" font-size="8" text-anchor="middle" fill="#7c3aed">PSV</text><text x="78" y="20" font-size="10" text-anchor="middle" fill="#3b82f6">Task A starts</text><text x="133" y="33" font-size="10" text-anchor="middle" fill="#d97706">vTaskDelay(3)</text><text x="303" y="20" font-size="10" text-anchor="middle" fill="#16a34a">Task A resumes</text><path d="M78 25 V205 M133 36 V205 M303 25 V205" stroke="#8793a4" fill="none" stroke-dasharray="3 3"/><path d="M62 217 H343 m-5-4 5 4-5 4" stroke="currentColor" fill="none" /><text x="203" y="232" font-size="10" text-anchor="middle" fill="currentColor">Time →</text><text x="175" y="254" font-size="10" text-anchor="middle" fill="#7c3aed">PSV = PendSV context switch</text><text x="175" y="269" font-size="10" text-anchor="middle" fill="#d97706">T1, T2, T3 = SysTick interrupts</text></svg><div style="font-size:.85em">Illustrative startup, blocking, tick processing and subsequent preemption. Timing is not to scale.</div></div>
+
+##### Execution sequence
+
+| Step | Event | Result |
+|---:|---|---|
+| 1 | Scheduler starts | First task is selected |
+| 2 | SVC executes | Initial context of Task A restored |
+| 3 | Task A executes | Highest-priority task runs |
+| 4 | Task A calls `vTaskDelay(3)` | Task A becomes Blocked |
+| 5 | PendSV executes | Task B starts running |
+| 6 | First SysTick | Tick count increments |
+| 7 | Second SysTick | Task B continues |
+| 8 | Third SysTick | Task A becomes Ready |
+| 9 | SysTick requests PendSV | Context switch becomes pending |
+| 10 | PendSV executes | Task B context saved, Task A restored |
+| 11 | Exception return | Task A resumes execution |
+
+#### 12. Interactive RTOS exception simulator
+
+Step through the execution sequence to understand when each exception is used.
+
+<div class="rtos-q22-sim" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><div style="display:flex;justify-content:space-between"><span data-sim="step">Execution step 1 of 8</span><span data-sim="tick">Tick count: 0</span></div><strong data-sim="event" style="font-size:1.3em">Scheduler startup</strong><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 166" width="100%" role="img" aria-label="RTOS exception simulator"><g data-sim-task="A"><rect x="7" y="8" width="156" height="77" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="85" y="27" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Task A</text><text x="85" y="44" font-size="10" text-anchor="middle" fill="currentColor">Priority 3</text><text x="85" y="66" font-size="13" font-weight="bold" text-anchor="middle" fill="#3b82f6" data-state>Ready</text></g><g data-sim-task="B"><rect x="177" y="8" width="156" height="77" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6" /><text x="255" y="27" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Task B</text><text x="255" y="44" font-size="10" text-anchor="middle" fill="currentColor">Priority 1</text><text x="255" y="66" font-size="13" font-weight="bold" text-anchor="middle" fill="#3b82f6" data-state>Ready</text></g><g data-sim-exc="SVC"><rect x="7" y="103" width="98" height="38" rx="5" fill="#8793a4" fill-opacity=".05" stroke="#8793a4" /><text x="56" y="126" font-size="12" text-anchor="middle" fill="currentColor">SVC</text></g><g data-sim-exc="SysTick"><rect x="121" y="103" width="98" height="38" rx="5" fill="#8793a4" fill-opacity=".05" stroke="#8793a4" /><text x="170" y="126" font-size="12" text-anchor="middle" fill="currentColor">SysTick</text></g><g data-sim-exc="PendSV"><rect x="235" y="103" width="98" height="38" rx="5" fill="#8793a4" fill-opacity=".05" stroke="#8793a4" /><text x="284" y="126" font-size="12" text-anchor="middle" fill="currentColor">PendSV</text></g><text x="170" y="160" font-size="11" text-anchor="middle" fill="currentColor" data-sim="pending">PendSV pending: No</text></svg><div data-sim="desc" style="background:#8793a414;padding:12px;border-radius:6px" aria-live="polite">The scheduler has selected Task A as the first task.</div><div style="display:flex;gap:8px;margin-top:12px"><button type="button" data-sim="prev" disabled>‹ Previous</button><button type="button" data-sim="next" style="flex:1">Next step ›</button><button type="button" data-sim="reset" aria-label="Reset simulation">↻</button></div><p style="font-size:.85em">Conceptual single-core preemptive RTOS simulation. Task states are shown at scheduling boundaries.</p></div><script>(function(){var stages=[["Scheduler startup","Ready","Ready",0,"No","The scheduler has selected Task A as the first task."],["SVC","Running","Ready",0,"No","SVC restores Task A's initial context and starts execution."],["vTaskDelay(3)","Blocked","Ready",0,"Yes","Task A blocks and requests PendSV."],["PendSV","Blocked","Running",0,"No","PendSV saves Task A and restores Task B."],["SysTick 1","Blocked","Running",1,"No","Tick count increments. Task A remains blocked."],["SysTick 2","Blocked","Running",2,"No","Task B resumes after tick processing."],["SysTick 3","Ready","Ready",3,"Yes","Task A's delay expires. SysTick requests PendSV because Task A has higher priority."],["PendSV","Running","Ready",3,"No","Task B's context is saved and Task A resumes."]];document.querySelectorAll('.rtos-q22-sim').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var i=0,get=function(k){return root.querySelector('[data-sim="'+k+'"]');};function update(){var s=stages[i];get('step').textContent='Execution step '+(i+1)+' of '+stages.length;get('tick').textContent='Tick count: '+s[3];get('event').textContent=s[0];get('pending').textContent='PendSV pending: '+s[4];get('desc').textContent=s[5];root.querySelectorAll('[data-sim-task]').forEach(function(g,j){var state=s[j+1],c=state==='Running'?'#16a34a':state==='Blocked'?'#d97706':'#3b82f6',r=g.querySelector('rect'),t=g.querySelector('[data-state]');r.setAttribute('fill',c);r.setAttribute('stroke',c);t.textContent=state;t.setAttribute('fill',c);});root.querySelectorAll('[data-sim-exc]').forEach(function(g,j){var k=g.getAttribute('data-sim-exc'),active=k==='SVC'?s[0]==='SVC':k==='SysTick'?s[0].startsWith('SysTick'):s[0]==='PendSV'||s[4]==='Yes',c=active?['#3b82f6','#d97706','#7c3aed'][j]:'#8793a4',r=g.querySelector('rect'),t=g.querySelector('text');r.setAttribute('fill',c);r.setAttribute('stroke',c);r.setAttribute('fill-opacity',active?'.2':'.05');t.setAttribute('fill',active?c:'currentColor');t.setAttribute('font-weight',active?'bold':'normal');});get('prev').disabled=i===0;get('next').disabled=i===stages.length-1;}get('prev').addEventListener('click',function(){if(i>0)i--;update();});get('next').addEventListener('click',function(){if(i<stages.length-1)i++;update();});get('reset').addEventListener('click',function(){i=0;update();});update();});})();</script>
+
+#### 13. SysTick, PendSV and SVC interrupt priorities
+
+A typical Cortex-M RTOS port assigns PendSV and SysTick the lowest configurable exception priority.
+
+SVC priority is configured according to the requirements of the specific port.
+
+For a processor implementing four interrupt priority bits:
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 253" width="100%" role="img" aria-label="SysTick and PendSV at lowest priority"><rect x="40" y="8" width="115" height="13" rx="2" fill="#dc2626" fill-opacity=".16" stroke="#dc2626" /><text x="30" y="18" font-size="10" text-anchor="end" fill="currentColor">0</text><text x="97.5" y="18" font-size="10" text-anchor="middle" fill="currentColor">Priority 0</text><rect x="40" y="22" width="115" height="13" rx="2" fill="#dc2626" fill-opacity=".16" stroke="#dc2626" /><text x="30" y="32" font-size="10" text-anchor="end" fill="currentColor">1</text><text x="97.5" y="32" font-size="10" text-anchor="middle" fill="currentColor">Priority 1</text><rect x="40" y="36" width="115" height="13" rx="2" fill="#dc2626" fill-opacity=".16" stroke="#dc2626" /><text x="30" y="46" font-size="10" text-anchor="end" fill="currentColor">2</text><text x="97.5" y="46" font-size="10" text-anchor="middle" fill="currentColor">Priority 2</text><rect x="40" y="50" width="115" height="13" rx="2" fill="#dc2626" fill-opacity=".16" stroke="#dc2626" /><text x="30" y="60" font-size="10" text-anchor="end" fill="currentColor">3</text><text x="97.5" y="60" font-size="10" text-anchor="middle" fill="currentColor">Priority 3</text><rect x="40" y="64" width="115" height="13" rx="2" fill="#dc2626" fill-opacity=".16" stroke="#dc2626" /><text x="30" y="74" font-size="10" text-anchor="end" fill="currentColor">4</text><text x="97.5" y="74" font-size="10" text-anchor="middle" fill="currentColor">Priority 4</text><rect x="40" y="78" width="115" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="30" y="88" font-size="10" text-anchor="end" fill="currentColor">5</text><text x="97.5" y="88" font-size="10" text-anchor="middle" fill="currentColor">Priority 5</text><rect x="40" y="92" width="115" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="30" y="102" font-size="10" text-anchor="end" fill="currentColor">6</text><text x="97.5" y="102" font-size="10" text-anchor="middle" fill="currentColor">Priority 6</text><rect x="40" y="106" width="115" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="30" y="116" font-size="10" text-anchor="end" fill="currentColor">7</text><text x="97.5" y="116" font-size="10" text-anchor="middle" fill="currentColor">Priority 7</text><rect x="40" y="120" width="115" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="30" y="130" font-size="10" text-anchor="end" fill="currentColor">8</text><text x="97.5" y="130" font-size="10" text-anchor="middle" fill="currentColor">Priority 8</text><rect x="40" y="134" width="115" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="30" y="144" font-size="10" text-anchor="end" fill="currentColor">9</text><text x="97.5" y="144" font-size="10" text-anchor="middle" fill="currentColor">Priority 9</text><rect x="40" y="148" width="115" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="30" y="158" font-size="10" text-anchor="end" fill="currentColor">10</text><text x="97.5" y="158" font-size="10" text-anchor="middle" fill="currentColor">Priority 10</text><rect x="40" y="162" width="115" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="30" y="172" font-size="10" text-anchor="end" fill="currentColor">11</text><text x="97.5" y="172" font-size="10" text-anchor="middle" fill="currentColor">Priority 11</text><rect x="40" y="176" width="115" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="30" y="186" font-size="10" text-anchor="end" fill="currentColor">12</text><text x="97.5" y="186" font-size="10" text-anchor="middle" fill="currentColor">Priority 12</text><rect x="40" y="190" width="115" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="30" y="200" font-size="10" text-anchor="end" fill="currentColor">13</text><text x="97.5" y="200" font-size="10" text-anchor="middle" fill="currentColor">Priority 13</text><rect x="40" y="204" width="115" height="13" rx="2" fill="#16a34a" fill-opacity=".16" stroke="#16a34a" /><text x="30" y="214" font-size="10" text-anchor="end" fill="currentColor">14</text><text x="97.5" y="214" font-size="10" text-anchor="middle" fill="currentColor">Priority 14</text><rect x="40" y="218" width="115" height="13" rx="2" fill="#7c3aed" fill-opacity=".16" stroke="#7c3aed" /><text x="30" y="228" font-size="10" text-anchor="end" fill="currentColor">15</text><text x="97.5" y="228" font-size="10" text-anchor="middle" fill="currentColor">Priority 15</text><path d="M162 8 H172 V77 H162" stroke="#dc2626" fill="none" /><text x="182" y="30" font-size="11" text-anchor="start" fill="#dc2626" font-weight="bold">Higher-urgency IRQs</text><text x="182" y="45" font-size="10" text-anchor="start" fill="currentColor">Above kernel API threshold</text><path d="M162 78 H172 V217 H162" stroke="#16a34a" fill="none" /><text x="182" y="140" font-size="11" text-anchor="start" fill="#16a34a" font-weight="bold">Kernel-aware IRQs</text><path d="M155 225 H180" stroke="#7c3aed" fill="none" stroke-width="1.5"/><text x="185" y="214" font-size="11" text-anchor="start" fill="#7c3aed" font-weight="bold">SysTick and PendSV</text><text x="185" y="230" font-size="10" text-anchor="start" fill="currentColor">Lowest priority</text><text x="175" y="250" font-size="10" text-anchor="middle" fill="currentColor">Lower numerical value = Higher interrupt urgency</text></svg><div style="font-size:.85em">Illustrative FreeRTOS configuration with logical kernel API threshold 5. SVC is not assigned a fixed priority in this example.</div></div>
+
+Using CMSIS, the priorities could be configured as follows:
+
+```c
+void configure_exception_priorities(void)
+{
+    uint32_t lowestPriority =
+        (1UL << __NVIC_PRIO_BITS) - 1UL;
+
+    // Lowest urgency
+    NVIC_SetPriority(
+        PendSV_IRQn,
+        lowestPriority
+    );
+
+    NVIC_SetPriority(
+        SysTick_IRQn,
+        lowestPriority
+    );
+}
+```
+
+CMSIS `NVIC_SetPriority()` accepts logical, unshifted priority values. Raw hardware priority register writes require the appropriate bit encoding.
+
+FreeRTOS normally configures these priorities itself during scheduler initialization.
+
+#### 14. What happens during tickless idle?
+
+SysTick does not necessarily need to generate an interrupt periodically when no task requires execution.
+
+In tickless idle mode, the RTOS can suppress periodic tick interrupts for a calculated idle duration.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 190" width="100%" role="img" aria-label="Periodic ticks compared with tickless idle"><text x="8" y="17" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Normal tick mode</text><path d="M12 65 H338" stroke="#8793a4" fill="none" /><path d="M20 65 V32" stroke="#d97706" fill="none" stroke-width="2"/><circle cx="20" cy="32" r="3" fill="#d97706"/><path d="M58 65 V32" stroke="#d97706" fill="none" stroke-width="2"/><circle cx="58" cy="32" r="3" fill="#d97706"/><path d="M96 65 V32" stroke="#d97706" fill="none" stroke-width="2"/><circle cx="96" cy="32" r="3" fill="#d97706"/><path d="M134 65 V32" stroke="#d97706" fill="none" stroke-width="2"/><circle cx="134" cy="32" r="3" fill="#d97706"/><path d="M172 65 V32" stroke="#d97706" fill="none" stroke-width="2"/><circle cx="172" cy="32" r="3" fill="#d97706"/><path d="M210 65 V32" stroke="#d97706" fill="none" stroke-width="2"/><circle cx="210" cy="32" r="3" fill="#d97706"/><path d="M248 65 V32" stroke="#d97706" fill="none" stroke-width="2"/><circle cx="248" cy="32" r="3" fill="#d97706"/><path d="M286 65 V32" stroke="#d97706" fill="none" stroke-width="2"/><circle cx="286" cy="32" r="3" fill="#d97706"/><path d="M324 65 V32" stroke="#d97706" fill="none" stroke-width="2"/><circle cx="324" cy="32" r="3" fill="#d97706"/><text x="175" y="84" font-size="10" text-anchor="middle" fill="currentColor">Periodic CPU wakeups</text><path d="M8 95 H342" stroke="currentColor" fill="none" stroke-opacity=".15"/><text x="8" y="115" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Tickless idle mode</text><path d="M12 157 H338" stroke="#8793a4" fill="none" /><rect x="20" y="130" width="304" height="27" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a" /><path d="M20 157 V124 M324 157 V124" stroke="#d97706" fill="none" stroke-width="2"/><text x="172" y="147" font-size="11" text-anchor="middle" fill="#16a34a">CPU sleeps — Periodic ticks suppressed</text><text x="175" y="179" font-size="10" text-anchor="middle" fill="currentColor">Wake on timeout or another eligible interrupt</text></svg></div>
+
+A typical tickless idle sequence is:
+
+1. Determine the expected idle duration.
+2. Suppress periodic tick interrupts.
+3. Program a suitable wake-up timer.
+4. Enter a low-power state using an instruction such as WFI.
+5. Wake when the timer expires or another interrupt occurs.
+6. Account for elapsed time in the RTOS tick count.
+7. Resume normal scheduling.
+
+The specific implementation may use SysTick or another low-power hardware timer.
+
+**PendSV and SVC continue to serve their context-switching and supervisor-service roles even when periodic tick interrupts are suppressed.**
+
+#### 15. SysTick vs PendSV vs SVC — Detailed comparison
+
+| Feature | SysTick | PendSV | SVC |
+|---|---|---|---|
+| Exception number | 15 | 14 | 11 |
+| CMSIS IRQ number | -1 | -2 | -5 |
+| Vector offset | `0x3C` | `0x38` | `0x2C` |
+| Trigger | Hardware timer or software pending request | Software pending request | SVC instruction |
+| Exception type | Asynchronous | Asynchronous | Synchronous |
+| Primary RTOS role | Timekeeping | Context switching | Supervisor services |
+| Periodic execution | Normally yes | No | No |
+| Typical priority | Lowest in FreeRTOS | Lowest | Port-dependent |
+| Executes in Handler mode | Yes | Yes | Yes |
+| Handler stack | MSP | MSP | MSP |
+| Performs task switching | Requests it | Performs it | Can restore the initial task |
+| Used during startup | Configured during startup | Configured during startup | Starts first task in common FreeRTOS ports |
+| Can be triggered by an ISR | Can be software-pended | Yes | Subject to exception priority rules |
+| Used for task delays | Processes tick-based delays | Switches away from blocked task | Not normally |
+| Used for protected system calls | No | No | Yes, in suitable ports |
+
+#### 16. Why does the RTOS not perform everything inside SysTick?
+
+A context switch can be required for reasons unrelated to the periodic tick.
+
+For example:
+
+```c
+// Current task blocks
+vTaskDelay(pdMS_TO_TICKS(100));
+
+// Current task voluntarily yields
+taskYIELD();
+
+// Task waits for a semaphore
+xSemaphoreTake(semaphore, portMAX_DELAY);
+
+// ISR wakes a higher-priority task
+portYIELD_FROM_ISR(taskWoken);
+```
+
+Waiting until the next SysTick interrupt to handle every scheduling event would introduce unnecessary scheduling latency.
+
+If the tick period is 1 millisecond, delaying scheduling until the next tick could add nearly another millisecond of delay.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 180" width="100%" role="img" aria-label="PendSV avoids waiting until the next tick"><text x="8" y="14" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Waiting for next SysTick</text><rect x="10" y="31" width="330" height="28" rx="5" fill="#8793a4" fill-opacity=".09" stroke="#8793a4" /><rect x="65" y="31" width="275" height="28" rx="5" fill="#dc2626" fill-opacity=".14" stroke="#dc2626" /><text x="202" y="49" font-size="11" text-anchor="middle" fill="#dc2626">Additional scheduling delay</text><text x="65" y="73" font-size="9" text-anchor="middle" fill="currentColor">Task ready</text><text x="340" y="73" font-size="9" text-anchor="end" fill="currentColor">Next tick</text><path d="M8 87 H342" stroke="currentColor" fill="none" stroke-opacity=".15"/><text x="8" y="104" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Using PendSV</text><rect x="10" y="119" width="55" height="29" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4" /><rect x="65" y="119" width="40" height="29" rx="3" fill="#7c3aed" fill-opacity="1" stroke="#7c3aed" /><text x="85" y="137.5" font-size="10" text-anchor="middle" fill="white">PSV</text><rect x="105" y="119" width="235" height="29" rx="5" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" /><text x="222.5" y="137" font-size="11" text-anchor="middle" fill="#16a34a">Higher-priority task executes</text><text x="65" y="164" font-size="9" text-anchor="middle" fill="currentColor">Task ready</text><text x="223" y="164" font-size="10" text-anchor="middle" fill="#16a34a">No need to wait for next tick</text></svg></div>
+
+PendSV provides an event-driven scheduling mechanism, allowing the RTOS to switch tasks as soon as interrupt priorities, masking and scheduling conditions permit.
+
+#### 17. How would you implement a basic Cortex-M RTOS port?
+
+The processor-specific portion of a simple RTOS requires several components.
+
+| Component | Responsibility |
+|---|---|
+| `pxPortInitialiseStack()` | Prepare the artificial initial task context |
+| `xPortStartScheduler()` | Configure processor-specific scheduling infrastructure |
+| SVC handler | Restore the first task or dispatch supervisor services |
+| SysTick handler | Maintain time and process task delays |
+| PendSV handler | Save and restore task contexts |
+| Yield mechanism | Request PendSV |
+| Critical-section implementation | Protect kernel data structures |
+| Interrupt masking | Enforce kernel interrupt priority rules |
+
+##### Simplified C representation
+
+```c
+// Request scheduling
+void port_yield(void)
+{
+    SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
+
+    __DSB();
+    __ISB();
+}
+
+// Initialize processor-specific RTOS components
+void port_init(void)
+{
+    configure_exception_priorities();
+
+    systick_init();
+}
+
+// Start first task through SVC
+void start_first_task(void)
+{
+    __asm volatile("svc 0");
+}
+```
+
+These are conceptual building blocks, not a complete RTOS port. Production code must also handle stack initialization, privilege configuration, interrupt state, FPU state where applicable and architecture-specific exception-return requirements.
+
+The actual FreeRTOS implementation can be studied in the following source files:
+
+| Source file | Purpose |
+|---|---|
+| [portable/GCC/ARM_CM4F/port.c](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/GCC/ARM_CM4F/port.c) | Processor-specific exception handlers and scheduler startup |
+| [portable/GCC/ARM_CM4F/portmacro.h](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/GCC/ARM_CM4F/portmacro.h) | Yield and interrupt masking macros |
+| [tasks.c](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/tasks.c) | Task scheduling and tick processing |
+| [portable/GCC/ARM_CM4_MPU/port.c](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/portable/GCC/ARM_CM4_MPU/port.c) | MPU-enabled processor port and supervisor services |
+
+#### 18. How do you debug SysTick, PendSV and SVC issues?
+
+| Problem | What to investigate |
+|---|---|
+| RTOS scheduler does not start | SVC vector entry, initial task stack and EXC_RETURN |
+| SysTick interrupt never occurs | CTRL, LOAD, clock source and interrupt masking |
+| Incorrect task delay | Tick frequency, clock configuration and tick conversion |
+| PendSV never executes | ICSR pending bit, BASEPRI, PRIMASK and exception priority |
+| Context switch causes HardFault | PSP, TCB stack pointer, stack alignment and saved registers |
+| First task crashes immediately | Initial PC, xPSR Thumb bit, LR and stack initialization |
+| Tasks are not preempted | Scheduler configuration and PendSV requests |
+| FPU-related corruption | Floating-point context preservation and EXC_RETURN |
+| Interrupt stack overflow | MSP allocation and nested exception depth |
+| Unexpected SVC exception behavior | SVC priority, vector mapping and caller privilege |
+
+##### Important registers for debugging
+
+| Register | Purpose |
+|---|---|
+| `PSP` | Current task stack pointer |
+| `MSP` | Main and exception stack pointer |
+| `CONTROL` | Thread-mode privilege and stack selection |
+| `IPSR` | Currently executing exception number |
+| `ICSR` | Active and pending exception information |
+| `BASEPRI` | Interrupt priority masking on supported processors |
+| `PRIMASK` | Configurable exception masking |
+| `VTOR` | Vector table base address on supported processors |
+| `LR` | EXC_RETURN during exception handling |
+| `CFSR` | Configurable fault status on supported processors |
+| `HFSR` | HardFault status on supported processors |
+
+##### Reading active exception information
+
+```c
+#include <stdint.h>
+
+void inspect_exception_state(void)
+{
+    uint32_t activeException;
+
+    // Read active exception number
+    activeException = __get_IPSR();
+
+    // Read interrupt and exception state
+    uint32_t icsr = SCB->ICSR;
+
+    // Check whether PendSV is pending
+    uint32_t pendSvPending =
+        (icsr & SCB_ICSR_PENDSVSET_Msk) != 0U;
+
+    // Inspect these variables using debugger
+    (void)activeException;
+    (void)pendSvPending;
+}
+```
+
+When reading IPSR:
+
+| IPSR value | Current execution context |
+|---:|---|
+| 0 | Thread mode |
+| 11 | SVC handler |
+| 14 | PendSV handler |
+| 15 | SysTick handler |
+| 16 or greater | External interrupt handler |
+
+#### 19. Frequently asked interview follow-up questions
+
+| Question | Answer |
+|---|---|
+| Can an RTOS work without SysTick? | Yes. Another hardware timer can provide timekeeping. |
+| Can an RTOS work without PendSV? | Yes, with an alternative context-switch mechanism, although PendSV is particularly suitable for Cortex-M. |
+| Does every SysTick interrupt cause a context switch? | No. |
+| Can PendSV execute without SysTick? | Yes. Blocking APIs, voluntary yields and peripheral interrupts can request it. |
+| Is PendSV a hardware interrupt? | It is a software-pendable processor system exception. |
+| Is SVC synchronous or asynchronous? | Synchronous. |
+| Why is PendSV assigned the lowest priority? | To defer context switching until higher-urgency exception processing permits it. |
+| Can SysTick preempt PendSV? | Not when both have the same preemption priority. |
+| Can an ISR trigger PendSV? | Yes. |
+| Can an unprivileged task execute SVC? | Yes, subject to architectural and system restrictions. |
+| Does SVC permanently make a task privileged? | No. |
+| Does FreeRTOS execute SVC for every API? | No, ordinary non-MPU ports generally use direct function calls. |
+| Who saves R0–R3, R12, LR, PC and xPSR? | Cortex-M exception-entry hardware. |
+| Who saves R4–R11 during context switching? | The RTOS context-switch handler. |
+| Which exception starts the first FreeRTOS task? | SVC in conventional Cortex-M ports. |
+| Which exception performs normal task context switching? | PendSV. |
+| Which stack is used inside PendSV? | MSP for handler execution, while PSP is accessed to save and restore task stacks. |
+| What happens if several yield requests occur before PendSV executes? | The pending bit can coalesce requests; the scheduler evaluates current task readiness when PendSV executes. |
+| Can tickless idle work with PendSV? | Yes. Timekeeping and context switching are separate mechanisms. |
+| Is PendSV available on Cortex-A processors? | No. PendSV is specific to the Cortex-M exception architecture. |
+
+#### Interview-ready answer
+
+ARM Cortex-M RTOS ports commonly use SysTick, PendSV and SVC for three different purposes.
+
+**SysTick** is a hardware timer exception used to maintain the RTOS tick count, process task delays and timeouts, and determine whether scheduling is required.
+
+**PendSV** is a software-pendable exception used to perform task context switching. It is normally configured at the lowest exception priority. The PendSV handler saves the current task's registers and stack pointer, invokes the scheduler and restores the selected task's context.
+
+**SVC** is a synchronous supervisor-call exception triggered by the SVC instruction. In conventional FreeRTOS Cortex-M ports, it restores the first task during scheduler startup. MPU-enabled RTOS ports can also use SVC to implement controlled privileged system services.
+
+**Remember the complete flow:**
+
+```text
+RTOS startup:
+
+    main()
+       ↓
+    xTaskCreate()
+       ↓
+    vTaskStartScheduler()
+       ↓
+    Configure SysTick and PendSV
+       ↓
+    SVC #0
+       ↓
+    Restore first task context
+       ↓
+    First task executes
+
+
+Normal scheduling:
+
+    SysTick / ISR / Blocking API / Yield
+       ↓
+    Scheduling required
+       ↓
+    Set PendSV pending
+       ↓
+    PendSV handler
+       ↓
+    Save current task context
+       ↓
+    Scheduler selects next task
+       ↓
+    Restore next task context
+       ↓
+    Exception return
+       ↓
+    Selected task executes
+```
+
+**The easiest way to remember all three exceptions:**
+
+| Exception | Remember as |
+|---|---|
+| SysTick | The RTOS clock |
+| PendSV | The RTOS context switcher |
+| SVC | The RTOS supervisor-service entry point |
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
