@@ -1561,6 +1561,395 @@ FreeRTOS combines both mechanisms by using priority-based scheduling between tas
 - **Round-robin scheduling:** Whose turn is next?
 - **Preemptive scheduling:** When can the scheduler take away the CPU?
 
+### What are Rate Monotonic Scheduling (RMS) and Earliest Deadline First (EDF) scheduling? {H}
+
+#### What are Rate Monotonic Scheduling (RMS) and Earliest Deadline First (EDF)?
+
+**Rate Monotonic Scheduling (RMS)** and **Earliest Deadline First (EDF)** are real-time scheduling algorithms used to schedule tasks so that they meet their timing deadlines.
+
+The fundamental difference is how task priorities are assigned.
+
+- **RMS:** Static priority based on task period.
+- **EDF:** Dynamic priority based on the nearest absolute deadline.
+
+#### 1. Important real-time scheduling terminology
+
+Before understanding RMS and EDF, consider the following task parameters.
+
+| Parameter | Symbol | Meaning |
+|---|---|---|
+| Execution time | C | CPU time required to complete a task |
+| Period | T | Time interval between consecutive task releases |
+| Relative deadline | D | Maximum allowed time from release to completion |
+| Release time | r | Time at which a task becomes ready |
+| Absolute deadline | d | Release time + relative deadline |
+| CPU utilization | U | Fraction of CPU time required |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 155" width="100%" role="img" aria-label="Periodic task timing showing execution time 2 ms, deadline 8 ms and period 10 ms"><line x1="20" y1="83" x2="330" y2="83" stroke="currentColor" /><line x1="20" y1="79" x2="20" y2="89" stroke="currentColor" /><text x="20" y="104" font-size="10" text-anchor="middle" fill="currentColor">0</text><line x1="80" y1="79" x2="80" y2="89" stroke="currentColor" /><text x="80" y="104" font-size="10" text-anchor="middle" fill="currentColor">2</text><line x1="140" y1="79" x2="140" y2="89" stroke="currentColor" /><text x="140" y="104" font-size="10" text-anchor="middle" fill="currentColor">4</text><line x1="200" y1="79" x2="200" y2="89" stroke="currentColor" /><text x="200" y="104" font-size="10" text-anchor="middle" fill="currentColor">6</text><line x1="260" y1="79" x2="260" y2="89" stroke="currentColor" /><text x="260" y="104" font-size="10" text-anchor="middle" fill="currentColor">8</text><line x1="320" y1="79" x2="320" y2="89" stroke="currentColor" /><text x="320" y="104" font-size="10" text-anchor="middle" fill="currentColor">10</text><rect x="20" y="49" width="60" height="28" rx="3" fill="#16a34a" /><text x="50" y="67" font-size="10" text-anchor="middle" fill="white">C = 2</text><rect x="320" y="49" width="10" height="28" rx="3" fill="#16a34a" /><path d="M20 36 V26 H260 V36" stroke="#d97706" fill="none"/><text x="140" y="19" font-size="11" text-anchor="middle" fill="#d97706">Relative deadline D = 8 ms</text><line x1="260" y1="39" x2="260" y2="89" stroke="#d97706" stroke-dasharray="4 3"/><path d="M20 111 V121 H320 V111" stroke="#3b82f6" fill="none"/><text x="170" y="137" font-size="11" text-anchor="middle" fill="#3b82f6">Period T = 10 ms</text><text x="20" y="44" font-size="9" text-anchor="start" fill="currentColor">Release</text><text x="325" y="44" font-size="9" text-anchor="end" fill="currentColor">Next release</text><text x="170" y="153" font-size="9" text-anchor="middle" fill="currentColor">Time (ms)</text></svg><div style="font-size:0.85em">Example periodic task with execution time 2 ms, period 10 ms and relative deadline 8 ms.</div></div>
+
+#### 2. Rate Monotonic Scheduling (RMS)
+
+Rate Monotonic Scheduling is a **fixed-priority preemptive scheduling algorithm** in which tasks with shorter periods receive higher priorities.
+
+<p style="text-align:center">T<sub>i</sub> &lt; T<sub>j</sub> ⇒ Priority<sub>i</sub> &gt; Priority<sub>j</sub></p>
+
+A task that executes more frequently receives a higher priority.
+
+Once priorities are assigned, they remain fixed during normal execution.
+
+##### Practical example
+
+Consider three periodic tasks with deadlines equal to their periods.
+
+| Task | Execution time (C) | Period (T) | Assigned priority |
+|---|---:|---:|---|
+| Task A | 1 ms | 4 ms | Highest |
+| Task B | 2 ms | 6 ms | Medium |
+| Task C | 2 ms | 12 ms | Lowest |
+
+Task A has the shortest period, so it receives the highest priority.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 187" width="100%" role="img" aria-label="RMS timeline of tasks A B C with periods 4, 6 and 12 ms"><line x1="64" y1="23" x2="64" y2="149" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="64" y="164" font-size="9" text-anchor="middle" fill="currentColor">0</text><line x1="86" y1="23" x2="86" y2="149" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="86" y="164" font-size="9" text-anchor="middle" fill="currentColor">1</text><line x1="108" y1="23" x2="108" y2="149" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="108" y="164" font-size="9" text-anchor="middle" fill="currentColor">2</text><line x1="130" y1="23" x2="130" y2="149" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="130" y="164" font-size="9" text-anchor="middle" fill="currentColor">3</text><line x1="152" y1="23" x2="152" y2="149" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="152" y="164" font-size="9" text-anchor="middle" fill="currentColor">4</text><line x1="174" y1="23" x2="174" y2="149" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="174" y="164" font-size="9" text-anchor="middle" fill="currentColor">5</text><line x1="196" y1="23" x2="196" y2="149" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="196" y="164" font-size="9" text-anchor="middle" fill="currentColor">6</text><line x1="218" y1="23" x2="218" y2="149" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="218" y="164" font-size="9" text-anchor="middle" fill="currentColor">7</text><line x1="240" y1="23" x2="240" y2="149" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="240" y="164" font-size="9" text-anchor="middle" fill="currentColor">8</text><line x1="262" y1="23" x2="262" y2="149" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="262" y="164" font-size="9" text-anchor="middle" fill="currentColor">9</text><line x1="284" y1="23" x2="284" y2="149" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="284" y="164" font-size="9" text-anchor="middle" fill="currentColor">10</text><line x1="306" y1="23" x2="306" y2="149" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="306" y="164" font-size="9" text-anchor="middle" fill="currentColor">11</text><line x1="328" y1="23" x2="328" y2="149" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="328" y="164" font-size="9" text-anchor="middle" fill="currentColor">12</text><text x="5" y="42" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Task A</text><text x="5" y="56" font-size="9" text-anchor="start" fill="currentColor">T = 4 ms</text><text x="5" y="85" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Task B</text><text x="5" y="99" font-size="9" text-anchor="start" fill="currentColor">T = 6 ms</text><text x="5" y="128" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Task C</text><text x="5" y="142" font-size="9" text-anchor="start" fill="currentColor">T = 12 ms</text><rect x="65" y="28" width="20" height="27" rx="3" fill="#16a34a" /><text x="75" y="45" font-size="10" text-anchor="middle" fill="white">A</text><rect x="153" y="28" width="20" height="27" rx="3" fill="#16a34a" /><text x="163" y="45" font-size="10" text-anchor="middle" fill="white">A</text><rect x="241" y="28" width="20" height="27" rx="3" fill="#16a34a" /><text x="251" y="45" font-size="10" text-anchor="middle" fill="white">A</text><rect x="87" y="71" width="42" height="27" rx="3" fill="#3b82f6" /><text x="108" y="88" font-size="10" text-anchor="middle" fill="white">B</text><rect x="197" y="71" width="42" height="27" rx="3" fill="#3b82f6" /><text x="218" y="88" font-size="10" text-anchor="middle" fill="white">B</text><rect x="131" y="114" width="20" height="27" rx="3" fill="#d97706" /><text x="141" y="131" font-size="10" text-anchor="middle" fill="white">C</text><rect x="175" y="114" width="20" height="27" rx="3" fill="#d97706" /><text x="185" y="131" font-size="10" text-anchor="middle" fill="white">C</text><text x="196" y="184" font-size="10" text-anchor="middle" fill="currentColor">Time (ms)</text></svg><div style="font-size:0.85em">RMS scheduling over 12 ms, assuming independent periodic tasks, simultaneous initial release and negligible scheduling overhead.</div></div>
+
+**Execution flow:**
+
+1. Task A executes first because it has the shortest period.
+2. Task B executes after Task A completes.
+3. Task C starts executing at 3 ms.
+4. At 4 ms, a new instance of Task A becomes ready and preempts Task C.
+5. Task C resumes after Task A completes.
+6. At 6 ms, a new instance of Task B becomes ready.
+7. The scheduler continues selecting the highest-priority ready task.
+
+##### RMS schedulability formula
+
+Total CPU utilization is calculated as:
+
+<p style="text-align:center">U = Σ<sub>i=1</sub><sup>n</sup> C<sub>i</sub>/T<sub>i</sub></p>
+
+The Liu and Layland utilization bound for RMS is:
+
+<p style="text-align:center">U ≤ n(2<sup>1/n</sup> − 1)</p>
+
+Where n is the number of periodic tasks.
+
+| Number of tasks | Guaranteed utilization bound |
+|---:|---:|
+| 1 | 100% |
+| 2 | 82.84% |
+| 3 | 77.98% |
+| 4 | 75.68% |
+| 5 | 74.35% |
+| 10 | 71.77% |
+| ∞ | 69.31% |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 216" width="100%" role="img" aria-label="RMS sufficient utilization bound decreases as task count increases; EDF bound stays at 100 percent"><line x1="37" y1="165" x2="325" y2="165" stroke="currentColor" stroke-opacity=".15"/><text x="31" y="168" font-size="9" text-anchor="end" fill="currentColor">60%</text><line x1="37" y1="130" x2="325" y2="130" stroke="currentColor" stroke-opacity=".15"/><text x="31" y="133" font-size="9" text-anchor="end" fill="currentColor">70%</text><line x1="37" y1="95" x2="325" y2="95" stroke="currentColor" stroke-opacity=".15"/><text x="31" y="98" font-size="9" text-anchor="end" fill="currentColor">80%</text><line x1="37" y1="60" x2="325" y2="60" stroke="currentColor" stroke-opacity=".15"/><text x="31" y="63" font-size="9" text-anchor="end" fill="currentColor">90%</text><line x1="37" y1="25" x2="325" y2="25" stroke="currentColor" stroke-opacity=".15"/><text x="31" y="28" font-size="9" text-anchor="end" fill="currentColor">100%</text><text x="37" y="181" font-size="9" text-anchor="middle" fill="currentColor">1</text><text x="69" y="181" font-size="9" text-anchor="middle" fill="currentColor">2</text><text x="101" y="181" font-size="9" text-anchor="middle" fill="currentColor">3</text><text x="133" y="181" font-size="9" text-anchor="middle" fill="currentColor">4</text><text x="165" y="181" font-size="9" text-anchor="middle" fill="currentColor">5</text><text x="197" y="181" font-size="9" text-anchor="middle" fill="currentColor">6</text><text x="229" y="181" font-size="9" text-anchor="middle" fill="currentColor">7</text><text x="261" y="181" font-size="9" text-anchor="middle" fill="currentColor">8</text><text x="293" y="181" font-size="9" text-anchor="middle" fill="currentColor">9</text><text x="325" y="181" font-size="9" text-anchor="middle" fill="currentColor">10</text><polyline points="37,25 69,85.05999999999999 101,102.07 133,110.11999999999998 165,114.77500000000002 197,117.82 229,119.99000000000001 261,121.56500000000001 293,122.82500000000002 325,123.805" stroke="#3b82f6" stroke-width="2" fill="none"/><circle cx="37" cy="25" r="2.6" fill="#3b82f6"><title>1 tasks: 100%</title></circle><circle cx="69" cy="85.05999999999999" r="2.6" fill="#3b82f6"><title>2 tasks: 82.84%</title></circle><circle cx="101" cy="102.07" r="2.6" fill="#3b82f6"><title>3 tasks: 77.98%</title></circle><circle cx="133" cy="110.11999999999998" r="2.6" fill="#3b82f6"><title>4 tasks: 75.68%</title></circle><circle cx="165" cy="114.77500000000002" r="2.6" fill="#3b82f6"><title>5 tasks: 74.35%</title></circle><circle cx="197" cy="117.82" r="2.6" fill="#3b82f6"><title>6 tasks: 73.48%</title></circle><circle cx="229" cy="119.99000000000001" r="2.6" fill="#3b82f6"><title>7 tasks: 72.86%</title></circle><circle cx="261" cy="121.56500000000001" r="2.6" fill="#3b82f6"><title>8 tasks: 72.41%</title></circle><circle cx="293" cy="122.82500000000002" r="2.6" fill="#3b82f6"><title>9 tasks: 72.05%</title></circle><circle cx="325" cy="123.805" r="2.6" fill="#3b82f6"><title>10 tasks: 71.77%</title></circle><line x1="37" y1="25" x2="325" y2="25" stroke="#16a34a" stroke-width="2"/><text x="181" y="196" font-size="10" text-anchor="middle" fill="currentColor">Number of tasks</text><text x="95" y="211" font-size="9" text-anchor="middle" fill="#3b82f6">RMS utilization bound</text><text x="261" y="211" font-size="9" text-anchor="middle" fill="#16a34a">EDF utilization bound</text></svg><div style="font-size:0.85em">The classical sufficient RMS utilization bound decreases towards 69.31% as the number of tasks increases. EDF supports up to 100% utilization under ideal assumptions.</div></div>
+
+For the previous example:
+
+<p style="text-align:center">U = 1/4 + 2/6 + 2/12</p>
+
+<p style="text-align:center">U = 0.75 = 75%</p>
+
+For three tasks:
+
+<p style="text-align:center">U<sub>bound</sub> = 3(2<sup>1/3</sup> − 1) = 77.98%</p>
+
+Since 75% is below 77.98%, the task set is guaranteed schedulable under the classical RMS assumptions.
+
+**Important:** Exceeding the RMS utilization bound does not necessarily mean deadlines will be missed. It means that further analysis, such as Response Time Analysis (RTA), is required. Some RMS task sets can achieve 100% CPU utilization.
+
+##### Advantages of RMS
+
+- Simple fixed-priority implementation.
+- Predictable scheduling behavior.
+- Low runtime scheduling overhead.
+- Easy to implement using standard RTOS priority mechanisms.
+- Suitable for periodic real-time tasks.
+
+##### Disadvantages of RMS
+
+- Does not directly consider absolute deadlines.
+- Lower-priority tasks may experience significant delays.
+- Classical utilization guarantee decreases as the number of tasks increases.
+- Less flexible for workloads with different deadline and period relationships.
+
+#### 3. Earliest Deadline First (EDF)
+
+Earliest Deadline First is a **dynamic-priority scheduling algorithm** that selects the ready task with the nearest absolute deadline.
+
+The task with the earliest deadline receives the highest scheduling priority at that instant.
+
+<p style="text-align:center">d<sub>i</sub> = r<sub>i</sub> + D<sub>i</sub></p>
+
+<p style="text-align:center">d<sub>i</sub> &lt; d<sub>j</sub> ⇒ Priority<sub>i</sub> &gt; Priority<sub>j</sub></p>
+
+Unlike RMS, EDF priorities can change as new task instances arrive.
+
+##### Practical example
+
+Consider the following ready tasks:
+
+| Task | Release time | Execution time | Absolute deadline |
+|---|---:|---:|---:|
+| Task A | 0 ms | 3 ms | 8 ms |
+| Task B | 0 ms | 2 ms | 5 ms |
+| Task C | 1 ms | 1 ms | 3 ms |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 196" width="100%" role="img" aria-label="EDF timeline: B runs 0 to 1, C 1 to 2, B 2 to 3, A 3 to 6 ms"><line x1="64" y1="25" x2="64" y2="157" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="64" y="174" font-size="10" text-anchor="middle" fill="currentColor">0</text><line x1="97" y1="25" x2="97" y2="157" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="97" y="174" font-size="10" text-anchor="middle" fill="currentColor">1</text><line x1="130" y1="25" x2="130" y2="157" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="130" y="174" font-size="10" text-anchor="middle" fill="currentColor">2</text><line x1="163" y1="25" x2="163" y2="157" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="163" y="174" font-size="10" text-anchor="middle" fill="currentColor">3</text><line x1="196" y1="25" x2="196" y2="157" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="196" y="174" font-size="10" text-anchor="middle" fill="currentColor">4</text><line x1="229" y1="25" x2="229" y2="157" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="229" y="174" font-size="10" text-anchor="middle" fill="currentColor">5</text><line x1="262" y1="25" x2="262" y2="157" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="262" y="174" font-size="10" text-anchor="middle" fill="currentColor">6</text><line x1="295" y1="25" x2="295" y2="157" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="295" y="174" font-size="10" text-anchor="middle" fill="currentColor">7</text><line x1="328" y1="25" x2="328" y2="157" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="328" y="174" font-size="10" text-anchor="middle" fill="currentColor">8</text><text x="5" y="45" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Task A</text><text x="5" y="58" font-size="9" text-anchor="start" fill="currentColor">d = 8 ms</text><text x="5" y="89" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Task B</text><text x="5" y="102" font-size="9" text-anchor="start" fill="currentColor">d = 5 ms</text><text x="5" y="133" font-size="11" text-anchor="start" fill="currentColor" font-weight="bold">Task C</text><text x="5" y="146" font-size="9" text-anchor="start" fill="currentColor">d = 3 ms</text><rect x="164" y="32" width="97" height="27" rx="3" fill="#16a34a" /><text x="212.5" y="49" font-size="10" text-anchor="middle" fill="white">A</text><rect x="65" y="76" width="31" height="27" rx="3" fill="#3b82f6" /><text x="80.5" y="93" font-size="10" text-anchor="middle" fill="white">B</text><rect x="131" y="76" width="31" height="27" rx="3" fill="#3b82f6" /><text x="146.5" y="93" font-size="10" text-anchor="middle" fill="white">B</text><rect x="98" y="120" width="31" height="27" rx="3" fill="#d97706" /><text x="113.5" y="137" font-size="10" text-anchor="middle" fill="white">C</text><line x1="328" y1="29" x2="328" y2="62" stroke="#dc2626" stroke-width="2" stroke-dasharray="3 2"/><line x1="229" y1="73" x2="229" y2="106" stroke="#dc2626" stroke-width="2" stroke-dasharray="3 2"/><line x1="163" y1="117" x2="163" y2="150" stroke="#dc2626" stroke-width="2" stroke-dasharray="3 2"/><text x="97" y="14" font-size="10" text-anchor="middle" fill="#d97706">C arrives</text><line x1="97" y1="18" x2="97" y2="155" stroke="#d97706" stroke-dasharray="4 3" stroke-opacity=".7"/><text x="196" y="193" font-size="10" text-anchor="middle" fill="currentColor">Time (ms)</text></svg><div style="font-size:0.85em">Task C preempts Task B at 1 ms because Task C has an earlier absolute deadline. Red dashed lines indicate absolute deadlines.</div></div>
+
+**Execution flow:**
+
+1. At 0 ms, Task B executes because its deadline is 5 ms, earlier than Task A's deadline of 8 ms.
+2. At 1 ms, Task C becomes ready with a deadline of 3 ms.
+3. Task C preempts Task B.
+4. At 2 ms, Task C completes.
+5. Task B resumes and completes at 3 ms.
+6. Task A executes from 3 ms to 6 ms.
+7. All three tasks meet their deadlines.
+
+##### EDF schedulability formula
+
+For independent, preemptible periodic tasks on a single processor with deadlines equal to their periods and negligible overhead:
+
+<p style="text-align:center">U = Σ<sub>i=1</sub><sup>n</sup> C<sub>i</sub>/T<sub>i</sub> ≤ 1</p>
+
+Under these assumptions, EDF can theoretically schedule tasks with CPU utilization up to **100%**.
+
+For tasks with deadlines shorter than their periods, utilization alone is not sufficient to guarantee EDF schedulability.
+
+##### Advantages of EDF
+
+- Efficient CPU utilization.
+- Dynamically adapts to changing deadlines.
+- Directly considers task deadlines.
+- Optimal for independent preemptible jobs on a single processor under the classical scheduling model.
+
+##### Disadvantages of EDF
+
+- More complex runtime scheduling.
+- Dynamic deadline management introduces overhead.
+- Overload can cause multiple tasks to miss their deadlines.
+- Requires careful deadline tracking and admission control.
+
+#### 4. RMS vs EDF scheduling using the same task set
+
+Consider two periodic tasks with deadlines equal to their periods.
+
+| Task | Execution time | Period | CPU utilization |
+|---|---:|---:|---:|
+| Task A | 2 ms | 5 ms | 40% |
+| Task B | 4 ms | 7 ms | 57.14% |
+| Total | | | 97.14% |
+
+In RMS, Task A always has higher priority because its period is shorter.
+
+In EDF, the scheduler selects whichever ready task has the earliest absolute deadline.
+
+<div style="display:flex;gap:16px;flex-wrap:wrap;font-size:.85em"><span style="color:#16a34a">■ Task A</span><span style="color:#3b82f6">■ Task B</span><span style="color:#dc2626">■ Missed deadline</span></div>
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 216" width="100%" role="img" aria-label="RMS misses B deadline at 7 ms, EDF meets deadlines on the same task set"><line x1="12" y1="29" x2="12" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="12" y="190" font-size="9" text-anchor="middle" fill="currentColor">0</text><line x1="35" y1="29" x2="35" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="35" y="190" font-size="9" text-anchor="middle" fill="currentColor">1</text><line x1="58" y1="29" x2="58" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="58" y="190" font-size="9" text-anchor="middle" fill="currentColor">2</text><line x1="81" y1="29" x2="81" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="81" y="190" font-size="9" text-anchor="middle" fill="currentColor">3</text><line x1="104" y1="29" x2="104" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="104" y="190" font-size="9" text-anchor="middle" fill="currentColor">4</text><line x1="127" y1="29" x2="127" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="127" y="190" font-size="9" text-anchor="middle" fill="currentColor">5</text><line x1="150" y1="29" x2="150" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="150" y="190" font-size="9" text-anchor="middle" fill="currentColor">6</text><line x1="173" y1="29" x2="173" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="173" y="190" font-size="9" text-anchor="middle" fill="currentColor">7</text><line x1="196" y1="29" x2="196" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="196" y="190" font-size="9" text-anchor="middle" fill="currentColor">8</text><line x1="219" y1="29" x2="219" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="219" y="190" font-size="9" text-anchor="middle" fill="currentColor">9</text><line x1="242" y1="29" x2="242" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="242" y="190" font-size="9" text-anchor="middle" fill="currentColor">10</text><line x1="265" y1="29" x2="265" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="265" y="190" font-size="9" text-anchor="middle" fill="currentColor">11</text><line x1="288" y1="29" x2="288" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="288" y="190" font-size="9" text-anchor="middle" fill="currentColor">12</text><line x1="311" y1="29" x2="311" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="311" y="190" font-size="9" text-anchor="middle" fill="currentColor">13</text><line x1="334" y1="29" x2="334" y2="176" stroke="currentColor" stroke-opacity=".13" stroke-dasharray="3 3"/><text x="334" y="190" font-size="9" text-anchor="middle" fill="currentColor">14</text><text x="12" y="17" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">RMS — fixed priority</text><rect x="13" y="39" width="44" height="29" rx="3" fill="#16a34a" /><text x="35" y="57" font-size="11" text-anchor="middle" fill="white">A</text><rect x="59" y="39" width="67" height="29" rx="3" fill="#3b82f6" /><text x="92.5" y="57" font-size="11" text-anchor="middle" fill="white">B</text><rect x="128" y="39" width="44" height="29" rx="3" fill="#16a34a" /><text x="150" y="57" font-size="11" text-anchor="middle" fill="white">A</text><rect x="174" y="39" width="67" height="29" rx="3" fill="#3b82f6" /><text x="207.5" y="57" font-size="11" text-anchor="middle" fill="white">B</text><rect x="243" y="39" width="44" height="29" rx="3" fill="#16a34a" /><text x="265" y="57" font-size="11" text-anchor="middle" fill="white">A</text><rect x="289" y="39" width="44" height="29" rx="3" fill="#3b82f6" /><text x="311" y="57" font-size="11" text-anchor="middle" fill="white">B</text><line x1="173" y1="30" x2="173" y2="82" stroke="#dc2626" stroke-width="2" stroke-dasharray="4 2"/><text x="173" y="91" font-size="10" text-anchor="middle" fill="#dc2626">B misses deadline at 7 ms</text><text x="12" y="117" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">EDF — dynamic priority</text><rect x="13" y="130" width="44" height="29" rx="3" fill="#16a34a" /><text x="35" y="148" font-size="11" text-anchor="middle" fill="white">A</text><rect x="59" y="130" width="90" height="29" rx="3" fill="#3b82f6" /><text x="104" y="148" font-size="11" text-anchor="middle" fill="white">B</text><rect x="151" y="130" width="44" height="29" rx="3" fill="#16a34a" /><text x="173" y="148" font-size="11" text-anchor="middle" fill="white">A</text><rect x="197" y="130" width="90" height="29" rx="3" fill="#3b82f6" /><text x="242" y="148" font-size="11" text-anchor="middle" fill="white">B</text><rect x="289" y="130" width="44" height="29" rx="3" fill="#16a34a" /><text x="311" y="148" font-size="11" text-anchor="middle" fill="white">A</text><text x="173" y="174" font-size="10" text-anchor="middle" fill="#16a34a">Deadlines met</text><text x="173" y="211" font-size="10" text-anchor="middle" fill="currentColor">Time (ms)</text></svg><div style="font-size:0.85em">Illustrative comparison assuming simultaneous initial releases and negligible overhead. The RMS timeline continues executing late jobs.</div></div>
+
+At 5 ms:
+
+- **RMS:** Task A becomes ready and preempts Task B because Task A has higher fixed priority.
+- **EDF:** Task B continues executing because its absolute deadline is 7 ms, whereas the new instance of Task A has a deadline of 10 ms.
+
+Task B misses its first deadline under RMS, while EDF schedules both tasks successfully.
+
+#### 5. Interactive RMS and EDF schedulability calculator
+
+Enter the execution time and period of three periodic tasks to compare the utilization-based schedulability guarantees.
+
+<div class="rtos-rms-edf-calc" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><strong>Real-time schedulability calculator</strong><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0"><strong>Task</strong><strong>Execution C (ms)</strong><strong>Period T (ms)</strong><span>Task A</span><input type="number" min="0" step="any" aria-label="Task A execution time" data-rms="c" value="1" style="min-width:0;width:100%;box-sizing:border-box"><input type="number" min="0" step="any" aria-label="Task A period" data-rms="t" value="4" style="min-width:0;width:100%;box-sizing:border-box"><span>Task B</span><input type="number" min="0" step="any" aria-label="Task B execution time" data-rms="c" value="2" style="min-width:0;width:100%;box-sizing:border-box"><input type="number" min="0" step="any" aria-label="Task B period" data-rms="t" value="6" style="min-width:0;width:100%;box-sizing:border-box"><span>Task C</span><input type="number" min="0" step="any" aria-label="Task C execution time" data-rms="c" value="2" style="min-width:0;width:100%;box-sizing:border-box"><input type="number" min="0" step="any" aria-label="Task C period" data-rms="t" value="12" style="min-width:0;width:100%;box-sizing:border-box"></div><div data-rms="results" aria-live="polite"><div>Total CPU utilization</div><strong data-rms="total" style="font-size:1.5em">75.00%</strong><div style="margin:12px 0"><div style="display:flex;justify-content:space-between"><strong>RMS</strong><span>Bound: 77.98%</span></div><div style="position:relative;height:12px;background:#8793a426;border-radius:4px;margin:7px 0"><div data-rms="bar0" style="width:75%;height:100%;border-radius:4px;background:#16a34a"></div><span style="position:absolute;top:-3px;height:18px;left:77.976%;border-left:1px dashed currentColor"></span></div><div data-rms="status0" style="color:#16a34a">Schedulability guaranteed</div></div><div style="margin:12px 0"><div style="display:flex;justify-content:space-between"><strong>EDF</strong><span>Bound: 100.00%</span></div><div style="position:relative;height:12px;background:#8793a426;border-radius:4px;margin:7px 0"><div data-rms="bar1" style="width:75%;height:100%;border-radius:4px;background:#16a34a"></div><span style="position:absolute;top:-3px;height:18px;left:99.5%;border-left:1px dashed currentColor"></span></div><div data-rms="status1" style="color:#16a34a">Schedulability guaranteed</div></div></div><p data-rms="error" hidden>Enter positive execution times and periods for all three tasks.</p><button type="button" data-rms="reset" style="padding:6px 12px;border:1px solid #8793a466;border-radius:5px">Reset example</button><p style="font-size:.85em">Assumes independent periodic tasks, deadlines equal to periods, one processor, full preemption and negligible overhead or blocking.</p></div><script>(function(){document.querySelectorAll('.rtos-rms-edf-calc').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-rms="'+k+'"]');},cs=Array.from(root.querySelectorAll('[data-rms="c"]')),ts=Array.from(root.querySelectorAll('[data-rms="t"]'));function update(){var valid=cs.concat(ts).every(function(e){return e.value!==''&&Number.isFinite(Number(e.value))&&Number(e.value)>0;});get('results').hidden=!valid;get('error').hidden=valid;if(!valid)return;var u=cs.reduce(function(sum,e,i){return sum+Number(e.value)/Number(ts[i].value);},0);get('total').textContent=(u*100).toFixed(2)+'%';[3*(Math.pow(2,1/3)-1),1].forEach(function(b,i){var ok=u<=b+1e-9,over=u>1+1e-9,c=over?'#dc2626':ok?'#16a34a':'#d97706';get('bar'+i).style.width=Math.min(100,u*100)+'%';get('bar'+i).style.background=c;get('status'+i).style.color=c;get('status'+i).textContent=over?'Not schedulable: CPU overloaded':ok?'Schedulability guaranteed':'Further response-time analysis required';});}root.addEventListener('input',update);get('reset').addEventListener('click',function(){[1,2,2].forEach(function(v,i){cs[i].value=v;});[4,6,12].forEach(function(v,i){ts[i].value=v;});update();});update();});})();</script>
+
+#### 6. RMS vs EDF comparison table
+
+| Feature | RMS | EDF |
+|---|---|---|
+| Full form | Rate Monotonic Scheduling | Earliest Deadline First |
+| Priority type | Static | Dynamic |
+| Priority assignment | Shortest period first | Earliest absolute deadline first |
+| Scheduling overhead | Generally lower | Potentially higher |
+| Classical utilization bound | Approximately 69.3% for a large number of tasks | 100% under ideal assumptions |
+| Maximum achievable utilization | Up to 100% for some task sets | 100% under ideal assumptions |
+| Deadline awareness | Indirect | Direct |
+| Implementation complexity | Lower | Higher |
+| Overload behavior | Higher-priority tasks receive preferential service | Multiple tasks may miss deadlines |
+| Periodic tasks | Well suited | Well suited |
+| Priority changes at runtime | Not required | Based on absolute deadlines |
+| Standard FreeRTOS support | Can be implemented using task priorities | Requires additional scheduling logic or kernel modification |
+
+#### 7. Implementing RMS in FreeRTOS
+
+FreeRTOS uses fixed-priority scheduling, so RMS can be implemented by assigning higher priorities to tasks with shorter periods.
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+
+// Period = 10 ms
+// Highest priority
+void TaskA(void *pvParameters)
+{
+    TickType_t lastWakeTime = xTaskGetTickCount();
+
+    while (1)
+    {
+        // Perform time-critical operation
+
+        // Maintain a periodic release interval
+        vTaskDelayUntil(&lastWakeTime,
+                        pdMS_TO_TICKS(10));
+    }
+}
+
+// Period = 20 ms
+// Medium priority
+void TaskB(void *pvParameters)
+{
+    TickType_t lastWakeTime = xTaskGetTickCount();
+
+    while (1)
+    {
+        // Process sensor data
+
+        vTaskDelayUntil(&lastWakeTime,
+                        pdMS_TO_TICKS(20));
+    }
+}
+
+// Period = 50 ms
+// Lowest priority
+void TaskC(void *pvParameters)
+{
+    TickType_t lastWakeTime = xTaskGetTickCount();
+
+    while (1)
+    {
+        // Perform background operation
+
+        vTaskDelayUntil(&lastWakeTime,
+                        pdMS_TO_TICKS(50));
+    }
+}
+
+int main(void)
+{
+    // Shorter period = Higher priority
+
+    xTaskCreate(TaskA, "TaskA",
+                256, NULL, 3, NULL);
+
+    xTaskCreate(TaskB, "TaskB",
+                256, NULL, 2, NULL);
+
+    xTaskCreate(TaskC, "TaskC",
+                256, NULL, 1, NULL);
+
+    // Start the scheduler
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+Here, `vTaskDelayUntil()` is preferred over `vTaskDelay()` for periodic tasks because it schedules wake-ups relative to a previous reference time, reducing accumulated timing drift.
+
+The actual execution times, blocking times and interrupt overhead must still be analyzed to verify deadline compliance. Task creation return values should also be checked in production code.
+
+#### 8. How can EDF be implemented internally?
+
+An EDF scheduler can maintain a ready queue ordered by absolute deadline.
+
+A min-heap is one possible implementation.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 190" width="100%" role="img" aria-label="EDF min heap with Task C deadline 3 ms at the root"><text x="170" y="15" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">EDF ready queue — Min-heap</text><path d="M170 68 L84 94 M170 68 L256 94 M84 136 L40 151 M84 136 L128 151" stroke="currentColor" stroke-opacity=".5" fill="none"/><rect x="132" y="27" width="76" height="39" rx="3" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/><text x="170" y="42" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Task C</text><text x="170" y="56" font-size="10" text-anchor="middle" fill="currentColor">d = 3 ms</text><rect x="46" y="94" width="76" height="39" rx="3" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="84" y="109" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Task B</text><text x="84" y="123" font-size="10" text-anchor="middle" fill="currentColor">d = 5 ms</text><rect x="218" y="94" width="76" height="39" rx="3" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="256" y="109" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Task A</text><text x="256" y="123" font-size="10" text-anchor="middle" fill="currentColor">d = 8 ms</text><rect x="2" y="151" width="76" height="39" rx="3" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="40" y="166" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Task D</text><text x="40" y="180" font-size="10" text-anchor="middle" fill="currentColor">d = 12 ms</text><rect x="90" y="151" width="76" height="39" rx="3" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="128" y="166" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Task E</text><text x="128" y="180" font-size="10" text-anchor="middle" fill="currentColor">d = 15 ms</text><text x="223" y="43" font-size="10" text-anchor="start" fill="#16a34a">Selected task</text></svg><div style="font-size:0.85em">The root of the min-heap contains the ready task with the earliest absolute deadline.</div></div>
+
+##### Simplified EDF scheduling logic in C
+
+```c
+#include <stdint.h>
+#include <stddef.h>
+
+typedef struct
+{
+    uint32_t taskID;
+    uint64_t absoluteDeadline;
+    uint32_t remainingTime;
+    uint8_t ready;
+} Task;
+
+Task *selectEDFTask(Task tasks[], size_t n)
+{
+    Task *selected = NULL;
+
+    // Search all ready tasks
+    for (size_t i = 0; i < n; i++)
+    {
+        // Ignore blocked or completed tasks
+        if (!tasks[i].ready ||
+            tasks[i].remainingTime == 0)
+        {
+            continue;
+        }
+
+        // Select task with earliest deadline
+        if (selected == NULL ||
+            tasks[i].absoluteDeadline <
+            selected->absoluteDeadline)
+        {
+            selected = &tasks[i];
+        }
+    }
+
+    return selected;
+}
+```
+
+**Time complexity:** O(n)
+
+**Auxiliary space complexity:** O(1)
+
+Using a min-heap, the earliest-deadline task can be inspected in O(1) time, while insertion and removal typically require O(log n) time.
+
+#### 9. Response Time Analysis (RTA) for RMS
+
+When a task set exceeds the classical RMS utilization bound, Response Time Analysis can be used to verify schedulability.
+
+<p style="text-align:center">R<sub>i</sub> = C<sub>i</sub> + B<sub>i</sub> + Σ<sub>j∈hp(i)</sub> ⌈R<sub>i</sub>/T<sub>j</sub>⌉ C<sub>j</sub></p>
+
+Where:
+
+- R<sub>i</sub>: Worst-case response time of task i.
+- C<sub>i</sub>: Worst-case execution time of task i.
+- B<sub>i</sub>: Worst-case blocking time.
+- hp(i): Set of tasks with higher priority.
+- T<sub>j</sub>: Period of a higher-priority task.
+- C<sub>j</sub>: Execution time of a higher-priority task.
+
+The equation is solved iteratively, starting with R<sub>i</sub> = C<sub>i</sub> + B<sub>i</sub>.
+
+The task is schedulable if:
+
+<p style="text-align:center">R<sub>i</sub> ≤ D<sub>i</sub></p>
+
+This classical analysis assumes fixed-priority preemptive scheduling and the applicable independent or bounded-blocking task model.
+
+#### Interview-ready answer
+
+Rate Monotonic Scheduling is a fixed-priority real-time scheduling algorithm that assigns higher priorities to tasks with shorter periods. Earliest Deadline First is a dynamic-priority scheduling algorithm that selects the ready task with the nearest absolute deadline.
+
+RMS is simpler to implement and commonly supported through fixed-priority RTOS schedulers. EDF provides better theoretical processor utilization, supporting up to 100% CPU utilization under ideal single-processor scheduling assumptions.
+
+**Remember:**
+
+- **RMS:** Shortest period → Highest priority.
+- **EDF:** Earliest absolute deadline → Highest priority.
+- **RMS:** Static priority.
+- **EDF:** Dynamic priority.
+- **RTA:** Determines whether fixed-priority tasks can meet their deadlines.
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
