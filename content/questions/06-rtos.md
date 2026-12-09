@@ -4001,6 +4001,752 @@ Deadlock Possible
 
 **Break any one of the four necessary conditions, and classical resource deadlock is prevented.**
 
+### What is a race condition? How can you protect shared resources in an RTOS? {M}
+
+#### What is a race condition in an RTOS?
+
+**A race condition occurs when two or more tasks or interrupts access a shared resource concurrently, and the correctness of the result depends on the timing or execution order of those operations.**
+
+Race conditions commonly occur when multiple tasks access shared data without proper synchronization and at least one access modifies the data.
+
+Common shared resources include:
+
+- Global variables and shared memory.
+- Hardware registers.
+- I2C, SPI and UART controllers.
+- DMA buffers.
+- Linked lists and ring buffers.
+- Filesystems.
+- Peripheral configuration registers.
+
+#### 1. Practical example of a race condition
+
+Consider two tasks incrementing a shared global variable.
+
+```c
+uint32_t counter = 0;
+
+void TaskA(void *pvParameters)
+{
+    counter++;
+}
+
+void TaskB(void *pvParameters)
+{
+    counter++;
+}
+```
+
+The expected final value of `counter` is 2.
+
+However, `counter++` is generally not an atomic operation.
+
+At the processor level, it may involve three instructions.
+
+```asm
+LDR R0, [R1]    ; Read counter from memory
+ADD R0, R0, #1  ; Increment register value
+STR R0, [R1]    ; Write value back to memory
+```
+
+A context switch can occur between these instructions.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 320" width="100%" role="img" aria-label="Lost update: both tasks load zero, increment and store one"><text x="65" y="18" font-size="12" text-anchor="middle" fill="#3b82f6" font-weight="bold">Task A</text><text x="175" y="18" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Memory</text><text x="285" y="18" font-size="12" text-anchor="middle" fill="#d97706" font-weight="bold">Task B</text><line x1="65" y1="30" x2="65" y2="270" stroke="currentColor" stroke-opacity=".2" stroke-dasharray="4 3"/><line x1="175" y1="30" x2="175" y2="270" stroke="currentColor" stroke-opacity=".2" stroke-dasharray="4 3"/><line x1="285" y1="30" x2="285" y2="270" stroke="currentColor" stroke-opacity=".2" stroke-dasharray="4 3"/><rect x="133" y="34" width="84" height="28" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="175" y="52" font-size="11" text-anchor="middle" fill="currentColor">counter = 0</text><rect x="133" y="174" width="84" height="28" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="175" y="192" font-size="11" text-anchor="middle" fill="currentColor">counter = 1</text><rect x="133" y="251" width="84" height="28" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="175" y="269" font-size="11" text-anchor="middle" fill="currentColor">counter = 1</text><path d="M133 48 H66 m6-4 -6 4 6 4" stroke="#3b82f6" fill="none" /><text x="59" y="78" font-size="11" text-anchor="middle" fill="#3b82f6">R0 = 0</text><text x="59" y="94" font-size="11" text-anchor="middle" fill="#3b82f6">R0 = 1</text><path d="M12 105 H338" stroke="#dc2626" fill="none" stroke-dasharray="4 3"/><text x="175" y="101" font-size="10" text-anchor="middle" fill="#dc2626">Context switch to Task B</text><path d="M175 120 H284 m-6-4 6 4-6 4" stroke="#d97706" fill="none" /><text x="285" y="136" font-size="11" text-anchor="middle" fill="#d97706">R0 = 0</text><text x="285" y="152" font-size="11" text-anchor="middle" fill="#d97706">R0 = 1</text><path d="M285 188 H218 m6-4 -6 4 6 4" stroke="#d97706" fill="none" /><text x="285" y="181" font-size="10" text-anchor="middle" fill="#d97706">Store</text><path d="M12 218 H338" stroke="#dc2626" fill="none" stroke-dasharray="4 3"/><text x="175" y="213" font-size="10" text-anchor="middle" fill="#dc2626">Context switch to Task A</text><text x="65" y="239" font-size="11" text-anchor="middle" fill="#3b82f6">Restore R0 = 1</text><path d="M65 265 H132 m-6-4 6 4-6 4" stroke="#3b82f6" fill="none" /><text x="65" y="258" font-size="10" text-anchor="middle" fill="#3b82f6">Store</text><text x="175" y="298" font-size="13" text-anchor="middle" fill="#dc2626" font-weight="bold">Expected: 2 | Actual: 1</text><text x="175" y="314" font-size="10" text-anchor="middle" fill="currentColor">One increment is lost</text></svg><div style="font-size:.85em">Task A's intermediate register value is preserved during the context switch. When Task A resumes, it overwrites the result produced by Task B.</div></div>
+
+##### Execution flow
+
+| Step | Task A | Task B | Counter in RAM |
+|---:|---|---|---:|
+| 1 | Reads counter = 0 | — | 0 |
+| 2 | Increments R0 to 1 | — | 0 |
+| 3 | Preempted | Starts execution | 0 |
+| 4 | — | Reads counter = 0 | 0 |
+| 5 | — | Increments R0 to 1 | 0 |
+| 6 | — | Stores 1 into memory | 1 |
+| 7 | Resumes execution | — | 1 |
+| 8 | Stores its old result of 1 | — | 1 |
+
+This is called a **lost update race condition**.
+
+#### 2. Interactive race condition demonstration
+
+Execute the read, increment and write operations of each task independently to observe how different execution orders affect the final result.
+
+<div class="rtos-race-sim" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><div style="display:flex;gap:12px;flex-wrap:wrap"><label><input type="radio" name="rtos-q16-race-mode" value="unsafe" checked> Without mutex</label><label><input type="radio" name="rtos-q16-race-mode" value="protected"> With mutex</label></div><div style="text-align:center;border:1px solid #8793a466;border-radius:8px;padding:12px;margin:12px 0">Shared counter in RAM<br><strong data-race="mem" style="font-size:1.8em">0</strong><div data-race="mutex" hidden>Mutex: Available</div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div style="border:1px solid #8793a466;border-radius:6px;padding:10px"><strong style="color:#3b82f6">Task A</strong><div>Local register R0</div><strong data-race="reg0" style="font-size:1.5em">—</strong><div data-race-step="0-0" style="font-size:.9em">◉ LDR — Read</div><div data-race-step="0-1" style="font-size:.9em">○ ADD — Increment</div><div data-race-step="0-2" style="font-size:.9em">○ STR — Write</div><button type="button" data-race="advance0" style="margin-top:8px;padding:6px;border:1px solid #8793a466;border-radius:5px;width:100%">Execute LDR</button></div><div style="border:1px solid #8793a466;border-radius:6px;padding:10px"><strong style="color:#d97706">Task B</strong><div>Local register R0</div><strong data-race="reg1" style="font-size:1.5em">—</strong><div data-race-step="1-0" style="font-size:.9em">◉ LDR — Read</div><div data-race-step="1-1" style="font-size:.9em">○ ADD — Increment</div><div data-race-step="1-2" style="font-size:.9em">○ STR — Write</div><button type="button" data-race="advance1" style="margin-top:8px;padding:6px;border:1px solid #8793a466;border-radius:5px;width:100%">Execute LDR</button></div></div><div data-race="log-panel" hidden style="background:#8793a414;padding:8px;margin:10px 0"><strong>Execution log</strong><ol data-race="log"></ol></div><p data-race="result" aria-live="polite" hidden></p><button type="button" data-race="reset" style="margin-top:10px;padding:6px 12px;border:1px solid #8793a466;border-radius:5px">↻ Reset simulation</button><p style="font-size:.85em">This demonstrates a conceptual load-modify-store instruction sequence. Actual unsynchronized non-atomic accesses can also result in undefined behavior under the C memory model.</p></div><script>(function(){document.querySelectorAll('.rtos-race-sim').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-race="'+k+'"]');},labels=['LDR — Read','ADD — Increment','STR — Write'],buttons=['Execute LDR','Execute ADD','Execute STR'],s;function reset(){s={mem:0,regs:[null,null],steps:[0,0],log:[],locked:root.querySelector('input[value="protected"]').checked,owner:-1};update();}function update(){get('mem').textContent=s.mem;get('mutex').hidden=!s.locked;get('mutex').textContent='Mutex: '+(s.owner===-1?'Available':'Owned by Task '+['A','B'][s.owner]);[0,1].forEach(function(i){get('reg'+i).textContent=s.regs[i]===null?'—':s.regs[i];labels.forEach(function(t,j){var el=root.querySelector('[data-race-step="'+i+'-'+j+'"]');el.textContent=(s.steps[i]>j?'✓':s.steps[i]===j?'◉':'○')+' '+t;el.style.color=s.steps[i]>j?'#16a34a':'';});var blocked=s.locked&&s.owner!==-1&&s.owner!==i,b=get('advance'+i);b.disabled=s.steps[i]===3||blocked;b.textContent=s.steps[i]===3?'Completed':blocked?'Mutex blocked':buttons[s.steps[i]];});get('log-panel').hidden=s.log.length===0;get('log').textContent='';s.log.forEach(function(t){var li=document.createElement('li');li.textContent=t;get('log').appendChild(li);});var done=s.steps.every(function(v){return v===3;});get('result').hidden=!done;get('result').style.color=s.mem===2?'#16a34a':'#dc2626';get('result').textContent=s.mem===2?'Correct result: both increments preserved.':'Race condition: one increment was lost.';}function advance(i){if(s.steps[i]===3||(s.locked&&s.owner!==-1&&s.owner!==i))return;var name=['A','B'][i],step=s.steps[i];if(step===0){s.regs[i]=s.mem;if(s.locked)s.owner=i;s.log.push('Task '+name+' reads '+s.mem);}else if(step===1){s.regs[i]++;s.log.push('Task '+name+' increments register to '+s.regs[i]);}else{s.mem=s.regs[i];if(s.locked)s.owner=-1;s.log.push('Task '+name+' writes '+s.mem+' to memory');}s.steps[i]++;update();}[0,1].forEach(function(i){get('advance'+i).addEventListener('click',function(){advance(i);});});root.querySelectorAll('input[type="radio"]').forEach(function(e){e.addEventListener('change',reset);});get('reset').addEventListener('click',reset);reset();});})();</script>
+
+Try reading the counter from both tasks before either task writes it back. Then repeat the experiment with the mutex enabled.
+
+#### 3. What causes race conditions?
+
+Race conditions can occur due to:
+
+- Task preemption during non-atomic operations.
+- Interrupts accessing data shared with tasks.
+- Multiple processor cores accessing shared memory simultaneously.
+- Incorrect synchronization mechanisms.
+- Concurrent read-modify-write operations on hardware registers.
+- Improper DMA buffer ownership.
+- Missing memory barriers or incorrect memory ordering.
+- Incorrect lock acquisition and release.
+
+Race conditions are often difficult to reproduce because they depend on execution timing.
+
+#### 4. How can shared resources be protected in an RTOS?
+
+| Mechanism | Suitable use case |
+|---|---|
+| Mutex | Shared resources between tasks |
+| Binary semaphore | Event signaling and synchronization |
+| Critical section | Short, non-blocking shared data operations |
+| Interrupt masking | Shared data between tasks and eligible ISRs on a single core |
+| Atomic operations | Simple counters, flags and atomic state changes |
+| Spinlock | Short shared data operations on multicore systems |
+| Message queue | Transferring data and requests between tasks |
+| Scheduler suspension | Preventing task switches on supported single-core systems |
+| Resource ownership | Avoiding simultaneous access through architectural design |
+
+The correct mechanism depends on whether the resource is shared between tasks, interrupts, processor cores or hardware devices.
+
+#### 5. Protecting shared resources using a mutex
+
+A mutex ensures that only one task can access a protected critical section at a time.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 215" width="100%" role="img" aria-label="Mutex protects shared counter between tasks"><rect x="30" y="10" width="120" height="45" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="90" y="28" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Task A</text><text x="90" y="44" font-size="10" text-anchor="middle" fill="#16a34a">Mutex owner</text><rect x="200" y="10" width="120" height="45" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="260" y="28" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Task B</text><text x="260" y="44" font-size="10" text-anchor="middle" fill="#d97706">Blocked</text><path d="M90 55 V75 H175 V90" stroke="#16a34a" fill="none" stroke-width="1.5"/><path d="M260 55 V75 H175 V90" stroke="#d97706" fill="none" stroke-dasharray="4 3"/><rect x="110" y="90" width="130" height="42" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="107" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Mutex</text><text x="175" y="122" font-size="10" text-anchor="middle" fill="currentColor">Only one owner</text><path d="M175 132 V155 m-5-6 5 6 5-6" stroke="#16a34a" fill="none" stroke-width="1.5"/><rect x="85" y="156" width="180" height="45" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="174" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared counter</text><text x="175" y="189" font-size="11" text-anchor="middle" fill="currentColor">counter++</text></svg><div style="font-size:.85em">Task B cannot enter the protected critical section until Task A releases the mutex.</div></div>
+
+##### FreeRTOS mutex implementation
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "semphr.h"
+#include <stdint.h>
+
+uint32_t counter = 0;
+
+SemaphoreHandle_t counterMutex;
+
+void IncrementTask(void *pvParameters)
+{
+    while (1)
+    {
+        // Acquire mutex before accessing shared data
+        if (xSemaphoreTake(counterMutex,
+                           portMAX_DELAY) == pdTRUE)
+        {
+            // Protected critical section
+            counter++;
+
+            // Release mutex
+            xSemaphoreGive(counterMutex);
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
+int main(void)
+{
+    // Create mutex
+    counterMutex = xSemaphoreCreateMutex();
+
+    if (counterMutex == NULL)
+    {
+        // Handle allocation failure
+        while (1);
+    }
+
+    // Both tasks access the same shared counter
+    xTaskCreate(IncrementTask, "TaskA",
+                256, NULL, 2, NULL);
+
+    xTaskCreate(IncrementTask, "TaskB",
+                256, NULL, 2, NULL);
+
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+All tasks reading or modifying the shared counter must follow the same synchronization policy.
+
+Production code should also check the return values of `xTaskCreate()`.
+
+##### Advantages
+
+- Provides mutual exclusion.
+- Supports priority inheritance in FreeRTOS.
+- Waiting tasks can enter the Blocked state.
+- Does not require disabling interrupts.
+- Suitable for longer task-level resource operations.
+
+##### Disadvantages
+
+- Can introduce deadlock.
+- Introduces locking overhead.
+- Can cause priority-related blocking.
+- Cannot be used inside an ISR in FreeRTOS.
+
+#### 6. Protecting shared resources using critical sections
+
+A critical section is a region of code that accesses shared resources and must execute without interference from other relevant execution contexts.
+
+FreeRTOS provides critical section macros.
+
+```c
+taskENTER_CRITICAL();
+
+// Critical section
+
+taskEXIT_CRITICAL();
+```
+
+##### FreeRTOS example
+
+```c
+uint32_t counter = 0;
+
+void increment_counter(void)
+{
+    // Enter critical section
+    taskENTER_CRITICAL();
+
+    // Access shared resource
+    counter++;
+
+    // Exit critical section
+    taskEXIT_CRITICAL();
+}
+```
+
+On a typical single-core Cortex-M3/M4/M7 FreeRTOS port, critical sections use the `BASEPRI` register to mask interrupts at and below the configured interrupt urgency threshold.
+
+Other processor ports may implement critical sections differently.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 175" width="100%" role="img" aria-label="Maskable interrupt deferred until critical section ends"><rect x="10" y="40" width="92" height="46" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><rect x="102" y="40" width="146" height="46" rx="4" fill="#16a34a" fill-opacity=".15" stroke="#16a34a"/><rect x="248" y="40" width="92" height="46" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="56" y="59" font-size="10" text-anchor="middle" fill="currentColor">Normal</text><text x="56" y="73" font-size="10" text-anchor="middle" fill="currentColor">execution</text><text x="175" y="58" font-size="12" text-anchor="middle" fill="#16a34a" font-weight="bold">Critical section</text><text x="175" y="74" font-size="11" text-anchor="middle" fill="currentColor">Read → Modify → Write</text><text x="294" y="59" font-size="10" text-anchor="middle" fill="currentColor">Normal</text><text x="294" y="73" font-size="10" text-anchor="middle" fill="currentColor">execution</text><path d="M102 36 V20 M248 36 V20" stroke="currentColor" fill="none" /><text x="98" y="14" font-size="9" text-anchor="end" fill="currentColor">ENTER_CRITICAL</text><text x="252" y="14" font-size="9" text-anchor="start" fill="currentColor">EXIT_CRITICAL</text><path d="M160 116 V88" stroke="#dc2626" fill="none" stroke-width="2" stroke-dasharray="3 2"/><text x="160" y="129" font-size="10" text-anchor="middle" fill="#dc2626">Maskable IRQ arrives</text><path d="M175 136 H274 V89 m-4 6 4-6 4 6" stroke="#d97706" fill="none" /><text x="232" y="153" font-size="10" text-anchor="middle" fill="#d97706">Handled after unmasking</text><text x="175" y="172" font-size="10" text-anchor="middle" fill="currentColor">Time →</text></svg><div style="font-size:.85em">Interrupts covered by the critical section's interrupt mask cannot interrupt the protected operation. Higher-urgency unmasked interrupts may still execute.</div></div>
+
+##### Important limitations
+
+- Critical sections must be kept short.
+- Do not call blocking APIs inside a critical section.
+- Excessive critical section duration increases interrupt latency.
+- Interrupts above the masking threshold may still execute.
+- Disabling local interrupts alone does not protect shared memory from another CPU core.
+
+#### 7. Mutex vs critical section
+
+| Feature | Mutex | Critical section |
+|---|---|---|
+| Primary purpose | Task-level mutual exclusion | Short protected operations |
+| Ownership | Yes | Not mutex-style ownership |
+| Task blocking | Supported | Must not block |
+| Interrupt masking | Not required | Common implementation |
+| Priority inheritance | Supported in FreeRTOS | Not applicable |
+| Interrupt latency impact | Generally low | Can increase latency |
+| Suitable duration | Short or longer resource transactions | Very short |
+| ISR usage | Not allowed | ISR-specific macros where supported |
+| Example | Shared I2C transaction | Updating a shared counter |
+
+**Use a mutex for task-level resource protection and a critical section for short operations requiring stronger exclusion from relevant interrupt or scheduling interference.**
+
+#### 8. Protecting shared resources between a task and an ISR
+
+Consider a UART ISR updating a variable that is also accessed by a task.
+
+```c
+volatile uint32_t rxCount = 0;
+```
+
+Both the UART ISR and the task modify `rxCount`.
+
+Using a normal FreeRTOS mutex is not appropriate because an ISR cannot block waiting for a mutex.
+
+##### Correct approach using critical sections
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include <stdint.h>
+
+volatile uint32_t rxCount = 0;
+
+void USART1_IRQHandler(void)
+{
+    // Save and apply interrupt mask
+    UBaseType_t savedMask =
+        taskENTER_CRITICAL_FROM_ISR();
+
+    // Update shared variable
+    rxCount++;
+
+    // Restore previous interrupt mask
+    taskEXIT_CRITICAL_FROM_ISR(savedMask);
+
+    // Acknowledge UART interrupt
+    uart_clear_interrupt();
+}
+
+uint32_t read_and_reset_count(void)
+{
+    uint32_t count;
+
+    taskENTER_CRITICAL();
+
+    // Read and reset as one protected operation
+    count = rxCount;
+    rxCount = 0;
+
+    taskEXIT_CRITICAL();
+
+    return count;
+}
+```
+
+This example assumes a supported FreeRTOS port, a single processor core and a UART interrupt priority covered by the relevant interrupt masks.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 204" width="100%" role="img" aria-label="Task and UART ISR use compatible interrupt masking to protect rxCount"><rect x="12" y="10" width="150" height="55" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><rect x="188" y="10" width="150" height="55" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="87" y="30" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">RTOS Task</text><text x="87" y="46" font-size="10" text-anchor="middle" fill="currentColor">Read and reset</text><text x="263" y="30" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">UART ISR</text><text x="263" y="46" font-size="10" text-anchor="middle" fill="currentColor">Increment</text><path d="M87 65 V85 H175 V100 M263 65 V85 H175 V100" stroke="#8793a4" fill="none" /><rect x="70" y="100" width="210" height="39" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="116" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Compatible interrupt masking</text><text x="175" y="131" font-size="10" text-anchor="middle" fill="#16a34a">Prevents conflicting access</text><path d="M175 139 V159" stroke="#16a34a" fill="none" /><rect x="105" y="159" width="140" height="34" rx="5" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="175" y="180" font-size="12" text-anchor="middle" fill="currentColor">Shared rxCount</text></svg></div>
+
+Alternatively, the ISR can send data or notifications to a task using:
+
+- `xQueueSendFromISR()`
+- `xSemaphoreGiveFromISR()`
+- `vTaskNotifyGiveFromISR()`
+- `xTaskNotifyFromISR()`
+
+These approaches can reduce direct sharing of mutable data.
+
+#### 9. Protecting shared resources using atomic operations
+
+An atomic operation appears indivisible to other participating execution contexts.
+
+For simple counters and flags, atomic operations can avoid the overhead of a mutex.
+
+##### C11 atomic example
+
+```c
+#include <stdint.h>
+#include <stdatomic.h>
+
+_Atomic uint32_t counter = 0;
+
+void increment_counter(void)
+{
+    // Atomically read, increment and write
+    atomic_fetch_add_explicit(
+        &counter,
+        1,
+        memory_order_relaxed
+    );
+}
+
+uint32_t get_counter(void)
+{
+    // Atomically read counter
+    return atomic_load_explicit(
+        &counter,
+        memory_order_relaxed
+    );
+}
+```
+
+The read-modify-write operation is performed atomically.
+
+`memory_order_relaxed` is sufficient for an independent counter when no ordering of other memory accesses is required.
+
+For publishing data between tasks, stronger acquire/release memory ordering may be necessary.
+
+##### How do atomic operations work on ARM?
+
+On ARM processors supporting exclusive access instructions, an atomic increment can be implemented using `LDREX` and `STREX`.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 287" width="100%" role="img" aria-label="LDREX ADD STREX retry until exclusive store succeeds"><rect x="40" y="8" width="270" height="46" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="25" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">LDREX</text><text x="175" y="42" font-size="10" text-anchor="middle" fill="currentColor">Load value and establish exclusive reservation</text><path d="M175 54 V70" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="40" y="70" width="270" height="46" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="87" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">ADD</text><text x="175" y="104" font-size="10" text-anchor="middle" fill="currentColor">Modify the loaded value</text><path d="M175 116 V132" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="40" y="132" width="270" height="46" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="149" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">STREX</text><text x="175" y="166" font-size="10" text-anchor="middle" fill="currentColor">Attempt exclusive store</text><path d="M175 178 V194" stroke="currentColor" fill="none" stroke-opacity=".6"/><path d="M175 194 L260 222 L175 250 L90 222 Z" stroke="#d97706" fill="#d97706" fill-opacity=".08"/><text x="175" y="226" font-size="11" text-anchor="middle" fill="currentColor">Store success?</text><path d="M90 222 H20 V31 H39 m-5-4 5 4-5 4" stroke="#dc2626" fill="none" /><text x="43" y="215" font-size="10" text-anchor="middle" fill="#dc2626">No</text><path d="M175 250 V267" stroke="#16a34a" fill="none" /><text x="185" y="262" font-size="10" text-anchor="start" fill="#16a34a">Yes</text><text x="175" y="280" font-size="12" text-anchor="middle" fill="#16a34a" font-weight="bold">Atomic update complete</text></svg><div style="font-size:.85em">If the exclusive reservation is lost, STREX fails and the operation is retried.</div></div>
+
+##### Simplified ARM Cortex-M atomic increment
+
+```c
+// Requires a processor supporting LDREX/STREX
+// and the appropriate CMSIS intrinsics.
+
+uint32_t atomic_increment(volatile uint32_t *ptr)
+{
+    uint32_t value;
+
+    do
+    {
+        // Exclusive load
+        value = __LDREXW(ptr);
+
+        // Modify value
+        value++;
+
+        // Retry if exclusive store fails
+    } while (__STREXW(value, ptr) != 0);
+
+    return value;
+}
+```
+
+This example illustrates the exclusive access mechanism for suitably aligned normal memory. It is not a general replacement for C11 atomic APIs or their memory-ordering guarantees.
+
+ARM64 processors may use `LDXR/STXR` or Large System Extensions (LSE) atomic instructions.
+
+**Important:** Atomic operations are not necessarily lock-free on every processor. Before using atomic operations inside an ISR, verify that the compiler and target provide an ISR-safe implementation.
+
+#### 10. Does the volatile keyword prevent race conditions?
+
+**No. The `volatile` keyword does not provide atomicity, mutual exclusion or inter-thread synchronization.**
+
+```c
+volatile uint32_t counter = 0;
+
+void TaskA(void)
+{
+    counter++;
+}
+
+void TaskB(void)
+{
+    counter++;
+}
+```
+
+This code can still produce a race condition.
+
+The compiler must perform volatile accesses according to the language's volatile-access rules, but the increment may still consist of separate load, modify and store operations.
+
+| Feature | Volatile | Atomic | Mutex |
+|---|---|---|---|
+| Preserves required observable memory accesses | Yes | Atomic-access semantics | Not its primary purpose |
+| Atomic read-modify-write | No | Yes | Protected by exclusion |
+| Prevents concurrent access to a critical section | No | No | Yes |
+| Provides synchronization | No | Depends on memory order | Yes |
+| Suitable for MMIO registers | Commonly used | Generally not appropriate | Can protect task-level access |
+| Protects compound data operations | No | Not automatically | Yes |
+
+Volatile is commonly used for memory-mapped hardware registers. It is not a substitute for a synchronization mechanism.
+
+#### 11. Race conditions in hardware registers
+
+Race conditions can also occur while modifying different bits of the same peripheral register.
+
+```c
+// Task A enables bit 0
+REG |= (1U << 0);
+
+// Task B enables bit 1
+REG |= (1U << 1);
+```
+
+Both operations involve a read-modify-write sequence.
+
+Consider an initial register value of `0x00`.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 206" width="100%" role="img" aria-label="Register bit read modify write race produces 0x01 or 0x02 rather than 0x03"><text x="5" y="37" font-size="10" text-anchor="start" fill="currentColor">Initial value</text><rect x="111" y="18" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#8793a4" stroke-opacity=".6"/><text x="121.5" y="36" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="134" y="18" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#8793a4" stroke-opacity=".6"/><text x="144.5" y="36" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="157" y="18" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#8793a4" stroke-opacity=".6"/><text x="167.5" y="36" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="180" y="18" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#8793a4" stroke-opacity=".6"/><text x="190.5" y="36" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="203" y="18" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#8793a4" stroke-opacity=".6"/><text x="213.5" y="36" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="226" y="18" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#8793a4" stroke-opacity=".6"/><text x="236.5" y="36" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="249" y="18" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#8793a4" stroke-opacity=".6"/><text x="259.5" y="36" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="272" y="18" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#8793a4" stroke-opacity=".6"/><text x="282.5" y="36" font-size="12" text-anchor="middle" fill="currentColor">0</text><text x="342" y="36" font-size="11" text-anchor="end" fill="#8793a4">0x00</text><text x="5" y="77" font-size="10" text-anchor="start" fill="currentColor">Task A result</text><rect x="111" y="58" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#3b82f6" stroke-opacity=".6"/><text x="121.5" y="76" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="134" y="58" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#3b82f6" stroke-opacity=".6"/><text x="144.5" y="76" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="157" y="58" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#3b82f6" stroke-opacity=".6"/><text x="167.5" y="76" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="180" y="58" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#3b82f6" stroke-opacity=".6"/><text x="190.5" y="76" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="203" y="58" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#3b82f6" stroke-opacity=".6"/><text x="213.5" y="76" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="226" y="58" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#3b82f6" stroke-opacity=".6"/><text x="236.5" y="76" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="249" y="58" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#3b82f6" stroke-opacity=".6"/><text x="259.5" y="76" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="272" y="58" width="21" height="28" rx="3" fill="#3b82f6" fill-opacity="0.9" stroke="#3b82f6" stroke-opacity=".6"/><text x="282.5" y="76" font-size="12" text-anchor="middle" fill="white">1</text><text x="342" y="76" font-size="11" text-anchor="end" fill="#3b82f6">0x01</text><text x="5" y="117" font-size="10" text-anchor="start" fill="currentColor">Task B result</text><rect x="111" y="98" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#d97706" stroke-opacity=".6"/><text x="121.5" y="116" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="134" y="98" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#d97706" stroke-opacity=".6"/><text x="144.5" y="116" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="157" y="98" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#d97706" stroke-opacity=".6"/><text x="167.5" y="116" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="180" y="98" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#d97706" stroke-opacity=".6"/><text x="190.5" y="116" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="203" y="98" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#d97706" stroke-opacity=".6"/><text x="213.5" y="116" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="226" y="98" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#d97706" stroke-opacity=".6"/><text x="236.5" y="116" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="249" y="98" width="21" height="28" rx="3" fill="#d97706" fill-opacity="0.9" stroke="#d97706" stroke-opacity=".6"/><text x="259.5" y="116" font-size="12" text-anchor="middle" fill="white">1</text><rect x="272" y="98" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#d97706" stroke-opacity=".6"/><text x="282.5" y="116" font-size="12" text-anchor="middle" fill="currentColor">0</text><text x="342" y="116" font-size="11" text-anchor="end" fill="#d97706">0x02</text><text x="5" y="157" font-size="10" text-anchor="start" fill="currentColor">Expected result</text><rect x="111" y="138" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#16a34a" stroke-opacity=".6"/><text x="121.5" y="156" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="134" y="138" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#16a34a" stroke-opacity=".6"/><text x="144.5" y="156" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="157" y="138" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#16a34a" stroke-opacity=".6"/><text x="167.5" y="156" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="180" y="138" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#16a34a" stroke-opacity=".6"/><text x="190.5" y="156" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="203" y="138" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#16a34a" stroke-opacity=".6"/><text x="213.5" y="156" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="226" y="138" width="21" height="28" rx="3" fill="#8793a4" fill-opacity="0.09" stroke="#16a34a" stroke-opacity=".6"/><text x="236.5" y="156" font-size="12" text-anchor="middle" fill="currentColor">0</text><rect x="249" y="138" width="21" height="28" rx="3" fill="#16a34a" fill-opacity="0.9" stroke="#16a34a" stroke-opacity=".6"/><text x="259.5" y="156" font-size="12" text-anchor="middle" fill="white">1</text><rect x="272" y="138" width="21" height="28" rx="3" fill="#16a34a" fill-opacity="0.9" stroke="#16a34a" stroke-opacity=".6"/><text x="282.5" y="156" font-size="12" text-anchor="middle" fill="white">1</text><text x="342" y="156" font-size="11" text-anchor="end" fill="#16a34a">0x03</text><text x="175" y="187" font-size="11" text-anchor="middle" fill="#dc2626" font-weight="bold">Final value may be 0x01 or 0x02</text><text x="175" y="202" font-size="10" text-anchor="middle" fill="currentColor">Instead of the expected 0x03</text></svg><div style="font-size:.85em">Both tasks may read the same original register value and overwrite each other's modifications.</div></div>
+
+##### Software solution
+
+```c
+taskENTER_CRITICAL();
+
+REG |= (1U << 0);
+
+taskEXIT_CRITICAL();
+```
+
+Every conflicting software access must use compatible protection.
+
+This solution also assumes the register permits read-modify-write operations. Some hardware registers have special write semantics or hardware-updated bits.
+
+##### Hardware solution
+
+Some peripherals provide dedicated atomic set and clear registers.
+
+For example, STM32 GPIO peripherals provide the `BSRR` register.
+
+```c
+// Set GPIO pin 5
+GPIOA->BSRR = (1U << 5);
+
+// Reset GPIO pin 5
+GPIOA->BSRR = (1U << (5 + 16));
+```
+
+This avoids a software read-modify-write operation on the GPIO output data register.
+
+Hardware-supported set/clear registers are particularly useful for safely updating independent register bits.
+
+#### 12. Protecting shared resources in multicore RTOS systems
+
+Disabling interrupts on one processor core does not prevent another processor core from accessing shared memory.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 229" width="100%" role="img" aria-label="Local interrupt masking on core 0 does not protect memory against core 1"><rect x="15" y="10" width="130" height="60" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="80" y="32" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 0</text><text x="80" y="51" font-size="10" text-anchor="middle" fill="currentColor">Interrupts disabled</text><rect x="205" y="10" width="130" height="60" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="270" y="32" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU Core 1</text><text x="270" y="51" font-size="10" text-anchor="middle" fill="currentColor">Still executing</text><path d="M80 70 V101 H145 V120 M270 70 V101 H205 V120" stroke="#dc2626" fill="none" stroke-width="1.6"/><rect x="105" y="120" width="140" height="43" rx="5" fill="#dc2626" fill-opacity=".1" stroke="#dc2626"/><text x="175" y="138" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared memory</text><text x="175" y="153" font-size="10" text-anchor="middle" fill="#dc2626">Concurrent access</text><text x="175" y="186" font-size="11" text-anchor="middle" fill="#dc2626">Local interrupt masking is insufficient</text><rect x="45" y="199" width="260" height="26" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="216" font-size="11" text-anchor="middle" fill="#16a34a">Use SMP-aware locks or atomics</text></svg></div>
+
+Multicore protection mechanisms include:
+
+- SMP-aware mutexes.
+- Spinlocks.
+- Atomic instructions.
+- Inter-core synchronization primitives.
+- Appropriate memory barriers and memory ordering.
+- Cache coherency mechanisms.
+
+##### Simplified spinlock implementation in C
+
+```c
+#include <stdatomic.h>
+
+atomic_flag lock = ATOMIC_FLAG_INIT;
+
+void spin_lock(void)
+{
+    // Busy-wait until the lock becomes available
+    while (atomic_flag_test_and_set_explicit(
+               &lock, memory_order_acquire))
+    {
+        // Spin
+    }
+}
+
+void spin_unlock(void)
+{
+    // Release the lock
+    atomic_flag_clear_explicit(
+        &lock, memory_order_release);
+}
+```
+
+##### Usage
+
+```c
+spin_lock();
+
+counter++;
+
+spin_unlock();
+```
+
+Unlike a mutex, a spinlock normally keeps the waiting processor actively executing instead of blocking the task.
+
+This is a conceptual spinlock. Production RTOS spinlocks must also consider local interrupt masking, preemption and scheduling rules. If an ISR or higher-priority task spins on a lock held by the execution context it interrupted, the system can deadlock.
+
+#### 13. Can scheduler suspension prevent race conditions?
+
+FreeRTOS allows the scheduler to be suspended temporarily.
+
+```c
+vTaskSuspendAll();
+
+// Access shared resource
+counter++;
+
+xTaskResumeAll();
+```
+
+On a single-core FreeRTOS system, this can prevent another task from being scheduled during the protected operation.
+
+However:
+
+- Interrupts can still execute.
+- ISRs may still access the shared resource.
+- Blocking APIs must not be called while the scheduler is suspended.
+- It can delay the execution of higher-priority tasks.
+- It is not a general multicore mutual exclusion mechanism.
+
+| Mechanism | Prevents task switching | Prevents relevant ISR interference |
+|---|---|---|
+| Scheduler suspension | Yes, on supported single-core systems | No |
+| Critical section | Typically yes, on a single core | Yes, for masked interrupts |
+| Mutex | No, but prevents competing protected access | No |
+| Atomic operation | No | Protects the atomic operation itself when supported |
+
+#### 14. Avoiding race conditions using message queues
+
+Instead of allowing multiple tasks to directly modify a shared resource, a dedicated task can own the resource.
+
+Other tasks send requests through a message queue.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 231" width="100%" role="img" aria-label="Application tasks submit requests through a queue to a dedicated hardware owner"><rect x="8" y="8" width="104" height="36" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="60" y="30" font-size="12" text-anchor="middle" fill="currentColor">Task A</text><path d="M60 44 V64 H175 V80" stroke="#8793a4" fill="none" /><rect x="123" y="8" width="104" height="36" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="30" font-size="12" text-anchor="middle" fill="currentColor">Task B</text><path d="M175 44 V64 H175 V80" stroke="#8793a4" fill="none" /><rect x="238" y="8" width="104" height="36" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="290" y="30" font-size="12" text-anchor="middle" fill="currentColor">Task C</text><path d="M290 44 V64 H175 V80" stroke="#8793a4" fill="none" /><rect x="85" y="80" width="180" height="38" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><rect x="99" y="90" width="27" height="18" rx="2" fill="#d97706" fill-opacity=".65" stroke="#d97706"/><rect x="130" y="90" width="27" height="18" rx="2" fill="#d97706" fill-opacity=".65" stroke="#d97706"/><rect x="161" y="90" width="27" height="18" rx="2" fill="#d97706" fill-opacity=".65" stroke="#d97706"/><rect x="192" y="90" width="27" height="18" rx="2" fill="none" fill-opacity=".65" stroke="#d97706"/><rect x="223" y="90" width="27" height="18" rx="2" fill="none" fill-opacity=".65" stroke="#d97706"/><text x="175" y="133" font-size="10" text-anchor="middle" fill="currentColor">Request queue</text><path d="M175 137 V149" stroke="#8793a4" fill="none" /><rect x="75" y="149" width="200" height="36" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="171" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Resource owner task</text><path d="M175 185 V197" stroke="#16a34a" fill="none" /><rect x="90" y="197" width="170" height="29" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="215" font-size="11" text-anchor="middle" fill="currentColor">Shared hardware resource</text></svg><div style="font-size:.85em">Only the dedicated resource owner task directly accesses the hardware. Other tasks submit requests through the queue.</div></div>
+
+##### FreeRTOS example
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "queue.h"
+#include <stdint.h>
+
+typedef struct
+{
+    uint8_t deviceAddress;
+    uint8_t registerAddress;
+    uint8_t value;
+
+} I2CRequest;
+
+QueueHandle_t i2cQueue;
+
+void I2CDriverTask(void *pvParameters)
+{
+    I2CRequest request;
+
+    while (1)
+    {
+        // Wait for a request
+        if (xQueueReceive(i2cQueue,
+                          &request,
+                          portMAX_DELAY) == pdTRUE)
+        {
+            // Only this task accesses the I2C controller
+            i2c_write_register(
+                request.deviceAddress,
+                request.registerAddress,
+                request.value
+            );
+        }
+    }
+}
+
+void ApplicationTask(void *pvParameters)
+{
+    I2CRequest request = {
+        .deviceAddress = 0x50,
+        .registerAddress = 0x10,
+        .value = 0xAB
+    };
+
+    while (1)
+    {
+        // Send request to the resource owner
+        if (xQueueSend(i2cQueue,
+                       &request,
+                       pdMS_TO_TICKS(100)) != pdPASS)
+        {
+            // Handle queue full or timeout
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+```
+
+The queue can be initialized using:
+
+```c
+i2cQueue = xQueueCreate(10, sizeof(I2CRequest));
+```
+
+This architecture eliminates direct concurrent access to the I2C controller, provided every application task follows the ownership model.
+
+#### 15. How can DMA cause race conditions?
+
+DMA controllers can access memory independently of the CPU.
+
+A race condition can occur when:
+
+- The CPU modifies a buffer while DMA is reading it.
+- The CPU reads a buffer before DMA finishes writing it.
+- Multiple tasks reuse a DMA buffer before transfer completion.
+- Cache maintenance or memory ordering is incorrect.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 191" width="100%" role="img" aria-label="CPU modifying buffer while DMA reads it can cause data corruption"><rect x="8" y="12" width="145" height="49" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><rect x="197" y="12" width="145" height="49" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="80.5" y="31" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">CPU</text><text x="80.5" y="47" font-size="10" text-anchor="middle" fill="currentColor">Modifying buffer</text><text x="269.5" y="31" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">DMA controller</text><text x="269.5" y="47" font-size="10" text-anchor="middle" fill="currentColor">Reading buffer</text><path d="M80 61 V87 H145 V102 M270 61 V87 H205 V102" stroke="#dc2626" fill="none" stroke-width="1.5"/><rect x="85" y="102" width="180" height="45" rx="5" fill="#dc2626" fill-opacity=".1" stroke="#dc2626"/><text x="175" y="120" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Shared DMA buffer</text><text x="175" y="135" font-size="10" text-anchor="middle" fill="#dc2626">Conflicting access</text><text x="175" y="169" font-size="12" text-anchor="middle" fill="#dc2626" font-weight="bold">Possible data corruption</text><text x="175" y="185" font-size="10" text-anchor="middle" fill="currentColor">A CPU mutex does not stop DMA hardware</text></svg></div>
+
+##### Correct DMA buffer ownership flow
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>CPU owns buffer</strong><div style="font-size:.9em">CPU prepares the data.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Synchronize buffer for DMA</strong><div style="font-size:.9em">Perform required cache maintenance and memory ordering.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Transfer ownership to DMA</strong><div style="font-size:.9em">Configure and start DMA. CPU avoids conflicting accesses.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>DMA transfer completes</strong><div style="font-size:.9em">Hardware generates completion interrupt.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>ISR signals waiting task</strong><div style="font-size:.9em">Use a task notification or semaphore.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">6</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Synchronize buffer for CPU</strong><div style="font-size:.9em">Perform required cache maintenance and ordering.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;align-items:center;gap:12px"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">7</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>CPU regains ownership</strong><div style="font-size:.9em">CPU can safely access or reuse the buffer.</div></div></div></div>
+
+Common solutions include double buffering, DMA completion synchronization, explicit buffer ownership and platform-specific cache coherency operations.
+
+**Cache coherency and race condition protection are different problems.** Even coherent DMA memory requires a correct ownership and synchronization protocol.
+
+#### 16. Race condition vs data race vs deadlock
+
+| Feature | Race condition | Data race | Deadlock |
+|---|---|---|---|
+| Definition | Correctness depends on operation timing | Conflicting unsynchronized memory accesses, at least one non-atomic | Execution contexts wait indefinitely |
+| Scope | Broad logical concurrency problem | Specific memory-access problem | Resource dependency problem |
+| Possible result | Incorrect behavior | Undefined behavior in C when the language's data-race conditions are met | No progress |
+| Task execution | Tasks may continue executing | Tasks may continue executing | Affected tasks remain blocked |
+| Common solution | Correct synchronization and ownership | Atomics or synchronization | Lock ordering |
+
+A race condition can exist even when every individual memory operation is atomic.
+
+For example:
+
+```c
+if (atomic_load(&available) > 0)
+{
+    atomic_fetch_sub(&available, 1);
+}
+```
+
+Two tasks may both observe `available == 1` before either decrements it.
+
+The individual operations are atomic, but the combined check-and-decrement sequence is not.
+
+This is known as a **check-then-act race condition**.
+
+#### 17. Which synchronization mechanism should you choose?
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#3b82f6;color:white;font-size:22px">🔒</span><div><strong>Task ↔ Task</strong><div style="font-size:.9em;margin-top:4px">Use a mutex for shared resources and compound data operations.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#d97706;color:white;font-size:22px">⚡</span><div><strong>Task ↔ ISR</strong><div style="font-size:.9em;margin-top:4px">Use compatible short critical sections, ISR-safe atomics or FromISR synchronization APIs.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#16a34a;color:white;font-size:22px">#</span><div><strong>Simple shared counter or flag</strong><div style="font-size:.9em;margin-top:4px">Use appropriate atomic operations.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#7c3aed;color:white;font-size:22px">▣</span><div><strong>CPU Core ↔ CPU Core</strong><div style="font-size:.9em;margin-top:4px">Use SMP-aware mutexes, spinlocks or atomic operations with correct memory ordering.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#0891b2;color:white;font-size:22px">▥</span><div><strong>CPU ↔ DMA</strong><div style="font-size:.9em;margin-top:4px">Use buffer ownership, completion synchronization and cache maintenance where required.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#64748b;color:white;font-size:22px">▤</span><div><strong>Multiple tasks accessing one peripheral</strong><div style="font-size:.9em;margin-top:4px">Use a mutex or a dedicated resource-owner task with a message queue.</div></div></div></div>
+
+#### 18. How do you debug race conditions in embedded systems?
+
+Race conditions are difficult to debug because adding logs or breakpoints can change the timing and temporarily hide the problem.
+
+This behavior is commonly associated with a **Heisenbug**.
+
+A practical debugging approach is:
+
+- Identify all execution contexts accessing the shared resource.
+- Examine whether accesses are atomic.
+- Check disassembly for read-modify-write sequences.
+- Monitor task switches and interrupt execution.
+- Add hardware watchpoints to detect unexpected memory modifications.
+- Review mutex acquisition and release paths.
+- Stress-test with increased interrupt frequency and task load.
+- Verify DMA buffer ownership and cache maintenance.
+- Inspect multicore memory ordering and synchronization.
+
+Useful tools include Trace32, GDB, SEGGER SystemView, Percepio Tracealyzer and hardware data watchpoints. ThreadSanitizer can also help with supported host-based builds of application code.
+
+#### 19. Frequently asked interview follow-up questions
+
+| Question | Answer |
+|---|---|
+| Can a race condition occur on a single-core CPU? | Yes, due to task preemption and interrupts. |
+| Does volatile prevent race conditions? | No. |
+| Is `counter++` atomic? | Not for an ordinary non-atomic variable in C. |
+| Does disabling interrupts prevent all race conditions? | No. Other cores, unmasked interrupts and DMA may still access memory. |
+| Can a mutex be used inside an ISR? | No, in FreeRTOS. |
+| Can atomic operations cause logical race conditions? | Yes, when multiple atomic operations form an unprotected compound operation. |
+| Does cache coherency prevent race conditions? | No. |
+| Does a memory barrier provide mutual exclusion? | No. It enforces memory-ordering requirements. |
+| Can a binary semaphore protect a shared resource? | Yes, but it lacks mutex ownership and priority inheritance. |
+| What is the difference between a mutex and a spinlock? | A mutex can block the waiting task; a spinlock typically busy-waits. |
+| Does disabling the scheduler prevent interrupt execution? | No. |
+| Can DMA cause race conditions? | Yes, because DMA can access memory independently of the CPU. |
+
+#### Interview-ready answer
+
+A race condition occurs when multiple tasks, interrupts or processor cores access a shared resource concurrently, and the result depends on the timing or execution order of those accesses.
+
+In an RTOS, shared resources can be protected using mutexes, critical sections, atomic operations, spinlocks and message queues. Mutexes are commonly used for task-to-task synchronization, critical sections for short task-to-ISR shared data operations, and SMP-aware locks or atomic operations for multicore synchronization.
+
+DMA requires explicit buffer ownership and transfer completion synchronization. The volatile keyword alone cannot prevent race conditions because it does not guarantee atomicity or mutual exclusion.
+
+**Remember:**
+
+```text
+Task vs Task       → Mutex
+Task vs ISR        → Critical section / ISR-safe API
+Core vs Core       → SMP-aware lock / Atomic
+Simple counter     → Atomic operation
+CPU vs DMA         → Buffer ownership
+Shared peripheral  → Mutex / Dedicated driver task
+```
+
+**The fundamental rule is that every conflicting access to a shared resource must follow the same compatible synchronization or ownership protocol.**
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
