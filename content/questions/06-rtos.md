@@ -73,31 +73,89 @@ However, meeting hard real-time deadlines still requires careful hardware select
 
 An RTOS is an operating system designed to provide deterministic execution and predictable response times to meet timing deadlines. A general-purpose OS like Linux primarily focuses on throughput, fairness and resource utilization. The fundamental difference is not execution speed but **timing predictability and deadline compliance**.
 
-### What is the difference between hard, firm and soft real-time? {E}
-Real-time systems are classified by the consequence of missing a deadline.
+### What is the difference between hard, soft and firm real-time systems? {E}
 
-| Category | Missed deadline | Example |
-|---|---|---|
-| Hard | Violates a required timing guarantee; may be unacceptable | Safety-critical control action |
-| Firm | Late result loses its value | A stale sensor frame discarded by a processing pipeline |
-| Soft | Late result still has some value, but quality suffers | Interactive audio/video |
+Real-time systems are classified into **hard, soft and firm real-time systems** based on the consequences of missing a deadline.
 
-#### 1. Example timeline
+#### 1. Hard real-time system
 
-```text
-Release -------- required deadline -------- late completion
-Hard:  timing requirement violated
-Firm:  discard result
-Soft:  use result if appropriate, reduced quality
-```
+In a hard real-time system, missing a deadline is considered a system failure and may lead to catastrophic consequences.
 
-The classification belongs to the application requirement, not automatically to a device or RTOS.
+- Deadlines are mandatory.
+- Worst-case execution time (WCET) must be analyzed.
+- Predictable scheduling and bounded interrupt latency are essential.
 
-#### 2. Engineering implications
+**Examples:**
 
-Hard real-time requires defensible worst-case timing analysis and controlled resources. Firm systems may drop expired jobs. Soft systems may use buffering and quality adaptation.
+- Aircraft flight control system
+- Automotive airbag system
+- Anti-lock braking system (ABS)
+- Pacemaker
 
-**Interview takeaway:** Classify the consequence of lateness before choosing scheduling policy, priority and recovery behavior.
+**Example:** If an airbag control system must trigger within 10 ms, triggering after the deadline may compromise passenger safety.
+
+#### 2. Soft real-time system
+
+In a soft real-time system, missing a deadline reduces performance or quality, but the result may still be useful.
+
+- Occasional deadline misses are acceptable.
+- The system continues functioning.
+- Quality gradually degrades as latency increases.
+
+**Examples:**
+
+- Video streaming
+- Audio playback
+- Online gaming
+- Video conferencing
+
+**Example:** If a video frame arrives slightly late, it may cause a minor delay or stuttering, but the application continues working.
+
+#### 3. Firm real-time system
+
+In a firm real-time system, a result becomes completely useless after its deadline, but occasional deadline misses are acceptable.
+
+- Late results are discarded.
+- Missing a deadline does not necessarily cause system failure.
+- Frequent deadline misses can degrade system performance.
+
+**Examples:**
+
+- Real-time image processing
+- Industrial visual inspection
+- Expired sensor data processing
+- Weather monitoring with time-sensitive samples
+
+**Example:** A camera-based inspection system must identify a defective product before it passes a rejection mechanism. If the result arrives after the product has passed, the result is useless for that product.
+
+#### Visual comparison
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 330" width="100%" role="img" aria-label="Hard real-time: deadline miss violates requirement; soft real-time: result gradually loses usefulness; firm real-time: late result has zero usefulness">
+<g transform="translate(0,0)"><text x="12" y="15" font-size="12" font-weight="bold" fill="currentColor">Hard real-time</text><path d="M45 26 V81 H321" stroke="currentColor" stroke-opacity=".45" fill="none"/><text x="8" y="53" font-size="9" fill="currentColor" transform="rotate(-90 8 53)" text-anchor="middle">Utility</text><line x1="183" y1="24" x2="183" y2="85" stroke="#dc2626" stroke-dasharray="4 3"/><text x="183" y="96" text-anchor="middle" fill="#dc2626" font-size="9">Deadline</text><text x="321" y="96" text-anchor="end" fill="currentColor" font-size="9">Time →</text><path d="M46 35 H181" stroke="#16a34a" stroke-width="2.8" fill="none"/><rect x="184" y="26" width="136" height="54" fill="#dc2626" opacity=".09"/><text x="252" y="57" font-size="10" fill="#dc2626" text-anchor="middle">Timing failure</text></g>
+<g transform="translate(0,108)"><text x="12" y="15" font-size="12" font-weight="bold" fill="currentColor">Soft real-time</text><path d="M45 26 V81 H321" stroke="currentColor" stroke-opacity=".45" fill="none"/><text x="8" y="53" font-size="9" fill="currentColor" transform="rotate(-90 8 53)" text-anchor="middle">Utility</text><line x1="183" y1="24" x2="183" y2="85" stroke="#dc2626" stroke-dasharray="4 3"/><text x="183" y="96" text-anchor="middle" fill="#dc2626" font-size="9">Deadline</text><text x="321" y="96" text-anchor="end" fill="currentColor" font-size="9">Time →</text><path d="M46 35 H183 Q237 60 320 77" stroke="#16a34a" stroke-width="2.8" fill="none"/></g>
+<g transform="translate(0,216)"><text x="12" y="15" font-size="12" font-weight="bold" fill="currentColor">Firm real-time</text><path d="M45 26 V81 H321" stroke="currentColor" stroke-opacity=".45" fill="none"/><text x="8" y="53" font-size="9" fill="currentColor" transform="rotate(-90 8 53)" text-anchor="middle">Utility</text><line x1="183" y1="24" x2="183" y2="85" stroke="#dc2626" stroke-dasharray="4 3"/><text x="183" y="96" text-anchor="middle" fill="#dc2626" font-size="9">Deadline</text><text x="321" y="96" text-anchor="end" fill="currentColor" font-size="9">Time →</text><path d="M46 35 H183 V80 H320" stroke="#16a34a" stroke-width="2.8" fill="none"/></g>
+</svg><div style="font-size:0.85em">Conceptual representation of result usefulness relative to the deadline.</div></div>
+
+#### Hard vs Soft vs Firm real-time systems
+
+| Feature | Hard | Soft | Firm |
+|---|---|---|---|
+| Deadline requirement | Strictly mandatory | Flexible | Strict for result validity |
+| Deadline miss acceptable | No | Yes | Occasionally |
+| Value of late result | Timing requirement violated | Reduced | Zero |
+| System failure on deadline miss | Considered a timing failure | No | Not necessarily |
+| Timing predictability | Extremely important | Less strict | Important |
+| Example | Airbag | Video streaming | Industrial inspection |
+
+#### Interview-ready answer
+
+In a **hard real-time system**, missing a deadline is considered a system failure. In a **soft real-time system**, missing a deadline reduces the usefulness of the result, but the result may still be valid. In a **firm real-time system**, missing a deadline makes the result completely useless, but the system can tolerate occasional deadline misses.
+
+**Remember:**
+
+- **Hard:** Deadline missed → Failure.
+- **Soft:** Deadline missed → Reduced usefulness.
+- **Firm:** Deadline missed → Discard the result.
 
 ### What are the states of a task? {E}
 An RTOS task typically transitions between Ready, Running, Blocked and Suspended states.
