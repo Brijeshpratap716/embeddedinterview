@@ -5332,6 +5332,775 @@ Multicore critical section:
 
 **Single-core protection prevents conflicting execution through interruption or preemption. Multicore protection must additionally prevent simultaneous execution across processor cores.**
 
+### How do message queues, mailboxes, event flags and task notifications work? {M}
+
+#### How do message queues, mailboxes, event flags and task notifications work in an RTOS?
+
+Message queues, mailboxes, event flags and task notifications are **Inter-Task Communication (ITC) and synchronization mechanisms** used by RTOS tasks and interrupt handlers to exchange information, coordinate execution and signal events.
+
+The fundamental difference is the type of information they communicate.
+
+| Mechanism | Primary purpose |
+|---|---|
+| Message queue | Transfer multiple data messages between tasks |
+| Mailbox | Transfer a message, pointer or latest value through a mailbox |
+| Event flags | Signal one or more conditions using individual bits |
+| Task notification | Directly signal a specific task with minimal overhead |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 310" width="100%" role="img" aria-label="Four RTOS communication mechanisms: queue, mailbox, flags, direct notification"><text x="175" y="16" font-size="12" text-anchor="middle" fill="#3b82f6" font-weight="bold">Message queue</text><rect x="7" y="28" width="70" height="35" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="42" y="49" font-size="11" text-anchor="middle" fill="currentColor">Sender</text><rect x="273" y="28" width="70" height="35" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="308" y="49" font-size="11" text-anchor="middle" fill="currentColor">Receiver</text><rect x="101" y="29" width="36" height="33" rx="2" fill="#3b82f6" fill-opacity=".18" stroke="#3b82f6"/><text x="119" y="49" font-size="11" text-anchor="middle" fill="currentColor">M1</text><rect x="139" y="29" width="36" height="33" rx="2" fill="#3b82f6" fill-opacity=".18" stroke="#3b82f6"/><text x="157" y="49" font-size="11" text-anchor="middle" fill="currentColor">M2</text><rect x="177" y="29" width="36" height="33" rx="2" fill="#3b82f6" fill-opacity=".18" stroke="#3b82f6"/><text x="195" y="49" font-size="11" text-anchor="middle" fill="currentColor">M3</text><rect x="215" y="29" width="36" height="33" rx="2" fill="#3b82f6" fill-opacity=".03" stroke="#3b82f6"/><text x="233" y="49" font-size="11" text-anchor="middle" fill="currentColor"></text><path d="M77 45 H98 m-4-3 4 3-4 3 M253 45 H272 m-4-3 4 3-4 3" stroke="#3b82f6" fill="none" stroke-width="1.4"/><text x="175" y="94" font-size="12" text-anchor="middle" fill="#7c3aed" font-weight="bold">Mailbox</text><rect x="7" y="106" width="70" height="35" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="42" y="127" font-size="11" text-anchor="middle" fill="currentColor">Sender</text><rect x="273" y="106" width="70" height="35" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="308" y="127" font-size="11" text-anchor="middle" fill="currentColor">Receiver</text><rect x="112" y="106" width="126" height="35" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="175" y="127" font-size="11" text-anchor="middle" fill="currentColor">Single message</text><path d="M77 123 H98 m-4-3 4 3-4 3 M253 123 H272 m-4-3 4 3-4 3" stroke="#7c3aed" fill="none" stroke-width="1.4"/><text x="175" y="172" font-size="12" text-anchor="middle" fill="#d97706" font-weight="bold">Event flags</text><rect x="7" y="184" width="70" height="35" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="42" y="205" font-size="11" text-anchor="middle" fill="currentColor">Sender</text><rect x="273" y="184" width="70" height="35" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="308" y="205" font-size="11" text-anchor="middle" fill="currentColor">Receiver</text><rect x="99" y="188" width="17" height="26" rx="2" fill="#d97706" fill-opacity=".3" stroke="#d97706"/><text x="107.5" y="205" font-size="11" text-anchor="middle" fill="currentColor">1</text><rect x="118" y="188" width="17" height="26" rx="2" fill="#d97706" fill-opacity=".03" stroke="#d97706"/><text x="126.5" y="205" font-size="11" text-anchor="middle" fill="currentColor">0</text><rect x="137" y="188" width="17" height="26" rx="2" fill="#d97706" fill-opacity=".3" stroke="#d97706"/><text x="145.5" y="205" font-size="11" text-anchor="middle" fill="currentColor">1</text><rect x="156" y="188" width="17" height="26" rx="2" fill="#d97706" fill-opacity=".3" stroke="#d97706"/><text x="164.5" y="205" font-size="11" text-anchor="middle" fill="currentColor">1</text><rect x="175" y="188" width="17" height="26" rx="2" fill="#d97706" fill-opacity=".03" stroke="#d97706"/><text x="183.5" y="205" font-size="11" text-anchor="middle" fill="currentColor">0</text><rect x="194" y="188" width="17" height="26" rx="2" fill="#d97706" fill-opacity=".03" stroke="#d97706"/><text x="202.5" y="205" font-size="11" text-anchor="middle" fill="currentColor">0</text><rect x="213" y="188" width="17" height="26" rx="2" fill="#d97706" fill-opacity=".3" stroke="#d97706"/><text x="221.5" y="205" font-size="11" text-anchor="middle" fill="currentColor">1</text><rect x="232" y="188" width="17" height="26" rx="2" fill="#d97706" fill-opacity=".03" stroke="#d97706"/><text x="240.5" y="205" font-size="11" text-anchor="middle" fill="currentColor">0</text><path d="M77 201 H98 m-4-3 4 3-4 3 M253 201 H272 m-4-3 4 3-4 3" stroke="#d97706" fill="none" stroke-width="1.4"/><text x="175" y="250" font-size="12" text-anchor="middle" fill="#16a34a" font-weight="bold">Task notification</text><rect x="7" y="262" width="70" height="35" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="42" y="283" font-size="11" text-anchor="middle" fill="currentColor">Sender</text><rect x="273" y="262" width="70" height="35" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="308" y="283" font-size="11" text-anchor="middle" fill="currentColor">Receiver</text><rect x="112" y="262" width="126" height="35" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="277" font-size="11" text-anchor="middle" fill="currentColor">Direct signal</text><text x="175" y="289" font-size="9" text-anchor="middle" fill="currentColor">Task-specific value</text><path d="M77 279 H98 m-4-3 4 3-4 3 M253 279 H272 m-4-3 4 3-4 3" stroke="#16a34a" fill="none" stroke-width="1.4"/></svg><div style="font-size:.85em">Conceptual comparison of four RTOS communication mechanisms. Mailbox semantics vary between RTOS implementations.</div></div>
+
+#### 1. Message queues
+
+**A message queue is an RTOS-managed communication mechanism that stores messages in a buffer and allows tasks or interrupts to send and receive those messages safely.**
+
+Queues commonly follow FIFO (First In, First Out) ordering, although some RTOS implementations also support priority-based messages or insertion at the front of a queue.
+
+##### Practical example: Sensor data processing
+
+Consider three tasks:
+
+- Temperature task produces temperature readings.
+- Pressure task produces pressure readings.
+- Processing task receives and processes the readings.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 230" width="100%" role="img" aria-label="Multiple sensor producers send data to one processing task via FIFO queue"><rect x="8" y="8" width="156" height="40" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="86" y="32" font-size="12" text-anchor="middle" fill="currentColor">Temperature task</text><path d="M86 48 V65 H175 V87" stroke="#8793a4" fill="none" /><rect x="186" y="8" width="156" height="40" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="264" y="32" font-size="12" text-anchor="middle" fill="currentColor">Pressure task</text><path d="M264 48 V65 H175 V87" stroke="#8793a4" fill="none" /><text x="175" y="81" font-size="10" text-anchor="middle" fill="currentColor">Send messages</text><rect x="15" y="90" width="320" height="57" rx="5" fill="#d97706" fill-opacity=".07" stroke="#d97706"/><rect x="22" y="100" width="58" height="36" rx="3" fill="#d97706" fill-opacity=".2" stroke="#d97706"/><text x="51" y="122" font-size="10" text-anchor="middle" fill="currentColor">25°C</text><rect x="84" y="100" width="58" height="36" rx="3" fill="#d97706" fill-opacity=".2" stroke="#d97706"/><text x="113" y="122" font-size="10" text-anchor="middle" fill="currentColor">101 kPa</text><rect x="146" y="100" width="58" height="36" rx="3" fill="#d97706" fill-opacity=".2" stroke="#d97706"/><text x="175" y="122" font-size="10" text-anchor="middle" fill="currentColor">26°C</text><rect x="208" y="100" width="58" height="36" rx="3" fill="#d97706" fill-opacity=".03" stroke="#d97706"/><text x="237" y="122" font-size="10" text-anchor="middle" fill="currentColor">Empty</text><rect x="270" y="100" width="58" height="36" rx="3" fill="#d97706" fill-opacity=".03" stroke="#d97706"/><text x="299" y="122" font-size="10" text-anchor="middle" fill="currentColor">Empty</text><text x="175" y="161" font-size="10" text-anchor="middle" fill="currentColor">FIFO queue — capacity: 5 messages</text><path d="M175 166 V183 m-5-5 5 5 5-5" stroke="#16a34a" fill="none" /><rect x="87" y="185" width="176" height="36" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="207" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Processing task</text></svg><div style="font-size:.85em">Multiple producers can send messages to a shared queue. A consumer receives messages and processes them.</div></div>
+
+##### How does a message queue work?
+
+When a task sends a message:
+
+1. The RTOS checks whether the queue has available space.
+2. If space is available, the message is inserted.
+3. A waiting receiver may become ready.
+4. If the queue is full, the sender may block, return an error or use another supported queue policy.
+
+When a task receives a message:
+
+1. The RTOS checks whether the queue contains a message.
+2. If available, the message is removed and delivered to the receiver.
+3. A sender waiting for free queue space may become ready.
+4. If the queue is empty, the receiver may block until a message arrives or its timeout expires.
+
+##### FreeRTOS message queue implementation
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "queue.h"
+#include <stdint.h>
+
+typedef struct
+{
+    uint32_t sensorId;
+    int32_t sensorValue;
+
+} SensorData;
+
+QueueHandle_t sensorQueue;
+
+void ProducerTask(void *pvParameters)
+{
+    SensorData data;
+
+    while (1)
+    {
+        data.sensorId = 1;
+        data.sensorValue = read_sensor();
+
+        // Send data to the queue
+        if (xQueueSend(sensorQueue,
+                       &data,
+                       pdMS_TO_TICKS(100)) != pdPASS)
+        {
+            // Handle queue full or timeout
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+
+void ConsumerTask(void *pvParameters)
+{
+    SensorData receivedData;
+
+    while (1)
+    {
+        // Wait until a message becomes available
+        if (xQueueReceive(sensorQueue,
+                          &receivedData,
+                          portMAX_DELAY) == pdTRUE)
+        {
+            // Process received sensor data
+            process_sensor_data(receivedData.sensorId,
+                                receivedData.sensorValue);
+        }
+    }
+}
+
+int main(void)
+{
+    // Create queue with capacity for 10 messages
+    sensorQueue = xQueueCreate(10, sizeof(SensorData));
+
+    if (sensorQueue == NULL)
+    {
+        // Handle allocation failure
+        while (1);
+    }
+
+    xTaskCreate(ProducerTask, "Producer",
+                256, NULL, 2, NULL);
+
+    xTaskCreate(ConsumerTask, "Consumer",
+                256, NULL, 3, NULL);
+
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+FreeRTOS queues copy the configured number of bytes into their internal storage. Therefore, the producer can reuse its local `data` variable after successfully sending the message.
+
+If a queue contains pointers, only the pointers are copied, not the memory they reference. Buffer lifetime and ownership must be managed separately. [FreeRTOS queue API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/queue.h)
+
+##### Interactive message queue demonstration
+
+<div class="rtos-q18-queue" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><div style="display:flex;justify-content:space-between"><div>Queue occupancy<br><strong data-q="count" style="font-size:1.6em">3 / 5</strong></div><div>Last received<br><strong data-q="received" style="font-size:1.4em">—</strong></div></div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 125" width="100%" role="img" aria-label="Interactive FIFO queue"><text x="20" y="15" font-size="10" text-anchor="start" fill="currentColor">Front / Receive</text><text x="330" y="15" font-size="10" text-anchor="end" fill="currentColor">Rear / Send</text><g data-q-slot="0"><rect x="10" y="33" width="62" height="54" rx="5" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6"/><text x="41" y="64" font-size="16" text-anchor="middle" fill="currentColor" font-weight="bold">M1</text></g><g data-q-slot="1"><rect x="77" y="33" width="62" height="54" rx="5" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6"/><text x="108" y="64" font-size="16" text-anchor="middle" fill="currentColor" font-weight="bold">M2</text></g><g data-q-slot="2"><rect x="144" y="33" width="62" height="54" rx="5" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6"/><text x="175" y="64" font-size="16" text-anchor="middle" fill="currentColor" font-weight="bold">M3</text></g><g data-q-slot="3"><rect x="211" y="33" width="62" height="54" rx="5" fill="#8793a4" fill-opacity=".04" stroke="#8793a4"/><text x="242" y="64" font-size="10" text-anchor="middle" fill="currentColor">Empty</text></g><g data-q-slot="4"><rect x="278" y="33" width="62" height="54" rx="5" fill="#8793a4" fill-opacity=".04" stroke="#8793a4"/><text x="309" y="64" font-size="10" text-anchor="middle" fill="currentColor">Empty</text></g><path d="M320 105 H30 m6-4 -6 4 6 4" stroke="#3b82f6" fill="none" stroke-width="1.6"/><text x="175" y="122" font-size="10" text-anchor="middle" fill="currentColor">FIFO message flow</text></svg><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" data-q="send">Send M4</button><button type="button" data-q="receive">Receive message</button></div><p data-q="status" aria-live="polite">2 free message slots available.</p><button type="button" data-q="reset">↻ Reset queue</button></div><script>(function(){document.querySelectorAll('.rtos-q18-queue').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var q=[1,2,3],next=4,received=null,get=function(k){return root.querySelector('[data-q="'+k+'"]');};function update(){get('count').textContent=q.length+' / 5';get('received').textContent=received===null?'—':'M'+received;get('send').textContent='Send M'+next;get('send').disabled=q.length===5;get('receive').disabled=q.length===0;root.querySelectorAll('[data-q-slot]').forEach(function(g,i){var full=i<q.length,r=g.querySelector('rect'),t=g.querySelector('text'),c=full?'#3b82f6':'#8793a4';r.setAttribute('stroke',c);r.setAttribute('fill',c);r.setAttribute('fill-opacity',full?'.15':'.04');t.textContent=full?'M'+q[i]:'Empty';t.setAttribute('font-size',full?16:10);t.setAttribute('font-weight',full?'bold':'normal');});get('status').textContent=q.length===5?'Queue full. A sender must wait for space or return failure, depending on its timeout.':q.length===0?'Queue empty. A receiver must wait for a message or return failure, depending on its timeout.':(5-q.length)+' free message slots available.';}get('send').addEventListener('click',function(){if(q.length<5)q.push(next++);update();});get('receive').addEventListener('click',function(){if(q.length)received=q.shift();update();});get('reset').addEventListener('click',function(){q=[1,2,3];next=4;received=null;update();});update();});})();</script>
+
+##### Internal structure of a message queue
+
+A typical RTOS queue contains:
+
+- Message storage buffer.
+- Maximum queue length.
+- Individual message size.
+- Current message count.
+- Read and write positions.
+- List of blocked senders.
+- List of blocked receivers.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 255" width="100%" role="img" aria-label="Conceptual queue control block and circular buffer"><text x="175" y="15" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Conceptual queue control block</text><rect x="20" y="26" width="180" height="24" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#8793a4"/><rect x="200" y="26" width="130" height="24" rx="0" fill="#3b82f6" fill-opacity=".12" stroke="#8793a4"/><text x="29" y="42" font-size="11" text-anchor="start" fill="currentColor">Queue length</text><text x="265" y="42" font-size="11" text-anchor="middle" fill="currentColor">5</text><rect x="20" y="50" width="180" height="24" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#8793a4"/><rect x="200" y="50" width="130" height="24" rx="0" fill="#3b82f6" fill-opacity=".12" stroke="#8793a4"/><text x="29" y="66" font-size="11" text-anchor="start" fill="currentColor">Message size</text><text x="265" y="66" font-size="11" text-anchor="middle" fill="currentColor">4 bytes</text><rect x="20" y="74" width="180" height="24" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#8793a4"/><rect x="200" y="74" width="130" height="24" rx="0" fill="#3b82f6" fill-opacity=".12" stroke="#8793a4"/><text x="29" y="90" font-size="11" text-anchor="start" fill="currentColor">Messages waiting</text><text x="265" y="90" font-size="11" text-anchor="middle" fill="currentColor">3</text><rect x="20" y="98" width="180" height="24" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#8793a4"/><rect x="200" y="98" width="130" height="24" rx="0" fill="#3b82f6" fill-opacity=".12" stroke="#8793a4"/><text x="29" y="114" font-size="11" text-anchor="start" fill="currentColor">Read index</text><text x="265" y="114" font-size="11" text-anchor="middle" fill="currentColor">0</text><rect x="20" y="122" width="180" height="24" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#8793a4"/><rect x="200" y="122" width="130" height="24" rx="0" fill="#3b82f6" fill-opacity=".12" stroke="#8793a4"/><text x="29" y="138" font-size="11" text-anchor="start" fill="currentColor">Write index</text><text x="265" y="138" font-size="11" text-anchor="middle" fill="currentColor">3</text><rect x="20" y="146" width="180" height="24" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#8793a4"/><rect x="200" y="146" width="130" height="24" rx="0" fill="#3b82f6" fill-opacity=".12" stroke="#8793a4"/><text x="29" y="162" font-size="11" text-anchor="start" fill="currentColor">Waiting senders</text><text x="265" y="162" font-size="11" text-anchor="middle" fill="currentColor">Task list</text><rect x="20" y="170" width="180" height="24" rx="0" fill="#3b82f6" fill-opacity=".06" stroke="#8793a4"/><rect x="200" y="170" width="130" height="24" rx="0" fill="#3b82f6" fill-opacity=".12" stroke="#8793a4"/><text x="29" y="186" font-size="11" text-anchor="start" fill="currentColor">Waiting receivers</text><text x="265" y="186" font-size="11" text-anchor="middle" fill="currentColor">Task list</text><rect x="20" y="213" width="62" height="30" rx="0" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6"/><text x="51" y="232" font-size="12" text-anchor="middle" fill="currentColor">M1</text><rect x="82" y="213" width="62" height="30" rx="0" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6"/><text x="113" y="232" font-size="12" text-anchor="middle" fill="currentColor">M2</text><rect x="144" y="213" width="62" height="30" rx="0" fill="#3b82f6" fill-opacity=".14" stroke="#3b82f6"/><text x="175" y="232" font-size="12" text-anchor="middle" fill="currentColor">M3</text><rect x="206" y="213" width="62" height="30" rx="0" fill="#3b82f6" fill-opacity=".03" stroke="#3b82f6"/><text x="237" y="232" font-size="12" text-anchor="middle" fill="currentColor">—</text><rect x="268" y="213" width="62" height="30" rx="0" fill="#3b82f6" fill-opacity=".03" stroke="#3b82f6"/><text x="299" y="232" font-size="12" text-anchor="middle" fill="currentColor">—</text><path d="M51 205 V213 M237 205 V213" stroke="#16a34a" fill="none" /><text x="51" y="202" font-size="9" text-anchor="middle" fill="#16a34a">Read</text><text x="237" y="202" font-size="9" text-anchor="middle" fill="#16a34a">Write</text></svg><div style="font-size:.85em">Conceptual circular queue implementation. Actual RTOS internal structures may differ.</div></div>
+
+For a queue containing N messages of S bytes each:
+
+<p style="text-align:center">Message storage = N × S</p>
+
+For example, a queue with 10 messages of 8 bytes requires 80 bytes of message storage, excluding kernel metadata and alignment overhead.
+
+#### 2. Mailboxes
+
+**A mailbox is an RTOS communication mechanism that allows tasks to exchange messages, values or references through a mailbox object.**
+
+In a common embedded systems design, a mailbox stores only one pending message or the latest available value.
+
+However, mailboxes are not universally limited to one message. For example, Zephyr provides mailbox objects with synchronous and asynchronous message exchanges and sender/receiver matching capabilities. [Zephyr mailbox documentation](https://docs.zephyrproject.org/latest/kernel/services/data_passing/mailboxes.html)
+
+##### Practical example: Latest temperature reading
+
+Suppose a temperature sensor produces readings faster than a display task consumes them.
+
+The display task only needs the latest temperature, not every previous reading.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 245" width="100%" role="img" aria-label="Overwrite mailbox keeps only latest reading 27 degrees"><text x="8" y="34" font-size="10" text-anchor="start" fill="currentColor">Update 1</text><rect x="85" y="10" width="65" height="40" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="117.5" y="34" font-size="13" text-anchor="middle" fill="currentColor">25°C</text><path d="M150 30 H190 m-5-4 5 4-5 4" stroke="#7c3aed" fill="none" /><rect x="192" y="10" width="150" height="40" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="267" y="24" font-size="10" text-anchor="middle" fill="currentColor">Mailbox</text><text x="267" y="40" font-size="13" text-anchor="middle" fill="#7c3aed" font-weight="bold">25°C</text><text x="8" y="106" font-size="10" text-anchor="start" fill="currentColor">Update 2</text><rect x="85" y="82" width="65" height="40" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="117.5" y="106" font-size="13" text-anchor="middle" fill="currentColor">26°C</text><path d="M150 102 H190 m-5-4 5 4-5 4" stroke="#7c3aed" fill="none" /><rect x="192" y="82" width="150" height="40" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="267" y="96" font-size="10" text-anchor="middle" fill="currentColor">Mailbox</text><text x="267" y="112" font-size="13" text-anchor="middle" fill="#7c3aed" font-weight="bold">26°C</text><text x="267" y="136" font-size="10" text-anchor="middle" fill="currentColor">Previous value overwritten</text><text x="8" y="178" font-size="10" text-anchor="start" fill="currentColor">Update 3</text><rect x="85" y="154" width="65" height="40" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="117.5" y="178" font-size="13" text-anchor="middle" fill="currentColor">27°C</text><path d="M150 174 H190 m-5-4 5 4-5 4" stroke="#7c3aed" fill="none" /><rect x="192" y="154" width="150" height="40" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="267" y="168" font-size="10" text-anchor="middle" fill="currentColor">Mailbox</text><text x="267" y="184" font-size="13" text-anchor="middle" fill="#7c3aed" font-weight="bold">27°C</text><text x="267" y="208" font-size="10" text-anchor="middle" fill="currentColor">Previous value overwritten</text><text x="175" y="237" font-size="12" text-anchor="middle" fill="#16a34a" font-weight="bold">Receiver obtains latest value: 27°C</text></svg><div style="font-size:.85em">Single-slot overwrite mailbox: older values are intentionally discarded.</div></div>
+
+##### FreeRTOS mailbox implementation
+
+FreeRTOS can implement a single-slot mailbox using a queue of length one and the `xQueueOverwrite()` API.
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "queue.h"
+#include <stdint.h>
+
+QueueHandle_t mailbox;
+
+void TemperatureTask(void *pvParameters)
+{
+    int32_t temperature;
+
+    while (1)
+    {
+        temperature = read_temperature();
+
+        // Replace the previous mailbox value
+        xQueueOverwrite(mailbox, &temperature);
+
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+}
+
+void DisplayTask(void *pvParameters)
+{
+    int32_t temperature;
+
+    while (1)
+    {
+        // Receive the latest pending temperature
+        if (xQueueReceive(mailbox,
+                          &temperature,
+                          portMAX_DELAY) == pdTRUE)
+        {
+            display_temperature(temperature);
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(200));
+    }
+}
+
+int main(void)
+{
+    // Create a single-slot mailbox
+    mailbox = xQueueCreate(1, sizeof(int32_t));
+
+    xTaskCreate(TemperatureTask, "Temperature",
+                256, NULL, 2, NULL);
+
+    xTaskCreate(DisplayTask, "Display",
+                256, NULL, 2, NULL);
+
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+`xQueueOverwrite()` is intended for queues with a length of one. [FreeRTOS queue API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/queue.h)
+
+If the receiver needs to read the latest value without removing it, it can use `xQueuePeek()`.
+
+##### Message queue vs single-slot mailbox
+
+| Feature | Message queue | Single-slot overwrite mailbox |
+|---|---|---|
+| Storage capacity | Multiple messages | One message |
+| Message ordering | Typically FIFO | Latest value |
+| When full | Block or return failure | Replace existing message |
+| Previous messages | Preserved until consumed | May be overwritten |
+| Typical application | Command processing | Latest sensor reading |
+| Data transfer | Structure, value or pointer | Structure, value or pointer |
+
+Use a queue when every message matters. Use an overwrite mailbox when only the newest information matters.
+
+#### 3. Event flags
+
+**Event flags are synchronization mechanisms in which individual bits represent different events or conditions.**
+
+FreeRTOS implements event flags using **event groups**.
+
+For example, consider an embedded system with several initialization tasks.
+
+```c
+#define WIFI_READY     (1U << 0)
+#define SENSOR_READY   (1U << 1)
+#define DISPLAY_READY  (1U << 2)
+#define STORAGE_READY  (1U << 3)
+```
+
+Each bit represents a different condition.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 145" width="100%" role="img" aria-label="Event value 0x0B: Wi-Fi, sensor and storage ready, display not ready"><text x="27" y="16" font-size="10" text-anchor="middle" fill="currentColor">Bit 7</text><rect x="8" y="25" width="38" height="37" rx="4" fill="#8793a4" fill-opacity=".13" stroke="#8793a4"/><text x="27" y="49" font-size="17" text-anchor="middle" fill="currentColor" font-weight="bold">0</text><text x="69" y="16" font-size="10" text-anchor="middle" fill="currentColor">Bit 6</text><rect x="50" y="25" width="38" height="37" rx="4" fill="#8793a4" fill-opacity=".13" stroke="#8793a4"/><text x="69" y="49" font-size="17" text-anchor="middle" fill="currentColor" font-weight="bold">0</text><text x="111" y="16" font-size="10" text-anchor="middle" fill="currentColor">Bit 5</text><rect x="92" y="25" width="38" height="37" rx="4" fill="#8793a4" fill-opacity=".13" stroke="#8793a4"/><text x="111" y="49" font-size="17" text-anchor="middle" fill="currentColor" font-weight="bold">0</text><text x="153" y="16" font-size="10" text-anchor="middle" fill="currentColor">Bit 4</text><rect x="134" y="25" width="38" height="37" rx="4" fill="#8793a4" fill-opacity=".13" stroke="#8793a4"/><text x="153" y="49" font-size="17" text-anchor="middle" fill="currentColor" font-weight="bold">0</text><text x="195" y="16" font-size="10" text-anchor="middle" fill="currentColor">Bit 3</text><rect x="176" y="25" width="38" height="37" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/><text x="195" y="49" font-size="17" text-anchor="middle" fill="#16a34a" font-weight="bold">1</text><text x="237" y="16" font-size="10" text-anchor="middle" fill="currentColor">Bit 2</text><rect x="218" y="25" width="38" height="37" rx="4" fill="#8793a4" fill-opacity=".13" stroke="#8793a4"/><text x="237" y="49" font-size="17" text-anchor="middle" fill="currentColor" font-weight="bold">0</text><text x="279" y="16" font-size="10" text-anchor="middle" fill="currentColor">Bit 1</text><rect x="260" y="25" width="38" height="37" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/><text x="279" y="49" font-size="17" text-anchor="middle" fill="#16a34a" font-weight="bold">1</text><text x="321" y="16" font-size="10" text-anchor="middle" fill="currentColor">Bit 0</text><rect x="302" y="25" width="38" height="37" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/><text x="321" y="49" font-size="17" text-anchor="middle" fill="#16a34a" font-weight="bold">1</text><text x="175" y="83" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Event value = 0x0B</text><text x="10" y="106" font-size="11" text-anchor="start" fill="#16a34a">Bit 0: Wi-Fi ready</text><text x="180" y="106" font-size="11" text-anchor="start" fill="#16a34a">Bit 1: Sensor ready</text><text x="10" y="129" font-size="11" text-anchor="start" fill="#d97706">Bit 2: Display not ready</text><text x="180" y="129" font-size="11" text-anchor="start" fill="#16a34a">Bit 3: Storage ready</text></svg></div>
+
+A task can wait for:
+
+- Any one of the specified event bits to become set (OR condition).
+- All specified event bits to become set (AND condition).
+
+##### Interactive event flags demonstration
+
+<div class="rtos-q18-events" style="max-width:650px;margin:16px 0;padding:12px;border:1px solid #8793a466;border-radius:8px"><div>Current event group value</div><div style="display:flex;justify-content:space-between;align-items:center"><strong data-evt="hex" style="font-size:1.6em">0x03</strong><strong data-evt="bin">00000011</strong></div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 336 61" width="100%" role="img" aria-label="Event group bits"><g data-evt-bit="7"><text x="21" y="12" font-size="9" text-anchor="middle" fill="currentColor">Bit 7</text><rect x="3" y="19" width="36" height="36" rx="4" fill="#8793a4" fill-opacity=".12" stroke="#8793a4"/><text x="21" y="42" font-size="16" text-anchor="middle" fill="currentColor">0</text></g><g data-evt-bit="6"><text x="63" y="12" font-size="9" text-anchor="middle" fill="currentColor">Bit 6</text><rect x="45" y="19" width="36" height="36" rx="4" fill="#8793a4" fill-opacity=".12" stroke="#8793a4"/><text x="63" y="42" font-size="16" text-anchor="middle" fill="currentColor">0</text></g><g data-evt-bit="5"><text x="105" y="12" font-size="9" text-anchor="middle" fill="currentColor">Bit 5</text><rect x="87" y="19" width="36" height="36" rx="4" fill="#8793a4" fill-opacity=".12" stroke="#8793a4"/><text x="105" y="42" font-size="16" text-anchor="middle" fill="currentColor">0</text></g><g data-evt-bit="4"><text x="147" y="12" font-size="9" text-anchor="middle" fill="currentColor">Bit 4</text><rect x="129" y="19" width="36" height="36" rx="4" fill="#8793a4" fill-opacity=".12" stroke="#8793a4"/><text x="147" y="42" font-size="16" text-anchor="middle" fill="currentColor">0</text></g><g data-evt-bit="3"><text x="189" y="12" font-size="9" text-anchor="middle" fill="currentColor">Bit 3</text><rect x="171" y="19" width="36" height="36" rx="4" fill="#8793a4" fill-opacity=".12" stroke="#8793a4"/><text x="189" y="42" font-size="16" text-anchor="middle" fill="currentColor">0</text></g><g data-evt-bit="2"><text x="231" y="12" font-size="9" text-anchor="middle" fill="currentColor">Bit 2</text><rect x="213" y="19" width="36" height="36" rx="4" fill="#8793a4" fill-opacity=".12" stroke="#8793a4"/><text x="231" y="42" font-size="16" text-anchor="middle" fill="currentColor">0</text></g><g data-evt-bit="1"><text x="273" y="12" font-size="9" text-anchor="middle" fill="currentColor">Bit 1</text><rect x="255" y="19" width="36" height="36" rx="4" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="273" y="42" font-size="16" text-anchor="middle" fill="#16a34a">1</text></g><g data-evt-bit="0"><text x="315" y="12" font-size="9" text-anchor="middle" fill="currentColor">Bit 0</text><rect x="297" y="19" width="36" height="36" rx="4" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="315" y="42" font-size="16" text-anchor="middle" fill="#16a34a">1</text></g></svg><table><thead><tr><th>Event</th><th>Set bit</th><th>Wait for</th></tr></thead><tbody><tr><td>Wi-Fi ready</td><td><input type="checkbox" aria-label="Set Wi-Fi ready" data-evt-flag="0" checked></td><td><input type="checkbox" aria-label="Wait for Wi-Fi ready" data-evt-req="0" checked></td></tr><tr><td>Sensor ready</td><td><input type="checkbox" aria-label="Set Sensor ready" data-evt-flag="1" checked></td><td><input type="checkbox" aria-label="Wait for Sensor ready" data-evt-req="1" checked></td></tr><tr><td>Display ready</td><td><input type="checkbox" aria-label="Set Display ready" data-evt-flag="2" ></td><td><input type="checkbox" aria-label="Wait for Display ready" data-evt-req="2" checked></td></tr><tr><td>Storage ready</td><td><input type="checkbox" aria-label="Set Storage ready" data-evt-flag="3" ></td><td><input type="checkbox" aria-label="Wait for Storage ready" data-evt-req="3" ></td></tr></tbody></table><div style="display:flex;gap:12px;flex-wrap:wrap"><label><input type="radio" name="q18-evt-mode" value="any"> Wait for ANY (OR)</label><label><input type="radio" name="q18-evt-mode" value="all" checked> Wait for ALL (AND)</label></div><hr><div>Required event mask: <strong data-evt="mask">0x07</strong></div><strong data-evt="ready" style="font-size:1.2em" aria-live="polite">Task remains Blocked</strong><p data-evt="condition" style="font-size:.85em">AND condition: (flags &amp; mask) == mask</p><button type="button" data-evt="reset">Reset event group</button></div><script>(function(){document.querySelectorAll('.rtos-q18-events').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(k){return root.querySelector('[data-evt="'+k+'"]');},flags=Array.from(root.querySelectorAll('[data-evt-flag]')),req=Array.from(root.querySelectorAll('[data-evt-req]')),hex=function(n){return '0x'+n.toString(16).toUpperCase().padStart(2,'0');};function update(){var f=flags.reduce(function(v,e,i){return v|(e.checked?1<<i:0);},0),r=req.reduce(function(v,e,i){return v|(e.checked?1<<i:0);},0),all=root.querySelector('input[type="radio"]:checked').value==='all',ok=r!==0&&(all?(f&r)===r:(f&r)!==0);get('hex').textContent=hex(f);get('bin').textContent=f.toString(2).padStart(8,'0');get('mask').textContent=hex(r);get('ready').textContent=r===0?'Select required events':ok?'Task can become Ready':'Task remains Blocked';get('ready').style.color=ok?'#16a34a':'';get('condition').textContent=all?'AND condition: (flags & mask) == mask':'OR condition: (flags & mask) != 0';root.querySelectorAll('[data-evt-bit]').forEach(function(g){var b=Number(g.getAttribute('data-evt-bit')),on=(f>>b)&1,c=on?'#16a34a':'#8793a4',t=g.querySelectorAll('text')[1];g.querySelector('rect').setAttribute('fill',c);g.querySelector('rect').setAttribute('stroke',c);t.textContent=on;t.setAttribute('fill',on?c:'currentColor');});}root.addEventListener('change',update);get('reset').addEventListener('click',function(){flags.forEach(function(e,i){e.checked=i<2;});req.forEach(function(e,i){e.checked=i<3;});root.querySelector('input[value="all"]').checked=true;update();});update();});})();</script>
+
+##### FreeRTOS event group implementation
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+#include "event_groups.h"
+
+#define WIFI_READY     (1U << 0)
+#define SENSOR_READY   (1U << 1)
+#define DISPLAY_READY  (1U << 2)
+
+#define ALL_READY      (WIFI_READY    | \
+                        SENSOR_READY  | \
+                        DISPLAY_READY)
+
+EventGroupHandle_t systemEvents;
+
+void WiFiTask(void *pvParameters)
+{
+    initialize_wifi();
+
+    // Signal Wi-Fi initialization complete
+    xEventGroupSetBits(systemEvents, WIFI_READY);
+
+    vTaskDelete(NULL);
+}
+
+void SensorTask(void *pvParameters)
+{
+    initialize_sensor();
+
+    // Signal sensor initialization complete
+    xEventGroupSetBits(systemEvents, SENSOR_READY);
+
+    vTaskDelete(NULL);
+}
+
+void DisplayTask(void *pvParameters)
+{
+    initialize_display();
+
+    // Signal display initialization complete
+    xEventGroupSetBits(systemEvents, DISPLAY_READY);
+
+    vTaskDelete(NULL);
+}
+
+void ApplicationTask(void *pvParameters)
+{
+    // Wait until all three subsystems are ready
+    EventBits_t bits = xEventGroupWaitBits(
+        systemEvents,
+        ALL_READY,
+        pdFALSE,       // Do not clear bits on exit
+        pdTRUE,        // Wait for ALL required bits
+        portMAX_DELAY
+    );
+
+    if ((bits & ALL_READY) == ALL_READY)
+    {
+        start_application();
+    }
+
+    vTaskDelete(NULL);
+}
+```
+
+Initialize the event group before creating the application tasks.
+
+```c
+systemEvents = xEventGroupCreate();
+```
+
+##### Parameters of xEventGroupWaitBits()
+
+| Parameter | Purpose |
+|---|---|
+| `xEventGroup` | Event group handle |
+| `uxBitsToWaitFor` | Mask of required events |
+| `xClearOnExit` | Whether to clear the requested bits when the wait condition is satisfied |
+| `xWaitForAllBits` | AND condition if true, OR condition if false |
+| `xTicksToWait` | Maximum blocking duration |
+
+##### Important properties of event flags
+
+- Multiple events can be represented in a single bitmask.
+- Multiple tasks can wait on the same event group.
+- A single event can unblock multiple waiting tasks.
+- Events can remain set until explicitly or automatically cleared.
+- Repeatedly setting the same bit does not count repeated occurrences.
+- Event flags do not transfer arbitrary data messages.
+
+#### 4. Task notifications
+
+**A task notification is a lightweight communication mechanism that sends a signal or value directly to a specific task without requiring a separate queue, semaphore or event group object.**
+
+FreeRTOS stores task notification values and notification states inside the Task Control Block (TCB).
+
+Each notification entry contains a 32-bit value and an associated notification state. Modern FreeRTOS versions support configurable arrays of notification entries. [FreeRTOS task API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/task.h)
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 268" width="100%" role="img" aria-label="Separate semaphore object compared to direct notification in task control block"><text x="175" y="16" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Traditional semaphore signaling</text><rect x="8" y="34" width="80" height="40" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="48" y="58" font-size="12" text-anchor="middle" fill="currentColor">Sender</text><rect x="118" y="34" width="114" height="40" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="58" font-size="12" text-anchor="middle" fill="currentColor">Semaphore</text><rect x="262" y="34" width="80" height="40" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="302" y="58" font-size="12" text-anchor="middle" fill="currentColor">Receiver</text><path d="M88 54 H117 m-4-3 4 3-4 3 M232 54 H261 m-4-3 4 3-4 3" stroke="#3b82f6" fill="none" /><text x="175" y="94" font-size="10" text-anchor="middle" fill="currentColor">Separate synchronization object</text><line x1="8" y1="108" x2="342" y2="108" stroke="currentColor" stroke-opacity=".15"/><text x="175" y="128" font-size="13" text-anchor="middle" fill="currentColor" font-weight="bold">Direct task notification</text><rect x="8" y="166" width="95" height="40" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="55.5" y="190" font-size="12" text-anchor="middle" fill="currentColor">Sender / ISR</text><rect x="149" y="144" width="193" height="100" rx="5" fill="#16a34a" fill-opacity=".07" stroke="#16a34a"/><text x="245.5" y="161" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Receiver task TCB</text><rect x="159" y="174" width="173" height="27" rx="3" fill="#16a34a" fill-opacity=".16" stroke="#16a34a"/><text x="245.5" y="191" font-size="11" text-anchor="middle" fill="currentColor">Notification value: 1</text><rect x="159" y="208" width="173" height="27" rx="3" fill="#16a34a" fill-opacity=".16" stroke="#16a34a"/><text x="245.5" y="225" font-size="11" text-anchor="middle" fill="currentColor">Notification state: Pending</text><path d="M103 186 H158 m-5-4 5 4-5 4" stroke="#16a34a" fill="none" stroke-width="2"/><text x="175" y="263" font-size="10" text-anchor="middle" fill="#16a34a">No separate synchronization object required</text></svg></div>
+
+Task notifications can be used as lightweight alternatives to:
+
+- Binary semaphores.
+- Counting semaphores.
+- Event flags for a single receiving task.
+- Single-value mailboxes.
+
+##### Practical example: DMA completion interrupt
+
+A task starts a DMA transfer and blocks until the DMA interrupt notifies it.
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Application task starts DMA</strong><div style="font-size:.9em">Configure DMA source, destination and transfer size.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Task waits for notification</strong><div style="font-size:.9em">ulTaskNotifyTake() blocks the task.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>DMA transfer completes</strong><div style="font-size:.9em">Hardware generates a completion interrupt.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>DMA ISR sends notification</strong><div style="font-size:.9em">vTaskNotifyGiveFromISR() increments the notification value.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Task becomes Ready</strong><div style="font-size:.9em">The scheduler can select the notified task.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">6</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Task resumes execution</strong><div style="font-size:.9em">Process or reuse the completed DMA buffer.</div></div></div></div>
+
+##### FreeRTOS task notification implementation
+
+```c
+#include "FreeRTOS.h"
+#include "task.h"
+
+TaskHandle_t dmaTaskHandle = NULL;
+
+void DMATask(void *pvParameters)
+{
+    while (1)
+    {
+        // Configure and start DMA transfer
+        start_dma_transfer();
+
+        // Wait for DMA completion notification
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+        // DMA transfer completed
+        process_dma_buffer();
+    }
+}
+
+void DMA_IRQHandler(void)
+{
+    BaseType_t higherPriorityTaskWoken = pdFALSE;
+
+    // Acknowledge DMA completion interrupt
+    clear_dma_interrupt();
+
+    // Notify the DMA processing task
+    vTaskNotifyGiveFromISR(
+        dmaTaskHandle,
+        &higherPriorityTaskWoken
+    );
+
+    // Request context switch if necessary
+    portYIELD_FROM_ISR(higherPriorityTaskWoken);
+}
+
+int main(void)
+{
+    xTaskCreate(DMATask, "DMA",
+                256, NULL, 3,
+                &dmaTaskHandle);
+
+    vTaskStartScheduler();
+
+    while (1);
+}
+```
+
+This example assumes one outstanding DMA transfer, a dedicated notification entry, correct DMA interrupt status handling and an interrupt priority permitted to call FreeRTOS APIs.
+
+DMA buffer ownership and any required cache maintenance must also be handled separately.
+
+#### 5. Different task notification modes
+
+FreeRTOS provides the `xTaskNotify()` API.
+
+```c
+xTaskNotify(taskHandle, value, action);
+```
+
+The action determines how the receiving task's notification value is updated.
+
+| Action | Behavior |
+|---|---|
+| `eNoAction` | Mark notification pending without modifying its value |
+| `eSetBits` | Set specified bits in the notification value |
+| `eIncrement` | Increment the notification value |
+| `eSetValueWithOverwrite` | Replace the previous notification value |
+| `eSetValueWithoutOverwrite` | Set the value only if a notification is not already pending |
+
+##### A. Task notification as a binary semaphore
+
+**Sender:**
+
+```c
+xTaskNotifyGive(receiverTaskHandle);
+```
+
+**Receiver:**
+
+```c
+ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+```
+
+`pdTRUE` clears the notification count to zero when the take operation succeeds, consuming the accumulated count in one operation.
+
+##### B. Task notification as a counting semaphore
+
+**Sender:**
+
+```c
+xTaskNotifyGive(receiverTaskHandle);
+```
+
+**Receiver:**
+
+```c
+ulTaskNotifyTake(pdFALSE, portMAX_DELAY);
+```
+
+`pdFALSE` decrements the notification count by one.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 188" width="100%" role="img" aria-label="Three notifications: clear count to zero or decrement to two"><text x="175" y="14" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Three notifications received</text><rect x="35" y="26" width="80" height="32" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="75" y="46" font-size="12" text-anchor="middle" fill="currentColor">Give 1</text><rect x="135" y="26" width="80" height="32" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="175" y="46" font-size="12" text-anchor="middle" fill="currentColor">Give 2</text><rect x="235" y="26" width="80" height="32" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="275" y="46" font-size="12" text-anchor="middle" fill="currentColor">Give 3</text><text x="175" y="79" font-size="14" text-anchor="middle" fill="currentColor" font-weight="bold">Notification count = 3</text><path d="M175 86 V97 H90 V111 M175 97 H260 V111" stroke="#8793a4" fill="none" /><rect x="10" y="111" width="160" height="64" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><rect x="180" y="111" width="160" height="64" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="90" y="127" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Take(pdTRUE)</text><text x="90" y="145" font-size="10" text-anchor="middle" fill="currentColor">Clear count</text><text x="90" y="164" font-size="14" text-anchor="middle" fill="#d97706" font-weight="bold">3 → 0</text><text x="260" y="127" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Take(pdFALSE)</text><text x="260" y="145" font-size="10" text-anchor="middle" fill="currentColor">Decrement count</text><text x="260" y="164" font-size="14" text-anchor="middle" fill="#16a34a" font-weight="bold">3 → 2</text></svg><div style="font-size:.85em">Both successful take operations return the notification count before it is cleared or decremented.</div></div>
+
+##### C. Task notification as event flags
+
+```c
+#define DATA_READY  (1U << 0)
+#define ERROR_EVENT (1U << 1)
+
+// Sender
+xTaskNotify(receiverTaskHandle,
+            DATA_READY,
+            eSetBits);
+```
+
+Receiver:
+
+```c
+uint32_t events;
+
+if (xTaskNotifyWait(
+        0,               // Clear no bits on entry
+        UINT32_MAX,      // Clear all bits on exit
+        &events,
+        portMAX_DELAY) == pdTRUE)
+{
+    if (events & DATA_READY)
+    {
+        process_data();
+    }
+
+    if (events & ERROR_EVENT)
+    {
+        handle_error();
+    }
+}
+```
+
+Unlike event groups, task notifications do not provide a built-in wait-for-all-bits condition. The receiving task must implement any required AND-condition logic itself. [FreeRTOS task API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/task.h)
+
+##### D. Task notification as a mailbox
+
+```c
+// Send latest value directly to another task
+xTaskNotify(receiverTaskHandle,
+            temperature,
+            eSetValueWithOverwrite);
+```
+
+Receiver:
+
+```c
+uint32_t temperature;
+
+if (xTaskNotifyWait(
+        0,
+        0,
+        &temperature,
+        portMAX_DELAY) == pdTRUE)
+{
+    display_temperature(temperature);
+}
+```
+
+The value is sent directly to the receiving task's notification entry.
+
+#### 6. How do these mechanisms work internally with the scheduler?
+
+Consider a consumer task waiting for data from another task.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 285" width="100%" role="img" aria-label="Waiting task transitions from blocked to ready and then scheduled"><rect x="33" y="8" width="284" height="44" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="25" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task calls receive / wait API</text><text x="175" y="41" font-size="10" text-anchor="middle" fill="currentColor">Queue, mailbox, event flags or notification</text><path d="M175 52 V64 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="33" y="65" width="284" height="44" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="175" y="82" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Required information unavailable</text><text x="175" y="98" font-size="10" text-anchor="middle" fill="currentColor">Kernel places task into Blocked state</text><path d="M175 109 V121 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="33" y="122" width="284" height="44" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="175" y="139" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Another task or ISR sends event</text><text x="175" y="155" font-size="10" text-anchor="middle" fill="currentColor">Kernel updates communication state</text><path d="M175 166 V178 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="33" y="179" width="284" height="44" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="196" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Wait condition satisfied</text><text x="175" y="212" font-size="10" text-anchor="middle" fill="currentColor">Waiting task moves to Ready state</text><path d="M175 223 V235 m-4-4 4 4 4-4" stroke="currentColor" fill="none" stroke-opacity=".6"/><rect x="33" y="236" width="284" height="44" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="253" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Scheduler selects eligible task</text><text x="175" y="269" font-size="10" text-anchor="middle" fill="currentColor">Task resumes from the blocking API</text></svg></div>
+
+When a task blocks, the RTOS typically removes it from the ready list and maintains the information necessary to track its wait condition and timeout.
+
+When the condition is satisfied, the kernel makes the task ready.
+
+If the unblocked task has a higher scheduling priority, a context switch may occur according to the RTOS scheduling policy.
+
+**A task becoming Ready does not necessarily mean it immediately starts executing.**
+
+#### 7. Communication between an ISR and a task
+
+FreeRTOS provides specialized interrupt-safe APIs.
+
+| Mechanism | Task-context API | ISR-context API |
+|---|---|---|
+| Queue send | `xQueueSend()` | `xQueueSendFromISR()` |
+| Queue receive | `xQueueReceive()` | `xQueueReceiveFromISR()` |
+| Mailbox overwrite | `xQueueOverwrite()` | `xQueueOverwriteFromISR()` |
+| Event group set | `xEventGroupSetBits()` | `xEventGroupSetBitsFromISR()` |
+| Task notification | `xTaskNotify()` | `xTaskNotifyFromISR()` |
+| Notification increment | `xTaskNotifyGive()` | `vTaskNotifyGiveFromISR()` |
+
+An ISR cannot block waiting for space in a queue or wait for an event to occur.
+
+##### Example: Sending UART data from an ISR
+
+```c
+void USART1_IRQHandler(void)
+{
+    BaseType_t higherPriorityTaskWoken = pdFALSE;
+
+    // Read received byte
+    uint8_t data = uart_read_byte();
+
+    // Send byte to receiving task
+    if (xQueueSendFromISR(
+            uartQueue,
+            &data,
+            &higherPriorityTaskWoken) != pdPASS)
+    {
+        // Handle queue overflow
+    }
+
+    // Request scheduling if required
+    portYIELD_FROM_ISR(higherPriorityTaskWoken);
+}
+```
+
+##### Important difference: Event groups vs task notifications from ISR
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 215" width="100%" role="img" aria-label="Event group from ISR deferred to timer daemon; notification updates target TCB directly"><text x="8" y="16" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Event group signaling</text><rect x="8" y="30" width="65" height="40" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="40.5" y="54" font-size="11" text-anchor="middle" fill="currentColor">ISR</text><rect x="100" y="30" width="145" height="40" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="172.5" y="54" font-size="11" text-anchor="middle" fill="currentColor">Timer daemon task</text><rect x="272" y="30" width="70" height="40" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="307" y="54" font-size="11" text-anchor="middle" fill="currentColor">Receiver</text><path d="M73 50 H99 m-4-3 4 3-4 3 M245 50 H271 m-4-3 4 3-4 3" stroke="#d97706" fill="none" /><text x="175" y="88" font-size="10" text-anchor="middle" fill="#d97706">Deferred event-bit processing</text><line x1="8" y1="106" x2="342" y2="106" stroke="currentColor" stroke-opacity=".15"/><text x="8" y="127" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Direct task notification</text><rect x="8" y="141" width="65" height="40" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="40.5" y="165" font-size="11" text-anchor="middle" fill="currentColor">ISR</text><rect x="225" y="141" width="117" height="40" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="283.5" y="165" font-size="11" text-anchor="middle" fill="currentColor">Receiver TCB</text><path d="M73 161 H224 m-5-4 5 4-5 4" stroke="#16a34a" fill="none" stroke-width="2"/><text x="149" y="152" font-size="9" text-anchor="middle" fill="#16a34a">Direct notification</text><text x="175" y="207" font-size="10" text-anchor="middle" fill="#16a34a">No intermediary daemon task required</text></svg></div>
+
+In standard FreeRTOS, `xEventGroupSetBitsFromISR()` defers the event-bit operation to the timer service task because setting event bits can unblock multiple tasks.
+
+Direct task notifications can update the target task directly inside the ISR-safe API. This makes them particularly useful for low-overhead ISR-to-task signaling. [FreeRTOS event group API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/event_groups.h) · [FreeRTOS task API definitions](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/main/include/task.h)
+
+The return value of `xEventGroupSetBitsFromISR()` must also be checked because the timer service command queue may be full.
+
+#### 8. What happens when three events arrive before the receiving task executes?
+
+Assume three sensor readings arrive:
+
+```text
+Event 1: 25°C
+Event 2: 26°C
+Event 3: 27°C
+```
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 287" width="100%" role="img" aria-label="Queue retains all readings, mailbox latest, flag one bit, counting notification three events"><text x="8" y="20" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Message queue</text><rect x="8" y="29" width="106" height="32" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="61" y="49" font-size="12" text-anchor="middle" fill="currentColor">25°C</text><rect x="120" y="29" width="106" height="32" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="173" y="49" font-size="12" text-anchor="middle" fill="currentColor">26°C</text><rect x="232" y="29" width="106" height="32" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="285" y="49" font-size="12" text-anchor="middle" fill="currentColor">27°C</text><text x="8" y="93" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Overwrite mailbox</text><rect x="8" y="102" width="330" height="32" rx="4" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed"/><text x="173" y="122" font-size="12" text-anchor="middle" fill="currentColor">27°C — Latest value</text><text x="8" y="166" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Event flag</text><rect x="8" y="175" width="330" height="32" rx="4" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="173" y="195" font-size="12" text-anchor="middle" fill="currentColor">DATA_READY = 1</text><text x="8" y="239" font-size="12" text-anchor="start" fill="currentColor" font-weight="bold">Counting notification</text><rect x="8" y="248" width="330" height="32" rx="4" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="173" y="268" font-size="12" text-anchor="middle" fill="currentColor">Notification count = 3</text></svg></div>
+
+| Mechanism | Information retained |
+|---|---|
+| Message queue | All three temperature readings, if capacity permits |
+| Overwrite mailbox | Latest temperature: 27°C |
+| Event flag | At least one data-ready event occurred |
+| Counting task notification | Three events occurred, but not their individual data |
+
+This is one of the most important differences between these communication mechanisms.
+
+#### 9. Message queues vs Mailboxes vs Event flags vs Task notifications
+
+| Feature | Message queue | Single-slot mailbox | Event flags | Task notification |
+|---|---|---|---|---|
+| Primary purpose | Data transfer | Latest value transfer | Multiple conditions | Direct task signaling |
+| Data capacity | Multiple messages | One message | Bitmask | 32-bit value per entry in FreeRTOS |
+| Separate kernel object | Yes | Yes, when queue-based | Yes | No |
+| Multiple senders | Yes | Yes | Yes | Yes |
+| Multiple receivers | Yes, competing consumers | Possible | Yes | One target task per notification |
+| FIFO ordering | Typically yes | No history | No | No message history |
+| Blocking receive | Yes | Yes | Yes | Yes |
+| Blocking send when full | Supported | Depends on implementation | Not applicable | Not supported |
+| Event counting | Through queued messages | No | No | Supported |
+| Wait for all conditions | No built-in bitmask operation | No | Yes | Requires application logic |
+| Memory overhead | Higher for buffered data | Depends on message size | Relatively low | Relatively low |
+| Typical usage | Sensor samples, commands | Latest status | Initialization and readiness | DMA or UART completion |
+
+#### 10. Which mechanism is faster?
+
+Direct task notifications generally have lower overhead in FreeRTOS because the kernel does not need to access a separate synchronization object or copy a queue message.
+
+<div style="max-width:650px;margin:16px 0"><div style="border-left:5px solid #16a34a;padding:6px 10px;margin:12px 0"><strong>Direct task notification</strong><div style="font-size:.9em">Updates the target task's notification state and value.</div></div><div style="border-left:5px solid #d97706;padding:6px 10px;margin:12px 0"><strong>Event flags</strong><div style="font-size:.9em">Updates event bits and may evaluate multiple waiting tasks.</div></div><div style="border-left:5px solid #7c3aed;padding:6px 10px;margin:12px 0"><strong>Single-slot mailbox</strong><div style="font-size:.9em">Updates a single stored message or value.</div></div><div style="border-left:5px solid #3b82f6;padding:6px 10px;margin:12px 0"><strong>Message queue</strong><div style="font-size:.9em">Manages message storage, data copying and waiting senders or receivers.</div></div></div>
+
+This is a qualitative comparison, not a universal performance ranking.
+
+Actual execution time depends on the RTOS implementation, processor architecture, message size, number of waiting tasks, contention and scheduler behavior.
+
+##### Typical complexity
+
+| Operation | Typical implementation complexity |
+|---|---|
+| Queue send/receive | O(S) for copying an S-byte message, plus kernel overhead |
+| Single-slot mailbox overwrite | O(S) for copying an S-byte message |
+| Event bit update | O(W) when evaluating W waiting tasks |
+| Direct task notification | Typically O(1) notification-state update, excluding scheduler overhead |
+
+#### 11. Which communication mechanism should you choose?
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#3b82f6;color:white;font-size:22px">☷</span><div><strong>Every message must be processed</strong><div style="font-size:.9em;margin-top:4px">Use a message queue. Examples: commands, sensor samples, network packets.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#7c3aed;color:white;font-size:22px">✉</span><div><strong>Only the latest value matters</strong><div style="font-size:.9em;margin-top:4px">Use a single-slot overwrite mailbox. Examples: latest temperature, speed or battery level.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#d97706;color:white;font-size:22px">⚑</span><div><strong>Wait for multiple independent conditions</strong><div style="font-size:.9em;margin-top:4px">Use event flags. Examples: Wi-Fi ready, sensor ready and display ready.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#16a34a;color:white;font-size:22px">⚡</span><div><strong>Signal one specific task</strong><div style="font-size:.9em;margin-top:4px">Use a direct task notification. Examples: DMA completion, ADC completion or UART interrupt.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#0891b2;color:white;font-size:22px">#</span><div><strong>Count multiple pending events</strong><div style="font-size:.9em;margin-top:4px">Use a counting semaphore or a counting task notification.</div></div></div><div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #8793a433"><span style="flex:0 0 42px;height:42px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#64748b;color:white;font-size:22px">🔒</span><div><strong>Protect a shared resource</strong><div style="font-size:.9em;margin-top:4px">Use a mutex rather than treating communication mechanisms as resource ownership locks.</div></div></div></div>
+
+#### 12. Real-world embedded system architecture
+
+Consider an IoT device containing sensors, Wi-Fi, a display and DMA-based communication.
+
+All four mechanisms can be used in the same system.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 334" width="100%" role="img" aria-label="IoT architecture using queues, event groups, mailbox and task notifications"><rect x="5" y="8" width="160" height="47" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="85" y="26" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Sensor task</text><text x="85" y="42" font-size="9" text-anchor="middle" fill="currentColor">Produces sensor samples</text><rect x="185" y="8" width="160" height="47" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="265" y="26" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Wi-Fi / Storage</text><text x="265" y="42" font-size="9" text-anchor="middle" fill="currentColor">Subsystem initialization</text><rect x="5" y="74" width="160" height="47" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="85" y="92" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Message queue</text><text x="85" y="108" font-size="9" text-anchor="middle" fill="currentColor">Buffered sensor samples</text><rect x="185" y="74" width="160" height="47" rx="5" fill="#d97706" fill-opacity=".1" stroke="#d97706"/><text x="265" y="92" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Event group</text><text x="265" y="108" font-size="9" text-anchor="middle" fill="currentColor">Subsystem ready bits</text><rect x="75" y="140" width="200" height="47" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="175" y="158" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Application task</text><text x="175" y="174" font-size="9" text-anchor="middle" fill="currentColor">Processes system data</text><rect x="5" y="210" width="160" height="47" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="85" y="228" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Latest-value mailbox</text><text x="85" y="244" font-size="9" text-anchor="middle" fill="currentColor">Current display value</text><rect x="185" y="210" width="160" height="47" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="265" y="228" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">DMA worker task</text><text x="265" y="244" font-size="9" text-anchor="middle" fill="currentColor">Waits for notification</text><rect x="5" y="276" width="160" height="47" rx="5" fill="#7c3aed" fill-opacity=".1" stroke="#7c3aed"/><text x="85" y="294" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">Display task</text><text x="85" y="310" font-size="9" text-anchor="middle" fill="currentColor">Shows latest information</text><rect x="185" y="276" width="160" height="47" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="265" y="294" font-size="11" text-anchor="middle" fill="currentColor" font-weight="bold">DMA ISR</text><text x="265" y="310" font-size="9" text-anchor="middle" fill="currentColor">Sends task notification</text><path d="M85 55 V73 M265 55 V73 M85 121 V130 H125 V139 M265 121 V130 H225 V139 M125 187 V198 H85 V209 M225 187 V198 H265 V209 M85 257 V275" stroke="#8793a4" fill="none" stroke-width="1.5"/><path d="M265 276 V258 m-4 5 4-5 4 5" stroke="#16a34a" fill="none" stroke-width="2"/></svg></div>
+
+| Component | Communication mechanism |
+|---|---|
+| Sensor task to application | Message queue |
+| Application task to display | Single-slot mailbox |
+| Subsystem initialization | Event flags |
+| DMA completion interrupt to worker | Task notification |
+
+Using the appropriate mechanism for each communication requirement reduces unnecessary memory consumption and synchronization overhead.
+
+#### 13. Common mistakes in RTOS communication
+
+- Using a mailbox when every message must be preserved.
+- Ignoring queue-full conditions.
+- Passing pointers to local variables whose lifetime has ended.
+- Reusing DMA buffers before the receiver finishes processing them.
+- Calling blocking APIs from interrupts.
+- Assuming event flags count repeated events.
+- Waiting for all event conditions without considering how bits are cleared.
+- Overwriting unread task notifications unintentionally.
+- Sharing notification entries between unrelated mechanisms.
+- Using task notifications when multiple receiver tasks need the same event.
+- Failing to check kernel object creation and task creation return values.
+
+All illustrative examples assume that the required FreeRTOS features are enabled and initialization succeeds unless explicitly checked.
+
+#### 14. Frequently asked interview follow-up questions
+
+| Question | Answer |
+|---|---|
+| Is a message queue thread-safe? | Yes, when accessed through the supported RTOS queue APIs. |
+| Can multiple tasks send to the same queue? | Yes. |
+| Can multiple tasks receive from the same queue? | Yes, but each received message is normally consumed by one task. |
+| Does a queue copy data or pointers? | FreeRTOS copies the configured item bytes. If the item is a pointer, only the pointer is copied. |
+| Is a mailbox always a queue of length one? | No. Mailbox semantics depend on the RTOS. |
+| Can event flags count repeated events? | No. Setting an already-set bit does not increase a count. |
+| Can multiple tasks wait for the same event flag? | Yes, with event groups. |
+| Can task notifications replace binary semaphores? | Yes, in suitable single-receiver signaling scenarios. |
+| Can task notifications replace mutexes? | Not as equivalent ownership-based locks with priority inheritance. |
+| Where are task notifications stored? | Inside the receiving task's TCB in FreeRTOS. |
+| Can a task notification carry a value? | Yes, a 32-bit value per notification entry in FreeRTOS. |
+| Can multiple tasks send notifications to one task? | Yes. |
+| Can an ISR wait for a message? | No. It must use non-blocking ISR-safe APIs. |
+| Why are task notifications generally lightweight? | They operate directly on task notification state without a separate communication object. |
+
+#### Interview-ready answer
+
+Message queues, mailboxes, event flags and task notifications are RTOS communication and synchronization mechanisms.
+
+A message queue buffers multiple messages and allows producers and consumers to exchange data safely. A mailbox is used for message exchange and can be implemented as a single-slot buffer when only the latest value is required.
+
+Event flags represent multiple events using individual bits, allowing tasks to wait for any or all required conditions.
+
+Task notifications provide lightweight direct communication with a specific task. In FreeRTOS, notification values and states are stored inside the task's TCB, allowing notifications to behave like binary semaphores, counting semaphores, single-task event flags or single-value mailboxes.
+
+**Remember:**
+
+```text
+Message Queue       → What data was received?
+
+Mailbox             → What is the latest value?
+
+Event Flags         → Which conditions are satisfied?
+
+Task Notification   → Signal a specific task
+
+Counting Semaphore  → How many events/resources?
+
+Mutex               → Who owns the shared resource?
+```
+
+**Use queues for data transfer, event flags for condition synchronization and task notifications for efficient direct signaling.**
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
