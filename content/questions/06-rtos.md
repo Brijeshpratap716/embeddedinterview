@@ -14307,6 +14307,161 @@ Multicore RTOS
 - [Zephyr spinlock documentation](https://docs.zephyrproject.org/latest/kernel/services/synchronization/spinlocks.html)
 - [OpenAMP RPMsg protocol documentation](https://openamp.readthedocs.io/en/latest/protocol_details/rpmsg.html)
 
+### Explain Zephyr RTOS in very brief, its architecture, working and brief details about it {E}
+
+#### Zephyr RTOS — Architecture and Working
+
+**Zephyr is an open-source, lightweight, configurable real-time operating system designed for embedded and resource-constrained devices.** It is hosted by the Linux Foundation and supports architectures including ARM, x86, RISC-V and Xtensa.
+
+Zephyr provides a complete embedded software platform, including an RTOS kernel, device drivers, networking, Bluetooth, power management, security and hardware abstraction.
+
+#### 1. Zephyr architecture
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 357" width="100%" role="img" aria-label="Conceptual layered architecture of Zephyr RTOS"><rect x="12" y="8" width="326" height="38" rx="4" fill="#7c3aed" fill-opacity=".11" stroke="#7c3aed"/><text x="175" y="23" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Application</text><text x="175" y="37" font-size="10" text-anchor="middle" fill="currentColor">User application, threads and business logic</text><rect x="12" y="54" width="326" height="40" rx="4" fill="#3b82f6" fill-opacity=".11" stroke="#3b82f6"/><text x="175" y="69" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Zephyr APIs</text><text x="175" y="83" font-size="10" text-anchor="middle" fill="currentColor">Kernel API, POSIX API, Device API</text><rect x="12" y="102" width="326" height="40" rx="4" fill="#0891b2" fill-opacity=".11" stroke="#0891b2"/><text x="175" y="117" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Subsystems</text><text x="175" y="131" font-size="10" text-anchor="middle" fill="currentColor">Bluetooth, Networking, USB, File System</text><rect x="12" y="150" width="326" height="40" rx="4" fill="#16a34a" fill-opacity=".11" stroke="#16a34a"/><text x="175" y="165" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">RTOS Kernel</text><text x="175" y="179" font-size="10" text-anchor="middle" fill="currentColor">Scheduler, Threads, IPC, Timers, Memory</text><rect x="12" y="198" width="326" height="40" rx="4" fill="#d97706" fill-opacity=".11" stroke="#d97706"/><text x="175" y="213" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Device Driver Model</text><text x="175" y="227" font-size="10" text-anchor="middle" fill="currentColor">UART, I2C, SPI, GPIO, DMA, Sensors</text><rect x="12" y="246" width="326" height="40" rx="4" fill="#7c3aed" fill-opacity=".11" stroke="#7c3aed"/><text x="175" y="261" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Architecture / SoC / Board Support</text><text x="175" y="275" font-size="10" text-anchor="middle" fill="currentColor">HAL, Interrupts, Context Switch, Startup</text><rect x="12" y="294" width="326" height="40" rx="4" fill="#8793a4" fill-opacity=".11" stroke="#8793a4"/><text x="175" y="309" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Hardware</text><text x="175" y="323" font-size="10" text-anchor="middle" fill="currentColor">CPU, RAM, Flash, Timers, Peripherals</text><text x="175" y="351" font-size="10" text-anchor="middle" fill="currentColor">Conceptual layered architecture</text></svg></div>
+
+| Component | Responsibility |
+|---|---|
+| Kernel | Scheduling, context switching and synchronization |
+| Device drivers | Standard interfaces for hardware peripherals |
+| Subsystems | Bluetooth, networking, USB and storage |
+| HAL | Hardware-specific abstraction |
+| Devicetree | Hardware description |
+| Kconfig | Software feature configuration |
+| CMake and West | Build and project management |
+
+#### 2. How does Zephyr work?
+
+```text
+Power ON / Reset
+        ↓
+Architecture-specific startup
+        ↓
+Initialize RAM, stack and CPU
+        ↓
+Initialize kernel and device drivers
+        ↓
+Start application main thread
+        ↓
+Priority-based scheduling
+        ↓
+Execute threads and handle interrupts
+        ↓
+Idle thread / Power management
+```
+
+Unlike FreeRTOS, Zephyr automatically initializes the kernel before calling the application's `main()` function. There is no need to explicitly start the scheduler. [Zephyr system threads](https://docs.zephyrproject.org/latest/kernel/services/threads/system_threads.html)
+
+#### 3. Important Zephyr kernel APIs
+
+| Operation | Zephyr API |
+|---|---|
+| Create thread | `k_thread_create()` |
+| Thread sleep | `k_sleep()` |
+| Yield CPU | `k_yield()` |
+| Acquire semaphore | `k_sem_take()` |
+| Release semaphore | `k_sem_give()` |
+| Acquire mutex | `k_mutex_lock()` |
+| Send message | `k_msgq_put()` |
+| Receive message | `k_msgq_get()` |
+| Start timer | `k_timer_start()` |
+| Submit deferred work | `k_work_submit()` |
+| Allocate memory | `k_malloc()` |
+| Acquire spinlock | `k_spin_lock()` |
+
+Zephyr supports preemptive and cooperative scheduling, time slicing and SMP. **A smaller numerical thread priority represents a higher priority.** [Zephyr scheduling](https://docs.zephyrproject.org/latest/kernel/services/scheduling/index.html)
+
+#### 4. Zephyr project structure
+
+```text
+my_application/
+├── CMakeLists.txt
+├── prj.conf
+├── app.overlay
+└── src/
+    └── main.c
+```
+
+| File | Purpose |
+|---|---|
+| `main.c` | Application code |
+| `prj.conf` | Enable or disable software features |
+| `app.overlay` | Board-specific hardware configuration |
+| `CMakeLists.txt` | Build configuration |
+
+#### 5. Zephyr build flow
+
+<div style="max-width:650px;margin:16px 0;text-align:center"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px"><div style="border:1px solid #8793a466;border-radius:6px;padding:8px 3px"><strong>Application</strong><div style="font-size:.85em">C source files</div></div><div style="border:1px solid #8793a466;border-radius:6px;padding:8px 3px"><strong>Kconfig</strong><div style="font-size:.85em">Software features</div></div><div style="border:1px solid #8793a466;border-radius:6px;padding:8px 3px"><strong>Devicetree</strong><div style="font-size:.85em">Hardware details</div></div></div><div style="color:#8793a4;font-size:18px">↓</div><div style="width:80%;margin:auto;box-sizing:border-box;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>West + CMake + Ninja</strong></div><div style="color:#8793a4;font-size:18px">↓</div><div style="width:80%;margin:auto;box-sizing:border-box;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Compiler + Linker</strong></div><div style="color:#8793a4;font-size:18px">↓</div><div style="width:80%;margin:auto;box-sizing:border-box;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>zephyr.elf / zephyr.bin / zephyr.hex</strong></div><div style="color:#8793a4;font-size:18px">↓</div><div style="width:80%;margin:auto;box-sizing:border-box;border:1px solid #8793a466;border-radius:6px;padding:8px"><strong>Target hardware</strong></div></div>
+
+The application, kernel and selected drivers are typically compiled and linked together into a single firmware image. [Zephyr build system](https://docs.zephyrproject.org/latest/build/cmake/index.html)
+
+#### 6. Simple Zephyr application in C
+
+```c
+#include <zephyr/kernel.h>
+
+int main(void)
+{
+    while (1)
+    {
+        printk("Hello from Zephyr\n");
+
+        // Sleep for 1000 milliseconds
+        k_sleep(K_MSEC(1000));
+    }
+
+    return 0;
+}
+```
+
+Build and run on QEMU:
+
+```bash
+west build -b qemu_cortex_m3 samples/hello_world
+west build -t run
+```
+
+For supported physical boards, use `west flash`.
+
+#### 7. Zephyr vs FreeRTOS vs Linux
+
+| Feature | Zephyr | FreeRTOS | Linux |
+|---|---|---|---|
+| Type | RTOS and embedded platform | RTOS kernel and libraries | General-purpose OS |
+| Scheduling | Real-time | Real-time | General-purpose and real-time policies |
+| Devicetree | Native support | Not standard | Supported |
+| Kconfig | Supported | Not standard | Supported |
+| Device driver framework | Integrated | Generally platform-specific | Integrated |
+| Networking | Integrated | Additional libraries | Integrated |
+| SMP | Supported | Supported | Supported |
+| Userspace isolation | Optional | Port-dependent MPU support | Supported |
+| Resource requirements | Low | Very low | Generally higher |
+
+#### 8. Important Zephyr source directories
+
+```text
+zephyr/
+├── kernel/       # Scheduling, IPC, threads
+├── arch/         # CPU-specific implementation
+├── drivers/      # Device drivers
+├── boards/       # Board configurations
+├── soc/          # SoC-specific support
+├── dts/          # Devicetree files
+├── subsys/       # Networking, Bluetooth, USB
+├── include/      # Header files
+├── samples/      # Example applications
+└── tests/        # Test applications
+```
+
+#### Interview-ready answer
+
+Zephyr is a lightweight, open-source RTOS with an integrated device driver framework, priority-based scheduler, networking, Bluetooth, power management and security features.
+
+It uses **Devicetree for hardware description, Kconfig for software configuration, and West and CMake for build management**. It supports multithreading, synchronization, interrupts, SMP and optional memory protection.
+
+Its development architecture is similar to embedded Linux in several respects, particularly its use of Devicetree, Kconfig, board support and device driver abstractions, while remaining suitable for resource-constrained microcontrollers.
+
+**Official documentation:** [Zephyr Project](https://docs.zephyrproject.org/latest/)
+
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
 
