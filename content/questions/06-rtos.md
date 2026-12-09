@@ -772,6 +772,287 @@ A Task Control Block is a kernel-maintained data structure that contains all the
 
 **Remember: The TCB manages the task, while the task stack preserves its execution context.**
 
+### How does context switching work in an RTOS at the processor and register level? {M}
+
+#### What is context switching in an RTOS?
+
+**Context switching is the process of saving the execution context of the currently running task and restoring the execution context of another task so that the CPU can switch between them.**
+
+The execution context includes CPU registers, stack pointer, program counter, processor status and other architecture-specific information required to resume a task from where it stopped.
+
+#### 1. When does a context switch occur?
+
+- A higher-priority task becomes ready.
+- The running task enters the Blocked state.
+- The running task voluntarily yields the CPU.
+- The running task is suspended or deleted.
+- The time slice expires and another eligible task is selected.
+- An ISR wakes up a higher-priority task.
+
+#### 2. Which registers are saved during context switching?
+
+Consider an ARM Cortex-M processor running FreeRTOS.
+
+| Register | Purpose |
+|---|---|
+| R0–R3 | Function arguments and temporary registers |
+| R4–R11 | General-purpose, callee-saved registers |
+| R12 | Scratch register |
+| R13 (SP) | Stack pointer |
+| R14 (LR) | Link register |
+| R15 (PC) | Program counter |
+| xPSR | Processor status and condition flags |
+| EXC_RETURN | Controls exception return behavior |
+| S0–S31 | Floating-point registers, when applicable |
+| FPSCR | Floating-point status and control register, when applicable |
+
+The exact registers saved depend on the processor architecture, RTOS port and configuration.
+
+#### 3. Hardware vs software context saving
+
+ARM Cortex-M provides hardware-assisted context saving during exception entry.
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 350" width="100%" role="img" aria-label="Cortex-M task stack with software-saved R4 to R11 and hardware-saved R0 to R3, R12, LR, PC and xPSR">
+<text x="170" y="17" font-weight="bold" font-size="13" text-anchor="middle" fill="currentColor">Task Stack After Context Saving</text><text x="108" y="39" font-size="10" text-anchor="middle" fill="currentColor">Lower memory address</text>
+<rect x="52" y="49" width="112" height="17" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" stroke-opacity=".7"/><text x="108" y="61" font-size="10" text-anchor="middle" fill="currentColor">R4</text><rect x="52" y="66" width="112" height="17" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" stroke-opacity=".7"/><text x="108" y="78" font-size="10" text-anchor="middle" fill="currentColor">R5</text><rect x="52" y="83" width="112" height="17" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" stroke-opacity=".7"/><text x="108" y="95" font-size="10" text-anchor="middle" fill="currentColor">R6</text><rect x="52" y="100" width="112" height="17" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" stroke-opacity=".7"/><text x="108" y="112" font-size="10" text-anchor="middle" fill="currentColor">R7</text><rect x="52" y="117" width="112" height="17" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" stroke-opacity=".7"/><text x="108" y="129" font-size="10" text-anchor="middle" fill="currentColor">R8</text><rect x="52" y="134" width="112" height="17" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" stroke-opacity=".7"/><text x="108" y="146" font-size="10" text-anchor="middle" fill="currentColor">R9</text><rect x="52" y="151" width="112" height="17" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" stroke-opacity=".7"/><text x="108" y="163" font-size="10" text-anchor="middle" fill="currentColor">R10</text><rect x="52" y="168" width="112" height="17" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6" stroke-opacity=".7"/><text x="108" y="180" font-size="10" text-anchor="middle" fill="currentColor">R11</text><rect x="52" y="185" width="112" height="17" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" stroke-opacity=".7"/><text x="108" y="197" font-size="10" text-anchor="middle" fill="currentColor">R0</text><rect x="52" y="202" width="112" height="17" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" stroke-opacity=".7"/><text x="108" y="214" font-size="10" text-anchor="middle" fill="currentColor">R1</text><rect x="52" y="219" width="112" height="17" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" stroke-opacity=".7"/><text x="108" y="231" font-size="10" text-anchor="middle" fill="currentColor">R2</text><rect x="52" y="236" width="112" height="17" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" stroke-opacity=".7"/><text x="108" y="248" font-size="10" text-anchor="middle" fill="currentColor">R3</text><rect x="52" y="253" width="112" height="17" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" stroke-opacity=".7"/><text x="108" y="265" font-size="10" text-anchor="middle" fill="currentColor">R12</text><rect x="52" y="270" width="112" height="17" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" stroke-opacity=".7"/><text x="108" y="282" font-size="10" text-anchor="middle" fill="currentColor">LR</text><rect x="52" y="287" width="112" height="17" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" stroke-opacity=".7"/><text x="108" y="299" font-size="10" text-anchor="middle" fill="currentColor">PC</text><rect x="52" y="304" width="112" height="17" fill="#16a34a" fill-opacity=".13" stroke="#16a34a" stroke-opacity=".7"/><text x="108" y="316" font-size="10" text-anchor="middle" fill="currentColor">xPSR</text>
+<path d="M174 49 H185 V185 H174" fill="none" stroke="#3b82f6" stroke-width="1.5"/><text x="196" y="106" font-size="11" fill="#3b82f6" font-weight="bold">Software saved</text><text x="196" y="121" font-size="10" fill="currentColor">PendSV handler</text><text x="196" y="136" font-size="10" fill="currentColor">8 registers</text>
+<path d="M174 185 H185 V321 H174" fill="none" stroke="#16a34a" stroke-width="1.5"/><text x="196" y="241" font-size="11" fill="#16a34a" font-weight="bold">Hardware saved</text><text x="196" y="256" font-size="10" fill="currentColor">Exception entry</text><text x="196" y="271" font-size="10" fill="currentColor">8 registers</text>
+<path d="M8 49 H50 M44 45 L50 49 L44 53" stroke="#3b82f6" stroke-width="1.5" fill="none"/><text x="8" y="42" font-size="10" fill="#3b82f6">PSP</text><text x="108" y="338" font-size="10" text-anchor="middle" fill="currentColor">Higher memory address</text>
+</svg><div style="font-size:0.85em">Simplified Cortex-M integer context stack frame. Some ports additionally save EXC_RETURN, floating-point registers and other processor state.</div></div>
+
+| Hardware automatically saves | RTOS software saves |
+|---|---|
+| R0–R3 | R4–R11 |
+| R12 | EXC_RETURN when required |
+| LR | Additional architecture-specific state |
+| PC | Additional floating-point context when required |
+| xPSR | Saved stack pointer in TCB |
+
+For a basic Cortex-M integer context:
+
+- Hardware saves 8 registers = 32 bytes.
+- Software saves 8 registers = 32 bytes.
+- Total basic register context = 64 bytes.
+
+Additional registers, alignment padding and floating-point context can increase the total size.
+
+#### 4. Complete context switching flow
+
+Consider two tasks:
+
+| Task | Priority | Initial state |
+|---|---:|---|
+| Task A | 1 (Low) | Running |
+| Task B | 3 (High) | Blocked |
+
+A hardware interrupt occurs and wakes up Task B.
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">1</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px;"><strong>Task A is executing</strong><div style="font-size:0.9em">CPU registers contain Task A's context.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">2</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px;"><strong>Hardware interrupt occurs</strong><div style="font-size:0.9em">Processor automatically stacks R0–R3, R12, LR, PC and xPSR.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">3</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px;"><strong>ISR wakes up Task B</strong><div style="font-size:0.9em">Task B moves from Blocked to Ready.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">4</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px;"><strong>PendSV exception is requested</strong><div style="font-size:0.9em">Context switching is deferred until eligible interrupt processing completes.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">5</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px;background:#8793a414"><strong>PendSV saves remaining registers</strong><div style="font-size:0.9em">R4–R11 are saved onto Task A's stack.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">6</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px;"><strong>Task A's TCB is updated</strong><div style="font-size:0.9em">The saved PSP is stored in Task A's TCB.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">7</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px;"><strong>Scheduler selects Task B</strong><div style="font-size:0.9em">Task B is the highest-priority ready task.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">8</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px;"><strong>Task B's stack pointer is restored</strong><div style="font-size:0.9em">Load the saved PSP from Task B's TCB.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">9</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px;background:#8793a414"><strong>Software restores R4–R11</strong><div style="font-size:0.9em">Registers are restored from Task B's stack.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">10</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px;"><strong>Exception return</strong><div style="font-size:0.9em">Hardware restores R0–R3, R12, LR, PC and xPSR.</div></div></div><div style="padding-left:11px;color:#8793a4">↓</div><div style="display:flex;gap:12px;align-items:center"><span style="min-width:28px;text-align:center;border:1px solid #8793a466;border-radius:6px;padding:4px">11</span><div style="flex:1;border:1px solid #8793a466;border-radius:6px;padding:8px;"><strong>Task B starts or resumes execution</strong><div style="font-size:0.9em">CPU continues execution using Task B's restored program counter.</div></div></div></div>
+
+When Task A is scheduled again, its saved registers and program counter are restored, allowing it to continue from where it was interrupted.
+
+#### 5. How do CPU registers, TCB and task stacks interact?
+
+<style>.rtos-cs-demo .cs-panel{display:none}.rtos-cs-demo input{margin:0 4px 0 0}.rtos-cs-demo label{display:inline-block;padding:6px 8px;cursor:pointer}.rtos-cs-demo .cs-before:checked~.cs-panels .cs-before-panel,.rtos-cs-demo .cs-save:checked~.cs-panels .cs-save-panel,.rtos-cs-demo .cs-restore:checked~.cs-panels .cs-restore-panel{display:block}</style><div class="rtos-cs-demo" style="max-width:650px;margin:16px 0;border:1px solid #8793a466;border-radius:8px;padding:12px"><input type="radio" name="rtos-context-phase" class="cs-before" id="rtos-cs-before" checked><label for="rtos-cs-before">Before switch</label><input type="radio" name="rtos-context-phase" class="cs-save" id="rtos-cs-save" ><label for="rtos-cs-save">Save A</label><input type="radio" name="rtos-context-phase" class="cs-restore" id="rtos-cs-restore" ><label for="rtos-cs-restore">Restore B</label><div class="cs-panels"><div class="cs-panel cs-before-panel"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 285" width="100%" role="img" aria-label="before context switching phase"><rect x="108" y="10" width="124" height="75" rx="6" stroke="#8793a4" fill="#8793a4" fill-opacity=".09"/><text x="170" y="29" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">CPU Registers</text><text x="170" y="49" text-anchor="middle" font-size="11" fill="#16a34a">Task A context</text><text x="170" y="66" text-anchor="middle" font-size="10" fill="currentColor">PC, SP, LR, R0–R12</text><rect x="12" y="120" width="136" height="55" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="80" y="139" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task A TCB</text><text x="80" y="157" font-size="10" text-anchor="middle" fill="currentColor">Saved stack pointer</text><path d="M80 175 V204 m-4-5 4 5 4-5" stroke="currentColor" stroke-opacity=".6" fill="none"/><rect x="12" y="205" width="136" height="67" rx="4" stroke="#16a34a" fill="#16a34a" fill-opacity=".09"/><text x="80" y="224" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Task A Stack</text><text x="80" y="242" font-size="10" text-anchor="middle" fill="currentColor">Active task frames</text><text x="80" y="257" font-size="9.5" text-anchor="middle" fill="currentColor">Local variables / frames</text><rect x="192" y="120" width="136" height="55" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="260" y="139" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task B TCB</text><text x="260" y="157" font-size="10" text-anchor="middle" fill="currentColor">Saved stack pointer</text><path d="M260 175 V204 m-4-5 4 5 4-5" stroke="currentColor" stroke-opacity=".6" fill="none"/><rect x="192" y="205" width="136" height="67" rx="4" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".09"/><text x="260" y="224" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Task B Stack</text><text x="260" y="242" font-size="10" text-anchor="middle" fill="currentColor">Saved CPU context</text><text x="260" y="257" font-size="9.5" text-anchor="middle" fill="currentColor">Local variables / frames</text><path d="M108 67 H80 V119 m-4-5 4 5 4-5" stroke="#16a34a" stroke-width="2" fill="none"/><text x="66" y="100" text-anchor="middle" font-size="9" fill="#16a34a">Running</text></svg><p><strong>Step 1:</strong> CPU is executing Task A. Task B's execution context is already saved on its stack.</p></div><div class="cs-panel cs-save-panel"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 285" width="100%" role="img" aria-label="save context switching phase"><rect x="108" y="10" width="124" height="75" rx="6" stroke="#8793a4" fill="#8793a4" fill-opacity=".09"/><text x="170" y="29" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">CPU Registers</text><text x="170" y="49" text-anchor="middle" font-size="11" fill="#16a34a">Task A context</text><text x="170" y="66" text-anchor="middle" font-size="10" fill="currentColor">PC, SP, LR, R0–R12</text><rect x="12" y="120" width="136" height="55" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="80" y="139" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task A TCB</text><text x="80" y="157" font-size="10" text-anchor="middle" fill="currentColor">Saved stack pointer</text><path d="M80 175 V204 m-4-5 4 5 4-5" stroke="currentColor" stroke-opacity=".6" fill="none"/><rect x="12" y="205" width="136" height="67" rx="4" stroke="#16a34a" fill="#16a34a" fill-opacity=".09"/><text x="80" y="224" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Task A Stack</text><text x="80" y="242" font-size="10" text-anchor="middle" fill="currentColor">Saved CPU context</text><text x="80" y="257" font-size="9.5" text-anchor="middle" fill="currentColor">Local variables / frames</text><rect x="192" y="120" width="136" height="55" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="260" y="139" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task B TCB</text><text x="260" y="157" font-size="10" text-anchor="middle" fill="currentColor">Saved stack pointer</text><path d="M260 175 V204 m-4-5 4 5 4-5" stroke="currentColor" stroke-opacity=".6" fill="none"/><rect x="192" y="205" width="136" height="67" rx="4" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".09"/><text x="260" y="224" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Task B Stack</text><text x="260" y="242" font-size="10" text-anchor="middle" fill="currentColor">Saved CPU context</text><text x="260" y="257" font-size="9.5" text-anchor="middle" fill="currentColor">Local variables / frames</text><path d="M108 67 H4 V238 H12 m-5-4 5 4-5 4" stroke="#16a34a" stroke-width="2" fill="none"/><text x="53" y="98" text-anchor="middle" font-size="10" fill="#16a34a">Save registers</text></svg><p><strong>Step 2:</strong> Task A's registers are saved onto its stack, and its stack pointer is recorded in its TCB.</p></div><div class="cs-panel cs-restore-panel"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 285" width="100%" role="img" aria-label="restore context switching phase"><rect x="108" y="10" width="124" height="75" rx="6" stroke="#8793a4" fill="#8793a4" fill-opacity=".09"/><text x="170" y="29" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">CPU Registers</text><text x="170" y="49" text-anchor="middle" font-size="11" fill="#3b82f6">Task B context</text><text x="170" y="66" text-anchor="middle" font-size="10" fill="currentColor">PC, SP, LR, R0–R12</text><rect x="12" y="120" width="136" height="55" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/><text x="80" y="139" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task A TCB</text><text x="80" y="157" font-size="10" text-anchor="middle" fill="currentColor">Saved stack pointer</text><path d="M80 175 V204 m-4-5 4 5 4-5" stroke="currentColor" stroke-opacity=".6" fill="none"/><rect x="12" y="205" width="136" height="67" rx="4" stroke="#16a34a" fill="#16a34a" fill-opacity=".09"/><text x="80" y="224" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Task A Stack</text><text x="80" y="242" font-size="10" text-anchor="middle" fill="currentColor">Saved CPU context</text><text x="80" y="257" font-size="9.5" text-anchor="middle" fill="currentColor">Local variables / frames</text><rect x="192" y="120" width="136" height="55" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><text x="260" y="139" font-size="12" text-anchor="middle" fill="currentColor" font-weight="bold">Task B TCB</text><text x="260" y="157" font-size="10" text-anchor="middle" fill="currentColor">Saved stack pointer</text><path d="M260 175 V204 m-4-5 4 5 4-5" stroke="currentColor" stroke-opacity=".6" fill="none"/><rect x="192" y="205" width="136" height="67" rx="4" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".09"/><text x="260" y="224" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Task B Stack</text><text x="260" y="242" font-size="10" text-anchor="middle" fill="currentColor">Active task frames</text><text x="260" y="257" font-size="9.5" text-anchor="middle" fill="currentColor">Local variables / frames</text><path d="M328 238 H336 V67 H232 m5-4-5 4 5 4" stroke="#3b82f6" stroke-width="2" fill="none"/><text x="281" y="98" font-size="10" fill="#3b82f6">Restore registers</text></svg><p><strong>Step 3:</strong> Task B's saved stack pointer and CPU registers are restored. Task B resumes execution.</p></div></div></div>
+
+The important point is that the RTOS does not copy the entire task stack during a context switch. It saves and restores registers and switches the stack pointer.
+
+#### 6. Role of SysTick, PendSV and SVC
+
+In Cortex-M-based FreeRTOS systems, three important exceptions are commonly used.
+
+| Exception | Responsibility |
+|---|---|
+| SysTick | Updates the RTOS tick count and handles time-based scheduling |
+| PendSV | Performs the actual context switching |
+| SVC | Commonly used to start the first task and, in some ports, provide privileged services |
+
+##### Why is PendSV configured with the lowest interrupt priority?
+
+PendSV is normally configured with the lowest interrupt priority so that context switching does not interrupt higher-priority ISR execution.
+
+This allows the processor to complete pending higher-priority interrupt processing before switching tasks.
+
+Multiple interrupts can also request a context switch without requiring a separate immediate switch for every interrupt.
+
+#### 7. MSP vs PSP during context switching
+
+Cortex-M provides two stack pointers.
+
+| Stack pointer | Full form | Typical usage in an RTOS |
+|---|---|---|
+| MSP | Main Stack Pointer | Interrupts, exception handlers and initial startup |
+| PSP | Process Stack Pointer | Individual RTOS tasks |
+
+<div style="max-width:650px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 204" width="100%" role="img" aria-label="Cortex-M MSP for handler mode interrupt stack, PSP for thread mode task A and B stacks">
+<rect x="110" y="8" width="120" height="40" rx="6" fill="#8793a4" fill-opacity=".1" stroke="#8793a4"/><text x="170" y="32" font-size="12" text-anchor="middle" font-weight="bold" fill="currentColor">Cortex-M CPU</text>
+<path d="M170 48 V65 H83 V84 M170 65 H257 V84" stroke="currentColor" stroke-opacity=".5" fill="none"/>
+<rect x="12" y="84" width="142" height="42" rx="5" fill="#3b82f6" fill-opacity=".1" stroke="#3b82f6"/><rect x="186" y="84" width="142" height="42" rx="5" fill="#16a34a" fill-opacity=".1" stroke="#16a34a"/>
+<text x="83" y="101" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">MSP</text><text x="83" y="116" text-anchor="middle" font-size="10" fill="currentColor">Handler mode</text><text x="257" y="101" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">PSP</text><text x="257" y="116" text-anchor="middle" font-size="10" fill="currentColor">Thread mode</text>
+<path d="M83 126 V153 M257 126 V139 H219 V153 M257 139 H298 V153" stroke="currentColor" stroke-opacity=".5" fill="none"/>
+<rect x="19" y="153" width="128" height="40" rx="4" fill="#3b82f6" fill-opacity=".08" stroke="#3b82f6"/><rect x="183" y="153" width="72" height="40" rx="4" fill="#16a34a" fill-opacity=".08" stroke="#16a34a"/><rect x="262" y="153" width="72" height="40" rx="4" fill="#16a34a" fill-opacity=".08" stroke="#16a34a"/>
+<text x="83" y="177" text-anchor="middle" font-size="11" fill="currentColor">Interrupt stack</text><text x="219" y="170" text-anchor="middle" font-size="10" fill="currentColor">Task A</text><text x="219" y="183" text-anchor="middle" font-size="10" fill="currentColor">Stack</text><text x="298" y="170" text-anchor="middle" font-size="10" fill="currentColor">Task B</text><text x="298" y="183" text-anchor="middle" font-size="10" fill="currentColor">Stack</text>
+</svg></div>
+
+When an interrupt occurs while a task is using PSP:
+
+1. Hardware saves the interrupted task's exception frame onto its PSP stack.
+2. The processor enters Handler mode.
+3. The ISR executes using MSP.
+4. PendSV saves the remaining task registers onto the task's PSP stack.
+5. The scheduler selects another task.
+6. PSP is updated to point to the selected task's saved stack.
+7. Exception return restores the selected task's context and resumes Thread mode.
+
+#### 8. Context switching at assembly level
+
+Below is a simplified Cortex-M3-style PendSV handler illustrating the register-level operations.
+
+```asm
+PendSV_Handler:
+
+    /* Read current task's process stack pointer */
+    MRS     R0, PSP
+
+    /* Save remaining CPU registers onto task stack */
+    STMDB   R0!, {R4-R11}
+
+    /* Get current task's TCB */
+    LDR     R3, =pxCurrentTCB
+    LDR     R2, [R3]
+
+    /* Save updated stack pointer into current TCB */
+    STR     R0, [R2]
+
+    /* Preserve registers needed across function call */
+    PUSH    {R3, LR}
+
+    /* Select the next task */
+    BL      vTaskSwitchContext
+
+    /* Restore handler registers */
+    POP     {R3, LR}
+
+    /* Get next task's TCB */
+    LDR     R2, [R3]
+
+    /* Load next task's saved stack pointer */
+    LDR     R0, [R2]
+
+    /* Restore remaining CPU registers */
+    LDMIA   R0!, {R4-R11}
+
+    /* Update process stack pointer */
+    MSR     PSP, R0
+
+    ISB
+
+    /* Exception return:
+       Hardware restores R0-R3, R12, LR, PC, xPSR */
+    BX      LR
+```
+
+This is a conceptual implementation, not a production-ready FreeRTOS port. Actual implementations also handle interrupt priority masking around scheduler operations, processor-specific requirements, floating-point context and other configuration-dependent state.
+
+##### Important assembly instructions
+
+| Instruction | Purpose |
+|---|---|
+| `MRS R0, PSP` | Reads PSP into R0 |
+| `STMDB R0!, {R4-R11}` | Saves registers onto descending stack |
+| `STR R0, [R2]` | Saves stack pointer into TCB |
+| `BL vTaskSwitchContext` | Calls scheduler function |
+| `LDMIA R0!, {R4-R11}` | Restores registers from stack |
+| `MSR PSP, R0` | Updates PSP for the next task |
+| `ISB` | Instruction synchronization barrier |
+| `BX LR` | Initiates exception return using EXC_RETURN |
+
+#### 9. Simplified context switching logic in C
+
+```c
+void context_switch(void)
+{
+    // Save outgoing task's CPU registers
+    save_cpu_registers();
+
+    // Save outgoing task's stack pointer
+    currentTCB->stackPointer = get_PSP();
+
+    // Select highest-priority ready task
+    currentTCB = scheduler_select_next_task();
+
+    // Restore incoming task's stack pointer
+    set_PSP(currentTCB->stackPointer);
+
+    // Restore incoming task's CPU registers
+    restore_cpu_registers();
+}
+```
+
+This is pseudocode for understanding the flow. Actual register saving and stack switching require architecture-specific assembly or carefully implemented compiler intrinsics.
+
+#### 10. What is the overhead of context switching?
+
+Context switching consumes CPU cycles for:
+
+- Saving and restoring registers.
+- Executing scheduler logic.
+- Updating task state and scheduling lists.
+- Switching stack pointers.
+- Saving and restoring floating-point registers.
+- Updating MPU configuration, when applicable.
+- Cache and pipeline effects on applicable processors.
+
+**Example:** Assume a context switch takes 200 CPU cycles on a processor running at 100 MHz.
+
+<p style="text-align:center"><i>T</i><sub>switch</sub> = CPU cycles / CPU frequency</p>
+
+<p style="text-align:center"><i>T</i><sub>switch</sub> = 200 / (100 × 10<sup>6</sup>) = 2 µs</p>
+
+<div class="rtos-switch-calculator" style="max-width:650px;margin:16px 0;border:1px solid #8793a466;border-radius:8px;padding:12px"><strong>Context switching overhead calculator</strong><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:12px 0"><label>Cycles per context switch<input type="number" data-calc="cycles" min="0" step="any" value="200" style="display:block;width:100%;box-sizing:border-box;padding:6px"></label><label>CPU frequency (MHz)<input type="number" data-calc="freq" min="0" step="any" value="100" style="display:block;width:100%;box-sizing:border-box;padding:6px"></label><label>Context switches per second<input type="number" data-calc="switches" min="0" step="any" value="1000" style="display:block;width:100%;box-sizing:border-box;padding:6px"></label></div><div data-calc="result" aria-live="polite" style="display:flex;flex-wrap:wrap;gap:24px"><div>Context switch time<br><strong data-calc="time" style="font-size:1.4em">2 µs</strong></div><div>CPU overhead<br><strong data-calc="overhead" style="font-size:1.4em">0.2%</strong></div></div><p data-calc="error" hidden>Enter valid non-negative values and a positive CPU frequency.</p><div style="font-size:0.85em;margin-top:8px">Illustrative calculation assuming a constant context switch cost.</div><noscript>Enable JavaScript to calculate other values.</noscript></div><script>(function(){document.querySelectorAll('.rtos-switch-calculator').forEach(function(root){if(root.dataset.bound)return;root.dataset.bound='1';var get=function(key){return root.querySelector('[data-calc="'+key+'"]');};function update(){var fields=['cycles','freq','switches'].map(get);var vals=fields.map(function(x){return Number(x.value);});var valid=fields.every(function(x){return x.value!=='';})&&vals.every(Number.isFinite)&&vals[0]>=0&&vals[1]>0&&vals[2]>=0;get('result').hidden=!valid;get('result').style.display=valid?'flex':'none';get('error').hidden=valid;if(valid){var t=vals[0]/vals[1];get('time').textContent=Number(t.toFixed(5))+' µs';get('overhead').textContent=Number((t*vals[2]/10000).toFixed(5))+'%';}}root.addEventListener('input',update);update();});})();</script>
+
+#### 11. Context switching in RTOS vs Linux
+
+| Feature | Typical Cortex-M RTOS | General-purpose Linux |
+|---|---|---|
+| CPU registers | Saved and restored | Saved and restored |
+| Stack pointer | Switched between task stacks | Switched between task contexts |
+| Address space | Usually shared | May switch between process address spaces |
+| Page table switching | Generally not required | May be required between processes |
+| MMU/TLB overhead | Usually absent | May be present |
+| Scheduling overhead | Typically lightweight | Depends on scheduler and configuration |
+| Timing predictability | Designed for bounded latency | Variable by default |
+
+#### Interview-ready answer
+
+Context switching in an RTOS involves saving the currently running task's CPU registers onto its stack, storing its stack pointer in its Task Control Block, selecting the next ready task and restoring that task's stack pointer and CPU registers.
+
+On ARM Cortex-M, hardware automatically saves R0–R3, R12, LR, PC and xPSR during exception entry. The PendSV handler saves the remaining R4–R11 registers, invokes the scheduler and restores the next task's context. Finally, exception return restores the hardware-saved registers, allowing the selected task to resume execution.
+
+**Remember the complete flow:**
+
+```text
+Interrupt / Yield / Block
+          ↓
+Hardware saves registers
+          ↓
+PendSV exception
+          ↓
+Software saves remaining registers
+          ↓
+Save PSP in current TCB
+          ↓
+Scheduler selects next task
+          ↓
+Load PSP from next TCB
+          ↓
+Software restores registers
+          ↓
+Hardware restores registers
+          ↓
+Next task resumes execution
+```
+
 ### What is pre-emptive versus cooperative scheduling? {E}
 Preemptive scheduling allows the scheduler to replace the currently running task when a higher-priority task becomes ready. Cooperative scheduling depends on tasks voluntarily yielding or blocking, subject to the kernel's rules.
 
@@ -820,32 +1101,6 @@ A task can yield, block or exhaust its slice. A higher-priority task becoming re
 With preemptive scheduling and time slicing enabled, equal-priority ready tasks can rotate at tick boundaries. Exact scheduling behavior depends on the kernel configuration and port; a tick is not necessarily a guaranteed uninterrupted time slice.
 
 **Interview takeaway:** Round-robin improves sharing among peers. It does not mean every task receives equal CPU time regardless of priority or blocking behavior.
-
-### What is a context switch and what is saved? {M}
-A context switch saves enough of the outgoing execution context to resume it later and restores another task's context.
-
-#### 1. Cortex-M example
-
-```text
-Task A runs using PSP_A
-Exception entry stacks R0-R3, R12, LR, PC, xPSR
-PendSV saves additional registers (typically R4-R11)
-Scheduler stores A's PSP and selects B
-Restore B's PSP and saved registers
-Exception return resumes task B
-```
-
-The exact context depends on architecture, ABI, floating-point use and RTOS port.
-
-#### 2. What is saved?
-
-General registers, stack pointer, return/execution state and additional architectural state when required. A task control block records the saved stack pointer, scheduling state and metadata. An MPU-aware port may also update protection configuration.
-
-#### 3. Cost
-
-Switching consumes CPU time and may disrupt cache locality. Measure on the target with representative tasks and interrupt load.
-
-**Interview takeaway:** A context switch preserves execution state, not the entire contents of memory. Hardware and software divide the saving/restoring work according to the port.
 
 ### How does an RTOS scheduler pick the next task to run? {M}
 A typical fixed-priority RTOS scheduler selects the highest-priority ready task. Tasks waiting for events or delays are not eligible.
