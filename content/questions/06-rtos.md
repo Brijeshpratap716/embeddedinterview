@@ -157,6 +157,94 @@ In a **hard real-time system**, missing a deadline is considered a system failur
 - **Soft:** Deadline missed → Reduced usefulness.
 - **Firm:** Deadline missed → Discard the result.
 
+### What is determinism in an RTOS, and why is it important? {E}
+
+#### What is determinism in an RTOS?
+
+**Determinism is the ability of an RTOS to provide predictable and bounded response times for tasks, interrupts and system operations.**
+
+It means that, under specified operating conditions, the worst-case time required to respond to an event or complete an operation is known or can be bounded.
+
+Determinism does not mean that every operation takes exactly the same amount of time. It means that its timing variation stays within predictable limits.
+
+#### 1. Practical example
+
+Consider a sensor interrupt that requires a response within 100 µs.
+
+| Event | RTOS | General-purpose OS |
+|---|---:|---:|
+| Interrupt 1 | 20 µs | 10 µs |
+| Interrupt 2 | 25 µs | 150 µs |
+| Interrupt 3 | 22 µs | 40 µs |
+| Interrupt 4 | 30 µs | 250 µs |
+| Interrupt 5 | 24 µs | 15 µs |
+
+<div style="max-width:650px;margin:16px 0"><div style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;font-size:0.85em"><span><span style="display:inline-block;width:10px;height:10px;background:#16a34a;border-radius:2px;margin-right:4px"></span>RTOS</span><span><span style="display:inline-block;width:10px;height:10px;background:#3b82f6;border-radius:2px;margin-right:4px"></span>General-purpose OS</span><span><span style="display:inline-block;width:10px;height:10px;background:#dc2626;border-radius:2px;margin-right:4px"></span>Deadline</span></div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 214" width="100%" role="img" aria-label="Five illustrative interrupt response times comparing RTOS and general-purpose OS against a 100 microsecond deadline">
+<line x1="65" x2="65" y1="16" y2="180" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="0"/><text x="65" y="195" text-anchor="middle" font-size="10" fill="currentColor">0</text><line x1="115" x2="115" y1="16" y2="180" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="0"/><text x="115" y="195" text-anchor="middle" font-size="10" fill="currentColor">50</text><line x1="165" x2="165" y1="16" y2="180" stroke="#dc2626" stroke-opacity="1" stroke-dasharray="4 3"/><text x="165" y="195" text-anchor="middle" font-size="10" fill="currentColor">100</text><line x1="215" x2="215" y1="16" y2="180" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="0"/><text x="215" y="195" text-anchor="middle" font-size="10" fill="currentColor">150</text><line x1="265" x2="265" y1="16" y2="180" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="0"/><text x="265" y="195" text-anchor="middle" font-size="10" fill="currentColor">200</text><line x1="315" x2="315" y1="16" y2="180" stroke="currentColor" stroke-opacity="0.12" stroke-dasharray="0"/><text x="315" y="195" text-anchor="middle" font-size="10" fill="currentColor">250</text>
+<text x="55" y="32" text-anchor="end" font-size="10" fill="currentColor">IRQ 1</text><rect x="65" y="20" width="20" height="10" rx="2" fill="#16a34a"/><rect x="65" y="32" width="10" height="10" rx="2" fill="#3b82f6"/><text x="55" y="64" text-anchor="end" font-size="10" fill="currentColor">IRQ 2</text><rect x="65" y="52" width="25" height="10" rx="2" fill="#16a34a"/><rect x="65" y="64" width="150" height="10" rx="2" fill="#3b82f6"/><text x="55" y="96" text-anchor="end" font-size="10" fill="currentColor">IRQ 3</text><rect x="65" y="84" width="22" height="10" rx="2" fill="#16a34a"/><rect x="65" y="96" width="40" height="10" rx="2" fill="#3b82f6"/><text x="55" y="128" text-anchor="end" font-size="10" fill="currentColor">IRQ 4</text><rect x="65" y="116" width="30" height="10" rx="2" fill="#16a34a"/><rect x="65" y="128" width="250" height="10" rx="2" fill="#3b82f6"/><text x="55" y="160" text-anchor="end" font-size="10" fill="currentColor">IRQ 5</text><rect x="65" y="148" width="24" height="10" rx="2" fill="#16a34a"/><rect x="65" y="160" width="15" height="10" rx="2" fill="#3b82f6"/>
+<text x="165" y="10" font-size="10" text-anchor="middle" fill="#dc2626">100 µs deadline</text>
+<text x="190" y="210" font-size="10" text-anchor="middle" fill="currentColor">Response time (µs)</text>
+</svg><div style="font-size:0.85em">Illustrative response times, not measured benchmarks or proven worst-case bounds.</div></div>
+
+In this example:
+
+- **RTOS:** Response time varies between 20 and 30 µs.
+- **General-purpose OS:** Response time varies between 10 and 250 µs.
+
+Even though the general-purpose OS sometimes responds faster, the RTOS demonstrates more predictable behavior.
+
+**Determinism is about predictability, not speed.**
+
+#### 2. Why is determinism important?
+
+- **Deadline compliance:** Ensures critical tasks can meet their timing requirements when the system is properly designed.
+- **System reliability:** Reduces unexpected timing-related failures.
+- **Safety:** Essential in automotive, aerospace and medical systems.
+- **Predictable scheduling:** Allows engineers to analyze task execution and response times.
+- **Reduced jitter:** Minimizes variation in periodic task execution.
+
+#### 3. How does an RTOS achieve determinism?
+
+| Mechanism | Purpose |
+|---|---|
+| Priority-based preemptive scheduling | Allows high-priority tasks to execute promptly |
+| Bounded interrupt latency | Provides predictable interrupt response |
+| Bounded context switching | Provides predictable task switching |
+| Static memory allocation | Avoids unpredictable runtime allocation delays |
+| Priority inheritance | Reduces priority inversion |
+| Short critical sections | Minimizes blocking time |
+| Predictable kernel operations | Provides bounded execution times for RTOS services |
+| WCET analysis | Establishes worst-case task execution bounds |
+
+#### 4. What factors affect determinism?
+
+- Long interrupt service routines (ISRs)
+- Interrupt disabling for extended periods
+- Priority inversion
+- Dynamic memory allocation
+- Cache misses and memory access latency
+- Bus contention
+- Unbounded critical sections
+- Unpredictable resource blocking
+
+An RTOS alone does not guarantee determinism. Hardware behavior, application design, scheduling and resource management must also be considered.
+
+#### 5. Determinism vs performance
+
+| Feature | Determinism | Performance |
+|---|---|---|
+| Primary objective | Predictable timing | Faster execution |
+| Focus | Worst-case latency | Average latency and throughput |
+| Timing variation | Bounded | May be significant |
+| Measurement | Worst-case response time and jitter | Execution speed and throughput |
+| Priority in RTOS | High | Secondary to timing requirements |
+
+#### Interview-ready answer
+
+Determinism in an RTOS refers to the ability to execute tasks and respond to events within predictable and bounded time limits. It is important because real-time systems must satisfy timing deadlines, particularly in safety-critical applications. An RTOS achieves determinism through priority-based scheduling, bounded interrupt latency, predictable kernel operations and controlled resource management.
+
+**A real-time system does not necessarily need to be fast; it needs to be fast enough, predictably.**
+
 ### What are the states of a task? {E}
 An RTOS task typically transitions between Ready, Running, Blocked and Suspended states.
 
