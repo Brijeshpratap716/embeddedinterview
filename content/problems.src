@@ -18,16 +18,19 @@ uint32_t bit_set(uint32_t v, unsigned n)
 	// Write your code here
 	return v;
 }
+
 uint32_t bit_clear(uint32_t v, unsigned n)
 {
 	// Write your code here
 	return v;
 }
+
 uint32_t bit_toggle(uint32_t v, unsigned n)
 {
 	// Write your code here
 	return v;
 }
+
 bool bit_test(uint32_t v, unsigned n)
 {
 	// Write your code here
@@ -251,6 +254,7 @@ uint32_t bswap32(uint32_t x)
 	// Write your code here
 	return x;
 }
+
 uint32_t load_be32(const uint8_t *p)
 {
 	// Write your code here
@@ -790,16 +794,19 @@ void rb_init(ring_t *r)
 	// Write your code here
 	(void)r;
 }
+
 bool rb_put(ring_t *r, uint8_t b)
 {
 	// Write your code here
 	return false;
 }
+
 bool rb_get(ring_t *r, uint8_t *b)
 {
 	// Write your code here
 	return false;
 }
+
 uint32_t rb_count(const ring_t *r)
 {
 	// Write your code here
@@ -920,11 +927,13 @@ void pool_init(void)
 {
 	// Write your code here
 }
+
 void *pool_alloc(void)
 {
 	// Write your code here
 	return NULL;
 }
+
 void pool_free(void *p)
 {
 	// Write your code here
@@ -1593,6 +1602,7 @@ static void sck(int level)
 		dev_bit--; /* falling: next bit */
 	pin_sck = level;
 }
+
 static void mosi(int level)
 {
 	pin_mosi = level ? 1 : 0;
@@ -1886,6 +1896,7 @@ void *aligned_alloc_x(size_t align, size_t size)
 	// Write your code here
 	return NULL;
 }
+
 void aligned_free_x(void *p)
 {
 	// Write your code here
@@ -1980,6 +1991,7 @@ int16_t q15_mul(int16_t a, int16_t b)
 	// Write your code here
 	return 0;
 }
+
 int16_t q15_add(int16_t a, int16_t b)
 {
 	// Write your code here
