@@ -921,7 +921,7 @@ difficulty: M
 category: Data Structures
 order: 13
 ## Problem
-Implement a byte FIFO for a UART receive path where the ISR is the only producer and the main loop is the only consumer.
+Implement a byte FIFO for a UART receive path where the ISR is the only producer and the main loop is the only consumer. Use acquire/release atomic operations on indices; assume the target supports lock-free aligned 32-bit atomics. Count is queried by the consumer or when idle, not by an unrelated third observer.
 
 - Capacity is `RB_SIZE` (a power of two) and **all** `RB_SIZE` slots must be usable.
 - `rb_put` returns `false` when full; `rb_get` returns `false` when empty.
@@ -932,13 +932,15 @@ Implement a byte FIFO for a UART receive path where the ISR is the only producer
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <pthread.h>
+#include <sched.h>
 
 #define RB_SIZE 8u   /* must be a power of two */
 
 typedef struct {
 	uint8_t buf[RB_SIZE];
-	volatile uint32_t head;   /* written only by producer */
-	volatile uint32_t tail;   /* written only by consumer */
+	uint32_t head;   /* written only by producer */
+	uint32_t tail;   /* written only by consumer */
 } ring_t;
 
 void rb_init(ring_t *r)
@@ -966,6 +968,44 @@ uint32_t rb_count(const ring_t *r)
 }
 
 /* ---- tests ---- */
+typedef struct {
+	ring_t *ring;
+	bool ok;
+} stress_arg;
+
+static void *stress_producer(void *p)
+{
+	stress_arg *a = (stress_arg *)p;
+	for (unsigned i = 0; i < 4096; ++i) {
+		unsigned tries = 0;
+		while (!rb_put(a->ring, (uint8_t)i)) {
+			if (++tries == 100000)
+				return NULL;
+			sched_yield();
+		}
+	}
+	a->ok = true;
+	return NULL;
+}
+
+static void *stress_consumer(void *p)
+{
+	stress_arg *a = (stress_arg *)p;
+	for (unsigned i = 0; i < 4096; ++i) {
+		uint8_t value;
+		unsigned tries = 0;
+		while (!rb_get(a->ring, &value)) {
+			if (++tries == 100000)
+				return NULL;
+			sched_yield();
+		}
+		if (value != (uint8_t)i)
+			return NULL;
+	}
+	a->ok = true;
+	return NULL;
+}
+
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
 int main(void)
@@ -980,9 +1020,18 @@ int main(void)
     for (unsigned i = 1; i < RB_SIZE; i++) CHECK(rb_get(&r, &b) && b == i);
     CHECK(rb_get(&r, &b) && b == 100 && rb_count(&r) == 0);
     /* wrap-around of the free-running counters */
-    r.head = r.tail = 0xFFFFFFFEu;
+    r.head = 0xFFFFFFFEu; r.tail = 0xFFFFFFFEu;
     for (unsigned i = 0; i < 5; i++) CHECK(rb_put(&r, (uint8_t)i));
     for (unsigned i = 0; i < 5; i++) CHECK(rb_get(&r, &b) && b == i);
+    rb_init(&r);
+    stress_arg producer = { &r, false }, consumer = { &r, false };
+    pthread_t p, c;
+    int pr = pthread_create(&p, NULL, stress_producer, &producer);
+    int cr = pthread_create(&c, NULL, stress_consumer, &consumer);
+    CHECK(pr == 0 && cr == 0);
+    if (!pr) pthread_join(p, NULL);
+    if (!cr) pthread_join(c, NULL);
+    CHECK(producer.ok && consumer.ok && rb_count(&r) == 0);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -994,47 +1043,61 @@ Let `head` and `tail` count up forever instead of wrapping them at `RB_SIZE`. Th
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <pthread.h>
+#include <sched.h>
 
 #define RB_SIZE 8u
 
 typedef struct {
     uint8_t buf[RB_SIZE];
-    volatile uint32_t head;
-    volatile uint32_t tail;
+    uint32_t head;
+    uint32_t tail;
 } ring_t;
 
-#define COMPILER_BARRIER() __asm__ volatile("" ::: "memory")
+void rb_init(ring_t *r)
+{
+	__atomic_store_n(&r->head, 0u, __ATOMIC_RELAXED);
+	__atomic_store_n(&r->tail, 0u, __ATOMIC_RELAXED);
+}
 
-void rb_init(ring_t *r) { r->head = r->tail = 0; }
+uint32_t rb_count(const ring_t *r)
+{
+	uint32_t t = __atomic_load_n(&r->tail, __ATOMIC_RELAXED);
+	uint32_t h = __atomic_load_n(&r->head, __ATOMIC_ACQUIRE);
 
-uint32_t rb_count(const ring_t *r) { return r->head - r->tail; }
+	return h - t;
+}
 
 bool rb_put(ring_t *r, uint8_t b)
 {
-    uint32_t h = r->head;
-    if (h - r->tail == RB_SIZE) return false;   /* full */
-    r->buf[h & (RB_SIZE - 1u)] = b;
-    COMPILER_BARRIER();                         /* data before index */
-    r->head = h + 1u;
-    return true;
+	uint32_t h = __atomic_load_n(&r->head, __ATOMIC_RELAXED);
+	uint32_t t = __atomic_load_n(&r->tail, __ATOMIC_ACQUIRE);
+
+	if (h - t == RB_SIZE)
+		return false;
+	r->buf[h & (RB_SIZE - 1u)] = b;
+	__atomic_store_n(&r->head, h + 1u, __ATOMIC_RELEASE);
+	return true;
 }
 
 bool rb_get(ring_t *r, uint8_t *b)
 {
-    uint32_t t = r->tail;
-    if (r->head == t) return false;             /* empty */
-    *b = r->buf[t & (RB_SIZE - 1u)];
-    COMPILER_BARRIER();                         /* read data before freeing slot */
-    r->tail = t + 1u;
-    return true;
+	uint32_t t = __atomic_load_n(&r->tail, __ATOMIC_RELAXED);
+	uint32_t h = __atomic_load_n(&r->head, __ATOMIC_ACQUIRE);
+
+	if (h == t)
+		return false;
+	*b = r->buf[t & (RB_SIZE - 1u)];
+	__atomic_store_n(&r->tail, t + 1u, __ATOMIC_RELEASE);
+	return true;
 }
 ```
 ## Explanation
-Each index has exactly one writer, and each update is a single aligned 32-bit store, which is atomic on a 32-bit MCU. The producer stores the byte before publishing the new `head`, and the consumer reads it before publishing the new `tail`, so neither side sees a half-finished slot.
+Each index has exactly one writer. GCC atomic builtins provide release/acquire synchronization in both directions: the producer publishes a written byte before the consumer reads it, and the consumer releases a slot before the producer reuses it.
 
 Free-running counters solve the classic full-versus-empty ambiguity without wasting a slot, and unsigned subtraction stays correct when the counters wrap past `0xFFFFFFFF` (the test checks this).
 
-On a multi-core or out-of-order CPU, replace the compiler barrier with real ordering: C11 `atomic_store_explicit(&head, h + 1, memory_order_release)` in the producer and an acquire load in the consumer.
+The implementation uses GCC atomics in both C and C++. Equivalent standard C11 or C++ atomics may be used. A compiler barrier or volatile alone cannot guarantee inter-thread synchronization.
 
 **Why free-running indices use all slots:** `head` and `tail` only ever increase; the number of stored bytes is `head − tail` (unsigned, wrap-safe), so full is `count == RB_SIZE` and empty is `count == 0` — no slot has to stay empty to tell them apart. The array position is `index & (RB_SIZE − 1)`.
 
@@ -1049,7 +1112,7 @@ On a multi-core or out-of-order CPU, replace the compiler barrier with real orde
 
 Wrap-around of the 32-bit counters after 4 billion bytes is harmless: unsigned subtraction still gives the right count.
 
-**ISR safety:** the ISR writes only `head`, the main loop writes only `tail`; on a single-core MCU, `volatile` indices with the data written **before** `head` is updated are enough. On Cortex-M7 or multi-core, use C11 atomics with release/acquire ordering.
+**ISR safety:** the ISR writes only `head`, the main loop writes only `tail`. Use this implementation in interrupt context only if the aligned index atomics are lock-free on the target; a library-backed atomic could deadlock in an ISR. Initialization and direct counter resets must occur when both participants are stopped.
 
 **Follow-ups:** what if two ISRs write (needs a critical section), overwrite-oldest mode, bulk `rb_read(buf, n)` with two `memcpy` calls around the wrap, and DMA-fed circular buffers.
 
@@ -9368,7 +9431,7 @@ difficulty: M
 category: Concurrency & RTOS
 order: 128
 ## Problem
-Implement the worker for a shared state initialized with next=1 and limit<=32. parity 0 handles even numbers, parity 1 odd numbers. Use a mutex and condition variable; write each number at output[number-1] instead of printing. Return after the limit; wake the peer on termination. Harness tests each worker separately with a single eligible number and with an already-finished state.
+Implement the worker for a shared state initialized with next=1 and limit<=32. parity 0 handles even numbers, parity 1 odd numbers. Use a mutex and condition variable; write each number at output[number-1] instead of printing. Return after the limit; wake the peer on termination. The harness also runs both workers concurrently through the complete sequence.
 ## Starter code
 ```c
 #include <stdio.h>
@@ -9393,6 +9456,18 @@ void parity_worker(turn_state *s, unsigned parity)
 }
 
 /* ---- tests ---- */
+static void *run_odd(void *p)
+{
+	parity_worker((turn_state *)p, 1);
+	return NULL;
+}
+
+static void *run_even(void *p)
+{
+	parity_worker((turn_state *)p, 0);
+	return NULL;
+}
+
 static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
 int main(void)
@@ -9403,6 +9478,18 @@ int main(void)
 	CHECK((parity_worker(&s,1),s.next==3));
 	CHECK((s.limit=3,parity_worker(&s,1),s.next==4&&s.output[2]==3));
 	CHECK((s.limit=4,parity_worker(&s,0),s.next==5&&s.output[3]==4));
+	s.next=1; s.limit=32; memset(s.output,0,sizeof(s.output));
+	pthread_t odd, even;
+	int eo = pthread_create(&odd,NULL,run_odd,&s);
+	int ee = pthread_create(&even,NULL,run_even,&s);
+	CHECK(eo==0 && ee==0);
+	if (eo || ee) return 1;
+	pthread_join(odd,NULL);
+	pthread_join(even,NULL);
+	CHECK(s.next==33);
+	for (unsigned k=0; k<32; ++k) CHECK(s.output[k]==k+1);
+	pthread_cond_destroy(&s.ready);
+	pthread_mutex_destroy(&s.lock);
 	puts(fails ? "Some tests failed" : "All tests passed");
 	return fails != 0;
 }
