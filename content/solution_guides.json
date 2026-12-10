@@ -1159,5 +1159,815 @@
       "return total 3"
     ],
     "complexity": "O(n*m) worst time, O(1) auxiliary space"
+  },
+  "highest-set-bit": {
+    "steps": [
+      "Reject zero with result -1",
+      "find count of leading zero bits",
+      "subtract from 31 to obtain highest zero-based index"
+    ],
+    "example": "x=0x18 (11000)",
+    "dryrun": [
+      "27 leading zeros",
+      "31-27=4",
+      "return 4"
+    ],
+    "complexity": "O(1) for fixed word using intrinsic, O(1) space"
+  },
+  "single-number-three": {
+    "steps": [
+      "Keep ones and twos bitmasks for counts modulo three",
+      "update ones excluding twos",
+      "update twos excluding new ones"
+    ],
+    "example": "[2,2,9,2]",
+    "dryrun": [
+      "ones/twos=(2,0),(0,2),(9,2),(9,0)",
+      "return 9"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "add-without-plus": {
+    "steps": [
+      "XOR operands for carry-free sum",
+      "compute carry with AND then left shift",
+      "repeat until carry is zero"
+    ],
+    "example": "a=7,b=5",
+    "dryrun": [
+      "sum=2,carry=10",
+      "sum=8,carry=4",
+      "sum=12,carry=0",
+      "return 12"
+    ],
+    "complexity": "O(w) worst time for w-bit word, O(1) space"
+  },
+  "clear-toggle-bit-range": {
+    "steps": [
+      "Intersect masks for lower and upper limits",
+      "XOR for toggle or AND with complement for clear",
+      "preserve all other bits"
+    ],
+    "example": "v=15,lo=1,hi=3,clear",
+    "dryrun": [
+      "mask=0b1110",
+      "1111 AND 0001=0001",
+      "return 1"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "recursive-binary-search": {
+    "steps": [
+      "Return -1 for empty search",
+      "compare middle",
+      "recurse on appropriate half and adjust relative index for right recursion"
+    ],
+    "example": "[1,3,5,7,9],target=9",
+    "dryrun": [
+      "mid=2 gives 5",
+      "recurse on [7,9]",
+      "mid=1 gives 9",
+      "offset 3+1=4"
+    ],
+    "complexity": "O(log n) time, O(log n) stack"
+  },
+  "two-sum-unsorted": {
+    "steps": [
+      "Search for each value's complement in a hash table of earlier values",
+      "return distinct indices on hit",
+      "insert current value otherwise (fallback scan if allocation fails)"
+    ],
+    "example": "[4,1,8],target=9",
+    "dryrun": [
+      "4 needs 5, insert 4",
+      "1 needs 8, insert 1",
+      "8 needs 1, hit index 1",
+      "return (1,2)"
+    ],
+    "complexity": "Expected O(n) time, O(n) space; worst-case O(n²), allocation-failure fallback O(1) space"
+  },
+  "three-sum-zero": {
+    "steps": [
+      "Sort the writable array",
+      "fix first element",
+      "search remaining suffix with two pointers using widened sum"
+    ],
+    "example": "[-1,0,1,2]",
+    "dryrun": [
+      "sorted unchanged",
+      "fix -1, sum with 0 and 2=1",
+      "move right to 1",
+      "sum=0, true"
+    ],
+    "complexity": "O(n²) scan plus sorting, O(1) auxiliary scan space"
+  },
+  "merge-sorted-arrays": {
+    "steps": [
+      "Set write index after both sorted ranges",
+      "choose greater tail element",
+      "copy backward until second array exhausted"
+    ],
+    "example": "a=[1,3,5,_,_,_], b=[2,4,6]",
+    "dryrun": [
+      "write 6,5,4,3,2 backward",
+      "remaining 1 already placed",
+      "[1,2,3,4,5,6]"
+    ],
+    "complexity": "O(m+n) time, O(1) space"
+  },
+  "majority-element": {
+    "steps": [
+      "Cancel pairs of unequal elements with candidate/count",
+      "scan again to count candidate",
+      "accept only if strictly over half"
+    ],
+    "example": "[2,1,2]",
+    "dryrun": [
+      "candidate 2,count 1",
+      "count 0",
+      "candidate 2,count 1",
+      "actual count 2>1",
+      "return 2"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "product-except-self": {
+    "steps": [
+      "Write prefix product excluding current value",
+      "traverse right to left multiplying by running suffix",
+      "never divide"
+    ],
+    "example": "[1,2,3,4]",
+    "dryrun": [
+      "prefix output [1,1,2,6]",
+      "right pass produces [24,12,8,6]"
+    ],
+    "complexity": "O(n) time, O(1) auxiliary space excluding output"
+  },
+  "implement-strcat": {
+    "steps": [
+      "Find destination NUL",
+      "copy source at that position including NUL",
+      "return original destination pointer"
+    ],
+    "example": "dst=ab,src=cd",
+    "dryrun": [
+      "destination index 2 gets c",
+      "index 3 gets d",
+      "index 4 NUL",
+      "result abcd"
+    ],
+    "complexity": "O(m+n) time, O(1) space"
+  },
+  "implement-strstr": {
+    "steps": [
+      "Return text for empty needle",
+      "scan candidates and compare bytes until mismatch or NUL",
+      "return first complete match"
+    ],
+    "example": "text=ababa,needle=ba",
+    "dryrun": [
+      "offset 0 mismatches a/b",
+      "offset 1 matches b,a",
+      "return text+1"
+    ],
+    "complexity": "O(n*m) worst time, O(1) space; KMP trades O(m) storage for linear worst-case time"
+  },
+  "remove-duplicate-characters": {
+    "steps": [
+      "Use a byte-indexed seen table",
+      "copy only first occurrence to write index",
+      "terminate compacted string"
+    ],
+    "example": "banana",
+    "dryrun": [
+      "write b,a,n",
+      "skip a,n,a",
+      "terminate at index 3",
+      "ban"
+    ],
+    "complexity": "O(n+256) time, O(256) storage"
+  },
+  "longest-unique-substring": {
+    "steps": [
+      "Record each byte's one-past-last index",
+      "move window start past duplicates without moving backward",
+      "update maximum width"
+    ],
+    "example": "abba",
+    "dryrun": [
+      "a: start0,width1",
+      "b: width2",
+      "b: start2,width1",
+      "a: width2",
+      "best=2"
+    ],
+    "complexity": "O(n+256) time, O(256) storage"
+  },
+  "implement-memcmp": {
+    "steps": [
+      "Read both memory regions as unsigned bytes",
+      "stop on first unequal byte",
+      "return signed difference or zero"
+    ],
+    "example": "a=abc,b=abd,n=3",
+    "dryrun": [
+      "a=a",
+      "b=b",
+      "c-d=-1",
+      "return negative"
+    ],
+    "complexity": "O(n) worst time, O(1) space"
+  },
+  "align-address": {
+    "steps": [
+      "Validate alignment power of two",
+      "compute low-bit mask",
+      "round up only after overflow check or round down by clearing bits"
+    ],
+    "example": "address=17,alignment=16",
+    "dryrun": [
+      "mask=15",
+      "down=16",
+      "up needs delta 15, result=32"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "singly-list-operations": {
+    "steps": [
+      "For insert point item at old head",
+      "for removal follow a pointer to the incoming link and bypass matched node",
+      "traverse to count"
+    ],
+    "example": "list A(1)→B(2), remove value 1",
+    "dryrun": [
+      "incoming link is head",
+      "head=B",
+      "A.next=NULL",
+      "count=1"
+    ],
+    "complexity": "O(n) time including required count, O(1) space"
+  },
+  "doubly-linked-list": {
+    "steps": [
+      "Append by linking new node to old tail",
+      "on removal reconnect both neighbors",
+      "update head/tail and clear removed links"
+    ],
+    "example": "A↔B↔C, remove B",
+    "dryrun": [
+      "A.next=C",
+      "C.prev=A",
+      "B.prev=B.next=NULL",
+      "head=A,tail=C"
+    ],
+    "complexity": "O(1) time and space"
+  },
+  "reverse-list-recursive": {
+    "steps": [
+      "Stop at empty or singleton",
+      "recursively reverse suffix",
+      "point old successor back at head and clear old head's next"
+    ],
+    "example": "1→2→3",
+    "dryrun": [
+      "base returns 3",
+      "link 3→2 and 2.next=NULL",
+      "link 2→1 and 1.next=NULL",
+      "return 3"
+    ],
+    "complexity": "O(n) time, O(n) call stack"
+  },
+  "linked-cycle-start": {
+    "steps": [
+      "Use Floyd slow/fast until meeting",
+      "reset slow to head",
+      "advance both one step to find entry"
+    ],
+    "example": "A→B→C→D→B",
+    "dryrun": [
+      "meet at D after three steps",
+      "reset slow=A",
+      "one step each reaches B",
+      "return B"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "remove-linked-cycle": {
+    "steps": [
+      "Detect meeting and locate entry",
+      "walk cycle until node points to entry",
+      "clear that node's next"
+    ],
+    "example": "A→B→C→B",
+    "dryrun": [
+      "entry=B",
+      "predecessor=C",
+      "set C.next=NULL",
+      "result A→B→C"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "middle-linked-list": {
+    "steps": [
+      "Initialize both pointers at head",
+      "advance fast twice and slow once while possible",
+      "return slow"
+    ],
+    "example": "1→2→3→4",
+    "dryrun": [
+      "slow=2,fast=3",
+      "slow=3,fast=NULL",
+      "return 3 (second middle)"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "nth-from-end": {
+    "steps": [
+      "Reject n=0",
+      "move fast n nodes ahead checking length",
+      "move both until fast is null"
+    ],
+    "example": "1→2→3→4,n=2",
+    "dryrun": [
+      "fast at 3, slow at 1",
+      "advance twice to fast=NULL,slow=3",
+      "return 3"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "merge-linked-lists": {
+    "steps": [
+      "Use dummy head and tail",
+      "choose smaller current node and advance its list",
+      "append leftover suffix"
+    ],
+    "example": "A=[1,3],B=[2,4]",
+    "dryrun": [
+      "choose 1,2,3",
+      "append 4",
+      "result 1→2→3→4"
+    ],
+    "complexity": "O(m+n) time, O(1) space"
+  },
+  "linked-list-intersection": {
+    "steps": [
+      "Walk both pointers",
+      "on null switch to the other list head",
+      "equal total path lengths align shared suffix"
+    ],
+    "example": "A→C→D and B→E→C→D",
+    "dryrun": [
+      "paths meet at C after traversing unequal prefixes and switching heads",
+      "return C by address"
+    ],
+    "complexity": "O(m+n) time, O(1) space"
+  },
+  "reverse-k-group": {
+    "steps": [
+      "Locate kth node before modifying group",
+      "reverse links until group end",
+      "reconnect and continue from former first node"
+    ],
+    "example": "1→2→3→4→5,k=2",
+    "dryrun": [
+      "reverse 1,2→2,1",
+      "reverse 3,4→4,3",
+      "leave 5",
+      "result 2→1→4→3→5"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "array-stack": {
+    "steps": [
+      "Use count as next free slot",
+      "push increments count after storing",
+      "pop decrements before reading and rejects empty"
+    ],
+    "example": "push 1,push 2,pop",
+    "dryrun": [
+      "count 0→1→2→1",
+      "pop returns 2",
+      "top=1"
+    ],
+    "complexity": "O(1) per operation, fixed O(capacity) storage"
+  },
+  "linked-stack": {
+    "steps": [
+      "Push caller-owned node before top",
+      "pop current top and advance pointer",
+      "clear popped node's link"
+    ],
+    "example": "push A then B, pop",
+    "dryrun": [
+      "top A",
+      "top B→A",
+      "pop B and top=A",
+      "B.next=NULL"
+    ],
+    "complexity": "O(1) time per operation, O(1) auxiliary space"
+  },
+  "array-queue": {
+    "steps": [
+      "Append at count if space exists",
+      "pop first element",
+      "shift remaining elements left"
+    ],
+    "example": "enqueue 1,2,3 then dequeue",
+    "dryrun": [
+      "array [1,2,3]",
+      "return 1",
+      "shift [2,3]",
+      "count=2"
+    ],
+    "complexity": "O(1) enqueue, O(n) dequeue, O(1) auxiliary space"
+  },
+  "circular-queue": {
+    "steps": [
+      "Track oldest index and count",
+      "write at (head+count) modulo capacity",
+      "read oldest and advance modulo capacity"
+    ],
+    "example": "capacity=4,head=3,count=2,enqueue 7",
+    "dryrun": [
+      "write index (3+2)%4=1",
+      "count=3",
+      "dequeue reads index 3 then head=0"
+    ],
+    "complexity": "O(1) per operation, fixed O(capacity) storage"
+  },
+  "ring-buffer-peek": {
+    "steps": [
+      "Handle full/empty queries without modifying state",
+      "write at wrapped tail",
+      "read or peek oldest and advance only on read"
+    ],
+    "example": "head=0,count=0,write 7 then peek then read",
+    "dryrun": [
+      "write count=1",
+      "peek returns 7 count=1",
+      "read returns 7 head=1,count=0"
+    ],
+    "complexity": "O(1) per operation, fixed O(capacity) storage"
+  },
+  "ring-buffer-overwrite": {
+    "steps": [
+      "If full advance oldest index and reduce count",
+      "write new value at wrapped tail",
+      "read oldest when available"
+    ],
+    "example": "capacity4,[1,2,3,4],write 5",
+    "dryrun": [
+      "discard 1,head=1,count=3",
+      "write 5 in slot0,count=4",
+      "next reads 2,3,4,5"
+    ],
+    "complexity": "O(1) per operation, fixed O(capacity) storage"
+  },
+  "queue-two-stacks": {
+    "steps": [
+      "Push onto input stack if capacity allows",
+      "when output stack empty transfer input in reverse",
+      "pop output top"
+    ],
+    "example": "push 1,2; pop; push 3; pop twice",
+    "dryrun": [
+      "transfer makes output [2,1]",
+      "pop 1",
+      "push 3 to input",
+      "pop 2",
+      "transfer and pop 3"
+    ],
+    "complexity": "Amortized O(1), worst O(n) per transfer, O(capacity) storage"
+  },
+  "valid-parentheses": {
+    "steps": [
+      "Push opening delimiters",
+      "for closing delimiters require matching top",
+      "accept only empty stack at end"
+    ],
+    "example": "{[()]}",
+    "dryrun": [
+      "push {,[,(",
+      ") pops (",
+      "] pops [",
+      "} pops {",
+      "empty, true"
+    ],
+    "complexity": "O(n) time, O(n) bounded stack space"
+  },
+  "min-stack": {
+    "steps": [
+      "At push store value and minimum so far at same depth",
+      "pop only changes count",
+      "query minimum from top depth"
+    ],
+    "example": "push 5,2,4; pop twice",
+    "dryrun": [
+      "min stack [5,2,2]",
+      "pop 4→min2",
+      "pop 2→min5"
+    ],
+    "complexity": "O(1) operations, O(capacity) storage"
+  },
+  "bitmap-allocator": {
+    "steps": [
+      "For allocate invert bitmap and find lowest free set bit",
+      "set allocated bit",
+      "on free validate index and clear only a live bit"
+    ],
+    "example": "bitmap=0b0011",
+    "dryrun": [
+      "free bits start at index2",
+      "allocate gives bitmap 0111",
+      "free index1 gives 0101"
+    ],
+    "complexity": "O(1) for fixed 32-bit word with intrinsic, O(1) space"
+  },
+  "free-list-allocator": {
+    "steps": [
+      "Round bytes to words and scan contiguous free run",
+      "mark each word and record length at start",
+      "validate exact pointer and release recorded words"
+    ],
+    "example": "allocate 9 bytes then 8 bytes",
+    "dryrun": [
+      "first uses words 0,1",
+      "second uses word2",
+      "free first restores words 0,1 to free"
+    ],
+    "complexity": "O(capacity) time, O(capacity) metadata"
+  },
+  "mmio-read-write": {
+    "steps": [
+      "Receive valid volatile register pointer",
+      "write when requested",
+      "read current register value and return"
+    ],
+    "example": "reg=0x1234,write 0xFF",
+    "dryrun": [
+      "store 0xFF through volatile pointer",
+      "read 0xFF",
+      "return 0xFF"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "poll-register-timeout": {
+    "steps": [
+      "Read status no more than budget",
+      "compare all required bits",
+      "return immediately on success or false at exhaustion"
+    ],
+    "example": "mask=3,budget=3,reads 0,0,3",
+    "dryrun": [
+      "first two checks fail",
+      "third AND mask=3",
+      "true",
+      "budget2 would fail"
+    ],
+    "complexity": "O(budget) time, O(1) space"
+  },
+  "uart-isr-ring-buffer": {
+    "steps": [
+      "ISR reads head and acquired tail",
+      "reject full and increment dropped or publish byte",
+      "consumer acquires head and releases tail after reading"
+    ],
+    "example": "capacity4,head=4,tail=0,ISR receives 9",
+    "dryrun": [
+      "occupancy=4, reject and dropped++",
+      "consumer reads slot0,tail=1",
+      "next ISR writes slot0 and head=5"
+    ],
+    "complexity": "O(1) per event, fixed O(capacity) storage"
+  },
+  "nonblocking-state-machine": {
+    "steps": [
+      "Handle reset first",
+      "inspect current state and event",
+      "return next state without blocking"
+    ],
+    "example": "IDLE, START, COMPLETE, RESET",
+    "dryrun": [
+      "IDLE→BUSY→DONE→IDLE",
+      "no polling loops"
+    ],
+    "complexity": "O(1) time and space"
+  },
+  "cooperative-scheduler": {
+    "steps": [
+      "Scan tasks once",
+      "use unsigned half-range deadline check",
+      "invoke due callback and set next=now+period"
+    ],
+    "example": "task A next=0,period=5; B next=10,period=10",
+    "dryrun": [
+      "now0 runs A,next5",
+      "now5 runs A,next10",
+      "now10 runs A and B,next15 and20"
+    ],
+    "complexity": "O(n) per tick excluding callbacks, O(1) space"
+  },
+  "dma-descriptor-ring": {
+    "steps": [
+      "Check submit length and occupancy",
+      "copy descriptor to masked producer slot",
+      "completion consumes from masked consumer slot"
+    ],
+    "example": "prod=3,cons=1,submit addr=5,len=64",
+    "dryrun": [
+      "occupancy2, write slot3,prod=4",
+      "completion consumes slot1,cons=2"
+    ],
+    "complexity": "O(1) per operation, fixed O(capacity) storage"
+  },
+  "producer-consumer-semaphore": {
+    "steps": [
+      "Reserve slot or item using trywait",
+      "acquire mutex and mutate FIFO",
+      "unlock then post opposite semaphore"
+    ],
+    "example": "slots=4,items=0, push 7 then pop",
+    "dryrun": [
+      "push slots3, write7,items1",
+      "pop items0,read7,slots4"
+    ],
+    "complexity": "O(1) queue work, lock/scheduling delay excluded"
+  },
+  "odd-even-threads": {
+    "steps": [
+      "Acquire mutex",
+      "wait in predicate loop for parity or completion",
+      "write next number, increment and broadcast"
+    ],
+    "example": "limit=4,next=1",
+    "dryrun": [
+      "odd writes1,next2",
+      "even writes2,next3",
+      "odd writes3,next4",
+      "even writes4,next5",
+      "both exit"
+    ],
+    "complexity": "O(n) total work, O(1) auxiliary space excluding output"
+  },
+  "readers-writers-lock": {
+    "steps": [
+      "Try shared read or exclusive write lock",
+      "reject contention",
+      "access value and release"
+    ],
+    "example": "shared=7, reader holds lock, writer tries 9",
+    "dryrun": [
+      "writer try fails",
+      "release reader",
+      "next writer succeeds and stores9",
+      "read returns9"
+    ],
+    "complexity": "O(1) work excluding synchronization overhead"
+  },
+  "atomic-spinlock": {
+    "steps": [
+      "For acquire CAS expected0 to1 with acquire ordering",
+      "fail if already held",
+      "release stores0 with release ordering"
+    ],
+    "example": "lock=0, two contenders",
+    "dryrun": [
+      "A CAS succeeds→1",
+      "B CAS fails",
+      "A release→0",
+      "B can retry and succeed"
+    ],
+    "complexity": "O(1) per try, O(1) space"
+  },
+  "thread-safe-bounded-queue": {
+    "steps": [
+      "Acquire mutex",
+      "check capacity or occupancy and perform FIFO update",
+      "unlock on every path"
+    ],
+    "example": "queue empty,push 1,push 2,pop",
+    "dryrun": [
+      "count0→1→2→1",
+      "pop returns1,head advances",
+      "next is2"
+    ],
+    "complexity": "O(1) work per operation excluding lock delay"
+  },
+  "atomic-reference-count": {
+    "steps": [
+      "Load count",
+      "reject zero or increment overflow",
+      "CAS updated count with acquire/release and retry on interference"
+    ],
+    "example": "refs=1, get, put, put",
+    "dryrun": [
+      "1→2 get true",
+      "2→1 put false",
+      "1→0 put true final owner",
+      "no resurrection"
+    ],
+    "complexity": "O(retries) time, O(1) space"
+  },
+  "quick-sort-c": {
+    "steps": [
+      "Choose middle pivot",
+      "partition into smaller, equal and greater ranges",
+      "recursively sort smaller side and iterate larger side to bound stack"
+    ],
+    "example": "[5,4,3,2,1]",
+    "dryrun": [
+      "pivot3",
+      "partition into values <3,=3,>3",
+      "sort [1,2] and [4,5]",
+      "result [1,2,3,4,5]"
+    ],
+    "complexity": "Average O(n log n), worst O(n²) time, O(log n) stack"
+  },
+  "merge-sort-c": {
+    "steps": [
+      "Split into halves",
+      "recursively sort each using scratch array",
+      "merge two sorted halves and copy back"
+    ],
+    "example": "[4,1,3,2]",
+    "dryrun": [
+      "sort [4,1]→[1,4], [3,2]→[2,3]",
+      "merge [1,2,3,4]"
+    ],
+    "complexity": "O(n log n) time, O(n) scratch and O(log n) stack"
+  },
+  "lru-cache": {
+    "steps": [
+      "Use direct index to find key",
+      "detach and move hit to head",
+      "when full evict tail before inserting"
+    ],
+    "example": "capacity3, put1,2,3; get1; put4",
+    "dryrun": [
+      "recency [3,2,1]→[1,3,2]",
+      "evict2",
+      "[4,1,3]"
+    ],
+    "complexity": "O(1) time, O(key-domain) storage"
+  },
+  "binary-search-tree": {
+    "steps": [
+      "Follow key comparisons using pointer to link",
+      "insert at null or search",
+      "on deletion transplant successor when both children exist"
+    ],
+    "example": "root3,left1,right5 with left4; delete3",
+    "dryrun": [
+      "successor4 detached from 5",
+      "4 takes root, left1,right5",
+      "inorder 1,4,5"
+    ],
+    "complexity": "O(h) time, O(1) auxiliary space"
+  },
+  "binary-heap-priority-queue": {
+    "steps": [
+      "Insert at end and sift up",
+      "remove root and move last element to root",
+      "sift down toward smaller child"
+    ],
+    "example": "push 5,1,3; pop",
+    "dryrun": [
+      "heap [5]→[1,5]→[1,5,3]",
+      "pop1",
+      "replace root3",
+      "[3,5]"
+    ],
+    "complexity": "O(log n) per insert/pop, O(1) auxiliary space"
+  },
+  "implement-offset-of": {
+    "steps": [
+      "Use compiler-supported offsetof on each valid member",
+      "return byte displacement including padding",
+      "reject invalid field"
+    ],
+    "example": "typical ABI: uint8 tag, uint32 length, uint8 payload[8]",
+    "dryrun": [
+      "tag offset0",
+      "padding bytes1..3",
+      "length offset4",
+      "payload offset8 (ABI-dependent)"
+    ],
+    "complexity": "O(1) time and space"
+  },
+  "explicit-free-list-allocator": {
+    "steps": [
+      "Find first free span large enough",
+      "split or unlink span",
+      "on free insert address-sorted span and coalesce both adjacent spans"
+    ],
+    "example": "16 words free, allocate 2 words twice, free both",
+    "dryrun": [
+      "free [4,16)",
+      "free [0,2)",
+      "free [2,4) merges with both",
+      "free [0,16)"
+    ],
+    "complexity": "O(number of spans + metadata capacity) time, O(capacity) metadata"
   }
 }
