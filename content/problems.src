@@ -8642,7 +8642,7 @@ Scan for a zero bit on allocation and clear an allocated bit on free. Use the pr
 **Complexity:** O(w) allocation, O(1) free and auxiliary space.
 
 @@@ free-list-allocator
-title: Implement a Free-List Style Arena malloc and free
+title: Implement a First-Fit Arena malloc and free
 difficulty: H
 category: Pointers & Strings
 order: 120
@@ -9671,3 +9671,711 @@ bool ref_op(uint32_t *refs, bool get)
 CAS retries when another thread changes the counter; prevent overflow and resurrection from zero. Object lifetime requires a separate ownership protocol. Apply the boundary and failure conditions in the problem statement.
 
 **Complexity:** O(retries) time, O(1) space.
+
+@@@ quick-sort-c
+title: Implement Quick Sort in C
+difficulty: M
+category: Algorithms
+order: 133
+## Problem
+Sort a writable integer array ascending in place using quicksort, without calling a library sort. n=0 may use NULL.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void quick_sort(int *a, size_t n)
+{
+	// Write your code here
+	(void)a;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={5,4,3,2,1},expected[]={1,2,3,4,5},b[]={2,-1,2},c[]={7},d[]={INT_MAX,0,INT_MIN,1};
+	CHECK((quick_sort(a,5),memcmp(a,expected,sizeof(a))==0));
+	CHECK((quick_sort(b,3),b[0]==-1&&b[1]==2&&b[2]==2));
+	CHECK((quick_sort(c,1),c[0]==7));
+	CHECK((quick_sort(NULL,0),true));
+	CHECK((quick_sort(d,4),d[0]==INT_MIN&&d[1]==0&&d[2]==1&&d[3]==INT_MAX));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Partition around a pivot, then recurse on the two disjoint subarrays. A deterministic end pivot can be poor on sorted input.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void quick_sort(int *a, size_t n)
+{
+	if (n < 2)
+		return;
+	int pivot = a[n - 1];
+	size_t j = 0;
+	for (size_t i = 0; i + 1 < n; ++i) {
+		if (a[i] < pivot) {
+			int t = a[i];
+			a[i] = a[j];
+			a[j++] = t;
+		}
+	}
+	a[n - 1] = a[j];
+	a[j] = pivot;
+	quick_sort(a, j);
+	quick_sort(a + j + 1, n - j - 1);
+}
+```
+## Explanation
+Partition around a pivot, then recurse on the two disjoint subarrays. A deterministic end pivot can be poor on sorted input.
+
+**Complexity:** Average O(n log n), worst O(n²) time; average O(log n), worst O(n) stack space.
+
+@@@ merge-sort-c
+title: Implement Merge Sort in C
+difficulty: M
+category: Algorithms
+order: 134
+## Problem
+Sort an array ascending using merge sort. The caller provides a scratch array of n integers that does not overlap a. n=0 permits NULL pointers. Do not use a library sort.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void merge_sort(int *a, int *tmp, size_t n)
+{
+	// Write your code here
+	(void)a;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={5,4,3,2,1},expected[]={1,2,3,4,5},b[]={2,-1,2},c[]={7},d[]={INT_MAX,0,INT_MIN,1}; int tmp[5];
+	CHECK((merge_sort(a,tmp,5),memcmp(a,expected,sizeof(a))==0));
+	CHECK((merge_sort(b,tmp,3),b[0]==-1&&b[1]==2&&b[2]==2));
+	CHECK((merge_sort(c,tmp,1),c[0]==7));
+	CHECK((merge_sort(NULL,tmp,0),true));
+	CHECK((merge_sort(d,tmp,4),d[0]==INT_MIN&&d[1]==0&&d[2]==1&&d[3]==INT_MAX));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Recursively sort each half and merge into caller-owned scratch storage, preserving equal-element order.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void merge_sort(int *a, int *tmp, size_t n)
+{
+	if (n < 2)
+		return;
+	size_t m = n / 2;
+	merge_sort(a, tmp, m);
+	merge_sort(a + m, tmp + m, n - m);
+	size_t i = 0, j = m, k = 0;
+	while (i < m && j < n)
+		tmp[k++] = a[i] <= a[j] ? a[i++] : a[j++];
+	while (i < m)
+		tmp[k++] = a[i++];
+	while (j < n)
+		tmp[k++] = a[j++];
+	for (i = 0; i < n; ++i)
+		a[i] = tmp[i];
+}
+```
+## Explanation
+Recursively sort each half and merge into caller-owned scratch storage, preserving equal-element order.
+
+**Complexity:** O(n log n) time, O(n) scratch and O(log n) stack space.
+
+@@@ lru-cache
+title: Implement an LRU Cache with Constant-Time Lookup
+difficulty: H
+category: Algorithms
+order: 135
+## Problem
+Implement a capacity-three LRU cache with integer keys 0..7. Direct indexing serves as a collision-free hash table for this bounded key domain; the supplied doubly linked list helpers maintain recency. put=true inserts or updates *value; get copies value on hit. Return false on miss or invalid key. Evict the least recently used entry when full. Initial head=tail=-1; all nodes unused.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int value, prev, next;
+	bool used;
+} cache_node;
+typedef struct {
+	cache_node nodes[8];
+	int head, tail, count;
+} lru;
+
+static void detach(lru *c, int key)
+{
+	cache_node *n = &c->nodes[key];
+	if (n->prev >= 0)
+		c->nodes[n->prev].next = n->next;
+	else
+		c->head = n->next;
+	if (n->next >= 0)
+		c->nodes[n->next].prev = n->prev;
+	else
+		c->tail = n->prev;
+}
+
+static void prepend(lru *c, int key)
+{
+	cache_node *n = &c->nodes[key];
+	n->prev = -1;
+	n->next = c->head;
+	if (c->head >= 0)
+		c->nodes[c->head].prev = key;
+	else
+		c->tail = key;
+	c->head = key;
+}
+
+bool lru_op(lru *c, int key, int *value, bool put)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	lru c={}; c.head=c.tail=-1; int v=0;
+	CHECK(!lru_op(&c,0,&v,false));
+	CHECK((v=10,lru_op(&c,1,&v,true),v=20,lru_op(&c,2,&v,true),v=30,lru_op(&c,3,&v,true)));
+	CHECK(lru_op(&c,1,&v,false)&&v==10);
+	CHECK((v=40,lru_op(&c,4,&v,true),!lru_op(&c,2,&v,false)));
+	CHECK(lru_op(&c,3,&v,false)&&v==30);
+	CHECK((v=11,lru_op(&c,1,&v,true),lru_op(&c,1,&v,false)&&v==11));
+	CHECK(!lru_op(&c,8,&v,true));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Move hits and updates to the front, and evict the tail before inserting into a full cache.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int value, prev, next;
+	bool used;
+} cache_node;
+typedef struct {
+	cache_node nodes[8];
+	int head, tail, count;
+} lru;
+
+static void detach(lru *c, int key)
+{
+	cache_node *n = &c->nodes[key];
+	if (n->prev >= 0)
+		c->nodes[n->prev].next = n->next;
+	else
+		c->head = n->next;
+	if (n->next >= 0)
+		c->nodes[n->next].prev = n->prev;
+	else
+		c->tail = n->prev;
+}
+
+static void prepend(lru *c, int key)
+{
+	cache_node *n = &c->nodes[key];
+	n->prev = -1;
+	n->next = c->head;
+	if (c->head >= 0)
+		c->nodes[c->head].prev = key;
+	else
+		c->tail = key;
+	c->head = key;
+}
+
+bool lru_op(lru *c, int key, int *value, bool put)
+{
+	if (key < 0 || key >= 8)
+		return false;
+	cache_node *n = &c->nodes[key];
+	if (n->used) {
+		if (put)
+			n->value = *value;
+		else
+			*value = n->value;
+		detach(c, key);
+		prepend(c, key);
+		return true;
+	}
+	if (!put)
+		return false;
+	if (c->count == 3) {
+		int old = c->tail;
+		detach(c, old);
+		c->nodes[old].used = false;
+		--c->count;
+	}
+	n->used = true;
+	n->value = *value;
+	prepend(c, key);
+	++c->count;
+	return true;
+}
+```
+## Explanation
+Move hits and updates to the front, and evict the tail before inserting into a full cache.
+
+**Complexity:** O(1) time per operation, O(key domain) storage for this direct-address variant.
+
+@@@ binary-search-tree
+title: Binary Search Tree: Insert, Delete and Inorder Traversal
+difficulty: M
+category: Algorithms
+order: 136
+## Problem
+Implement a BST with unique integer keys, using caller-owned nodes. op=0 inserts item if absent; op=1 removes key (relink nodes, no free); op=2 searches key. Return found, inserted, or removed node, or NULL on duplicate insert/miss. For deletion with two children, transplant the inorder successor. Inorder traversal of the resulting tree must be sorted.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct tree_node {
+	int key;
+	struct tree_node *left, *right;
+} tree_node;
+
+tree_node *bst_op(tree_node **root, tree_node *item, int key, int op)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	tree_node a={3,NULL,NULL},b={1,NULL,NULL},c={5,NULL,NULL},d={4,NULL,NULL},*r=NULL;
+	CHECK(bst_op(&r,&a,0,0)==&a);
+	CHECK(bst_op(&r,&b,0,0)==&b&&r->left==&b);
+	CHECK(bst_op(&r,&c,0,0)==&c&&r->right==&c);
+	CHECK(bst_op(&r,&d,0,0)==&d&&c.left==&d);
+	CHECK(bst_op(&r,NULL,3,2)==&a);
+	CHECK(bst_op(&r,NULL,5,1)==&c&&r->right==&d);
+	CHECK(bst_op(&r,NULL,3,1)==&a&&r==&d&&d.left==&b);
+	CHECK(bst_op(&r,NULL,99,2)==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Use a pointer to the current link; on two-child deletion detach the smallest node of the right subtree and transplant it. Inorder traversal visits left, node, right.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct tree_node {
+	int key;
+	struct tree_node *left, *right;
+} tree_node;
+
+tree_node *bst_op(tree_node **root, tree_node *item, int key, int op)
+{
+	if (op == 0)
+		key = item->key;
+	tree_node **p = root;
+	while (*p && (*p)->key != key)
+		p = key < (*p)->key ? &(*p)->left : &(*p)->right;
+	if (op == 0) {
+		if (*p)
+			return NULL;
+		item->left = item->right = NULL;
+		*p = item;
+		return item;
+	}
+	tree_node *old = *p;
+	if (!old || op == 2)
+		return old;
+	if (!old->left)
+		*p = old->right;
+	else if (!old->right)
+		*p = old->left;
+	else {
+		tree_node **q = &old->right;
+		while ((*q)->left)
+			q = &(*q)->left;
+		tree_node *s = *q;
+		*q = s->right;
+		s->left = old->left;
+		s->right = old->right;
+		*p = s;
+	}
+	old->left = old->right = NULL;
+	return old;
+}
+```
+## Explanation
+Use a pointer to the current link; on two-child deletion detach the smallest node of the right subtree and transplant it. Inorder traversal visits left, node, right.
+
+**Complexity:** O(h) time and O(1) auxiliary space per operation; h is tree height.
+
+@@@ binary-heap-priority-queue
+title: Implement a Min-Heap Priority Queue
+difficulty: M
+category: Algorithms
+order: 137
+## Problem
+Implement a capacity-eight min-heap. push=true inserts *v; pop removes the minimum into *v. Return false if full or empty. The heap starts zeroed.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int data[8];
+	size_t count;
+} heap;
+
+bool heap_op(heap *h, int *v, bool push)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	heap h={{0},0}; int v=0;
+	CHECK(!heap_op(&h,&v,false));
+	CHECK((v=5,heap_op(&h,&v,true),v=1,heap_op(&h,&v,true),v=3,heap_op(&h,&v,true)));
+	CHECK(heap_op(&h,&v,false)&&v==1);
+	CHECK(heap_op(&h,&v,false)&&v==3);
+	CHECK(heap_op(&h,&v,false)&&v==5);
+	CHECK(!heap_op(&h,&v,false));
+	CHECK((h.count=8,!heap_op(&h,&v,true)));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Sift upward on insert and sift the last element downward after removing the root.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int data[8];
+	size_t count;
+} heap;
+
+bool heap_op(heap *h, int *v, bool push)
+{
+	if (push) {
+		if (h->count == 8)
+			return false;
+		size_t i = h->count++;
+		while (i) {
+			size_t p = (i - 1) / 2;
+			if (h->data[p] <= *v)
+				break;
+			h->data[i] = h->data[p];
+			i = p;
+		}
+		h->data[i] = *v;
+	} else {
+		if (!h->count)
+			return false;
+		*v = h->data[0];
+		int last = h->data[--h->count];
+		if (!h->count)
+			return true;
+		size_t i = 0;
+		while (2 * i + 1 < h->count) {
+			size_t c = 2 * i + 1;
+			if (c + 1 < h->count && h->data[c + 1] < h->data[c])
+				++c;
+			if (h->data[c] >= last)
+				break;
+			h->data[i] = h->data[c];
+			i = c;
+		}
+		h->data[i] = last;
+	}
+	return true;
+}
+```
+## Explanation
+Sift upward on insert and sift the last element downward after removing the root.
+
+**Complexity:** O(log n) time and O(1) auxiliary space.
+
+@@@ implement-offset-of
+title: Implement an offsetof-Style Macro
+difficulty: M
+category: Pointers & Strings
+order: 138
+## Problem
+Implement the member offset for a standard-layout structure using the supplied interface. The portable C solution is the standard offsetof macro (or compiler intrinsic); do not dereference a null pointer or use runtime pointer arithmetic on a nonexistent object. Return the byte offset of field index 0,1,2, or SIZE_MAX for invalid index.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+struct packet {
+	uint8_t tag;
+	uint32_t length;
+	uint8_t payload[8];
+};
+
+size_t field_offset(unsigned field)
+{
+	// Write your code here
+	return SIZE_MAX;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(field_offset(0)==offsetof(struct packet,tag));
+	CHECK(field_offset(1)==offsetof(struct packet,length));
+	CHECK(field_offset(2)==offsetof(struct packet,payload));
+	CHECK(field_offset(3)==SIZE_MAX);
+	CHECK(field_offset(99)==SIZE_MAX);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+The compiler knows the ABI layout, including padding; offsetof is a compile-time facility for valid members.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+struct packet {
+	uint8_t tag;
+	uint32_t length;
+	uint8_t payload[8];
+};
+
+size_t field_offset(unsigned field)
+{
+	switch (field) {
+	case 0:
+		return offsetof(struct packet, tag);
+	case 1:
+		return offsetof(struct packet, length);
+	case 2:
+		return offsetof(struct packet, payload);
+	default:
+		return SIZE_MAX;
+	}
+}
+```
+## Explanation
+The compiler knows the ABI layout, including padding; offsetof is a compile-time facility for valid members.
+
+**Complexity:** O(1) time and space.
+
+@@@ explicit-free-list-allocator
+title: Implement malloc and free Using an Explicit Free List
+difficulty: H
+category: Pointers & Strings
+order: 139
+## Problem
+Implement first-fit allocation from 16 eight-byte words. A sorted singly linked list of free spans uses node indices 0..16; len=0 marks an unused metadata slot, next=-1 ends the list. Initial head=0 and nodes[0]={0,16,-1}; live[] stores the length at allocation starts. size>0 allocates ceil(size/8) words and returns a pointer; size=0 frees an exact live start ptr and returns NULL. Reject invalid frees and oversized requests. Split free spans and coalesce adjacent spans on free.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int start, len, next;
+} span;
+typedef struct {
+	span nodes[17];
+	int head;
+	unsigned char live[16];
+	uint64_t data[16];
+} free_arena;
+
+void *free_list_op(free_arena *a, size_t size, void *ptr)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	free_arena a={}; a.head=0; a.nodes[0].len=16; a.nodes[0].next=-1; void *p=NULL,*q=NULL;
+	CHECK((p=free_list_op(&a,16,NULL),p==&a.data[0]));
+	CHECK((q=free_list_op(&a,16,NULL),q==&a.data[2]));
+	CHECK(free_list_op(&a,128,NULL)==NULL);
+	CHECK((free_list_op(&a,0,p),free_list_op(&a,16,NULL)==p));
+	CHECK((free_list_op(&a,0,q),free_list_op(&a,0,p),free_list_op(&a,128,NULL)==&a.data[0]));
+	CHECK(free_list_op(&a,1,NULL)==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Store free spans in address order; split during allocation and coalesce with adjacent neighbors on release.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int start, len, next;
+} span;
+typedef struct {
+	span nodes[17];
+	int head;
+	unsigned char live[16];
+	uint64_t data[16];
+} free_arena;
+
+void *free_list_op(free_arena *a, size_t size, void *ptr)
+{
+	if (size) {
+		if (size > sizeof(a->data))
+			return NULL;
+		int n = (int)((size + 7) / 8);
+		int *link = &a->head;
+		while (*link >= 0) {
+			span *s = &a->nodes[*link];
+			if (s->len >= n) {
+				int start = s->start;
+				a->live[start] = (unsigned char)n;
+				s->start += n;
+				s->len -= n;
+				if (!s->len)
+					*link = s->next;
+				return &a->data[start];
+			}
+			link = &s->next;
+		}
+		return NULL;
+	}
+	int start = -1;
+	for (int i = 0; i < 16; ++i)
+		if (ptr == &a->data[i] && a->live[i]) {
+			start = i;
+			break;
+		}
+	if (start < 0)
+		return NULL;
+	int n = a->live[start], prev = -1, cur = a->head;
+	while (cur >= 0 && a->nodes[cur].start < start) {
+		prev = cur;
+		cur = a->nodes[cur].next;
+	}
+	a->live[start] = 0;
+	int idx;
+	if (prev >= 0 && a->nodes[prev].start + a->nodes[prev].len == start) {
+		idx = prev;
+		a->nodes[idx].len += n;
+	} else {
+		for (idx = 0; idx < 17 && a->nodes[idx].len; ++idx)
+			;
+		a->nodes[idx].start = start;
+		a->nodes[idx].len = n;
+		a->nodes[idx].next = cur;
+		if (prev >= 0)
+			a->nodes[prev].next = idx;
+		else
+			a->head = idx;
+	}
+	if (cur >= 0 && a->nodes[idx].start + a->nodes[idx].len == a->nodes[cur].start) {
+		a->nodes[idx].len += a->nodes[cur].len;
+		a->nodes[idx].next = a->nodes[cur].next;
+		a->nodes[cur].len = 0;
+	}
+	return NULL;
+}
+```
+## Explanation
+Store free spans in address order; split during allocation and coalesce with adjacent neighbors on release.
+
+**Complexity:** O(number of spans + arena capacity) time, O(capacity) metadata.
