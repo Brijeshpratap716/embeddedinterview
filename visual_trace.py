@@ -1,6 +1,5 @@
 """Render authored dry-run states as accessible, responsive HTML/SVG diagrams."""
 import html
-import math
 
 KINDS = {"b", "a", "l", "d", "s", "q", "m", "f", "v", "t", "h", "bars"}
 INDEXED = {"a", "q", "m", "b", "bars"}
@@ -72,7 +71,7 @@ def render_lane(lane, previous=None):
         if kind == "b" and not status and val == "1":
             status = "one"
         if kind in INDEXED:
-            index = len(values) - 1 - i if kind == "b" else i
+            index = len(values) - 1 - i + lane.get("base", 0) if kind == "b" else i
             idx = f'<span class="dr-index">{index}</span>'
         else:
             idx = ""
