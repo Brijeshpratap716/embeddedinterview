@@ -5985,3 +5985,1063 @@ size_t find_pattern(const char *text, const char *pattern, size_t *out, size_t c
 ```
 ## Explanation
 The naive search checks every possible start, so overlapping matches are found. Check m<=n before subtracting lengths. Worst-case O(n*m).
+
+@@@ highest-set-bit
+title: Position of the Highest Set Bit
+difficulty: E
+category: Bit Manipulation
+order: 84
+## Problem
+Return the zero-based index of the highest set bit of a 32-bit unsigned integer, or -1 for zero. Example: 0x18 returns 4.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+int highest_bit(uint32_t x)
+{
+	// Write your code here
+	return -1;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(highest_bit(0)==-1);
+	CHECK(highest_bit(1)==0);
+	CHECK(highest_bit(0x18)==4);
+	CHECK(highest_bit(0x80000000u)==31);
+	CHECK(highest_bit(0xffffffffu)==31);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Shift right until the value becomes zero, counting shifts.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+int highest_bit(uint32_t x)
+{
+	int pos = -1;
+	while (x) {
+		x >>= 1;
+		++pos;
+	}
+	return pos;
+}
+```
+## Explanation
+Shift right until the value becomes zero, counting shifts. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(w) time, O(1) space; w = 32.
+
+@@@ single-number-three
+title: Single Number Among Triplicates
+difficulty: M
+category: Bit Manipulation
+order: 85
+## Problem
+Every uint32_t appears three times except one that appears once. Return the unique value, for nonempty arrays. Example: [2,2,9,2] gives 9.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint32_t single_three(const uint32_t *a, size_t n)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint32_t a[]={2,2,9,2}, b[]={0}, c[]={1,0x80000000u,1,1}, d[]={7,7,5,3,3,7,3}, e[]={9,9,0,9};
+	CHECK(single_three(a,4)==9);
+	CHECK(single_three(b,1)==0);
+	CHECK(single_three(c,4)==0x80000000u);
+	CHECK(single_three(d,7)==5);
+	CHECK(single_three(e,4)==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Track each bit's count modulo three using two masks.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint32_t single_three(const uint32_t *a, size_t n)
+{
+	uint32_t ones = 0, twos = 0;
+	for (size_t i = 0; i < n; ++i) {
+		ones = (ones ^ a[i]) & ~twos;
+		twos = (twos ^ a[i]) & ~ones;
+	}
+	return ones;
+}
+```
+## Explanation
+Track each bit's count modulo three using two masks. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ add-without-plus
+title: Add Without the Plus Operator
+difficulty: M
+category: Bit Manipulation
+order: 86
+## Problem
+Add two uint32_t values modulo 2^32 without using + or -. Example: 7 and 5 return 12.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint32_t bit_add(uint32_t a, uint32_t b)
+{
+	// Write your code here
+	return a;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(bit_add(7,5)==12);
+	CHECK(bit_add(0,0)==0);
+	CHECK(bit_add(0,99)==99);
+	CHECK(bit_add(UINT32_MAX,1)==0);
+	CHECK(bit_add(0x80000000u,0x80000000u)==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+XOR computes the sum without carry; AND followed by a shift computes carry.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint32_t bit_add(uint32_t a, uint32_t b)
+{
+	while (b) {
+		uint32_t carry = (a & b) << 1;
+		a ^= b;
+		b = carry;
+	}
+	return a;
+}
+```
+## Explanation
+XOR computes the sum without carry; AND followed by a shift computes carry. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(w) time, O(1) space.
+
+@@@ clear-toggle-bit-range
+title: Clear or Toggle a Range of Bits
+difficulty: M
+category: Bit Manipulation
+order: 87
+## Problem
+Change all bits in the inclusive range lo..hi (0 <= lo <= hi < 32). If toggle is true invert them; otherwise clear them. Example: clearing bits 1..3 of 15 returns 1.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint32_t change_range(uint32_t v, unsigned lo, unsigned hi, bool toggle)
+{
+	// Write your code here
+	return v;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(change_range(15,1,3,false)==1);
+	CHECK(change_range(0,0,31,true)==UINT32_MAX);
+	CHECK(change_range(UINT32_MAX,0,31,false)==0);
+	CHECK(change_range(0,31,31,true)==0x80000000u);
+	CHECK(change_range(10,1,2,true)==12);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Intersect a low-bit mask and a high-bit mask without shifting by 32.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint32_t change_range(uint32_t v, unsigned lo, unsigned hi, bool toggle)
+{
+	uint32_t mask = (UINT32_MAX >> (31 - hi)) & (UINT32_MAX << lo);
+	return toggle ? v ^ mask : v & ~mask;
+}
+```
+## Explanation
+Intersect a low-bit mask and a high-bit mask without shifting by 32. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(1) time and space.
+
+@@@ recursive-binary-search
+title: Recursive Binary Search
+difficulty: E
+category: Arrays & Searching
+order: 88
+## Problem
+Return any index of target in a sorted array, or -1 if absent. n fits in int. Use recursion with a half-open range.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+int search_recursive(const int *a, int n, int target)
+{
+	// Write your code here
+	return -1;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={1,3,5,7,9};
+	CHECK(search_recursive(a,5,9)==4);
+	CHECK(search_recursive(a,5,1)==0);
+	CHECK(search_recursive(a,5,5)==2);
+	CHECK(search_recursive(a,5,8)==-1);
+	CHECK(search_recursive(NULL,0,1)==-1);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Recurse into one half and adjust the returned index when searching the right half.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+int search_recursive(const int *a, int n, int target)
+{
+	if (n <= 0)
+		return -1;
+	int mid = n / 2;
+	if (a[mid] == target)
+		return mid;
+	if (target < a[mid])
+		return search_recursive(a, mid, target);
+	int r = search_recursive(a + mid + 1, n - mid - 1, target);
+	return r < 0 ? -1 : mid + 1 + r;
+}
+```
+## Explanation
+Recurse into one half and adjust the returned index when searching the right half. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(log n) time and stack space.
+
+@@@ two-sum-unsorted
+title: Two Sum in an Unsorted Array
+difficulty: E
+category: Arrays & Searching
+order: 89
+## Problem
+Return true and write two distinct indices i < j whose values sum to target, or false if no pair exists. Do not modify the input. Example: [4,1,8], target 9 gives indices 1,2.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+bool two_sum(const int *a, size_t n, int target, size_t *i_out, size_t *j_out)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={4,1,8}, b[]={3,3}, c[]={INT_MAX,INT_MAX}; size_t i=0,j=0;
+	CHECK(two_sum(a,3,9,&i,&j) && i==1 && j==2);
+	CHECK(two_sum(b,2,6,&i,&j) && i==0 && j==1);
+	CHECK(!two_sum(a,3,100,&i,&j));
+	CHECK(!two_sum(NULL,0,0,&i,&j));
+	CHECK(!two_sum(c,2,-2,&i,&j));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+A nested scan avoids allocation; for linear expected time, use a hash table of complements.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+bool two_sum(const int *a, size_t n, int target, size_t *i_out, size_t *j_out)
+{
+	for (size_t i = 0; i < n; ++i)
+		for (size_t j = i + 1; j < n; ++j)
+			if ((int64_t)a[i] + a[j] == target) {
+				*i_out = i;
+				*j_out = j;
+				return true;
+			}
+	return false;
+}
+```
+## Explanation
+A nested scan avoids allocation; for linear expected time, use a hash table of complements. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(n²) time, O(1) space for this memory-constrained solution.
+
+@@@ three-sum-zero
+title: Three Sum: Find a Zero-Sum Triplet
+difficulty: M
+category: Arrays & Searching
+order: 90
+## Problem
+Given an unsorted writable integer array, return whether three distinct elements sum to zero. You may reorder it. Example: [-1,0,1,2] returns true.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+static int cmp_int(const void *x, const void *y)
+{
+	int a = *(const int *)x, b = *(const int *)y;
+	return (a > b) - (a < b);
+}
+
+bool three_sum(int *a, size_t n)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={-1,0,1,2}, b[]={1,2,3}, c[]={0,0,0}, d[]={INT_MIN,INT_MAX,1};
+	CHECK(three_sum(a,4));
+	CHECK(!three_sum(b,3));
+	CHECK(three_sum(c,3));
+	CHECK(!three_sum(NULL,0));
+	CHECK(three_sum(d,3));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Sort and use two pointers for each fixed first element.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+static int cmp_int(const void *x, const void *y)
+{
+	int a = *(const int *)x, b = *(const int *)y;
+	return (a > b) - (a < b);
+}
+
+bool three_sum(int *a, size_t n)
+{
+	if (n < 3)
+		return false;
+	qsort(a, n, sizeof(*a), cmp_int);
+	for (size_t i = 0; i + 2 < n; ++i) {
+		size_t l = i + 1, r = n - 1;
+		while (l < r) {
+			int64_t sum = (int64_t)a[i] + a[l] + a[r];
+			if (!sum)
+				return true;
+			if (sum < 0)
+				++l;
+			else
+				--r;
+		}
+	}
+	return false;
+}
+```
+## Explanation
+Sort and use two pointers for each fixed first element. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(n²) scan time plus sort; O(1) scan space excluding sort.
+
+@@@ merge-sorted-arrays
+title: Merge Two Sorted Arrays In Place
+difficulty: M
+category: Arrays & Searching
+order: 91
+## Problem
+Array a has capacity m+n with its first m values sorted; b contains n sorted values and does not overlap a. Merge into a in ascending order without extra storage.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void merge_arrays(int *a, size_t m, const int *b, size_t n)
+{
+	// Write your code here
+	(void)a;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[6]={1,3,5},b[]={2,4,6},expected[]={1,2,3,4,5,6}; int c[2]={0},d[]={1,2},e[]={2,3},f[2]={5},g[]={1},h[2]={2},j[]={2};
+	CHECK((merge_arrays(a,3,b,3),memcmp(a,expected,sizeof(a))==0));
+	CHECK((merge_arrays(c,0,d,2),c[0]==1 && c[1]==2));
+	CHECK((merge_arrays(e,2,NULL,0),e[0]==2 && e[1]==3));
+	CHECK((merge_arrays(f,1,g,1),f[0]==1 && f[1]==5));
+	CHECK((merge_arrays(h,1,j,1),h[0]==2 && h[1]==2));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Fill from the end so that unread elements in a are not overwritten.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void merge_arrays(int *a, size_t m, const int *b, size_t n)
+{
+	size_t k = m + n;
+	while (n) {
+		if (m && a[m - 1] > b[n - 1])
+			a[--k] = a[--m];
+		else
+			a[--k] = b[--n];
+	}
+}
+```
+## Explanation
+Fill from the end so that unread elements in a are not overwritten. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(m+n) time, O(1) space.
+
+@@@ majority-element
+title: Majority Element (Boyer-Moore)
+difficulty: E
+category: Arrays & Searching
+order: 92
+## Problem
+Return true and write the value occurring strictly more than n/2 times, or false if none exists. Example: [2,1,2] gives 2.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+bool majority(const int *a, size_t n, int *out)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={2,1,2},b[]={1,2,3,4},c[]={-1},d[]={9,1,9,2,9},v=0;
+	CHECK(majority(a,3,&v)&&v==2);
+	CHECK(!majority(b,4,&v));
+	CHECK(majority(c,1,&v)&&v==-1);
+	CHECK(!majority(NULL,0,&v));
+	CHECK(majority(d,5,&v)&&v==9);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Cancel pairs of different values, then verify the candidate in a second pass.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+bool majority(const int *a, size_t n, int *out)
+{
+	size_t count = 0;
+	int candidate = 0;
+	for (size_t i = 0; i < n; ++i) {
+		if (!count)
+			candidate = a[i];
+		if (a[i] == candidate)
+			++count;
+		else
+			--count;
+	}
+	count = 0;
+	for (size_t i = 0; i < n; ++i)
+		count += a[i] == candidate;
+	if (count <= n / 2)
+		return false;
+	*out = candidate;
+	return true;
+}
+```
+## Explanation
+Cancel pairs of different values, then verify the candidate in a second pass. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ product-except-self
+title: Product of Array Except Self
+difficulty: M
+category: Arrays & Searching
+order: 93
+## Problem
+For each element write the product of all other elements into a separate output array, without division. All prefix, suffix and final products fit int64_t. Empty input writes nothing.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void product_except(const int *a, size_t n, int64_t *out)
+{
+	// Write your code here
+	(void)out;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={1,2,3,4},b[]={2,0,3},c[]={0,0},d[]={7}; int64_t o[4]={0};
+	CHECK((product_except(a,4,o),o[0]==24&&o[1]==12&&o[2]==8&&o[3]==6));
+	CHECK((product_except(b,3,o),o[0]==0&&o[1]==6&&o[2]==0));
+	CHECK((product_except(c,2,o),o[0]==0&&o[1]==0));
+	CHECK((product_except(d,1,o),o[0]==1));
+	CHECK((product_except(NULL,0,NULL),true));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Store prefix products in output, then multiply by suffix products in reverse.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void product_except(const int *a, size_t n, int64_t *out)
+{
+	int64_t p = 1;
+	for (size_t i = 0; i < n; ++i) {
+		out[i] = p;
+		p *= a[i];
+	}
+	p = 1;
+	for (size_t i = n; i > 0; --i) {
+		out[i - 1] *= p;
+		p *= a[i - 1];
+	}
+}
+```
+## Explanation
+Store prefix products in output, then multiply by suffix products in reverse. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(n) time, O(1) auxiliary space.
+
+@@@ implement-strcat
+title: Implement strcat
+difficulty: E
+category: Pointers & Strings
+order: 94
+## Problem
+Append src to the NUL-terminated dst and return dst. Destination capacity is sufficient and source does not overlap it. Do not use string library functions.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+char *my_strcat(char *dst, const char *src)
+{
+	// Write your code here
+	return dst;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	char a[8]="ab",b[8]="",c[8]="hi",d[4]="",e[3]="a";
+	CHECK(my_strcat(a,"cd")==a&&strcmp(a,"abcd")==0);
+	CHECK((my_strcat(b,"x"),strcmp(b,"x")==0));
+	CHECK((my_strcat(c,""),strcmp(c,"hi")==0));
+	CHECK((my_strcat(d,"123"),strcmp(d,"123")==0));
+	CHECK((my_strcat(e,"!"),strcmp(e,"a!")==0));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Find the destination terminator, then copy source including its terminator.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+char *my_strcat(char *dst, const char *src)
+{
+	char *p = dst;
+	while (*p)
+		++p;
+	while ((*p++ = *src++) != '\0')
+		;
+	return dst;
+}
+```
+## Explanation
+Find the destination terminator, then copy source including its terminator. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(m+n) time, O(1) space.
+
+@@@ implement-strstr
+title: Implement strstr
+difficulty: M
+category: Pointers & Strings
+order: 95
+## Problem
+Return the first matching substring pointer in text, or NULL if not found. An empty needle matches at the beginning. Do not use strstr.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+const char *my_strstr(const char *text, const char *needle)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	const char *a="ababa";
+	CHECK(my_strstr(a,"aba")==a);
+	CHECK(my_strstr(a,"ba")==a+1);
+	CHECK(my_strstr(a,"")==a);
+	CHECK(my_strstr(a,"xyz")==NULL);
+	CHECK(my_strstr("","x")==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Try each possible starting position and stop comparison on mismatch or NUL.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+const char *my_strstr(const char *text, const char *needle)
+{
+	if (!*needle)
+		return text;
+	for (; *text; ++text) {
+		size_t j = 0;
+		while (needle[j] && text[j] && needle[j] == text[j])
+			++j;
+		if (!needle[j])
+			return text;
+	}
+	return NULL;
+}
+```
+## Explanation
+Try each possible starting position and stop comparison on mismatch or NUL. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(n*m) time, O(1) space.
+
+@@@ remove-duplicate-characters
+title: Remove Duplicate Characters In Place
+difficulty: M
+category: Pointers & Strings
+order: 96
+## Problem
+Remove duplicate bytes from a writable NUL-terminated string while preserving the first occurrence of each byte. Example: banana becomes ban.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void unique_chars(char *s)
+{
+	// Write your code here
+	(void)s;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	char a[]="banana",b[]="aaaa",c[]="",d[]="abc",e[]="AaAa";
+	CHECK((unique_chars(a),strcmp(a,"ban")==0));
+	CHECK((unique_chars(b),strcmp(b,"a")==0));
+	CHECK((unique_chars(c),strcmp(c,"")==0));
+	CHECK((unique_chars(d),strcmp(d,"abc")==0));
+	CHECK((unique_chars(e),strcmp(e,"Aa")==0));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Use a fixed 256-entry seen table and a separate write index.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void unique_chars(char *s)
+{
+	bool seen[256] = {false};
+	size_t w = 0;
+	for (size_t r = 0; s[r]; ++r) {
+		unsigned char c = (unsigned char)s[r];
+		if (!seen[c]) {
+			seen[c] = true;
+			s[w++] = s[r];
+		}
+	}
+	s[w] = '\0';
+}
+```
+## Explanation
+Use a fixed 256-entry seen table and a separate write index. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(n) time, O(1) space for byte alphabet.
+
+@@@ longest-unique-substring
+title: Longest Substring Without Repeated Characters
+difficulty: M
+category: Pointers & Strings
+order: 97
+## Problem
+Return the length of the longest contiguous substring containing no repeated bytes. Example: abcabcbb returns 3.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+size_t longest_unique(const char *s)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(longest_unique("abcabcbb")==3);
+	CHECK(longest_unique("bbbbb")==1);
+	CHECK(longest_unique("")==0);
+	CHECK(longest_unique("pwwkew")==3);
+	CHECK(longest_unique("abba")==2);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Track one-past-last positions and move the left edge only forward.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+size_t longest_unique(const char *s)
+{
+	size_t last[256] = {0}, start = 0, best = 0;
+	for (size_t i = 0; s[i]; ++i) {
+		unsigned char c = (unsigned char)s[i];
+		if (last[c] > start)
+			start = last[c];
+		last[c] = i + 1;
+		if (i + 1 - start > best)
+			best = i + 1 - start;
+	}
+	return best;
+}
+```
+## Explanation
+Track one-past-last positions and move the left edge only forward. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(n) time, O(1) space for byte alphabet.
+
+@@@ implement-memcmp
+title: Implement memcmp
+difficulty: E
+category: Pointers & Strings
+order: 98
+## Problem
+Compare n bytes as unsigned char values. Return negative, zero or positive as the first differing byte dictates. Do not call memcmp in your function.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+int my_memcmp(const void *a, const void *b, size_t n)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	unsigned char a[]={255},b[]={1};
+	CHECK(my_memcmp("abc","abc",3)==0);
+	CHECK(my_memcmp("abc","abd",3)<0);
+	CHECK(my_memcmp("b","a",1)>0);
+	CHECK(my_memcmp(a,b,1)>0);
+	CHECK(my_memcmp(NULL,NULL,0)==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Compare bytes as unsigned to avoid signed-char ordering errors.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+int my_memcmp(const void *a, const void *b, size_t n)
+{
+	const unsigned char *p = (const unsigned char *)a;
+	const unsigned char *q = (const unsigned char *)b;
+	for (size_t i = 0; i < n; ++i)
+		if (p[i] != q[i])
+			return (int)p[i] - (int)q[i];
+	return 0;
+}
+```
+## Explanation
+Compare bytes as unsigned to avoid signed-char ordering errors. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ align-address
+title: Align an Address Up or Down
+difficulty: E
+category: Pointers & Strings
+order: 99
+## Problem
+Given an integer address, power-of-two alignment a > 0, and up flag, write the aligned address and return true. Return false on overflow when rounding up or invalid alignment.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+bool align_address(uintptr_t x, uintptr_t a, bool up, uintptr_t *out)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uintptr_t v=0;
+	CHECK(align_address(17,16,true,&v)&&v==32);
+	CHECK(align_address(17,16,false,&v)&&v==16);
+	CHECK(align_address(32,16,true,&v)&&v==32);
+	CHECK(!align_address(UINTPTR_MAX,2,true,&v));
+	CHECK(!align_address(7,3,true,&v));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Mask off the lower bits; check overflow before advancing to the next boundary.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+bool align_address(uintptr_t x, uintptr_t a, bool up, uintptr_t *out)
+{
+	if (!a || (a & (a - 1)))
+		return false;
+	uintptr_t mask = a - 1;
+	if (up && (x & mask)) {
+		uintptr_t delta = a - (x & mask);
+		if (x > UINTPTR_MAX - delta)
+			return false;
+		x += delta;
+	}
+	*out = x & ~mask;
+	return true;
+}
+```
+## Explanation
+Mask off the lower bits; check overflow before advancing to the next boundary. Handle the boundary cases stated in the problem.
+
+**Complexity:** O(1) time and space.
