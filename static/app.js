@@ -631,9 +631,45 @@
       play.textContent = "▶ Play";
       play.setAttribute("aria-pressed", "false");
     }
+    // Match unique array values and linked-list nodes across adjacent frames,
+    // then animate from their old screen position to their new position.
+    function positions(frame) {
+      var found = Object.create(null), duplicates = Object.create(null);
+      $(".dr-lane", frame).forEach(function (lane) {
+        var label = $(".dr-label", lane), group = $(".dr-lane-values", lane);
+        if (!label || !group) return;
+        var linked = group.classList.contains("dr-kind-l") || group.classList.contains("dr-kind-d");
+        if (!linked && !group.classList.contains("dr-kind-a") && !group.classList.contains("dr-kind-q")) return;
+        $(".dr-cell", group).forEach(function (cell) {
+          var value = cell.textContent.trim();
+          if (value === "NULL" || value === "·" || value === "empty" || value.indexOf("↩") === 0) return;
+          var key = (linked ? "linked" : label.textContent) + ":" + value;
+          if (found[key]) duplicates[key] = true;
+          found[key] = {cell:cell, rect:cell.getBoundingClientRect()};
+        });
+      });
+      Object.keys(duplicates).forEach(function (key) { delete found[key]; });
+      return found;
+    }
     function show(i) {
-      index = Math.max(0, Math.min(frames.length - 1, i));
+      var target = Math.max(0, Math.min(frames.length - 1, i));
+      var motion = target !== index && Math.abs(target - index) === 1 &&
+        player.getClientRects().length && typeof window.matchMedia === "function" &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var before = motion ? positions(frames[index]) : null;
+      index = target;
       frames.forEach(function (frame, j) { frame.hidden = j !== index; });
+      if (before) {
+        var after = positions(frames[index]);
+        Object.keys(after).forEach(function (key) {
+          if (!before[key]) return;
+          var node = after[key], dx = before[key].rect.left - node.rect.left, dy = before[key].rect.top - node.rect.top;
+          if (typeof node.cell.animate === "function" && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+            node.cell.animate([{transform:"translate(" + dx + "px," + dy + "px)"},{transform:"translate(0,0)"}],
+              {duration:420,easing:"cubic-bezier(.2,.75,.25,1)"});
+          }
+        });
+      }
       dots.forEach(function (dot, j) { dot.setAttribute("aria-current", j === index ? "step" : "false"); });
       counter.textContent = "Step " + (index + 1) + " of " + frames.length;
       prev.disabled = index === 0;
