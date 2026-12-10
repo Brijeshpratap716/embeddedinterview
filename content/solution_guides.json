@@ -1973,5 +1973,1123 @@
       "free [0,16)"
     ],
     "complexity": "O(number of spans + metadata capacity) time, O(capacity) metadata"
+  },
+  "byte-swap-16-64": {
+    "steps": [
+      "Swap adjacent bytes",
+      "Swap adjacent 16-bit groups",
+      "Exchange the two 32-bit halves"
+    ],
+    "example": "0x0102030405060708",
+    "dryrun": [
+      "Input. Bytes: 01, 02, 03, 04, 05, 06, 07, 08.",
+      "Swap adjacent bytes. Bytes: 02, 01, 04, 03, 06, 05, 08, 07.",
+      "Swap pairs. Bytes: 04, 03, 02, 01, 08, 07, 06, 05.",
+      "Swap halves. Bytes: 08, 07, 06, 05, 04, 03, 02, 01."
+    ],
+    "complexity": "O(1) time and space"
+  },
+  "rotate-register-right": {
+    "steps": [
+      "Normalize shift modulo 32",
+      "Guard zero to avoid shifting by 32",
+      "Combine right-shifted and wrapped bits"
+    ],
+    "example": "x=1, n=1",
+    "dryrun": [
+      "Input. Word: 0x00000001.",
+      "Right shift. Word: 0.",
+      "Wrap low bit to high position. Word: 0x80000000."
+    ],
+    "complexity": "O(1) time and space"
+  },
+  "sign-extend-width": {
+    "steps": [
+      "Mask the selected width in a wider integer",
+      "Test its sign bit",
+      "Subtract 2^n when negative"
+    ],
+    "example": "x=0xF, n=4",
+    "dryrun": [
+      "Input. Bits: 1111.",
+      "Sign bit is set. Sign: 1; Magnitude: 15.",
+      "Subtract 16. Result: -1."
+    ],
+    "complexity": "O(1) time and space"
+  },
+  "array-min-max": {
+    "steps": [
+      "Initialize both extrema with first value",
+      "Compare each element and update bounds",
+      "Write results only on success"
+    ],
+    "example": "[4,-2,7,1]",
+    "dryrun": [
+      "Initialize. Array: 4, -2, 7, 1; Min: 4; Max: 4.",
+      "Read -2. Array: 4, -2, 7, 1; Min: -2; Max: 4.",
+      "Read 7 then 1. Array: 4, -2, 7, 1; Min: -2; Max: 7."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "find-duplicate-floyd": {
+    "steps": [
+      "Interpret values as next indices",
+      "Find a cycle meeting using slow and fast",
+      "Reset slow and advance both to cycle entry"
+    ],
+    "example": "[1,3,4,2,2]",
+    "dryrun": [
+      "Index graph. Path: 0 → 1 → 3 → 2 → 4 → ↩ 2.",
+      "Slow and fast meet within cycle. Cycle: 2 → 4 → ↩ 2.",
+      "Find entry from start. Duplicate: 2."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "binary-search-first-last": {
+    "steps": [
+      "Find first element greater than or equal to target",
+      "Check existence",
+      "Find first element greater than target and subtract one"
+    ],
+    "example": "[1,2,2,2,5], target=2",
+    "dryrun": [
+      "Search lower bound. Array: 1, 2, 2, 2, 5.",
+      "Lower bound found. Array: 1, 2, 2, 2, 5; First: 1.",
+      "Upper bound at index 4. Array: 1, 2, 2, 2, 5; Last: 3."
+    ],
+    "complexity": "O(log n) time, O(1) space"
+  },
+  "search-rotated-array": {
+    "steps": [
+      "Compute midpoint",
+      "Identify the sorted half and test whether target lies within it",
+      "Eliminate the other half"
+    ],
+    "example": "[4,5,6,7,0,1,2], target=0",
+    "dryrun": [
+      "Midpoint 7. Array: 4, 5, 6, 7, 0, 1, 2.",
+      "Left half sorted but target not there. Array: 4, 5, 6, 7, 0, 1, 2.",
+      "Search left of 1. Array: 4, 5, 6, 7, 0, 1, 2; Index: 4."
+    ],
+    "complexity": "O(log n) time, O(1) space"
+  },
+  "sorted-array-intersection": {
+    "steps": [
+      "Advance the pointer with smaller value",
+      "Emit and advance both on equality",
+      "Stop when either range ends"
+    ],
+    "example": "[1,2,2,4] and [2,2,3,4]",
+    "dryrun": [
+      "Compare heads. A: 1, 2, 2, 4; B: 2, 2, 3, 4.",
+      "Match two copies of 2. A: 1, 2, 2, 4; B: 2, 2, 3, 4; Out: 2, 2.",
+      "Skip 3 and match 4. Out: 2, 2, 4."
+    ],
+    "complexity": "O(m+n) time, O(1) auxiliary space"
+  },
+  "merge-memory-intervals": {
+    "steps": [
+      "Maintain the last merged range",
+      "Extend its end if next range touches or overlaps",
+      "Otherwise append a new range"
+    ],
+    "example": "[1,4), [3,6), [6,7), [9,12)",
+    "dryrun": [
+      "Start. Ranges: [1..4) → [3..6) → [6..7) → [9..12).",
+      "Merge first overlap. Ranges:  [1..6) → [6..7) → [9..12).",
+      "Merge adjacency. Ranges: [1..7) → [9..12).",
+      "Keep disjoint range. Result: [1..7) → [9..12)."
+    ],
+    "complexity": "O(n) time, O(1) space for presorted input"
+  },
+  "insertion-sort": {
+    "steps": [
+      "Treat first element as sorted prefix",
+      "Save next key and shift greater elements right",
+      "Insert key at first valid position"
+    ],
+    "example": "[4,2,3,1]",
+    "dryrun": [
+      "Sorted prefix of length one. Array: 4, 2, 3, 1.",
+      "Insert 2. Array: 2, 4, 3, 1.",
+      "Insert 3. Array: 2, 3, 4, 1.",
+      "Insert 1. Array: 1, 2, 3, 4."
+    ],
+    "complexity": "O(n²) worst time, O(n) best time, O(1) space"
+  },
+  "transpose-square-matrix": {
+    "steps": [
+      "Visit only entries above diagonal",
+      "Swap with symmetric lower-triangle entry",
+      "Leave diagonal unchanged"
+    ],
+    "example": "2×2 matrix with rows [1,2] and [3,4]",
+    "dryrun": [
+      "Original. Row 0: 1, 2; Row 1: 3, 4.",
+      "Swap off-diagonal entries. Row 0: 1, 3; Row 1: 2, 4.",
+      "Diagonal unchanged. Row 0: 1, 3; Row 1: 2, 4."
+    ],
+    "complexity": "O(n²) time, O(1) space"
+  },
+  "three-sum-target": {
+    "steps": [
+      "Sort the array",
+      "Fix one value then compare sum with target",
+      "Move appropriate pointer until match or exhaustion"
+    ],
+    "example": "[4,1,8,2], target=7",
+    "dryrun": [
+      "Sorted input. Array: 1, 2, 4, 8; Sum: 11.",
+      "Decrease right pointer. Array: 1, 2, 4, 8; Sum: 7.",
+      "Match distinct indices. Array: 1, 2, 4, 8; Result: true."
+    ],
+    "complexity": "O(n²) search plus sorting, O(1) search space excluding sorting"
+  },
+  "implement-strncpy": {
+    "steps": [
+      "Copy until NUL or n",
+      "Pad remaining bytes through n",
+      "Return original destination, noting truncation may not NUL terminate"
+    ],
+    "example": "src=hi, n=5",
+    "dryrun": [
+      "Initial. Destination: X, X, X, X, X.",
+      "Copy two chars. Destination: h, i, X, X, X.",
+      "Pad remaining bytes. Destination: h, i, NUL, NUL, NUL."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "implement-strchr-strrchr": {
+    "steps": [
+      "Scan each byte including NUL",
+      "Return immediately on first match or remember latest",
+      "Stop after terminator"
+    ],
+    "example": "banana, search a",
+    "dryrun": [
+      "Start. String: b, a, n, a, n, a, NUL; First: 1.",
+      "Remember later match. String: b, a, n, a, n, a, NUL; Last: 3.",
+      "Reach last a then terminator. String: b, a, n, a, n, a, NUL; Last: 5."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "most-frequent-byte": {
+    "steps": [
+      "Count each unsigned byte",
+      "Scan counters in ascending byte order",
+      "Keep first maximum to enforce tie rule"
+    ],
+    "example": "babab",
+    "dryrun": [
+      "Count b and a. Input: b, a, b, a, b; Counts: b:3, a:2.",
+      "Compare counters. Counts: b:3, a:2.",
+      "Return b. Result: b."
+    ],
+    "complexity": "O(n+256) time, O(256) storage"
+  },
+  "implement-itoa": {
+    "steps": [
+      "Convert negative input to unsigned magnitude safely",
+      "Extract digits from least significant to most significant",
+      "Check capacity, reverse digits and terminate"
+    ],
+    "example": "-123",
+    "dryrun": [
+      "Magnitude. Value: 123.",
+      "Extract reversed digits. Scratch: 3, 2, 1, -.",
+      "Reverse and terminate. Output: -, 1, 2, 3, NUL."
+    ],
+    "complexity": "O(d) time, O(1) space for 32-bit input"
+  },
+  "parse-hex-integer": {
+    "steps": [
+      "Skip optional prefix",
+      "Convert each digit to nibble and check overflow before multiply",
+      "Commit result only after entire string passes"
+    ],
+    "example": "0x1Af",
+    "dryrun": [
+      "Read first digit. Input: 0, x, 1, A, f; Value: 1.",
+      "Append A. Input: 0, x, 1, A, f; Value: 26.",
+      "Append f. Input: 0, x, 1, A, f; Value: 431."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "decode-nested-string": {
+    "steps": [
+      "Push repetition count and start offset on '['",
+      "Append literal characters",
+      "On closing bracket repeat saved span after checking capacity"
+    ],
+    "example": "3[b2[ca]]",
+    "dryrun": [
+      "Open outer group. Stack: 3; Output: empty.",
+      "Read b and open inner group. Stack: 3, 2; Output: b.",
+      "Close inner group. Stack: 3; Output: b, c, a, c, a.",
+      "Close outer group. Output: bcacabcacabcaca."
+    ],
+    "complexity": "O(input + materialized output) time, O(16) auxiliary stack"
+  },
+  "reentrant-tokenizer": {
+    "steps": [
+      "Use saved pointer if input is NULL",
+      "Skip delimiters and identify token",
+      "Replace next delimiter with NUL and save continuation"
+    ],
+    "example": ",a,,b;",
+    "dryrun": [
+      "Skip leading comma. Input: COMMA, a, COMMA, COMMA, b, SEMICOLON.",
+      "Return a and save position. Input: COMMA, a, NUL, COMMA, b, SEMICOLON.",
+      "Return b independently of other callers. Input: COMMA, a, NUL, COMMA, b, NUL."
+    ],
+    "complexity": "O(n*d) across full input for d delimiters, O(1) extra space"
+  },
+  "bounded-csv-parser": {
+    "steps": [
+      "Scan only within byte span",
+      "Emit start pointer and length at comma or end",
+      "Check capacity before writing each field"
+    ],
+    "example": "a,,bc,",
+    "dryrun": [
+      "Start at a. Bytes: a, COMMA, COMMA, b, c, COMMA.",
+      "Emit first two fields. Fields: a, empty; Bytes: a, COMMA, COMMA, b, c, COMMA.",
+      "Emit remaining fields including trailing empty. Fields: a, empty, bc, empty; Count: 4."
+    ],
+    "complexity": "O(n) time, O(1) auxiliary space"
+  },
+  "uart-command-parser": {
+    "steps": [
+      "Append bytes while space remains",
+      "Flag overflow and ignore remainder of line",
+      "On newline terminate buffer and return line status"
+    ],
+    "example": "OK followed by newline",
+    "dryrun": [
+      "Empty buffer. Buffer: empty, empty, empty, empty, empty, empty, empty, empty.",
+      "Receive O then K. Buffer: O, K, empty, empty, empty, empty, empty, empty.",
+      "Newline terminates command. Buffer: O, K, NUL, empty, empty, empty, empty, empty; Return: 1."
+    ],
+    "complexity": "O(1) per byte, fixed O(8) storage"
+  },
+  "text-rle-compression": {
+    "steps": [
+      "Count each contiguous run",
+      "Convert run length to decimal digits",
+      "Check space then emit character and digits"
+    ],
+    "example": "aaabbc",
+    "dryrun": [
+      "Count first run. Input: a, a, a, b, b, c; Output: a, 3.",
+      "Count next run. Input: a, a, a, b, b, c; Output: a, 3, b, 2.",
+      "Finish final run and terminate. Output: a, 3, b, 2, c, 1, NUL."
+    ],
+    "complexity": "O(n) time, O(1) space for fixed machine word"
+  },
+  "delete-nth-from-end": {
+    "steps": [
+      "Advance fast n links",
+      "Move pointer-to-incoming-link along with fast",
+      "Detach node at that link"
+    ],
+    "example": "1→2→3→4, n=2",
+    "dryrun": [
+      "Fast two links ahead. List: 1 → 2 → 3 → 4 → NULL.",
+      "Advance until fast null. List: 1 → 2 → 3 → 4 → NULL.",
+      "Redirect node 2 to 4 and detach 3. List: 1 → 2 → 4 → NULL; Removed: 3."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "deduplicate-sorted-list": {
+    "steps": [
+      "Keep current node",
+      "Bypass and detach subsequent equal values",
+      "Advance to next distinct value"
+    ],
+    "example": "1→1→2→2",
+    "dryrun": [
+      "Find repeated 1. List: 1 → 1 → 2 → 2 → NULL.",
+      "Bypass duplicate. List: 1 → 2 → 2 → NULL.",
+      "Detach second 2. List: 1 → 2 → NULL; Length: 2."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "deduplicate-unsorted-list": {
+    "steps": [
+      "Use 256-bit seen bitmap",
+      "Follow incoming link and test corresponding bit",
+      "Unlink duplicate or mark first occurrence"
+    ],
+    "example": "3→1→3→3",
+    "dryrun": [
+      "Keep first 3. List: 3 → 1 → 3 → 3 → NULL; Seen: 3.",
+      "Keep 1. List: 3 → 1 → 3 → 3 → NULL; Seen: 1, 3.",
+      "Detach remaining repeated 3s. List: 3 → 1 → NULL."
+    ],
+    "complexity": "O(n) time, O(32 bytes) auxiliary storage for byte domain"
+  },
+  "delete-node-only-pointer": {
+    "steps": [
+      "Check successor exists",
+      "Copy successor payload",
+      "Bypass and detach successor, not the original physical node"
+    ],
+    "example": "1→2→3, p points to 2",
+    "dryrun": [
+      "Locate node and successor. List: 1 → 2 → 3 → NULL.",
+      "Copy successor value. List: 1 → 3 → 3 → NULL.",
+      "Detach successor. List: 1 → 3 → NULL."
+    ],
+    "complexity": "O(1) time and space"
+  },
+  "palindrome-linked-list": {
+    "steps": [
+      "Find midpoint with fast and slow",
+      "Reverse second half and compare",
+      "Reverse second half again and reconnect"
+    ],
+    "example": "1→2→2→1",
+    "dryrun": [
+      "Locate midpoint. List: 1 → 2 → 2 → 1 → NULL.",
+      "Reverse right half. Left: 1 → 2; Right: 1 → 2 → NULL.",
+      "Compare equal values. Left: 1 → 2; Right: 1 → 2.",
+      "Restore original list. List: 1 → 2 → 2 → 1 → NULL."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "rotate-linked-list": {
+    "steps": [
+      "Count nodes and locate tail",
+      "Normalize k and locate cut at n-k",
+      "Connect old tail to old head then break at cut"
+    ],
+    "example": "1→2→3→4, k=1",
+    "dryrun": [
+      "Find tail. List: 1 → 2 → 3 → 4 → NULL.",
+      "Cut before new head. List: 1 → 2 → 3 → 4 → NULL.",
+      "Connect tail and break old link. List: 4 → 1 → 2 → 3 → NULL."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "circular-round-robin-list": {
+    "steps": [
+      "Tail points to most recently served node",
+      "Append new node before logical head",
+      "Advance tail to its next node each turn"
+    ],
+    "example": "tasks A,B,C",
+    "dryrun": [
+      "Create cycle. List: A → B → C → ↩ A; Tail: C.",
+      "Serve A. List: A → B → C → ↩ A; Tail: A.",
+      "Serve B then C. List: A → B → C → ↩ A; Tail: C.",
+      "Next round returns A. Task: A."
+    ],
+    "complexity": "O(1) time and space per operation"
+  },
+  "intrusive-list-head": {
+    "steps": [
+      "Initialize sentinel as its own neighbor",
+      "Insert between previous tail and sentinel",
+      "Reconnect neighbors on deletion and reinitialize link"
+    ],
+    "example": "sentinel H, nodes A,B",
+    "dryrun": [
+      "Empty circular list. List: H → ↩ H.",
+      "Append two nodes. List: H → A → B → ↩ H.",
+      "Remove A and self-link it. List: H → B → ↩ H; Removed: A.",
+      "Remove B. List: H → ↩ H."
+    ],
+    "complexity": "O(1) per operation, O(1) auxiliary space"
+  },
+  "linked-queue": {
+    "steps": [
+      "Append node after tail or set head if empty",
+      "Pop from head and detach",
+      "Clear tail when last node removed"
+    ],
+    "example": "enqueue 1,2 then dequeue",
+    "dryrun": [
+      "Queue initially empty. Queue: NULL.",
+      "Enqueue 1 and 2. Queue: 1 → 2 → NULL.",
+      "Dequeue 1. Queue: 2 → NULL; Returned: 1."
+    ],
+    "complexity": "O(1) time and space per operation"
+  },
+  "ring-buffer-bulk": {
+    "steps": [
+      "Cap requested length to available space",
+      "Calculate contiguous prefix to physical end",
+      "Copy remainder at index zero and update state"
+    ],
+    "example": "head=5,count=1, write seven bytes",
+    "dryrun": [
+      "One byte remains at slot 5. Slots: empty, empty, empty, empty, empty, 6, empty, empty; Head: 5.",
+      "Copy first two bytes at slots 6 and 7. Slots: empty, empty, empty, empty, empty, 6, 1, 2.",
+      "Wrap remaining five bytes to beginning. Slots: 3, 4, 5, 6, 7, 6, 1, 2; Count: 8."
+    ],
+    "complexity": "O(k) time for k copied bytes, O(1) auxiliary space"
+  },
+  "stack-using-queue": {
+    "steps": [
+      "Enqueue new value",
+      "Rotate all previously queued elements to rear",
+      "Pop from front"
+    ],
+    "example": "push 1,2,3",
+    "dryrun": [
+      "Push 1. Queue: 1.",
+      "Enqueue 2 and rotate 1. Queue: 2, 1.",
+      "Enqueue 3 and rotate old two. Queue: 3, 2, 1.",
+      "Pop front. Queue: 2, 1; Returned: 3."
+    ],
+    "complexity": "O(n) push, O(1) pop, fixed storage"
+  },
+  "fixed-deque": {
+    "steps": [
+      "Track head and occupied count",
+      "Select front or back wrapped position",
+      "Update head only when operation affects front"
+    ],
+    "example": "push back 1, push front 2, pop back",
+    "dryrun": [
+      "Empty. Queue: empty, empty, empty, empty.",
+      "Push back 1. Queue: 1, empty, empty, empty; Head: 0.",
+      "Push front 2 wraps. Queue: 1, empty, empty, 2; Head: 3.",
+      "Pop back returns 1. Queue: empty, empty, empty, 2; Returned: 1."
+    ],
+    "complexity": "O(1) per operation, fixed storage"
+  },
+  "postfix-evaluator": {
+    "steps": [
+      "Push operand tokens",
+      "Pop right then left operand for each operator and validate result",
+      "Require exactly one remaining value"
+    ],
+    "example": "2 3 + 4 *",
+    "dryrun": [
+      "Push operands. Stack: 2, 3.",
+      "Apply +. Stack: 5.",
+      "Push 4. Stack: 5, 4.",
+      "Apply multiplication. Stack: 20."
+    ],
+    "complexity": "O(n) time, O(32) stack storage"
+  },
+  "timestamp-event-log": {
+    "steps": [
+      "Write at logical tail until full",
+      "Overwrite oldest and advance head when full",
+      "Translate read index to wrapped physical slot"
+    ],
+    "example": "events 1,2,3,4,5",
+    "dryrun": [
+      "Full log. Events: 1, 2, 3, 4; Head: 0.",
+      "Overwrite oldest with event 5. Events: 5, 2, 3, 4; Head: 1.",
+      "Logical reading order. Events: 2, 3, 4, 5."
+    ],
+    "complexity": "O(1) per operation, fixed storage"
+  },
+  "blocking-ring-buffer": {
+    "steps": [
+      "Lock mutex and test queue predicate",
+      "Wait in a loop with absolute deadline",
+      "Transfer one item and notify waiters before unlocking"
+    ],
+    "example": "empty queue, reader timeout, then push 7",
+    "dryrun": [
+      "Empty queue. Queue: empty, empty, empty, empty; Reader: waiting.",
+      "Deadline expires with queue still empty. Reader: timeout.",
+      "Producer inserts 7. Queue: 7, empty, empty, empty; Count: 1.",
+      "Reader removes 7. Queue: empty, empty, empty, empty; Result: 7."
+    ],
+    "complexity": "O(1) queue work; waiting time depends on scheduler and deadline"
+  },
+  "lru-hash-cache": {
+    "steps": [
+      "Hash key to a bucket and follow collision chain",
+      "Move hits to list front",
+      "Evict tail and unlink its hash entry before reuse"
+    ],
+    "example": "put 1,8,3; get 1; put 4",
+    "dryrun": [
+      "Initial recency and collisions. MRU: 3 → 8 → 1; Bucket 1: 8 → 1.",
+      "Access 1 and move to front. MRU: 1 → 3 → 8.",
+      "Evict 8 and insert 4. MRU: 4 → 1 → 3; Bucket 1: 1; Evicted: 8."
+    ],
+    "complexity": "Expected O(1) lookup/update for bounded load, O(capacity) collision worst case, fixed storage"
+  },
+  "word-copy-alignment": {
+    "steps": [
+      "Check source and destination alignment compatibility",
+      "Copy leading bytes then fixed-width words using alias-safe transfers",
+      "Copy remaining tail bytes"
+    ],
+    "example": "word size 4, 11 bytes at aligned addresses",
+    "dryrun": [
+      "Source bytes. Source: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11.",
+      "Copy two four-byte words. Destination: 1, 2, 3, 4, 5, 6, 7, 8, empty, empty, empty.",
+      "Copy trailing three bytes. Destination: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11."
+    ],
+    "complexity": "O(n) time, O(1) auxiliary space"
+  },
+  "implement-memchr": {
+    "steps": [
+      "Convert search value to unsigned byte",
+      "Examine only n bytes",
+      "Return first matching byte address"
+    ],
+    "example": "[1,0,255,0], search 255",
+    "dryrun": [
+      "Compare index 0. Buffer: 1, 0, 255, 0.",
+      "Compare index 1 despite NUL. Buffer: 1, 0, 255, 0.",
+      "Match index 2. Buffer: 1, 0, 255, 0; Return: base+2."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "decode-unaligned-integer": {
+    "steps": [
+      "Choose byte traversal order based on endianness",
+      "Shift accumulator by eight",
+      "OR next byte without unaligned word access"
+    ],
+    "example": "bytes 12 34, little endian",
+    "dryrun": [
+      "Read highest byte first. Bytes: 12, 34; Value: 0x34.",
+      "Shift accumulator. Value: 0x3400.",
+      "OR remaining byte. Result: 0x3412."
+    ],
+    "complexity": "O(width) time, O(1) space"
+  },
+  "array-size-macro": {
+    "steps": [
+      "Compute total array size divided by element size",
+      "In C reject pointer types with a compile-time type comparison",
+      "In C++ deduce length from reference to array"
+    ],
+    "example": "int a[7], sizeof(int)=4",
+    "dryrun": [
+      "Array layout. Elements: 0, 1, 2, 3, 4, 5, 6.",
+      "Compute byte sizes. Total: 28; Element: 4.",
+      "Divide. Count: 7."
+    ],
+    "complexity": "O(1) time and space, compile-time constant for fixed arrays"
+  },
+  "arena-bump-allocator": {
+    "steps": [
+      "Round cursor up to requested alignment",
+      "Check size fits remaining capacity",
+      "Advance cursor only on success"
+    ],
+    "example": "allocate 3 bytes then 8-byte-aligned 8 bytes",
+    "dryrun": [
+      "Allocate first block. Offsets: 0..2 used; Cursor: 3.",
+      "Round up to next 8-byte boundary. Offsets: 3..7 padding; Start: 8.",
+      "Reserve second block. Offsets: 8..15 used; Cursor: 16."
+    ],
+    "complexity": "O(1) time, O(1) metadata"
+  },
+  "checked-calloc": {
+    "steps": [
+      "Reject zero and check division bound before multiplication",
+      "Allocate validated byte count",
+      "Zero only successful allocation"
+    ],
+    "example": "n=4,size=3",
+    "dryrun": [
+      "Check multiplication. Count: 4; Size: 3.",
+      "Allocate 12 bytes. Memory: empty, empty, empty, empty, empty, empty, empty, empty, empty, empty, empty, empty.",
+      "Zero region. Memory: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0."
+    ],
+    "complexity": "O(n*size) zeroing time, O(1) auxiliary space excluding allocation"
+  },
+  "simplified-realloc": {
+    "steps": [
+      "Reserve aligned metadata before returned pointer",
+      "Validate size and allocate replacement before freeing old",
+      "Copy minimum of old and new lengths, then release old block"
+    ],
+    "example": "old allocation [7,0,0,9], grow from 4 to 8 bytes",
+    "dryrun": [
+      "Old allocation with owned size metadata. Header: 4; Old bytes: 7, 0, 0, 9.",
+      "Allocate new block without releasing old. New header: 8; New bytes: empty, empty, empty, empty, empty, empty, empty, empty.",
+      "Copy old prefix. New bytes: 7, 0, 0, 9, empty, empty, empty, empty.",
+      "Release old block and return new pointer. Result: new allocation of 8 bytes."
+    ],
+    "complexity": "O(min(old,new)) copy time plus allocator work, O(1) metadata per block; temporarily holds both allocations"
+  },
+  "double-free-detection": {
+    "steps": [
+      "Use a live allocation bitmap",
+      "Allocate a free bit",
+      "Before release check range and live bit to detect repeated frees"
+    ],
+    "example": "allocate block 0 and free twice",
+    "dryrun": [
+      "Initial. Live: 00000000.",
+      "Allocate slot zero. Live: 00000001.",
+      "Release slot zero. Live: 00000000.",
+      "Second release rejected. Result: double free."
+    ],
+    "complexity": "O(1) time and space for fixed pool"
+  },
+  "stack-canary": {
+    "steps": [
+      "Fill reserved boundary words with known pattern",
+      "Scan guards periodically or on context switch",
+      "Flag any overwritten word"
+    ],
+    "example": "four guard words then stack data",
+    "dryrun": [
+      "Initialize guards. Guard: A5, A5, A5, A5; Stack: normal.",
+      "Stack grows downward into reserved guard. Guard: A5, A5, A5, 00.",
+      "Compare every guard. Result: corruption."
+    ],
+    "complexity": "O(g) time for g guards, O(1) auxiliary space"
+  },
+  "serialize-record": {
+    "steps": [
+      "Check wire length",
+      "Encode each field using explicit shifts in agreed byte order",
+      "Decode with unsigned accumulation instead of raw struct copy"
+    ],
+    "example": "id=0x1234,value=0xABCDEF01,flags=7",
+    "dryrun": [
+      "Logical fields. Fields: 1234, ABCDEF01, 07.",
+      "Encode without padding. Wire: 12, 34, AB, CD, EF, 01, 07.",
+      "Decode field positions. Fields: 1234, ABCDEF01, 07."
+    ],
+    "complexity": "O(1) time and space for fixed format"
+  },
+  "uart-tx-interrupt": {
+    "steps": [
+      "Queue data and enable TX-ready interrupt",
+      "On ready write oldest byte",
+      "Disable interrupt after queue empties"
+    ],
+    "example": "queue A,B then two ready interrupts",
+    "dryrun": [
+      "Queue two bytes. TX FIFO: A, B, empty, empty; IRQ: enabled.",
+      "First interrupt sends A. TX FIFO: empty, B, empty, empty; Register: A.",
+      "Second interrupt sends B and disables IRQ. TX FIFO: empty, empty, empty, empty; Register: B; IRQ: disabled."
+    ],
+    "complexity": "O(1) per event, fixed storage"
+  },
+  "i2c-repeated-start": {
+    "steps": [
+      "Send START and write address plus register",
+      "Issue repeated START without STOP",
+      "Send read address, read one byte with NACK, then STOP"
+    ],
+    "example": "address 0x50, register 0x12",
+    "dryrun": [
+      "Select register. Bus: START → 0xA0 → 0x12.",
+      "Switch direction without releasing bus. Bus: RESTART → 0xA1.",
+      "Read last byte and stop. Bus: READ NACK → STOP."
+    ],
+    "complexity": "O(1) time and space for one-byte read"
+  },
+  "gpio-config-registers": {
+    "steps": [
+      "Validate pin and build one-bit mask",
+      "Set latch before enabling output to avoid modeled transition glitch",
+      "Clear direction for input while preserving other pins"
+    ],
+    "example": "pin=3, output high",
+    "dryrun": [
+      "Initial registers. DIR: 00000000; OUT: 00000000.",
+      "Set output latch bit. OUT: 00001000.",
+      "Enable output direction. DIR: 00001000; OUT: 00001000."
+    ],
+    "complexity": "O(1) time and space"
+  },
+  "nonblocking-led-blink": {
+    "steps": [
+      "Compute unsigned elapsed ticks",
+      "Count complete periods and toggle on odd count",
+      "Advance last by complete periods without blocking"
+    ],
+    "example": "period=5, initial off",
+    "dryrun": [
+      "Tick 4. LED: OFF; Last: 0.",
+      "Tick 5. LED: ON; Last: 5.",
+      "Tick 15 skips two periods. LED: ON; Last: 15.",
+      "Tick 20. LED: OFF; Last: 20."
+    ],
+    "complexity": "O(1) time and space"
+  },
+  "transition-table-fsm": {
+    "steps": [
+      "Represent each valid state/event transition in constant table",
+      "Validate indices",
+      "Return indexed next state"
+    ],
+    "example": "IDLE, START, FAULT, RESET",
+    "dryrun": [
+      "Initial. States: IDLE → ACTIVE → ERROR.",
+      "Start. States: IDLE → ACTIVE → ERROR.",
+      "Fault. States: IDLE → ACTIVE → ERROR.",
+      "Reset. States: IDLE → ACTIVE → ERROR."
+    ],
+    "complexity": "O(1) time, O(states*events) table storage"
+  },
+  "software-multiple-timers": {
+    "steps": [
+      "Scan active timers",
+      "Use unsigned subtraction for wrap-safe elapsed time",
+      "Set corresponding result bit and deactivate one-shot"
+    ],
+    "example": "A starts 0 duration 5, B starts 2 duration 8",
+    "dryrun": [
+      "At tick 3. Timers: A active, B active; Expired: 00000000.",
+      "At tick 5 expire A. Timers: A inactive, B active; Expired: 00000001.",
+      "At tick 10 expire B. Timers: A inactive, B inactive; Expired: 00000010."
+    ],
+    "complexity": "O(number of timers) per poll, O(1) auxiliary space"
+  },
+  "crc32-ieee": {
+    "steps": [
+      "Initialize CRC to all ones",
+      "XOR each byte and apply eight reflected polynomial steps or equivalent lookup",
+      "Complement final remainder"
+    ],
+    "example": "ASCII 123456789",
+    "dryrun": [
+      "Initialize. CRC: FFFFFFFF.",
+      "Consume bytes using bit steps or table. Input: 1, 2, 3, 4, 5, 6, 7, 8, 9; Remainder: 340BC6D9.",
+      "Final XOR. CRC: CBF43926."
+    ],
+    "complexity": "O(8n) bitwise time or O(2048+n) table-build time, O(1) or 256 words space"
+  },
+  "producer-consumer-condvar": {
+    "steps": [
+      "Lock shared state and wait while predicate false",
+      "Update queue under lock",
+      "Signal opposite condition after transfer"
+    ],
+    "example": "producer pushes 3,4; consumer pops twice",
+    "dryrun": [
+      "Queue empty. Queue: empty, empty, empty, empty; Consumer: waiting.",
+      "Producer pushes two. Queue: 3, 4, empty, empty; Count: 2.",
+      "Consumer pops first. Queue: empty, 4, empty, empty; Returned: 3.",
+      "Consumer pops next. Queue: empty, empty, empty, empty; Returned: 4."
+    ],
+    "complexity": "O(1) queue work per operation, blocking duration scheduler-dependent"
+  },
+  "ordered-three-threads": {
+    "steps": [
+      "Use shared turn counter guarded by mutex",
+      "Wait in a loop until worker's ID matches turn",
+      "Record ID and broadcast next turn"
+    ],
+    "example": "workers 0,1,2",
+    "dryrun": [
+      "Initial. Turn: 0; Workers: 0, 1 waiting, 2 waiting.",
+      "Worker 0 completes. Output: 0, empty, empty; Turn: 1.",
+      "Worker 1 completes. Output: 0, 1, empty; Turn: 2.",
+      "Worker 2 completes. Output: 0, 1, 2; Turn: 3."
+    ],
+    "complexity": "O(1) work per worker, waiting depends on scheduler"
+  },
+  "atomic-cas-increment": {
+    "steps": [
+      "Load current counter atomically",
+      "Compute increment and attempt compare exchange",
+      "Retry with observed value on failure"
+    ],
+    "example": "counter=5; two threads increment",
+    "dryrun": [
+      "Both read 5. Counter: 5; A: 5; B: 5.",
+      "A CAS 5→6 succeeds. Counter: 6.",
+      "B CAS fails, expected updated to 6. B: retry expected 6.",
+      "B CAS 6→7 succeeds. Counter: 7."
+    ],
+    "complexity": "O(retries) time, O(1) space; lock-free only if target atomics are lock-free"
+  },
+  "counting-semaphore-condvar": {
+    "steps": [
+      "Protect count with mutex",
+      "Wait while count zero and consume permit",
+      "Post with maximum check and wake waiter"
+    ],
+    "example": "max=2, post twice then wait",
+    "dryrun": [
+      "Initial. Permits: empty, empty.",
+      "Post one. Permits: 1, empty; Count: 1.",
+      "Post second. Permits: 1, 1; Count: 2.",
+      "Consume one. Permits: 1, empty; Count: 1."
+    ],
+    "complexity": "O(1) counter work; waiting depends on scheduler"
+  },
+  "thread-safe-once": {
+    "steps": [
+      "CAS state 0 to initializing",
+      "Winner runs callback and release-stores completed",
+      "Other callers acquire-load completion before returning"
+    ],
+    "example": "two callers, initialization count starts 0",
+    "dryrun": [
+      "Both see uninitialized. State: 0.",
+      "A CAS wins, B waits. State: 1; A: initializing; B: waiting.",
+      "A publishes completed. State: 2; Init count: 1.",
+      "B observes completion. B: return."
+    ],
+    "complexity": "O(1) winner bookkeeping, wait time depends on initialization; O(1) state"
+  },
+  "event-flags": {
+    "steps": [
+      "Publish event bits with atomic OR",
+      "Test mask for any/all predicate",
+      "CAS clear only observed requested bits, retry on interference"
+    ],
+    "example": "flags=0101, mask=0011",
+    "dryrun": [
+      "Current flags. Flags: 00000101; Mask: 00000011.",
+      "All requested bits not present. Result: no all-match.",
+      "Any-match consumes bit zero. Flags: 00000100; Acquired: 00000001."
+    ],
+    "complexity": "O(retries) time, O(1) space"
+  },
+  "timed-resource-pool": {
+    "steps": [
+      "Lock bitmap and wait while all resources used",
+      "Select lowest zero bit and mark live",
+      "On release validate and notify a waiting thread"
+    ],
+    "example": "pool full, release resource 2, acquire",
+    "dryrun": [
+      "Full. Bitmap: 00001111.",
+      "Request times out. Result: no resource.",
+      "Release ID 2. Bitmap: 00001011.",
+      "Next acquire reserves ID 2. Bitmap: 00001111; ID: 2."
+    ],
+    "complexity": "O(1) work per operation, waiting deadline/scheduler-dependent"
+  },
+  "fixed-thread-pool": {
+    "steps": [
+      "Wait on queue predicate under mutex",
+      "Pop job and unlock before invoking callback",
+      "Drain queued work before shutdown"
+    ],
+    "example": "two queued jobs and stop requested",
+    "dryrun": [
+      "Pending jobs. Queue: J1, J2, empty, empty; Stop: true.",
+      "Worker removes J1 and unlocks. Queue: empty, J2, empty, empty; Running: J1.",
+      "Worker removes J2. Queue: empty, empty, empty, empty; Running: J2.",
+      "Queue empty and stopping. Worker: exit."
+    ],
+    "complexity": "O(jobs) queue work plus callbacks, O(1) per worker"
+  },
+  "rtos-priority-bitmap": {
+    "steps": [
+      "Map each priority to a bit",
+      "Update readiness while preserving others",
+      "Use trailing-zero count to select highest priority"
+    ],
+    "example": "ready priorities 5 and 2",
+    "dryrun": [
+      "Mark priority 5. Ready: 00100000; Selected: 5.",
+      "Mark priority 2. Ready: 00100100; Selected: 2.",
+      "Remove priority 2. Ready: 00100000; Selected: 5."
+    ],
+    "complexity": "O(1) time and space for 32 priorities"
+  },
+  "iterative-tree-traversal": {
+    "steps": [
+      "Push root frame with stage zero",
+      "Stage zero enters node, one follows left subtree, two follows right subtree",
+      "Emit at preorder/inorder/postorder stage and pop completed frame"
+    ],
+    "example": "root 2, left 1, right 3; inorder",
+    "dryrun": [
+      "Visit root then left. Root: 2; Children: 1, 3; Stack: 2, 1.",
+      "Emit 1 then root. Root: 2; Children: 1, 3; Output: 1, 2.",
+      "Visit right and emit. Root: 2; Children: 1, 3; Output: 1, 2, 3."
+    ],
+    "complexity": "O(n) time, O(h) logical stack, fixed capacity 32"
+  },
+  "multiword-resource-bitmap": {
+    "steps": [
+      "Scan bitmap words for any zero bit",
+      "Find lowest free bit with ctz and translate to global ID",
+      "Validate and clear on release"
+    ],
+    "example": "word0 full, word1 empty",
+    "dryrun": [
+      "Word 0 full. Words: FFFFFFFF, 00000000, 00000000.",
+      "First zero in word 1. Word: 1; Bit: 0.",
+      "Reserve ID 32. Words: FFFFFFFF, 00000001, 00000000; ID: 32."
+    ],
+    "complexity": "O(number of words) allocation, O(1) release, bitmap storage"
+  },
+  "buddy-allocator": {
+    "steps": [
+      "Split a free larger block into equal buddies",
+      "Recursively select lowest fitting free block",
+      "Release exact allocated node and coalesce both-free siblings upward"
+    ],
+    "example": "allocate two blocks of order 1, then release",
+    "dryrun": [
+      "Initial arena. Units: empty, empty, empty, empty, empty, empty, empty, empty; Root: 8.",
+      "Split and allocate first two units. Units: A, A, empty, empty, empty, empty, empty, empty; Root: 8; Children: 4, 4.",
+      "Allocate second pair. Units: A, A, B, B, empty, empty, empty, empty.",
+      "Release first pair. Units: empty, empty, B, B, empty, empty, empty, empty.",
+      "Release second and coalesce. Units: empty, empty, empty, empty, empty, empty, empty, empty; Root: 8."
+    ],
+    "complexity": "O(number of visited nodes) allocation worst case, O(log capacity) release, O(capacity) tree metadata"
+  },
+  "multilevel-page-table": {
+    "steps": [
+      "Split virtual address into L1 index, L2 index and offset",
+      "Validate root table and leaf frame",
+      "Combine physical frame base with unchanged offset"
+    ],
+    "example": "VA=0x623, root[1]=2, leaf[2][2]=9",
+    "dryrun": [
+      "Split address. Fields: L1=1, L2=2, offset=0x23.",
+      "Read level-one index. Root: -1, 2, -1, -1.",
+      "Read level-two frame. Leaf: 7, -1, 9, -1.",
+      "Combine frame and offset. PA: 0x923."
+    ],
+    "complexity": "O(levels) time, O(1) auxiliary space"
+  },
+  "virtual-physical-translation": {
+    "steps": [
+      "Extract virtual page number and in-page offset",
+      "Check page-table index and physical frame bounds",
+      "Assemble physical base and offset"
+    ],
+    "example": "VA=0x2345, PTE[2]=9",
+    "dryrun": [
+      "Split VA. VPN: 2; Offset: 0x345.",
+      "Index page table. Frames: unmapped, unmapped, 9, unmapped.",
+      "Combine physical page and offset. PA: 0x9345."
+    ],
+    "complexity": "O(1) time and space for single-level lookup"
+  },
+  "vm-memory-region-lookup": {
+    "steps": [
+      "Binary search last region whose base is at or before address",
+      "Compute guest offset and validate full span by subtraction",
+      "Add checked offset to host base"
+    ],
+    "example": "GPA 0x2010, region 0x2000 length 0x200 maps to 0xA000",
+    "dryrun": [
+      "Memory regions. Guest: [1000..1100) → [2000..2200).",
+      "Find containing second region. Base: 0x2000; Offset: 0x10.",
+      "Translate to host offset. Host: 0xA010."
+    ],
+    "complexity": "O(log n) time, O(1) space"
+  },
+  "mmio-callback-device": {
+    "steps": [
+      "Dispatch validated offset to register action",
+      "Enforce read/write access permissions",
+      "Model W1C by clearing only bits written as one"
+    ],
+    "example": "status=0xF, write 0x5 to clear offset 8",
+    "dryrun": [
+      "Address dispatch. Registers: CTRL, STATUS, CLEAR; Write: 0x5.",
+      "Apply W1C mask. Status: 00001111; Clear: 00000101.",
+      "New status. Status: 00001010; Result: 0xA."
+    ],
+    "complexity": "O(1) time and space"
+  },
+  "virtio-split-descriptor-chain": {
+    "steps": [
+      "Check descriptor index and visited bit",
+      "Validate flags, direction ordering and bounded guest span",
+      "Follow NEXT until final entry and publish total"
+    ],
+    "example": "descriptor0 read addr0 len8 then descriptor1 write addr16 len4",
+    "dryrun": [
+      "Start at head 0. Chain: D0 → D1 → NULL; Visited: 00000001.",
+      "Validate D0 range and follow next. Chain: D0 → D1 → NULL; Visited: 00000011.",
+      "D1 has no NEXT. Total: 12 bytes."
+    ],
+    "complexity": "O(k) time for k descriptors, O(1) visited bitmap for <=64 entries"
+  },
+  "dirty-page-bitmap": {
+    "steps": [
+      "Validate entire range with subtraction before computing end",
+      "Determine first and last page indices",
+      "Construct inclusive bit mask and OR into bitmap"
+    ],
+    "example": "addr=4095,len=2",
+    "dryrun": [
+      "Write crosses page boundary. Pages: page0, page1, page2; Span: 4095..4096.",
+      "Determine page indices 0 and 1. Dirty mask: 00000011.",
+      "OR into dirty bitmap. Dirty: 00000011; Result: pages 0 and 1 marked."
+    ],
+    "complexity": "O(1) time and space for 64 pages"
+  },
+  "framebuffer-pixel-access": {
+    "steps": [
+      "Validate format, coordinates and row stride",
+      "Compute byte offset y*stride+x*bpp with checked bounds",
+      "Read/write bytes in explicit little-endian order"
+    ],
+    "example": "w=2,h=3,stride=8,bpp=2,x=1,y=1,pixel=0xABCD",
+    "dryrun": [
+      "Row 1 begins at byte 8. Row: 8, 9, 10, 11, pad, pad, pad, pad.",
+      "Pixel begins at 8+1*2=10. Offset: 10.",
+      "Write RGB565 low then high byte. Row: 8, 9, CD, AB, pad, pad, pad, pad."
+    ],
+    "complexity": "O(bpp) time, O(1) space"
+  },
+  "framebuffer-rotate-90": {
+    "steps": [
+      "Iterate source row and column",
+      "Map (x,y) to (h-1-y,x) in destination",
+      "Write each pixel exactly once"
+    ],
+    "example": "source rows [1,2,3] and [4,5,6]",
+    "dryrun": [
+      "Source matrix. Row 0: 1, 2, 3; Row 1: 4, 5, 6.",
+      "Map source first column to destination first row. Dst row 0: 4, 1; Dst row 1: empty, empty; Dst row 2: empty, empty.",
+      "Map other columns. Dst row 0: 4, 1; Dst row 1: 5, 2; Dst row 2: 6, 3."
+    ],
+    "complexity": "O(w*h) time, O(1) auxiliary space excluding destination"
+  },
+  "device-dependency-toposort": {
+    "steps": [
+      "Validate dependency bitmap domain",
+      "Repeatedly find lowest unfinished device whose prerequisites are all done",
+      "Fail if no eligible device remains"
+    ],
+    "example": "device0 clock, 1 and 2 depend on 0, 3 depends on 1 and 2",
+    "dryrun": [
+      "Initialize clock. Done: 00000001; Order: 0.",
+      "Initialize devices 1 and 2. Done: 00000111; Order: 0, 1, 2.",
+      "Initialize device 3 after both dependencies. Done: 00001111; Order: 0, 1, 2, 3."
+    ],
+    "complexity": "O(n²) time, O(1) auxiliary space for up to 32 devices; adjacency-list Kahn algorithm can be O(V+E)"
+  },
+  "character-device-operations": {
+    "steps": [
+      "Validate open state and dispatch operation",
+      "Bound copies and update per-open offset",
+      "Implement ioctl clear and release semantics"
+    ],
+    "example": "open, write [1,2,3], reopen, read",
+    "dryrun": [
+      "Open device. State: open; Offset: 0.",
+      "Write 3 bytes. Device: 1, 2, 3, empty, empty, empty; Offset: 3.",
+      "Release then reopen resets offset. State: open; Offset: 0.",
+      "Read three bytes. User buffer: 1, 2, 3; Return: 3."
+    ],
+    "complexity": "O(k) read/write, O(1) open/release, fixed buffer; real Linux uses file_operations, copy_to/from_user, locking and errno"
+  },
+  "i2c-register-write": {
+    "steps": [
+      "Validate address and output capacity",
+      "Append START, write address and register",
+      "Append data bytes followed by STOP"
+    ],
+    "example": "addr 0x50, register 0x12, data AA BB",
+    "dryrun": [
+      "Address device. Bus: START → 0xA0 → 0x12.",
+      "Send two data bytes. Bus: 0xAA → 0xBB.",
+      "Finish transaction. Bus: STOP; Operation count: 6."
+    ],
+    "complexity": "O(n) time, O(1) auxiliary space"
   }
 }

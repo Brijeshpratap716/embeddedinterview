@@ -10555,3 +10555,6452 @@ void *free_list_op(free_arena *a, size_t size, void *ptr)
 Store free spans in address order; split during allocation and coalesce with adjacent neighbors on release.
 
 **Complexity:** O(number of spans + arena capacity) time, O(capacity) metadata.
+
+@@@ byte-swap-16-64
+title: Reverse Byte Order of 16-bit and 64-bit Integers
+difficulty: E
+category: Bit Manipulation
+order: 140
+## Problem
+Implement byte swaps for unsigned 16- and 64-bit values without library byte-swap functions.
+
+Example: 0x0102030405060708.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+uint16_t swap16(uint16_t x)
+{
+	// Write your code here
+	return x;
+}
+
+uint64_t swap64(uint64_t x)
+{
+	// Write your code here
+	return x;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(swap16(0x1234)==0x3412);
+	CHECK(swap64(UINT64_C(0x0102030405060708))==UINT64_C(0x0807060504030201));
+	CHECK(swap16(0)==0);
+	CHECK(swap64(UINT64_MAX)==UINT64_MAX);
+	CHECK(swap64(swap64(123456789))==123456789);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Swap adjacent bytes. Swap adjacent 16-bit groups.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+uint16_t swap16(uint16_t x)
+{
+	return (uint16_t)((x >> 8) | (x << 8));
+}
+
+uint64_t swap64(uint64_t x)
+{
+	x = ((x & UINT64_C(0x00ff00ff00ff00ff)) << 8) |
+	    ((x >> 8) & UINT64_C(0x00ff00ff00ff00ff));
+	x = ((x & UINT64_C(0x0000ffff0000ffff)) << 16) |
+	    ((x >> 16) & UINT64_C(0x0000ffff0000ffff));
+	return (x << 32) | (x >> 32);
+}
+```
+## Explanation
+1. Swap adjacent bytes.
+2. Swap adjacent 16-bit groups.
+3. Exchange the two 32-bit halves.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Implement byte swaps for unsigned 16- and 64-bit values without library byte-swap functions.
+
+**Complexity:** O(1) time and space.
+
+@@@ rotate-register-right
+title: Rotate a 32-bit Register Right
+difficulty: E
+category: Bit Manipulation
+order: 141
+## Problem
+Rotate x right by n positions, including n=0 and n>=32.
+
+Example: x=1, n=1.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+uint32_t rotate_right(uint32_t x, unsigned n)
+{
+	// Write your code here
+	return x;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(rotate_right(1,1)==0x80000000u);
+	CHECK(rotate_right(0x12345678u,4)==0x81234567u);
+	CHECK(rotate_right(9,0)==9);
+	CHECK(rotate_right(9,32)==9);
+	CHECK(rotate_right(1,33)==0x80000000u);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Normalize shift modulo 32. Guard zero to avoid shifting by 32.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+uint32_t rotate_right(uint32_t x, unsigned n)
+{
+	n &= 31u;
+	return n ? (x >> n) | (x << (32u - n)) : x;
+}
+```
+## Explanation
+1. Normalize shift modulo 32.
+2. Guard zero to avoid shifting by 32.
+3. Combine right-shifted and wrapped bits.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Rotate x right by n positions, including n=0 and n>=32.
+
+**Complexity:** O(1) time and space.
+
+@@@ sign-extend-width
+title: Sign Extend an N-bit Hardware Value
+difficulty: M
+category: Bit Manipulation
+order: 142
+## Problem
+Return the signed value of the low n bits of x (1<=n<=32); return 0 for invalid width.
+
+Example: x=0xF, n=4.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+int32_t sign_extend(uint32_t x, unsigned n)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(sign_extend(0xff,8)==-1);
+	CHECK(sign_extend(0x80,8)==-128);
+	CHECK(sign_extend(0x7f,8)==127);
+	CHECK(sign_extend(0x80000000u,32)==INT32_MIN);
+	CHECK(sign_extend(1,1)==-1);
+	CHECK(sign_extend(7,0)==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Mask the selected width in a wider integer. Test its sign bit.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+int32_t sign_extend(uint32_t x, unsigned n)
+{
+	if (!n || n > 32)
+		return 0;
+	uint64_t mod = UINT64_C(1) << n;
+	uint64_t v = x & (mod - 1);
+	return (int32_t)((v & (mod >> 1)) ?
+			 (int64_t)v - (int64_t)mod : (int64_t)v);
+}
+```
+## Explanation
+1. Mask the selected width in a wider integer.
+2. Test its sign bit.
+3. Subtract 2^n when negative.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Return the signed value of the low n bits of x (1<=n<=32); return 0 for invalid width.
+
+**Complexity:** O(1) time and space.
+
+@@@ array-min-max
+title: Find Minimum and Maximum in One Traversal
+difficulty: E
+category: Arrays & Searching
+order: 143
+## Problem
+Return false for empty input; otherwise store the minimum and maximum through valid output pointers.
+
+Example: [4,-2,7,1].
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool min_max(const int *a, size_t n, int *lo, int *hi)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={4,-2,7,1}, lo=0,hi=0;
+	CHECK(min_max(a,4,&lo,&hi)&&lo==-2&&hi==7);
+	CHECK(min_max(a,1,&lo,&hi)&&lo==4&&hi==4);
+	CHECK(!min_max(NULL,0,&lo,&hi));
+	int b[]={INT_MAX,INT_MIN};
+	CHECK(min_max(b,2,&lo,&hi)&&lo==INT_MIN&&hi==INT_MAX);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Initialize both extrema with first value. Compare each element and update bounds.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool min_max(const int *a, size_t n, int *lo, int *hi)
+{
+	if (!n)
+		return false;
+	int mn = a[0], mx = a[0];
+	for (size_t i = 1; i < n; ++i) {
+		if (a[i] < mn)
+			mn = a[i];
+		if (a[i] > mx)
+			mx = a[i];
+	}
+	*lo = mn;
+	*hi = mx;
+	return true;
+}
+```
+## Explanation
+1. Initialize both extrema with first value.
+2. Compare each element and update bounds.
+3. Write results only on success.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Return false for empty input; otherwise store the minimum and maximum through valid output pointers.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ find-duplicate-floyd
+title: Find a Duplicate Number Without Modifying the Array
+difficulty: M
+category: Arrays & Searching
+order: 144
+## Problem
+Given n+1 integers in [1,n], exactly one distinct value is repeated (possibly many times). Return that duplicate without modifying input or using extra arrays.
+
+Example: [1,3,4,2,2].
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+int find_duplicate(const int *a, size_t n)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={1,3,4,2,2}, b[]={3,1,3,4,2}, c[]={1,1}, d[]={2,2,2};
+	CHECK(find_duplicate(a,4)==2);
+	CHECK(find_duplicate(b,4)==3);
+	CHECK(find_duplicate(c,1)==1);
+	CHECK(find_duplicate(d,2)==2);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Interpret values as next indices. Find a cycle meeting using slow and fast.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+int find_duplicate(const int *a, size_t n)
+{
+	(void)n;
+	int slow = a[0], fast = a[0];
+	do {
+		slow = a[slow];
+		fast = a[a[fast]];
+	} while (slow != fast);
+	slow = a[0];
+	while (slow != fast) {
+		slow = a[slow];
+		fast = a[fast];
+	}
+	return slow;
+}
+```
+## Explanation
+1. Interpret values as next indices.
+2. Find a cycle meeting using slow and fast.
+3. Reset slow and advance both to cycle entry.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Given n+1 integers in [1,n], exactly one distinct value is repeated (possibly many times). Return that duplicate without modifying input or using extra arrays.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ binary-search-first-last
+title: Find First and Last Target Positions
+difficulty: M
+category: Arrays & Searching
+order: 145
+## Problem
+Given a nondecreasing array, return true and inclusive first/last target indices if present, false otherwise.
+
+Example: [1,2,2,2,5], target=2.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool target_range(const int *a, size_t n, int x, size_t *first, size_t *last)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={1,2,2,2,5}; size_t f=0,l=0;
+	CHECK(target_range(a,5,2,&f,&l)&&f==1&&l==3);
+	CHECK(target_range(a,5,1,&f,&l)&&f==0&&l==0);
+	CHECK(!target_range(a,5,3,&f,&l));
+	CHECK(!target_range(NULL,0,2,&f,&l));
+	CHECK(target_range(a,5,5,&f,&l)&&f==4&&l==4);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Find first element greater than or equal to target. Check existence.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool target_range(const int *a, size_t n, int x, size_t *first, size_t *last)
+{
+	size_t l=0,r=n;
+	while (l<r) {
+		size_t m=l+(r-l)/2;
+		if (a[m]<x) l=m+1; else r=m;
+	}
+	if (l==n || a[l]!=x)
+		return false;
+	*first=l;
+	r=n;
+	while (l<r) {
+		size_t m=l+(r-l)/2;
+		if (a[m]<=x) l=m+1; else r=m;
+	}
+	*last=l-1;
+	return true;
+}
+```
+## Explanation
+1. Find first element greater than or equal to target.
+2. Check existence.
+3. Find first element greater than target and subtract one.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Given a nondecreasing array, return true and inclusive first/last target indices if present, false otherwise.
+
+**Complexity:** O(log n) time, O(1) space.
+
+@@@ search-rotated-array
+title: Search a Rotated Sorted Array
+difficulty: M
+category: Arrays & Searching
+order: 146
+## Problem
+Search an ascending array rotated at an unknown pivot, with distinct values. Return index or -1. n fits int.
+
+Example: [4,5,6,7,0,1,2], target=0.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+int search_rotated(const int *a, int n, int x)
+{
+	// Write your code here
+	return -1;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={4,5,6,7,0,1,2}, b[]={1,2,3};
+	CHECK(search_rotated(a,7,0)==4);
+	CHECK(search_rotated(a,7,6)==2);
+	CHECK(search_rotated(a,7,3)==-1);
+	CHECK(search_rotated(NULL,0,1)==-1);
+	CHECK(search_rotated(b,3,3)==2);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Compute midpoint. Identify the sorted half and test whether target lies within it.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+int search_rotated(const int *a, int n, int x)
+{
+	int l=0,r=n-1;
+	while (l<=r) {
+		int m=l+(r-l)/2;
+		if (a[m]==x)
+			return m;
+		if (a[l]<=a[m]) {
+			if (a[l]<=x && x<a[m]) r=m-1; else l=m+1;
+		} else {
+			if (a[m]<x && x<=a[r]) l=m+1; else r=m-1;
+		}
+	}
+	return -1;
+}
+```
+## Explanation
+1. Compute midpoint.
+2. Identify the sorted half and test whether target lies within it.
+3. Eliminate the other half.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Search an ascending array rotated at an unknown pivot, with distinct values. Return index or -1. n fits int.
+
+**Complexity:** O(log n) time, O(1) space.
+
+@@@ sorted-array-intersection
+title: Intersect Two Sorted Arrays
+difficulty: E
+category: Arrays & Searching
+order: 147
+## Problem
+Write multiset intersection to out (capacity at least min(m,n)), preserving sorted order. Return output length.
+
+Example: [1,2,2,4] and [2,2,3,4].
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+size_t intersect_sorted(const int *a, size_t m, const int *b, size_t n, int *out)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={1,2,2,4}, b[]={2,2,3,4}, o[4]={0};
+	CHECK(intersect_sorted(a,4,b,4,o)==3&&o[0]==2&&o[1]==2&&o[2]==4);
+	CHECK(intersect_sorted(a,1,b,4,o)==0);
+	CHECK(intersect_sorted(NULL,0,b,4,o)==0);
+	CHECK(intersect_sorted(a,4,a,4,o)==4&&o[3]==4);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Advance the pointer with smaller value. Emit and advance both on equality.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+size_t intersect_sorted(const int *a, size_t m, const int *b, size_t n, int *out)
+{
+	size_t i=0,j=0,k=0;
+	while (i<m && j<n) {
+		if (a[i]<b[j]) ++i;
+		else if (a[i]>b[j]) ++j;
+		else {
+			out[k++]=a[i++];
+			++j;
+		}
+	}
+	return k;
+}
+```
+## Explanation
+1. Advance the pointer with smaller value.
+2. Emit and advance both on equality.
+3. Stop when either range ends.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Write multiset intersection to out (capacity at least min(m,n)), preserving sorted order. Return output length.
+
+**Complexity:** O(m+n) time, O(1) auxiliary space.
+
+@@@ merge-memory-intervals
+title: Merge Overlapping Memory Address Ranges
+difficulty: M
+category: Arrays & Searching
+order: 148
+## Problem
+Merge sorted half-open ranges [start,end) in-place, including adjacent ranges. All ranges are nonempty and sorted by start. Return merged count.
+
+Example: [1,4), [3,6), [6,7), [9,12).
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint64_t start, end; } interval_t;
+
+size_t merge_ranges(interval_t *a, size_t n)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	interval_t a[]={{1,4},{3,6},{6,7},{9,12}}, b[]={{1,10},{2,3}};
+	CHECK(merge_ranges(a,4)==2&&a[0].start==1&&a[0].end==7&&a[1].start==9);
+	CHECK(merge_ranges(b,2)==1&&b[0].end==10);
+	CHECK(merge_ranges(NULL,0)==0);
+	CHECK(merge_ranges(a,1)==1);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Maintain the last merged range. Extend its end if next range touches or overlaps.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint64_t start, end; } interval_t;
+
+size_t merge_ranges(interval_t *a, size_t n)
+{
+	if (!n)
+		return 0;
+	size_t w=0;
+	for (size_t i=1;i<n;++i) {
+		if (a[i].start<=a[w].end) {
+			if (a[i].end>a[w].end)
+				a[w].end=a[i].end;
+		} else {
+			a[++w]=a[i];
+		}
+	}
+	return w+1;
+}
+```
+## Explanation
+1. Maintain the last merged range.
+2. Extend its end if next range touches or overlaps.
+3. Otherwise append a new range.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Merge sorted half-open ranges [start,end) in-place, including adjacent ranges. All ranges are nonempty and sorted by start. Return merged count.
+
+**Complexity:** O(n) time, O(1) space for presorted input.
+
+@@@ insertion-sort
+title: Insertion Sort for Small Embedded Buffers
+difficulty: E
+category: Arrays & Searching
+order: 149
+## Problem
+Sort an integer array ascending, in place, without library sorting.
+
+Example: [4,2,3,1].
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+void insertion_sort(int *a, size_t n)
+{
+	// Write your code here
+	(void)a;
+	(void)n;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={4,2,3,1}, b[]={1,2,3}, c[]={2,2,-1};
+	CHECK((insertion_sort(a,4),a[0]==1&&a[1]==2&&a[2]==3&&a[3]==4));
+	CHECK((insertion_sort(b,3),b[0]==1&&b[2]==3));
+	CHECK((insertion_sort(NULL,0),true));
+	CHECK((insertion_sort(c,3),c[0]==-1&&c[1]==2&&c[2]==2));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Treat first element as sorted prefix. Save next key and shift greater elements right.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+void insertion_sort(int *a, size_t n)
+{
+	for (size_t i=1;i<n;++i) {
+		int v=a[i];
+		size_t j=i;
+		while (j && a[j-1]>v) {
+			a[j]=a[j-1];
+			--j;
+		}
+		a[j]=v;
+	}
+}
+```
+## Explanation
+1. Treat first element as sorted prefix.
+2. Save next key and shift greater elements right.
+3. Insert key at first valid position.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Sort an integer array ascending, in place, without library sorting.
+
+**Complexity:** O(n²) worst time, O(n) best time, O(1) space.
+
+@@@ transpose-square-matrix
+title: Transpose a Square Matrix In Place
+difficulty: M
+category: Arrays & Searching
+order: 150
+## Problem
+Transpose an n by n row-major integer matrix, swapping elements across its main diagonal. n*n fits size_t.
+
+Example: 2×2 matrix with rows [1,2] and [3,4].
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+void transpose(int *a, size_t n)
+{
+	// Write your code here
+	(void)a;
+	(void)n;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={1,2,3,4,5,6,7,8,9}, e[]={1,4,7,2,5,8,3,6,9}, b[]={7};
+	CHECK((transpose(a,3),memcmp(a,e,sizeof a)==0));
+	CHECK((transpose(b,1),b[0]==7));
+	CHECK((transpose(NULL,0),true));
+	CHECK((transpose(a,3),a[1]==2&&a[8]==9));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Visit only entries above diagonal. Swap with symmetric lower-triangle entry.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+void transpose(int *a, size_t n)
+{
+	for (size_t i=0;i<n;++i)
+		for (size_t j=i+1;j<n;++j) {
+			int t=a[i*n+j];
+			a[i*n+j]=a[j*n+i];
+			a[j*n+i]=t;
+		}
+}
+```
+## Explanation
+1. Visit only entries above diagonal.
+2. Swap with symmetric lower-triangle entry.
+3. Leave diagonal unchanged.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Transpose an n by n row-major integer matrix, swapping elements across its main diagonal. n*n fits size_t.
+
+**Complexity:** O(n²) time, O(1) space.
+
+@@@ three-sum-target
+title: Find a Triplet with a Given Sum
+difficulty: M
+category: Arrays & Searching
+order: 151
+## Problem
+Return whether three distinct elements in writable array sum to target. May reorder input. Use widened arithmetic and sort plus two pointers.
+
+Example: [4,1,8,2], target=7.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool three_sum_target(int *a, size_t n, int target)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[]={4,1,8,2},b[]={1,1,1},c[]={INT_MAX,INT_MAX,INT_MIN};
+	CHECK(three_sum_target(a,4,7));
+	CHECK(three_sum_target(b,3,3));
+	CHECK(!three_sum_target(b,3,4));
+	CHECK(!three_sum_target(NULL,0,0));
+	CHECK(three_sum_target(c,3,INT_MAX-1));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Sort the array. Fix one value then compare sum with target.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+static int compare_int(const void *x, const void *y)
+{
+	int a=*(const int *)x,b=*(const int *)y;
+	return (a>b)-(a<b);
+}
+
+bool three_sum_target(int *a, size_t n, int target)
+{
+	if (n<3)
+		return false;
+	qsort(a,n,sizeof(*a),compare_int);
+	for (size_t i=0;i+2<n;++i) {
+		size_t l=i+1,r=n-1;
+		while (l<r) {
+			int64_t s=(int64_t)a[i]+a[l]+a[r];
+			if (s==target) return true;
+			if (s<target) ++l; else --r;
+		}
+	}
+	return false;
+}
+```
+## Explanation
+1. Sort the array.
+2. Fix one value then compare sum with target.
+3. Move appropriate pointer until match or exhaustion.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Return whether three distinct elements in writable array sum to target. May reorder input. Use widened arithmetic and sort plus two pointers.
+
+**Complexity:** O(n²) search plus sorting, O(1) search space excluding sorting.
+
+@@@ implement-strncpy
+title: Implement strncpy with Exact Padding Semantics
+difficulty: E
+category: Pointers & Strings
+order: 152
+## Problem
+Copy at most n bytes; pad remaining destination bytes with NUL when source ends early. Return dst. Destination has at least n bytes; no overlap.
+
+Example: src=hi, n=5.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+char *my_strncpy(char *dst, const char *src, size_t n)
+{
+	// Write your code here
+	return dst;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	char d[6]={'X','X','X','X','X','X'};
+	CHECK(my_strncpy(d,"hi",5)==d&&d[0]=='h'&&d[1]=='i'&&d[2]==0&&d[4]==0&&d[5]=='X');
+	CHECK(my_strncpy(d,"abcdef",3)==d&&memcmp(d,"abc",3)==0);
+	CHECK(my_strncpy(d,"",0)==d&&d[0]=='a');
+	CHECK(my_strncpy(d,"",2)==d&&d[0]==0&&d[1]==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Copy until NUL or n. Pad remaining bytes through n.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+char *my_strncpy(char *dst, const char *src, size_t n)
+{
+	size_t i=0;
+	for (;i<n && src[i];++i)
+		dst[i]=src[i];
+	for (;i<n;++i)
+		dst[i]='\0';
+	return dst;
+}
+```
+## Explanation
+1. Copy until NUL or n.
+2. Pad remaining bytes through n.
+3. Return original destination, noting truncation may not NUL terminate.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Copy at most n bytes; pad remaining destination bytes with NUL when source ends early. Return dst. Destination has at least n bytes; no overlap.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ implement-strchr-strrchr
+title: Implement strchr and strrchr
+difficulty: E
+category: Pointers & Strings
+order: 153
+## Problem
+Return first or last occurrence of byte c in NUL-terminated s, including NUL; return NULL if absent.
+
+Example: banana, search a.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+const char *find_char(const char *s, int c, bool last)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	const char *s="banana";
+	CHECK(find_char(s,'a',false)==s+1);
+	CHECK(find_char(s,'a',true)==s+5);
+	CHECK(find_char(s,'z',false)==NULL);
+	CHECK(find_char(s,0,true)==s+6);
+	CHECK(find_char(s,'b',true)==s);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Scan each byte including NUL. Return immediately on first match or remember latest.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+const char *find_char(const char *s, int c, bool last)
+{
+	const char *found=NULL;
+	for (;;) {
+		if ((unsigned char)*s==(unsigned char)c) {
+			found=s;
+			if (!last)
+				return s;
+		}
+		if (!*s++)
+			return found;
+	}
+}
+```
+## Explanation
+1. Scan each byte including NUL.
+2. Return immediately on first match or remember latest.
+3. Stop after terminator.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Return first or last occurrence of byte c in NUL-terminated s, including NUL; return NULL if absent.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ most-frequent-byte
+title: Find Most Frequent Character
+difficulty: E
+category: Pointers & Strings
+order: 154
+## Problem
+Return most frequent unsigned byte of nonempty buffer, breaking ties by smallest byte value. Empty returns -1.
+
+Example: babab.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+int most_frequent(const unsigned char *s, size_t n)
+{
+	// Write your code here
+	return -1;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	unsigned char a[]={'b','a','b','a','b'},b[]={255,0,255},c[]={9,8};
+	CHECK(most_frequent(a,5)=='b');
+	CHECK(most_frequent(b,3)==255);
+	CHECK(most_frequent(c,2)==8);
+	CHECK(most_frequent(NULL,0)==-1);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Count each unsigned byte. Scan counters in ascending byte order.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+int most_frequent(const unsigned char *s, size_t n)
+{
+	if (!n)
+		return -1;
+	size_t count[256]={0};
+	for (size_t i=0;i<n;++i)
+		++count[s[i]];
+	unsigned best=0;
+	for (unsigned i=1;i<256;++i)
+		if (count[i]>count[best])
+			best=i;
+	return (int)best;
+}
+```
+## Explanation
+1. Count each unsigned byte.
+2. Scan counters in ascending byte order.
+3. Keep first maximum to enforce tie rule.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Return most frequent unsigned byte of nonempty buffer, breaking ties by smallest byte value. Empty returns -1.
+
+**Complexity:** O(n+256) time, O(256) storage.
+
+@@@ implement-itoa
+title: Implement Integer to Decimal String (itoa)
+difficulty: M
+category: Pointers & Strings
+order: 155
+## Problem
+Convert signed int32 to decimal including INT32_MIN. Return false if cap cannot hold result and NUL; on failure leave dst unchanged.
+
+Example: -123.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool int_to_string(int32_t x, char *dst, size_t cap)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	char d[12]="keep";
+	CHECK(int_to_string(-123,d,sizeof d)&&strcmp(d,"-123")==0);
+	CHECK(int_to_string(0,d,sizeof d)&&strcmp(d,"0")==0);
+	CHECK(int_to_string(INT32_MIN,d,sizeof d)&&strcmp(d,"-2147483648")==0);
+	CHECK(!int_to_string(100,d,3)&&strcmp(d,"-2147483648")==0);
+	CHECK(int_to_string(INT32_MAX,d,sizeof d)&&strcmp(d,"2147483647")==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Convert negative input to unsigned magnitude safely. Extract digits from least significant to most significant.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool int_to_string(int32_t x, char *dst, size_t cap)
+{
+	char tmp[11];
+	size_t n=0;
+	uint32_t mag=x<0 ? 0u-(uint32_t)x : (uint32_t)x;
+	do {
+		tmp[n++]=(char)('0'+mag%10);
+		mag/=10;
+	} while (mag);
+	if (x<0)
+		tmp[n++]='-';
+	if (cap<=n)
+		return false;
+	for (size_t i=0;i<n;++i)
+		dst[i]=tmp[n-1-i];
+	dst[n]='\0';
+	return true;
+}
+```
+## Explanation
+1. Convert negative input to unsigned magnitude safely.
+2. Extract digits from least significant to most significant.
+3. Check capacity, reverse digits and terminate.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Convert signed int32 to decimal including INT32_MIN. Return false if cap cannot hold result and NUL; on failure leave dst unchanged.
+
+**Complexity:** O(d) time, O(1) space for 32-bit input.
+
+@@@ parse-hex-integer
+title: Safely Convert Hexadecimal String to uint32_t
+difficulty: M
+category: Pointers & Strings
+order: 156
+## Problem
+Accept optional 0x/0X prefix and at least one hex digit; reject other bytes and overflow. Store output only on success.
+
+Example: 0x1Af.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool parse_hex(const char *s, uint32_t *out)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint32_t x=0;
+	CHECK(parse_hex("0x1Af",&x)&&x==431);
+	CHECK(parse_hex("FFFFFFFF",&x)&&x==UINT32_MAX);
+	CHECK(!parse_hex("100000000",&x)&&x==UINT32_MAX);
+	CHECK(!parse_hex("0x",&x));
+	CHECK(!parse_hex("2g",&x));
+	CHECK(parse_hex("0",&x)&&x==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Skip optional prefix. Convert each digit to nibble and check overflow before multiply.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool parse_hex(const char *s, uint32_t *out)
+{
+	if (s[0]=='0' && (s[1]=='x'||s[1]=='X'))
+		s+=2;
+	if (!*s)
+		return false;
+	uint32_t v=0;
+	for (;*s;++s) {
+		unsigned d;
+		if (*s>='0'&&*s<='9') d=(unsigned)(*s-'0');
+		else if (*s>='a'&&*s<='f') d=(unsigned)(*s-'a'+10);
+		else if (*s>='A'&&*s<='F') d=(unsigned)(*s-'A'+10);
+		else return false;
+		if (v>(UINT32_MAX-d)/16)
+			return false;
+		v=v*16+d;
+	}
+	*out=v;
+	return true;
+}
+```
+## Explanation
+1. Skip optional prefix.
+2. Convert each digit to nibble and check overflow before multiply.
+3. Commit result only after entire string passes.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Accept optional 0x/0X prefix and at least one hex digit; reject other bytes and overflow. Store output only on success.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ decode-nested-string
+title: Decode Nested Repetition Strings
+difficulty: M
+category: Pointers & Strings
+order: 157
+## Problem
+Decode grammar of lowercase letters and positive repeat counts followed by [sequence], e.g. 3[b2[ca]]. Reject invalid input, depth over 16, or insufficient capacity. Output may be partially written on failure.
+
+Example: 3[b2[ca]].
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool decode_repeat(const char *s, char *out, size_t cap)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	char out[40];
+	CHECK(decode_repeat("3[b2[ca]]",out,sizeof out)&&strcmp(out,"bcacabcacabcaca")==0);
+	CHECK(decode_repeat("2[a]b",out,sizeof out)&&strcmp(out,"aab")==0);
+	CHECK(!decode_repeat("3[ab",out,sizeof out));
+	CHECK(!decode_repeat("9[a]",out,9));
+	CHECK(decode_repeat("",out,1)&&out[0]==0);
+	CHECK(!decode_repeat("0[a]",out,sizeof out));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Push repetition count and start offset on '['. Append literal characters.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool decode_repeat(const char *s, char *out, size_t cap)
+{
+	size_t start[16], repeat[16], depth=0, n=0;
+	if (!cap)
+		return false;
+	while (*s) {
+		if (*s>='0' && *s<='9') {
+			size_t k=0;
+			do {
+				unsigned d=(unsigned)(*s++-'0');
+				if (k>(SIZE_MAX-d)/10) return false;
+				k=k*10+d;
+			} while (*s>='0'&&*s<='9');
+			if (!k || *s++!='[' || depth==16) return false;
+			start[depth]=n;
+			repeat[depth++]=k;
+		} else if (*s==']') {
+			if (!depth) return false;
+			--depth;
+			size_t base=start[depth], len=n-base, k=repeat[depth];
+			if (len && k-1>(cap-1-n)/len) return false;
+			if (len)
+				for (size_t i=1;i<k;++i) {
+					memcpy(out+n,out+base,len);
+					n+=len;
+				}
+			++s;
+		} else if (*s>='a'&&*s<='z') {
+			if (n==cap-1) return false;
+			out[n++]=*s++;
+		} else return false;
+	}
+	if (depth) return false;
+	out[n]=0;
+	return true;
+}
+```
+## Explanation
+1. Push repetition count and start offset on '['.
+2. Append literal characters.
+3. On closing bracket repeat saved span after checking capacity.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Decode grammar of lowercase letters and positive repeat counts followed by [sequence], e.g. 3[b2[ca]]. Reject invalid input, depth over 16, or insufficient capacity. Output may be partially written on failure.
+
+**Complexity:** O(input + materialized output) time, O(16) auxiliary stack.
+
+@@@ reentrant-tokenizer
+title: Implement a Reentrant String Tokenizer
+difficulty: M
+category: Pointers & Strings
+order: 158
+## Problem
+Split a writable NUL-terminated string on any delimiter byte, skipping runs of delimiters. Pass NULL to continue via caller-owned save pointer.
+
+Example: ,a,,b;.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+char *token_next(char *s, const char *delim, char **save)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	char a[]=",a,,b;",b[]="x:y"; char *sa=NULL,*sb=NULL;
+	CHECK(strcmp(token_next(a,",;",&sa),"a")==0);
+	CHECK(strcmp(token_next(b,":",&sb),"x")==0);
+	CHECK(strcmp(token_next(NULL,",;",&sa),"b")==0);
+	CHECK(token_next(NULL,",;",&sa)==NULL);
+	CHECK(strcmp(token_next(NULL,":",&sb),"y")==0);
+	CHECK(token_next(NULL,":",&sb)==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Use saved pointer if input is NULL. Skip delimiters and identify token.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+static bool separator(char ch, const char *delim)
+{
+	for (;*delim;++delim)
+		if (*delim==ch) return true;
+	return false;
+}
+
+char *token_next(char *s, const char *delim, char **save)
+{
+	if (!s) s=*save;
+	if (!s) return NULL;
+	while (*s && separator(*s,delim)) ++s;
+	if (!*s) { *save=s; return NULL; }
+	char *begin=s;
+	while (*s && !separator(*s,delim)) ++s;
+	if (*s) *s++=0;
+	*save=s;
+	return begin;
+}
+```
+## Explanation
+1. Use saved pointer if input is NULL.
+2. Skip delimiters and identify token.
+3. Replace next delimiter with NUL and save continuation.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Split a writable NUL-terminated string on any delimiter byte, skipping runs of delimiters. Pass NULL to continue via caller-owned save pointer.
+
+**Complexity:** O(n*d) across full input for d delimiters, O(1) extra space.
+
+@@@ bounded-csv-parser
+title: Parse Bounded Comma-Separated Fields
+difficulty: M
+category: Pointers & Strings
+order: 159
+## Problem
+Split a byte span of length n into fields including empty fields. No quoting/escaping. Return field count or SIZE_MAX if output capacity is insufficient. Fields point to original input.
+
+Example: a,,bc,.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { const char *ptr; size_t len; } field_t;
+
+size_t parse_csv(const char *s, size_t n, field_t *out, size_t cap)
+{
+	// Write your code here
+	return SIZE_MAX;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	field_t f[4]; const char *s="a,,bc,";
+	CHECK(parse_csv(s,6,f,4)==4&&f[0].len==1&&f[1].len==0&&f[2].len==2&&f[3].len==0);
+	CHECK(parse_csv(s,6,f,3)==SIZE_MAX);
+	CHECK(parse_csv("",0,f,4)==1&&f[0].len==0);
+	CHECK(parse_csv("abc",3,f,4)==1&&f[0].len==3);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Scan only within byte span. Emit start pointer and length at comma or end.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { const char *ptr; size_t len; } field_t;
+
+size_t parse_csv(const char *s, size_t n, field_t *out, size_t cap)
+{
+	size_t start=0,k=0;
+	for (size_t i=0;;++i) {
+		if (i==n || s[i]==',') {
+			if (k==cap) return SIZE_MAX;
+			out[k].ptr=s+start;
+			out[k++].len=i-start;
+			if (i==n) return k;
+			start=i+1;
+		}
+	}
+}
+```
+## Explanation
+1. Scan only within byte span.
+2. Emit start pointer and length at comma or end.
+3. Check capacity before writing each field.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Split a byte span of length n into fields including empty fields. No quoting/escaping. Return field count or SIZE_MAX if output capacity is insufficient. Fields point to original input.
+
+**Complexity:** O(n) time, O(1) auxiliary space.
+
+@@@ uart-command-parser
+title: UART Command Line Parser with Overflow Recovery
+difficulty: M
+category: Drivers & Peripherals
+order: 160
+## Problem
+Feed one byte at a time to a fixed 8-byte line buffer (7 chars plus NUL). Return 1 on complete newline-terminated line, -1 on overlong line ending, 0 otherwise. Ignore CR. A completed line remains until next data byte.
+
+Example: OK followed by newline.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { char buf[8]; size_t len; bool overflow, ready; } cli_t;
+
+int cli_feed(cli_t *c, unsigned char byte)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	cli_t c={};
+	CHECK(cli_feed(&c,'O')==0);
+	CHECK(cli_feed(&c,'K')==0);
+	CHECK(cli_feed(&c,'\n')==1&&strcmp(c.buf,"OK")==0);
+	for (int i=0;i<9;++i) cli_feed(&c,'x');
+	CHECK(cli_feed(&c,'\n')==-1);
+	CHECK(cli_feed(&c,'\r')==0&&cli_feed(&c,'\n')==1&&c.buf[0]==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Append bytes while space remains. Flag overflow and ignore remainder of line.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { char buf[8]; size_t len; bool overflow, ready; } cli_t;
+
+int cli_feed(cli_t *c, unsigned char byte)
+{
+	if (byte=='\r') return 0;
+	if (c->ready) { c->len=0; c->ready=false; }
+	if (byte=='\n') {
+		int result=c->overflow?-1:1;
+		c->buf[c->len]=0;
+		c->overflow=false;
+		c->ready=true;
+		return result;
+	}
+	if (c->len<sizeof(c->buf)-1 && !c->overflow)
+		c->buf[c->len++]=(char)byte;
+	else c->overflow=true;
+	return 0;
+}
+```
+## Explanation
+1. Append bytes while space remains.
+2. Flag overflow and ignore remainder of line.
+3. On newline terminate buffer and return line status.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Feed one byte at a time to a fixed 8-byte line buffer (7 chars plus NUL). Return 1 on complete newline-terminated line, -1 on overlong line ending, 0 otherwise. Ignore CR. A completed line remains until next data byte.
+
+**Complexity:** O(1) per byte, fixed O(8) storage.
+
+@@@ text-rle-compression
+title: Compress Character Runs into Text
+difficulty: M
+category: Pointers & Strings
+order: 161
+## Problem
+Encode lowercase-letter runs as character followed by decimal count, e.g. aaabbc -> a3b2c1. Return false if capacity including NUL is insufficient; output may be partial.
+
+Example: aaabbc.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool compress_runs(const char *s, char *out, size_t cap)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	char out[20];
+	CHECK(compress_runs("aaabbc",out,sizeof out)&&strcmp(out,"a3b2c1")==0);
+	CHECK(compress_runs("aaaaaaaaaaaa",out,sizeof out)&&strcmp(out,"a12")==0);
+	CHECK(!compress_runs("abc",out,6));
+	CHECK(compress_runs("",out,1)&&out[0]==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Count each contiguous run. Convert run length to decimal digits.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool compress_runs(const char *s, char *out, size_t cap)
+{
+	if (!cap) return false;
+	size_t w=0;
+	while (*s) {
+		char ch=*s;
+		size_t count=0;
+		do { ++s; ++count; } while (*s==ch);
+		char digits[3*sizeof(size_t)];
+		size_t n=0;
+		do {
+			digits[n++]=(char)('0'+count%10);
+			count/=10;
+		} while (count);
+		if (cap-1-w<n+1) return false;
+		out[w++]=ch;
+		while (n) out[w++]=digits[--n];
+	}
+	out[w]=0;
+	return true;
+}
+```
+## Explanation
+1. Count each contiguous run.
+2. Convert run length to decimal digits.
+3. Check space then emit character and digits.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Encode lowercase-letter runs as character followed by decimal count, e.g. aaabbc -> a3b2c1. Return false if capacity including NUL is insufficient; output may be partial.
+
+**Complexity:** O(n) time, O(1) space for fixed machine word.
+
+@@@ delete-nth-from-end
+title: Delete the Nth Node from the End
+difficulty: M
+category: Linked Lists
+order: 162
+## Problem
+Detach and return the nth node from end (n starts at 1), updating *head. No allocation/free. Return NULL if n invalid; detach next pointer.
+
+Example: 1→2→3→4, n=2.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { int val; struct node *next; } node_t;
+
+node_t *delete_nth(node_t **head, size_t n)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node_t d={4,NULL},c={3,&d},b={2,&c},a={1,&b},*h=&a;
+	CHECK(delete_nth(&h,2)==&c&&b.next==&d&&c.next==NULL);
+	CHECK(delete_nth(&h,3)==&a&&h==&b);
+	CHECK(delete_nth(&h,0)==NULL);
+	CHECK(delete_nth(&h,9)==NULL);
+	CHECK(delete_nth(&h,1)==&d&&b.next==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Advance fast n links. Move pointer-to-incoming-link along with fast.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { int val; struct node *next; } node_t;
+
+node_t *delete_nth(node_t **head, size_t n)
+{
+	if (!n) return NULL;
+	node_t *fast=*head;
+	for (size_t i=0;i<n;++i) {
+		if (!fast) return NULL;
+		fast=fast->next;
+	}
+	node_t **link=head;
+	while (fast) {
+		fast=fast->next;
+		link=&(*link)->next;
+	}
+	node_t *removed=*link;
+	*link=removed->next;
+	removed->next=NULL;
+	return removed;
+}
+```
+## Explanation
+1. Advance fast n links.
+2. Move pointer-to-incoming-link along with fast.
+3. Detach node at that link.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Detach and return the nth node from end (n starts at 1), updating *head. No allocation/free. Return NULL if n invalid; detach next pointer.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ deduplicate-sorted-list
+title: Remove Duplicates from a Sorted Linked List
+difficulty: E
+category: Linked Lists
+order: 163
+## Problem
+Remove consecutive duplicate values, keep first occurrence. Caller owns nodes; removed nodes are detached. Return new length.
+
+Example: 1→1→2→2.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { int val; struct node *next; } node_t;
+
+size_t dedup_sorted(node_t *head)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node_t d={2,NULL},c={2,&d},b={1,&c},a={1,&b};
+	CHECK(dedup_sorted(&a)==2&&a.next==&c&&c.next==NULL);
+	CHECK(b.next==NULL&&d.next==NULL);
+	CHECK(dedup_sorted(NULL)==0);
+	CHECK(dedup_sorted(&a)==2);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Keep current node. Bypass and detach subsequent equal values.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { int val; struct node *next; } node_t;
+
+size_t dedup_sorted(node_t *head)
+{
+	size_t n=0;
+	while (head) {
+		++n;
+		while (head->next && head->next->val==head->val) {
+			node_t *p=head->next;
+			head->next=p->next;
+			p->next=NULL;
+		}
+		head=head->next;
+	}
+	return n;
+}
+```
+## Explanation
+1. Keep current node.
+2. Bypass and detach subsequent equal values.
+3. Advance to next distinct value.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Remove consecutive duplicate values, keep first occurrence. Caller owns nodes; removed nodes are detached. Return new length.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ deduplicate-unsorted-list
+title: Remove Duplicates from an Unsorted Linked List
+difficulty: M
+category: Linked Lists
+order: 164
+## Problem
+For a list of byte values (0..255), keep the first node of each value in original order; detach duplicates, no allocation. Return length.
+
+Example: 3→1→3→3.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { uint8_t val; struct node *next; } node_t;
+
+size_t dedup_list(node_t **head)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node_t d={3,NULL},c={3,&d},b={1,&c},a={3,&b},*h=&a;
+	CHECK(dedup_list(&h)==2&&h==&a&&a.next==&b&&b.next==NULL);
+	CHECK(c.next==NULL&&d.next==NULL);
+	CHECK(dedup_list(&h)==2);
+	h=NULL;
+	CHECK(dedup_list(&h)==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Use 256-bit seen bitmap. Follow incoming link and test corresponding bit.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { uint8_t val; struct node *next; } node_t;
+
+size_t dedup_list(node_t **head)
+{
+	uint32_t seen[8]={0};
+	size_t n=0;
+	while (*head) {
+		node_t *p=*head;
+		unsigned v=p->val;
+		uint32_t mask=UINT32_C(1)<<(v%32);
+		if (seen[v/32]&mask) {
+			*head=p->next;
+			p->next=NULL;
+		} else {
+			seen[v/32]|=mask;
+			++n;
+			head=&p->next;
+		}
+	}
+	return n;
+}
+```
+## Explanation
+1. Use 256-bit seen bitmap.
+2. Follow incoming link and test corresponding bit.
+3. Unlink duplicate or mark first occurrence.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. For a list of byte values (0..255), keep the first node of each value in original order; detach duplicates, no allocation. Return length.
+
+**Complexity:** O(n) time, O(32 bytes) auxiliary storage for byte domain.
+
+@@@ delete-node-only-pointer
+title: Delete Linked List Node Given Only Its Pointer
+difficulty: M
+category: Linked Lists
+order: 165
+## Problem
+Given non-tail node p, copy its successor value into p and bypass successor, returning detached successor. Return NULL for NULL/tail. Caller owns storage.
+
+Example: 1→2→3, p points to 2.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { int val; struct node *next; } node_t;
+
+node_t *delete_given(node_t *p)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node_t c={3,NULL},b={2,&c},a={1,&b};
+	CHECK(delete_given(&b)==&c&&b.val==3&&b.next==NULL);
+	CHECK(delete_given(&b)==NULL);
+	CHECK(delete_given(NULL)==NULL);
+	CHECK(delete_given(&a)==&b&&a.val==3&&a.next==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Check successor exists. Copy successor payload.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { int val; struct node *next; } node_t;
+
+node_t *delete_given(node_t *p)
+{
+	if (!p || !p->next) return NULL;
+	node_t *q=p->next;
+	p->val=q->val;
+	p->next=q->next;
+	q->next=NULL;
+	return q;
+}
+```
+## Explanation
+1. Check successor exists.
+2. Copy successor payload.
+3. Bypass and detach successor, not the original physical node.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Given non-tail node p, copy its successor value into p and bypass successor, returning detached successor. Return NULL for NULL/tail. Caller owns storage.
+
+**Complexity:** O(1) time and space.
+
+@@@ palindrome-linked-list
+title: Check a Linked List Palindrome and Restore Links
+difficulty: M
+category: Linked Lists
+order: 166
+## Problem
+Return whether list values form a palindrome; restore original list links before return. No allocation.
+
+Example: 1→2→2→1.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { int val; struct node *next; } node_t;
+
+bool list_palindrome(node_t *head)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node_t d={1,NULL},c={2,&d},b={2,&c},a={1,&b};
+	CHECK(list_palindrome(&a)&&a.next==&b&&b.next==&c&&c.next==&d);
+	CHECK(list_palindrome(NULL));
+	CHECK(list_palindrome(&d));
+	d.val=9;
+	CHECK(!list_palindrome(&a)&&c.next==&d&&d.next==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Find midpoint with fast and slow. Reverse second half and compare.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { int val; struct node *next; } node_t;
+
+static node_t *rev_nodes(node_t *p)
+{
+	node_t *prev=NULL;
+	while (p) {
+		node_t *next=p->next;
+		p->next=prev;
+		prev=p;
+		p=next;
+	}
+	return prev;
+}
+
+bool list_palindrome(node_t *head)
+{
+	if (!head || !head->next) return true;
+	node_t *slow=head,*fast=head;
+	while (fast->next && fast->next->next) {
+		slow=slow->next;
+		fast=fast->next->next;
+	}
+	node_t *right=rev_nodes(slow->next),*p=head,*q=right;
+	bool ok=true;
+	while (q) {
+		if (p->val!=q->val) ok=false;
+		p=p->next;
+		q=q->next;
+	}
+	slow->next=rev_nodes(right);
+	return ok;
+}
+```
+## Explanation
+1. Find midpoint with fast and slow.
+2. Reverse second half and compare.
+3. Reverse second half again and reconnect.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Return whether list values form a palindrome; restore original list links before return. No allocation.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ rotate-linked-list
+title: Rotate a Linked List Right by K
+difficulty: M
+category: Linked Lists
+order: 167
+## Problem
+Rotate singly linked list right by k positions in place. Return new head. No allocation.
+
+Example: 1→2→3→4, k=1.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { int val; struct node *next; } node_t;
+
+node_t *rotate_list(node_t *head, size_t k)
+{
+	// Write your code here
+	return head;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node_t d={4,NULL},c={3,&d},b={2,&c},a={1,&b};
+	node_t *h=rotate_list(&a,1);
+	CHECK(h==&d&&d.next==&a&&c.next==NULL);
+	CHECK(rotate_list(h,4)==h);
+	CHECK(rotate_list(NULL,5)==NULL);
+	CHECK(rotate_list(h,5)==&c&&c.next==&d&&b.next==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Count nodes and locate tail. Normalize k and locate cut at n-k.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { int val; struct node *next; } node_t;
+
+node_t *rotate_list(node_t *head, size_t k)
+{
+	if (!head || !head->next) return head;
+	node_t *tail=head;
+	size_t n=1;
+	while (tail->next) { tail=tail->next; ++n; }
+	k%=n;
+	if (!k) return head;
+	node_t *cut=head;
+	for (size_t i=1;i<n-k;++i) cut=cut->next;
+	node_t *new_head=cut->next;
+	tail->next=head;
+	cut->next=NULL;
+	return new_head;
+}
+```
+## Explanation
+1. Count nodes and locate tail.
+2. Normalize k and locate cut at n-k.
+3. Connect old tail to old head then break at cut.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Rotate singly linked list right by k positions in place. Return new head. No allocation.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ circular-round-robin-list
+title: Circular Linked List for Round-Robin Tasks
+difficulty: M
+category: Linked Lists
+order: 168
+## Problem
+Use caller-owned nodes. append_rr adds a node after tail and advances tail; next_rr returns oldest node and rotates tail. Empty next returns NULL. Nodes appended once.
+
+Example: tasks A,B,C.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct task { int id; struct task *next; } task_t;
+
+void append_rr(task_t **tail, task_t *t)
+{
+	// Write your code here
+	(void)tail;
+	(void)t;
+}
+
+task_t *next_rr(task_t **tail)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	task_t a={1,NULL},b={2,NULL},c={3,NULL},*tail=NULL;
+	CHECK(next_rr(&tail)==NULL);
+	append_rr(&tail,&a); append_rr(&tail,&b); append_rr(&tail,&c);
+	CHECK(next_rr(&tail)==&a);
+	CHECK(next_rr(&tail)==&b);
+	CHECK(next_rr(&tail)==&c);
+	CHECK(next_rr(&tail)==&a&&c.next==&a);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Tail points to most recently served node. Append new node before logical head.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct task { int id; struct task *next; } task_t;
+
+void append_rr(task_t **tail, task_t *t)
+{
+	t->next=*tail?(*tail)->next:t;
+	if (*tail) (*tail)->next=t;
+	*tail=t;
+}
+
+task_t *next_rr(task_t **tail)
+{
+	if (!*tail) return NULL;
+	*tail=(*tail)->next;
+	return *tail;
+}
+```
+## Explanation
+1. Tail points to most recently served node.
+2. Append new node before logical head.
+3. Advance tail to its next node each turn.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Use caller-owned nodes. append_rr adds a node after tail and advances tail; next_rr returns oldest node and rotates tail. Empty next returns NULL. Nodes appended once.
+
+**Complexity:** O(1) time and space per operation.
+
+@@@ intrusive-list-head
+title: Implement a Linux-Style Intrusive Doubly Linked List
+difficulty: M
+category: Linked Lists
+order: 169
+## Problem
+Initialize a circular sentinel list, append detached link to tail and remove a non-sentinel linked item. Removal makes item self-linked. No allocation.
+
+Example: sentinel H, nodes A,B.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct link { struct link *prev,*next; } link_t;
+
+void list_init(link_t *h)
+{
+	// Write your code here
+	(void)h;
+}
+
+void list_add_tail(link_t *h, link_t *p)
+{
+	// Write your code here
+	(void)h;
+	(void)p;
+}
+
+void list_remove(link_t *p)
+{
+	// Write your code here
+	(void)p;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	link_t h,a,b;
+	list_init(&h);
+	CHECK(h.next==&h&&h.prev==&h);
+	list_add_tail(&h,&a); list_add_tail(&h,&b);
+	CHECK(h.next==&a&&a.next==&b&&h.prev==&b&&b.next==&h);
+	list_remove(&a);
+	CHECK(h.next==&b&&b.prev==&h&&a.next==&a);
+	list_remove(&b);
+	CHECK(h.next==&h&&h.prev==&h);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Initialize sentinel as its own neighbor. Insert between previous tail and sentinel.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct link { struct link *prev,*next; } link_t;
+
+void list_init(link_t *h)
+{
+	h->next=h;
+	h->prev=h;
+}
+
+void list_add_tail(link_t *h, link_t *p)
+{
+	p->prev=h->prev;
+	p->next=h;
+	h->prev->next=p;
+	h->prev=p;
+}
+
+void list_remove(link_t *p)
+{
+	p->prev->next=p->next;
+	p->next->prev=p->prev;
+	p->next=p;
+	p->prev=p;
+}
+```
+## Explanation
+1. Initialize sentinel as its own neighbor.
+2. Insert between previous tail and sentinel.
+3. Reconnect neighbors on deletion and reinitialize link.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Initialize a circular sentinel list, append detached link to tail and remove a non-sentinel linked item. Removal makes item self-linked. No allocation.
+
+**Complexity:** O(1) per operation, O(1) auxiliary space.
+
+@@@ linked-queue
+title: Implement a Queue Using Linked Nodes
+difficulty: E
+category: Stacks, Queues & Ring Buffers
+order: 170
+## Problem
+Use caller-owned nodes and a queue with head/tail. Push appends, pop detaches first or returns NULL. Initialize queue to zero.
+
+Example: enqueue 1,2 then dequeue.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { int val; struct node *next; } node_t;
+typedef struct { node_t *head,*tail; } queue_t;
+
+void queue_push(queue_t *q, node_t *p)
+{
+	// Write your code here
+	(void)q;
+	(void)p;
+}
+
+node_t *queue_pop(queue_t *q)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	queue_t q={}; node_t a={1,NULL},b={2,NULL};
+	CHECK(queue_pop(&q)==NULL);
+	queue_push(&q,&a);queue_push(&q,&b);
+	CHECK(q.head==&a&&q.tail==&b);
+	CHECK(queue_pop(&q)==&a&&a.next==NULL&&q.head==&b);
+	CHECK(queue_pop(&q)==&b&&q.head==NULL&&q.tail==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Append node after tail or set head if empty. Pop from head and detach.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { int val; struct node *next; } node_t;
+typedef struct { node_t *head,*tail; } queue_t;
+
+void queue_push(queue_t *q, node_t *p)
+{
+	p->next=NULL;
+	if (q->tail) q->tail->next=p;
+	else q->head=p;
+	q->tail=p;
+}
+
+node_t *queue_pop(queue_t *q)
+{
+	node_t *p=q->head;
+	if (!p) return NULL;
+	q->head=p->next;
+	if (!q->head) q->tail=NULL;
+	p->next=NULL;
+	return p;
+}
+```
+## Explanation
+1. Append node after tail or set head if empty.
+2. Pop from head and detach.
+3. Clear tail when last node removed.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Use caller-owned nodes and a queue with head/tail. Push appends, pop detaches first or returns NULL. Initialize queue to zero.
+
+**Complexity:** O(1) time and space per operation.
+
+@@@ ring-buffer-bulk
+title: Ring Buffer with Multi-Byte Read and Write
+difficulty: M
+category: Stacks, Queues & Ring Buffers
+order: 171
+## Problem
+Fixed eight-byte non-thread-safe FIFO. Write/read up to requested length, limited by free/occupied space. Return count transferred. Use at most two contiguous copies. Zero-init struct.
+
+Example: head=5,count=1, write seven bytes.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint8_t buf[8]; size_t head,count; } ring_t;
+
+size_t ring_transfer(ring_t *r, uint8_t *data, size_t n, bool write)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	ring_t r={}; uint8_t a[]={1,2,3,4,5,6,7,8},out[8];
+	CHECK(ring_transfer(&r,a,6,true)==6);
+	CHECK(ring_transfer(&r,out,5,false)==5&&out[4]==5);
+	CHECK(ring_transfer(&r,a,8,true)==7&&r.count==8);
+	CHECK(ring_transfer(&r,out,8,false)==8&&out[0]==6&&out[7]==7);
+	CHECK(ring_transfer(&r,NULL,0,false)==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Cap requested length to available space. Calculate contiguous prefix to physical end.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint8_t buf[8]; size_t head,count; } ring_t;
+
+size_t ring_transfer(ring_t *r, uint8_t *data, size_t n, bool write)
+{
+	size_t avail=write?8-r->count:r->count;
+	if (n>avail) n=avail;
+	if (!n) return 0;
+	size_t pos=write?(r->head+r->count)%8:r->head;
+	size_t first=n<8-pos?n:8-pos;
+	if (write) {
+		memcpy(r->buf+pos,data,first);
+		memcpy(r->buf,data+first,n-first);
+		r->count+=n;
+	} else {
+		memcpy(data,r->buf+pos,first);
+		memcpy(data+first,r->buf,n-first);
+		r->head=(r->head+n)%8;
+		r->count-=n;
+	}
+	return n;
+}
+```
+## Explanation
+1. Cap requested length to available space.
+2. Calculate contiguous prefix to physical end.
+3. Copy remainder at index zero and update state.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Fixed eight-byte non-thread-safe FIFO. Write/read up to requested length, limited by free/occupied space. Return count transferred. Use at most two contiguous copies. Zero-init struct.
+
+**Complexity:** O(k) time for k copied bytes, O(1) auxiliary space.
+
+@@@ stack-using-queue
+title: Implement a Stack Using a Circular Queue
+difficulty: M
+category: Stacks, Queues & Ring Buffers
+order: 172
+## Problem
+Implement fixed-capacity four-element stack using one circular queue. Push rotates old entries behind new entry. Pop removes queue front. Zero-initialize.
+
+Example: push 1,2,3.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { int q[4]; unsigned head,count; } stack_t;
+
+bool stack_op(stack_t *s, int *v, bool push)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	stack_t s={}; int x=1;
+	CHECK(stack_op(&s,&x,true));
+	x=2;
+	CHECK(stack_op(&s,&x,true));
+	x=3;
+	CHECK(stack_op(&s,&x,true));
+	CHECK(stack_op(&s,&x,false)&&x==3);
+	CHECK(stack_op(&s,&x,false)&&x==2);
+	CHECK(stack_op(&s,&x,false)&&x==1);
+	CHECK(!stack_op(&s,&x,false));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Enqueue new value. Rotate all previously queued elements to rear.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { int q[4]; unsigned head,count; } stack_t;
+
+bool stack_op(stack_t *s, int *v, bool push)
+{
+	if (push) {
+		if (s->count==4) return false;
+		unsigned old=s->count;
+		s->q[(s->head+s->count)%4]=*v;
+		++s->count;
+		for (unsigned i=0;i<old;++i) {
+			int x=s->q[s->head];
+			s->head=(s->head+1)%4;
+			s->q[(s->head+s->count-1)%4]=x;
+		}
+		return true;
+	}
+	if (!s->count) return false;
+	*v=s->q[s->head];
+	s->head=(s->head+1)%4;
+	--s->count;
+	return true;
+}
+```
+## Explanation
+1. Enqueue new value.
+2. Rotate all previously queued elements to rear.
+3. Pop from front.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Implement fixed-capacity four-element stack using one circular queue. Push rotates old entries behind new entry. Pop removes queue front. Zero-initialize.
+
+**Complexity:** O(n) push, O(1) pop, fixed storage.
+
+@@@ fixed-deque
+title: Implement a Fixed-Size Double-Ended Queue
+difficulty: M
+category: Stacks, Queues & Ring Buffers
+order: 173
+## Problem
+Capacity 4. op=0 push front, 1 push back, 2 pop front, 3 pop back. Return false for invalid/full/empty operations; push reads *value, pop writes it. Zero-initialize.
+
+Example: push back 1, push front 2, pop back.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { int buf[4]; unsigned head,count; } deque_t;
+
+bool deque_op(deque_t *d, int *value, unsigned op)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	deque_t d={}; int x=1;
+	CHECK(deque_op(&d,&x,1));
+	x=2;
+	CHECK(deque_op(&d,&x,0));
+	CHECK(deque_op(&d,&x,3)&&x==1);
+	CHECK(deque_op(&d,&x,2)&&x==2);
+	CHECK(!deque_op(&d,&x,2));
+	CHECK(!deque_op(&d,&x,9));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Track head and occupied count. Select front or back wrapped position.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { int buf[4]; unsigned head,count; } deque_t;
+
+bool deque_op(deque_t *d, int *value, unsigned op)
+{
+	if (op>3) return false;
+	if (op<2) {
+		if (d->count==4) return false;
+		if (op==0) d->head=(d->head+3)%4;
+		d->buf[op==0?d->head:(d->head+d->count)%4]=*value;
+		++d->count;
+	} else {
+		if (!d->count) return false;
+		*value=d->buf[op==2?d->head:(d->head+d->count-1)%4];
+		if (op==2) d->head=(d->head+1)%4;
+		--d->count;
+	}
+	return true;
+}
+```
+## Explanation
+1. Track head and occupied count.
+2. Select front or back wrapped position.
+3. Update head only when operation affects front.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Capacity 4. op=0 push front, 1 push back, 2 pop front, 3 pop back. Return false for invalid/full/empty operations; push reads *value, pop writes it. Zero-initialize.
+
+**Complexity:** O(1) per operation, fixed storage.
+
+@@@ postfix-evaluator
+title: Evaluate Postfix Expressions Using a Stack
+difficulty: M
+category: Stacks, Queues & Ring Buffers
+order: 174
+## Problem
+Evaluate tokens as int32 values or +,-,*,/ operators. Tokens are tagged; fixed stack capacity 32. Reject malformed expressions, division by zero and int32 overflow. Store answer on success.
+
+Example: 2 3 + 4 *.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { bool is_op; int32_t value; char op; } token_t;
+
+bool eval_postfix(const token_t *tokens, size_t n, int32_t *out)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	token_t a[]={{false,2,0},{false,3,0},{true,0,'+'},{false,4,0},{true,0,'*'}}, b[]={{false,1,0},{false,0,0},{true,0,'/'}},c[]={{false,INT32_MAX,0},{false,1,0},{true,0,'+'}};
+	int32_t x=0;
+	CHECK(eval_postfix(a,5,&x)&&x==20);
+	CHECK(!eval_postfix(a,2,&x));
+	CHECK(!eval_postfix(b,3,&x));
+	CHECK(!eval_postfix(c,3,&x));
+	CHECK(!eval_postfix(NULL,0,&x));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Push operand tokens. Pop right then left operand for each operator and validate result.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { bool is_op; int32_t value; char op; } token_t;
+
+bool eval_postfix(const token_t *tokens, size_t n, int32_t *out)
+{
+	int32_t stack[32];
+	size_t top=0;
+	for (size_t i=0;i<n;++i) {
+		token_t t=tokens[i];
+		if (!t.is_op) {
+			if (top==32) return false;
+			stack[top++]=t.value;
+			continue;
+		}
+		if (top<2) return false;
+		int64_t b=stack[--top],a=stack[--top],v;
+		switch (t.op) {
+		case '+': v=a+b; break;
+		case '-': v=a-b; break;
+		case '*': v=a*b; break;
+		case '/': if (!b) return false; v=a/b; break;
+		default: return false;
+		}
+		if (v<INT32_MIN||v>INT32_MAX) return false;
+		stack[top++]=(int32_t)v;
+	}
+	if (top!=1) return false;
+	*out=stack[0];
+	return true;
+}
+```
+## Explanation
+1. Push operand tokens.
+2. Pop right then left operand for each operator and validate result.
+3. Require exactly one remaining value.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Evaluate tokens as int32 values or +,-,*,/ operators. Tokens are tagged; fixed stack capacity 32. Reject malformed expressions, division by zero and int32 overflow. Store answer on success.
+
+**Complexity:** O(n) time, O(32) stack storage.
+
+@@@ timestamp-event-log
+title: Fixed-Size Timestamped Circular Event Log
+difficulty: M
+category: Stacks, Queues & Ring Buffers
+order: 175
+## Problem
+Store last four events in chronological insertion order (timestamps may wrap). log_add overwrites oldest when full; log_get reads logical index from oldest, false if out of bounds. Zero-init log.
+
+Example: events 1,2,3,4,5.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint32_t tick,id; } event_t;
+typedef struct { event_t e[4]; unsigned head,count; } log_t;
+
+void log_add(log_t *l, event_t e)
+{
+	// Write your code here
+	(void)l;
+	(void)e;
+}
+
+bool log_get(const log_t *l, unsigned index, event_t *out)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	log_t l={}; event_t x={0,0},e={UINT32_MAX,1};
+	CHECK(!log_get(&l,0,&x));
+	log_add(&l,e);
+	CHECK(log_get(&l,0,&x)&&x.tick==UINT32_MAX&&x.id==1);
+	for (unsigned i=2;i<=5;++i) { e.tick=i-2;e.id=i;log_add(&l,e); }
+	CHECK(log_get(&l,0,&x)&&x.id==2);
+	CHECK(log_get(&l,3,&x)&&x.id==5);
+	CHECK(!log_get(&l,4,&x));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Write at logical tail until full. Overwrite oldest and advance head when full.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint32_t tick,id; } event_t;
+typedef struct { event_t e[4]; unsigned head,count; } log_t;
+
+void log_add(log_t *l, event_t e)
+{
+	if (l->count==4) {
+		l->e[l->head]=e;
+		l->head=(l->head+1)%4;
+	} else {
+		l->e[(l->head+l->count)%4]=e;
+		++l->count;
+	}
+}
+
+bool log_get(const log_t *l, unsigned index, event_t *out)
+{
+	if (index>=l->count) return false;
+	*out=l->e[(l->head+index)%4];
+	return true;
+}
+```
+## Explanation
+1. Write at logical tail until full.
+2. Overwrite oldest and advance head when full.
+3. Translate read index to wrapped physical slot.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Store last four events in chronological insertion order (timestamps may wrap). log_add overwrites oldest when full; log_get reads logical index from oldest, false if out of bounds. Zero-init log.
+
+**Complexity:** O(1) per operation, fixed storage.
+
+@@@ blocking-ring-buffer
+title: Blocking Ring Buffer with Timed Wait
+difficulty: H
+category: Stacks, Queues & Ring Buffers
+order: 176
+## Problem
+Host simulation: initialized mutex and condition variable with CLOCK_REALTIME, capacity 4. Wait for space/item until absolute deadline; return false on timeout. Push reads *v, pop writes. No cancellation or destruction during operation.
+
+Example: empty queue, reader timeout, then push 7.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+#include <time.h>
+#include <errno.h>
+typedef struct { pthread_mutex_t lock; pthread_cond_t changed; int buf[4]; unsigned head,count; } ring_t;
+
+bool timed_ring(ring_t *r, int *v, bool push, const struct timespec *deadline)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+typedef struct {ring_t *r;struct timespec deadline;int value;bool ok;} ring_test_t;
+static void *timed_reader(void *p)
+{
+	ring_test_t *a=(ring_test_t *)p;
+	a->ok=timed_ring(a->r,&a->value,false,&a->deadline);
+	return NULL;
+}
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	ring_t r={}; pthread_mutex_init(&r.lock,NULL); pthread_cond_init(&r.changed,NULL);
+	struct timespec d={0,0}; int x=7;
+	CHECK(!timed_ring(&r,&x,false,&d));
+	CHECK(timed_ring(&r,&x,true,&d));
+	CHECK(timed_ring(&r,&x,false,&d)&&x==7);
+	for (int i=0;i<4;++i) { x=i;timed_ring(&r,&x,true,&d); }
+	CHECK(!timed_ring(&r,&x,true,&d));
+	CHECK(timed_ring(&r,&x,false,&d)&&x==0);
+	while(r.count)timed_ring(&r,&x,false,&d);
+	ring_test_t t={};t.r=&r;clock_gettime(CLOCK_REALTIME,&t.deadline);t.deadline.tv_sec+=2;
+	pthread_t reader;int e=pthread_create(&reader,NULL,timed_reader,&t);
+	CHECK(e==0);
+	if(e)return 1;
+	x=99;CHECK(timed_ring(&r,&x,true,&t.deadline));
+	pthread_join(reader,NULL);
+	CHECK(t.ok&&t.value==99&&r.count==0);
+	pthread_cond_destroy(&r.changed);pthread_mutex_destroy(&r.lock);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Lock mutex and test queue predicate. Wait in a loop with absolute deadline.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+#include <time.h>
+#include <errno.h>
+typedef struct { pthread_mutex_t lock; pthread_cond_t changed; int buf[4]; unsigned head,count; } ring_t;
+
+bool timed_ring(ring_t *r, int *v, bool push, const struct timespec *deadline)
+{
+	pthread_mutex_lock(&r->lock);
+	while (push?r->count==4:r->count==0) {
+		int e=pthread_cond_timedwait(&r->changed,&r->lock,deadline);
+		if (e && (push?r->count==4:r->count==0)) {
+			pthread_mutex_unlock(&r->lock);
+			return false;
+		}
+	}
+	if (push) {
+		r->buf[(r->head+r->count)%4]=*v;
+		++r->count;
+	} else {
+		*v=r->buf[r->head];
+		r->head=(r->head+1)%4;
+		--r->count;
+	}
+	pthread_cond_broadcast(&r->changed);
+	pthread_mutex_unlock(&r->lock);
+	return true;
+}
+```
+## Explanation
+1. Lock mutex and test queue predicate.
+2. Wait in a loop with absolute deadline.
+3. Transfer one item and notify waiters before unlocking.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Host simulation: initialized mutex and condition variable with CLOCK_REALTIME, capacity 4. Wait for space/item until absolute deadline; return false on timeout. Push reads *v, pop writes. No cancellation or destruction during operation.
+
+**Complexity:** O(1) queue work; waiting time depends on scheduler and deadline.
+
+@@@ lru-hash-cache
+title: LRU Cache with Hash Table and Doubly Linked List
+difficulty: H
+category: Stacks, Queues & Ring Buffers
+order: 177
+## Problem
+Capacity 3, arbitrary int keys and values. Zero-init cache. Put updates/inserts; get returns value and moves entry to MRU; false on miss. Use a fixed hash table with chaining and doubly linked recency list. Index 0 means null; nodes 1..3.
+
+Example: put 1,8,3; get 1; put 4.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { int key,value; unsigned prev,next,chain; bool used; } entry_t;
+typedef struct { entry_t e[4]; unsigned bucket[7],head,tail; } cache_t;
+
+bool cache_op(cache_t *c, int key, int *value, bool put)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	cache_t c={}; int x=10;
+	CHECK(cache_op(&c,1,&x,true));
+	x=80;
+	CHECK(cache_op(&c,8,&x,true));
+	x=30; cache_op(&c,3,&x,true);
+	CHECK(cache_op(&c,1,&x,false)&&x==10);
+	x=40; cache_op(&c,4,&x,true);
+	CHECK(!cache_op(&c,8,&x,false));
+	CHECK(cache_op(&c,3,&x,false)&&x==30);
+	x=-9; cache_op(&c,-9,&x,true);
+	CHECK(cache_op(&c,-9,&x,false)&&x==-9);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Hash key to a bucket and follow collision chain. Move hits to list front.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { int key,value; unsigned prev,next,chain; bool used; } entry_t;
+typedef struct { entry_t e[4]; unsigned bucket[7],head,tail; } cache_t;
+
+static unsigned bucket_of(int key)
+{
+	return (unsigned)key%7;
+}
+
+static void detach(cache_t *c, unsigned i)
+{
+	entry_t *p=&c->e[i];
+	if (p->prev) c->e[p->prev].next=p->next; else c->head=p->next;
+	if (p->next) c->e[p->next].prev=p->prev; else c->tail=p->prev;
+}
+
+static void front(cache_t *c, unsigned i)
+{
+	entry_t *p=&c->e[i];
+	p->prev=0;
+	p->next=c->head;
+	if (c->head) c->e[c->head].prev=i; else c->tail=i;
+	c->head=i;
+}
+
+bool cache_op(cache_t *c, int key, int *value, bool put)
+{
+	unsigned b=bucket_of(key),i=c->bucket[b];
+	while (i && c->e[i].key!=key) i=c->e[i].chain;
+	if (i) {
+		if (put) c->e[i].value=*value; else *value=c->e[i].value;
+		detach(c,i);
+		front(c,i);
+		return true;
+	}
+	if (!put) return false;
+	for (i=1;i<=3 && c->e[i].used;++i) {}
+	if (i==4) {
+		i=c->tail;
+		unsigned *link=&c->bucket[bucket_of(c->e[i].key)];
+		while (*link!=i) link=&c->e[*link].chain;
+		*link=c->e[i].chain;
+		detach(c,i);
+	}
+	c->e[i].used=true;
+	c->e[i].key=key;
+	c->e[i].value=*value;
+	c->e[i].chain=c->bucket[b];
+	c->bucket[b]=i;
+	front(c,i);
+	return true;
+}
+```
+## Explanation
+1. Hash key to a bucket and follow collision chain.
+2. Move hits to list front.
+3. Evict tail and unlink its hash entry before reuse.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Capacity 3, arbitrary int keys and values. Zero-init cache. Put updates/inserts; get returns value and moves entry to MRU; false on miss. Use a fixed hash table with chaining and doubly linked recency list. Index 0 means null; nodes 1..3.
+
+**Complexity:** Expected O(1) lookup/update for bounded load, O(capacity) collision worst case, fixed storage.
+
+@@@ word-copy-alignment
+title: Word-at-a-Time Memory Copy with Alignment Handling
+difficulty: M
+category: Pointers & Strings
+order: 178
+## Problem
+Copy n nonoverlapping bytes, returning dst. Use byte copies until destination aligned when src and dst have compatible alignment, then copy size_t-sized chunks using fixed-size memcpy to avoid strict-aliasing and unaligned-access UB. Otherwise byte copy. Not for MMIO.
+
+Example: word size 4, 11 bytes at aligned addresses.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+void *word_copy(void *dst, const void *src, size_t n)
+{
+	// Write your code here
+	return dst;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	unsigned char a[32],b[32]={0};
+	for (unsigned i=0;i<32;++i)a[i]=(unsigned char)(i+1);
+	CHECK(word_copy(b,a,32)==b&&memcmp(a,b,32)==0);
+	memset(b,0,32);
+	CHECK(word_copy(b+1,a+1,19)==b+1&&memcmp(a+1,b+1,19)==0&&b[0]==0&&b[20]==0);
+	CHECK(word_copy(b+2,a+1,11)==b+2&&memcmp(a+1,b+2,11)==0);
+	CHECK(word_copy(NULL,NULL,0)==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Check source and destination alignment compatibility. Copy leading bytes then fixed-width words using alias-safe transfers.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+void *word_copy(void *dst, const void *src, size_t n)
+{
+	unsigned char *d=(unsigned char *)dst;
+	const unsigned char *s=(const unsigned char *)src;
+	size_t w=sizeof(size_t);
+	if ((uintptr_t)d%w==(uintptr_t)s%w) {
+		while (n && (uintptr_t)d%w) {
+			*d++=*s++;
+			--n;
+		}
+		while (n>=w) {
+			size_t x;
+			memcpy(&x,s,w);
+			memcpy(d,&x,w);
+			d+=w;s+=w;n-=w;
+		}
+	}
+	while (n--) *d++=*s++;
+	return dst;
+}
+```
+## Explanation
+1. Check source and destination alignment compatibility.
+2. Copy leading bytes then fixed-width words using alias-safe transfers.
+3. Copy remaining tail bytes.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Copy n nonoverlapping bytes, returning dst. Use byte copies until destination aligned when src and dst have compatible alignment, then copy size_t-sized chunks using fixed-size memcpy to avoid strict-aliasing and unaligned-access UB. Otherwise byte copy. Not for MMIO.
+
+**Complexity:** O(n) time, O(1) auxiliary space.
+
+@@@ implement-memchr
+title: Implement memchr for Raw Memory
+difficulty: E
+category: Pointers & Strings
+order: 179
+## Problem
+Find first byte equal to unsigned-char conversion of c in n-byte buffer; return pointer or NULL. NUL bytes are ordinary bytes.
+
+Example: [1,0,255,0], search 255.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+const void *my_memchr(const void *mem, int c, size_t n)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	unsigned char a[]={1,0,255,0};
+	CHECK(my_memchr(a,0,4)==a+1);
+	CHECK(my_memchr(a,-1,4)==a+2);
+	CHECK(my_memchr(a,7,4)==NULL);
+	CHECK(my_memchr(NULL,0,0)==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Convert search value to unsigned byte. Examine only n bytes.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+const void *my_memchr(const void *mem, int c, size_t n)
+{
+	const unsigned char *p=(const unsigned char *)mem;
+	for (size_t i=0;i<n;++i)
+		if (p[i]==(unsigned char)c) return p+i;
+	return NULL;
+}
+```
+## Explanation
+1. Convert search value to unsigned byte.
+2. Examine only n bytes.
+3. Return first matching byte address.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Find first byte equal to unsigned-char conversion of c in n-byte buffer; return pointer or NULL. NUL bytes are ordinary bytes.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ decode-unaligned-integer
+title: Read Unaligned 16-bit and 32-bit Integers in Either Byte Order
+difficulty: E
+category: Pointers & Strings
+order: 180
+## Problem
+Decode width 2 or 4 from a valid byte buffer, little or big endian as indicated. Return zero for invalid width. Do not cast to an integer pointer.
+
+Example: bytes 12 34, little endian.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+uint32_t read_integer(const uint8_t *p, unsigned width, bool little)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint8_t a[]={0,0x12,0x34,0x56,0x78};
+	CHECK(read_integer(a+1,2,false)==0x1234);
+	CHECK(read_integer(a+1,2,true)==0x3412);
+	CHECK(read_integer(a+1,4,false)==0x12345678u);
+	CHECK(read_integer(a+1,4,true)==0x78563412u);
+	CHECK(read_integer(NULL,3,false)==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Choose byte traversal order based on endianness. Shift accumulator by eight.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+uint32_t read_integer(const uint8_t *p, unsigned width, bool little)
+{
+	if (width!=2 && width!=4) return 0;
+	uint32_t x=0;
+	for (unsigned i=0;i<width;++i)
+		x=(x<<8)|p[little?width-1-i:i];
+	return x;
+}
+```
+## Explanation
+1. Choose byte traversal order based on endianness.
+2. Shift accumulator by eight.
+3. OR next byte without unaligned word access.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Decode width 2 or 4 from a valid byte buffer, little or big endian as indicated. Return zero for invalid width. Do not cast to an integer pointer.
+
+**Complexity:** O(width) time, O(1) space.
+
+@@@ array-size-macro
+title: Implement an Array Size Macro with Pointer Misuse Protection
+difficulty: M
+category: Pointers & Strings
+order: 181
+## Problem
+Use GCC/Clang C extensions to reject pointers in ARRAY_COUNT at compile time; use an array-reference template in C++17. In C, __typeof__ and __builtin_types_compatible_p are available. Implement supplied array_count for fixed int[7] plus macro. Tests call only actual arrays.
+
+Example: int a[7], sizeof(int)=4.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+#define ARRAY_COUNT(a) (0u) /* Write your code here */
+
+size_t array_count(void)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int a[7]={0};char b[13]={0};uint64_t c[3]={0};int d[2][4]={0};
+	CHECK(array_count()==7);
+	CHECK(ARRAY_COUNT(a)==7);
+	CHECK(ARRAY_COUNT(b)==13);
+	CHECK(ARRAY_COUNT(c)==3);
+	CHECK(ARRAY_COUNT(d)==2);
+	CHECK(ARRAY_COUNT(d[0])==4);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Compute total array size divided by element size. In C reject pointer types with a compile-time type comparison.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+#ifdef __cplusplus
+template <typename T, size_t N>
+constexpr size_t count_array(const T (&)[N])
+{
+	return N;
+}
+#define ARRAY_COUNT(a) count_array(a)
+#else
+#define ARRAY_COUNT(a) (sizeof(a)/sizeof((a)[0]) + \
+	0 * sizeof(char[1-2*__builtin_types_compatible_p(__typeof__(a),__typeof__(&(a)[0]))]))
+#endif
+
+size_t array_count(void)
+{
+	int a[7]={0};
+	return ARRAY_COUNT(a);
+}
+```
+## Explanation
+1. Compute total array size divided by element size.
+2. In C reject pointer types with a compile-time type comparison.
+3. In C++ deduce length from reference to array.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Use GCC/Clang C extensions to reject pointers in ARRAY_COUNT at compile time; use an array-reference template in C++17. In C, __typeof__ and __builtin_types_compatible_p are available. Implement supplied array_count for fixed int[7] plus macro. Tests call only actual arrays.
+
+**Complexity:** O(1) time and space, compile-time constant for fixed arrays.
+
+@@@ arena-bump-allocator
+title: Implement an Aligned Bump Arena Allocator
+difficulty: M
+category: Pointers & Strings
+order: 182
+## Problem
+Arena offsets relative to an already suitably aligned base, capacity 64 bytes. Allocate size>0 with power-of-two alignment up to 64, returning offset or SIZE_MAX. On failure preserve cursor. reset sets cursor to zero (caller may do so).
+
+Example: allocate 3 bytes then 8-byte-aligned 8 bytes.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { size_t used; } arena_t;
+
+size_t arena_alloc(arena_t *a, size_t size, size_t align)
+{
+	// Write your code here
+	return SIZE_MAX;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	arena_t a={0};
+	CHECK(arena_alloc(&a,3,1)==0&&a.used==3);
+	CHECK(arena_alloc(&a,8,8)==8&&a.used==16);
+	CHECK(arena_alloc(&a,49,1)==SIZE_MAX&&a.used==16);
+	CHECK(arena_alloc(&a,48,1)==16&&a.used==64);
+	CHECK(arena_alloc(&a,1,3)==SIZE_MAX&&a.used==64);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Round cursor up to requested alignment. Check size fits remaining capacity.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { size_t used; } arena_t;
+
+size_t arena_alloc(arena_t *a, size_t size, size_t align)
+{
+	if (!size || !align || align>64 || (align&(align-1))) return SIZE_MAX;
+	size_t off=(a->used+align-1)&~(align-1);
+	if (off>64 || size>64-off) return SIZE_MAX;
+	a->used=off+size;
+	return off;
+}
+```
+## Explanation
+1. Round cursor up to requested alignment.
+2. Check size fits remaining capacity.
+3. Advance cursor only on success.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Arena offsets relative to an already suitably aligned base, capacity 64 bytes. Allocate size>0 with power-of-two alignment up to 64, returning offset or SIZE_MAX. On failure preserve cursor. reset sets cursor to zero (caller may do so).
+
+**Complexity:** O(1) time, O(1) metadata.
+
+@@@ checked-calloc
+title: Implement calloc with Multiplication Overflow Protection
+difficulty: M
+category: Pointers & Strings
+order: 183
+## Problem
+Allocate n elements of size bytes using malloc and zero all bytes. Return NULL on multiplication overflow or zero-size request; caller frees valid result.
+
+Example: n=4,size=3.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+void *checked_calloc(size_t n, size_t size)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	unsigned char *p=(unsigned char *)checked_calloc(4,3);
+	CHECK(p!=NULL);
+	bool zero=true; if (p) for(unsigned i=0;i<12;++i)if(p[i])zero=false;
+	CHECK(p&&zero);
+	free(p);
+	CHECK(checked_calloc(SIZE_MAX,2)==NULL);
+	CHECK(checked_calloc(0,9)==NULL);
+	CHECK(checked_calloc(9,0)==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Reject zero and check division bound before multiplication. Allocate validated byte count.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+void *checked_calloc(size_t n, size_t size)
+{
+	if (!n || !size || n>SIZE_MAX/size) return NULL;
+	size_t bytes=n*size;
+	void *p=malloc(bytes);
+	if (p) memset(p,0,bytes);
+	return p;
+}
+```
+## Explanation
+1. Reject zero and check division bound before multiplication.
+2. Allocate validated byte count.
+3. Zero only successful allocation.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Allocate n elements of size bytes using malloc and zero all bytes. Return NULL on multiplication overflow or zero-size request; caller frees valid result.
+
+**Complexity:** O(n*size) zeroing time, O(1) auxiliary space excluding allocation.
+
+@@@ simplified-realloc
+title: Implement realloc Using Allocator-Owned Size Metadata
+difficulty: H
+category: Pointers & Strings
+order: 184
+## Problem
+Implement my_realloc for blocks originally returned by this function (or NULL). n=0 frees and returns NULL. On allocation failure leave old allocation valid. Preserve the first min(old_size,n) bytes, with max_align_t alignment. Use malloc/free as underlying primitives, not realloc. This educational implementation always moves when size changes; caller must pass only owned live pointers.
+
+Example: old allocation [7,0,0,9], grow from 4 to 8 bytes.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#ifdef __cplusplus
+using std::max_align_t;
+#endif
+
+
+void *my_realloc(void *p, size_t n)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	unsigned char *p=(unsigned char *)my_realloc(NULL,4);
+	CHECK(p!=NULL);
+	if (!p) return 1;
+	p[0]=7;p[3]=9;
+	unsigned char *q=(unsigned char *)my_realloc(p,8);
+	CHECK(q!=NULL&&q[0]==7&&q[3]==9);
+	if (!q) { my_realloc(p,0);return 1; }
+	CHECK(my_realloc(q,SIZE_MAX)==NULL&&q[0]==7&&q[3]==9);
+	p=(unsigned char *)my_realloc(q,2);
+	CHECK(p!=NULL&&p[0]==7);
+	if (!p) { my_realloc(q,0);return 1; }
+	CHECK(my_realloc(p,2)==p);
+	CHECK(my_realloc(p,0)==NULL);
+	CHECK(my_realloc(NULL,0)==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Reserve aligned metadata before returned pointer. Validate size and allocate replacement before freeing old.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#ifdef __cplusplus
+using std::max_align_t;
+#endif
+
+
+void *my_realloc(void *p, size_t n)
+{
+	const size_t header=sizeof(max_align_t);
+	unsigned char *raw=p?(unsigned char *)p-header:NULL;
+	if (!n) {
+		free(raw);
+		return NULL;
+	}
+	if (n>SIZE_MAX-header)
+		return NULL;
+	size_t old=0;
+	if (raw) {
+		memcpy(&old,raw,sizeof old);
+		if (old==n)
+			return p;
+	}
+	unsigned char *next=(unsigned char *)malloc(header+n);
+	if (!next)
+		return NULL;
+	memcpy(next,&n,sizeof n);
+	if (raw) {
+		memcpy(next+header,p,old<n?old:n);
+		free(raw);
+	}
+	return next+header;
+}
+```
+## Explanation
+1. Reserve aligned metadata before returned pointer.
+2. Validate size and allocate replacement before freeing old.
+3. Copy minimum of old and new lengths, then release old block.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Implement my_realloc for blocks originally returned by this function (or NULL). n=0 frees and returns NULL. On allocation failure leave old allocation valid. Preserve the first min(old_size,n) bytes, with max_align_t alignment. Use malloc/free as underlying primitives, not realloc. This educational implementation always moves when size changes; caller must pass only owned live pointers.
+
+**Complexity:** O(min(old,new)) copy time plus allocator work, O(1) metadata per block; temporarily holds both allocations.
+
+@@@ double-free-detection
+title: Memory Pool with Double-Free Detection
+difficulty: M
+category: Pointers & Strings
+order: 185
+## Problem
+Manage eight fixed blocks by index. Allocate returns lowest free block or -1. Release rejects invalid or already-free index. Bitmap 1 means allocated.
+
+Example: allocate block 0 and free twice.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint8_t live; } pool_t;
+
+int pool_op(pool_t *p, int index, bool allocate)
+{
+	// Write your code here
+	return -1;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	pool_t p={0};
+	CHECK(pool_op(&p,0,true)==0);
+	CHECK(pool_op(&p,0,false)==0);
+	CHECK(pool_op(&p,0,false)==-1);
+	CHECK(pool_op(&p,8,false)==-1);
+	p.live=255;
+	CHECK(pool_op(&p,0,true)==-1);
+	CHECK(pool_op(&p,7,false)==7&&p.live==127);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Use a live allocation bitmap. Allocate a free bit.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint8_t live; } pool_t;
+
+int pool_op(pool_t *p, int index, bool allocate)
+{
+	if (allocate) {
+		unsigned avail=(unsigned)(uint8_t)~p->live;
+		if (!avail) return -1;
+		index=__builtin_ctz(avail);
+		p->live=(uint8_t)(p->live|(1u<<index));
+		return index;
+	}
+	if (index<0||index>=8||!(p->live&(1u<<index))) return -1;
+	p->live=(uint8_t)(p->live&~(1u<<index));
+	return index;
+}
+```
+## Explanation
+1. Use a live allocation bitmap.
+2. Allocate a free bit.
+3. Before release check range and live bit to detect repeated frees.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Manage eight fixed blocks by index. Allocate returns lowest free block or -1. Release rejects invalid or already-free index. Bitmap 1 means allocated.
+
+**Complexity:** O(1) time and space for fixed pool.
+
+@@@ stack-canary
+title: Detect Stack Boundary Corruption with a Canary
+difficulty: E
+category: Pointers & Strings
+order: 186
+## Problem
+Simulate downward-growing stack in 16 words. Initialize first four words to guard 0xA5A5A5A5; stack_canary_ok returns true only if all guard words match. Not a complete hardware stack-overflow detector.
+
+Example: four guard words then stack data.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+void stack_guard_init(uint32_t *stack)
+{
+	// Write your code here
+	(void)stack;
+}
+
+bool stack_canary_ok(const uint32_t *stack)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint32_t a[16]={0};
+	CHECK(!stack_canary_ok(a));
+	stack_guard_init(a);
+	CHECK(stack_canary_ok(a)&&a[4]==0);
+	a[15]=7;
+	CHECK(stack_canary_ok(a));
+	a[3]=0;
+	CHECK(!stack_canary_ok(a));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Fill reserved boundary words with known pattern. Scan guards periodically or on context switch.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+void stack_guard_init(uint32_t *stack)
+{
+	for (unsigned i=0;i<4;++i) stack[i]=0xa5a5a5a5u;
+}
+
+bool stack_canary_ok(const uint32_t *stack)
+{
+	for (unsigned i=0;i<4;++i)
+		if (stack[i]!=0xa5a5a5a5u) return false;
+	return true;
+}
+```
+## Explanation
+1. Fill reserved boundary words with known pattern.
+2. Scan guards periodically or on context switch.
+3. Flag any overwritten word.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Simulate downward-growing stack in 16 words. Initialize first four words to guard 0xA5A5A5A5; stack_canary_ok returns true only if all guard words match. Not a complete hardware stack-overflow detector.
+
+**Complexity:** O(g) time for g guards, O(1) auxiliary space.
+
+@@@ serialize-record
+title: Serialize and Deserialize a Structure Without Padding
+difficulty: M
+category: Pointers & Strings
+order: 187
+## Problem
+Encode record id:uint16, value:uint32, flags:uint8 as exactly seven big-endian bytes. Decode the same wire format. Return false if len<7; preserve output on failure.
+
+Example: id=0x1234,value=0xABCDEF01,flags=7.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint16_t id; uint32_t value; uint8_t flags; } record_t;
+
+bool record_wire(record_t *r, uint8_t *buf, size_t len, bool encode)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	record_t a={0x1234,0xabcdef01u,7},b={0,0,0};uint8_t buf[7]={0},expected[]={0x12,0x34,0xab,0xcd,0xef,1,7};
+	CHECK(record_wire(&a,buf,7,true)&&memcmp(buf,expected,7)==0);
+	CHECK(record_wire(&b,buf,7,false)&&b.id==a.id&&b.value==a.value&&b.flags==a.flags);
+	CHECK(!record_wire(&b,buf,6,false)&&b.id==0x1234);
+	CHECK(!record_wire(&a,buf,0,true));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Check wire length. Encode each field using explicit shifts in agreed byte order.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint16_t id; uint32_t value; uint8_t flags; } record_t;
+
+bool record_wire(record_t *r, uint8_t *buf, size_t len, bool encode)
+{
+	if (len<7) return false;
+	if (encode) {
+		buf[0]=(uint8_t)(r->id>>8);buf[1]=(uint8_t)r->id;
+		for (unsigned i=0;i<4;++i) buf[2+i]=(uint8_t)(r->value>>(24-8*i));
+		buf[6]=r->flags;
+	} else {
+		r->id=(uint16_t)(((uint16_t)buf[0]<<8)|buf[1]);
+		r->value=0;
+		for (unsigned i=0;i<4;++i) r->value=(r->value<<8)|buf[2+i];
+		r->flags=buf[6];
+	}
+	return true;
+}
+```
+## Explanation
+1. Check wire length.
+2. Encode each field using explicit shifts in agreed byte order.
+3. Decode with unsigned accumulation instead of raw struct copy.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Encode record id:uint16, value:uint32, flags:uint8 as exactly seven big-endian bytes. Decode the same wire format. Return false if len<7; preserve output on failure.
+
+**Complexity:** O(1) time and space for fixed format.
+
+@@@ uart-tx-interrupt
+title: Interrupt-Driven UART Transmit Queue
+difficulty: M
+category: Drivers & Peripherals
+order: 188
+## Problem
+Simulate TX interrupt: queue bytes in four-slot FIFO, enable TX IRQ when nonempty. tx_isr writes next byte to *reg if ready and disables IRQ after final byte; returns false when no byte sent. Zero-initialize; serialized caller/ISR simulation.
+
+Example: queue A,B then two ready interrupts.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint8_t buf[4]; unsigned head,count; bool irq_enabled; } tx_t;
+
+bool tx_enqueue(tx_t *t, uint8_t b)
+{
+	// Write your code here
+	return false;
+}
+
+bool tx_isr(tx_t *t, bool ready, uint8_t *reg)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	tx_t t={};uint8_t reg=0;
+	CHECK(tx_enqueue(&t,65)&&t.irq_enabled);
+	CHECK(tx_enqueue(&t,66)&&t.count==2);
+	CHECK(!tx_isr(&t,false,&reg)&&t.count==2);
+	CHECK(tx_isr(&t,true,&reg)&&reg==65&&t.irq_enabled);
+	CHECK(tx_isr(&t,true,&reg)&&reg==66&&!t.irq_enabled);
+	CHECK(!tx_isr(&t,true,&reg));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Queue data and enable TX-ready interrupt. On ready write oldest byte.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint8_t buf[4]; unsigned head,count; bool irq_enabled; } tx_t;
+
+bool tx_enqueue(tx_t *t, uint8_t b)
+{
+	if (t->count==4) return false;
+	t->buf[(t->head+t->count)%4]=b;
+	++t->count;
+	t->irq_enabled=true;
+	return true;
+}
+
+bool tx_isr(tx_t *t, bool ready, uint8_t *reg)
+{
+	if (!ready||!t->count) return false;
+	*reg=t->buf[t->head];
+	t->head=(t->head+1)%4;
+	--t->count;
+	t->irq_enabled=t->count!=0;
+	return true;
+}
+```
+## Explanation
+1. Queue data and enable TX-ready interrupt.
+2. On ready write oldest byte.
+3. Disable interrupt after queue empties.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Simulate TX interrupt: queue bytes in four-slot FIFO, enable TX IRQ when nonempty. tx_isr writes next byte to *reg if ready and disables IRQ after final byte; returns false when no byte sent. Zero-initialize; serialized caller/ISR simulation.
+
+**Complexity:** O(1) per event, fixed storage.
+
+@@@ i2c-repeated-start
+title: I2C Register Read with Repeated Start
+difficulty: M
+category: Drivers & Peripherals
+order: 189
+## Problem
+Build sequence of I2C bus operations for reading one byte from a 7-bit device register. op kinds: 0 START, 1 WRITE, 2 RESTART, 3 READ_NACK, 4 STOP. Fill exactly seven entries on valid addr<=127. Return false otherwise. Host model, not actual bus signaling.
+
+Example: address 0x50, register 0x12.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint8_t kind,byte; } op_t;
+
+bool i2c_read_seq(uint8_t addr, uint8_t reg, op_t *out)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	op_t o[7]={};
+	CHECK(i2c_read_seq(0x50,0x12,o)&&o[0].kind==0&&o[1].byte==0xa0&&o[2].byte==0x12);
+	CHECK(o[3].kind==2&&o[4].kind==1&&o[4].byte==0xa1);
+	CHECK(o[5].kind==3&&o[6].kind==4);
+	CHECK(!i2c_read_seq(128,0,o));
+	CHECK(i2c_read_seq(0x7f,0,o)&&o[4].byte==255);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Send START and write address plus register. Issue repeated START without STOP.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint8_t kind,byte; } op_t;
+
+bool i2c_read_seq(uint8_t addr, uint8_t reg, op_t *out)
+{
+	if (addr>127) return false;
+	out[0].kind=0;out[0].byte=0;
+	out[1].kind=1;out[1].byte=(uint8_t)(addr<<1);
+	out[2].kind=1;out[2].byte=reg;
+	out[3].kind=2;out[3].byte=0;
+	out[4].kind=1;out[4].byte=(uint8_t)((addr<<1)|1);
+	out[5].kind=3;out[5].byte=0;
+	out[6].kind=4;out[6].byte=0;
+	return true;
+}
+```
+## Explanation
+1. Send START and write address plus register.
+2. Issue repeated START without STOP.
+3. Send read address, read one byte with NACK, then STOP.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Build sequence of I2C bus operations for reading one byte from a 7-bit device register. op kinds: 0 START, 1 WRITE, 2 RESTART, 3 READ_NACK, 4 STOP. Fill exactly seven entries on valid addr<=127. Return false otherwise. Host model, not actual bus signaling.
+
+**Complexity:** O(1) time and space for one-byte read.
+
+@@@ gpio-config-registers
+title: Configure GPIO Direction and Output Using Registers
+difficulty: E
+category: Drivers & Peripherals
+order: 190
+## Problem
+Simulate 32 GPIO pins: set direction bit for output; update latch to requested level only when output. Input clears direction and preserves latch. Return false for pin>=32. Ordinary modeled registers, not hardware-atomic.
+
+Example: pin=3, output high.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint32_t dir,latch; } gpio_t;
+
+bool gpio_config(gpio_t *g, unsigned pin, bool output, bool level)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	gpio_t g={0,0};
+	CHECK(gpio_config(&g,3,true,true)&&g.dir==8&&g.latch==8);
+	CHECK(gpio_config(&g,3,false,false)&&g.dir==0&&g.latch==8);
+	CHECK(gpio_config(&g,31,true,false)&&g.dir==0x80000000u);
+	CHECK(!gpio_config(&g,32,true,true)&&g.dir==0x80000000u);
+	CHECK(gpio_config(&g,3,true,false)&&g.latch==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Validate pin and build one-bit mask. Set latch before enabling output to avoid modeled transition glitch.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint32_t dir,latch; } gpio_t;
+
+bool gpio_config(gpio_t *g, unsigned pin, bool output, bool level)
+{
+	if (pin>=32) return false;
+	uint32_t m=UINT32_C(1)<<pin;
+	if (output) {
+		if (level) g->latch|=m; else g->latch&=~m;
+		g->dir|=m;
+	} else g->dir&=~m;
+	return true;
+}
+```
+## Explanation
+1. Validate pin and build one-bit mask.
+2. Set latch before enabling output to avoid modeled transition glitch.
+3. Clear direction for input while preserving other pins.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Simulate 32 GPIO pins: set direction bit for output; update latch to requested level only when output. Input clears direction and preserves latch. Return false for pin>=32. Ordinary modeled registers, not hardware-atomic.
+
+**Complexity:** O(1) time and space.
+
+@@@ nonblocking-led-blink
+title: Non-Blocking LED Blink with Wrap-Safe Ticks
+difficulty: E
+category: Drivers & Peripherals
+order: 191
+## Problem
+Toggle LED when unsigned elapsed ticks >= period (period>0). Preserve phase by advancing last by whole elapsed periods, even if polling is delayed. Assume less than 2^32 ticks since last call. Return current LED state.
+
+Example: period=5, initial off.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint32_t last; bool on; } blink_t;
+
+bool led_tick(blink_t *b, uint32_t now, uint32_t period)
+{
+	// Write your code here
+	return b->on;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	blink_t b={0,false};
+	CHECK(!led_tick(&b,4,5)&&b.last==0);
+	CHECK(led_tick(&b,5,5)&&b.last==5);
+	CHECK(led_tick(&b,15,5)&&b.last==15);
+	CHECK(!led_tick(&b,20,5)&&b.last==20);
+	b.last=UINT32_MAX-1;b.on=false;
+	CHECK(led_tick(&b,3,5)&&b.last==3);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Compute unsigned elapsed ticks. Count complete periods and toggle on odd count.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint32_t last; bool on; } blink_t;
+
+bool led_tick(blink_t *b, uint32_t now, uint32_t period)
+{
+	if (!period) return b->on;
+	uint32_t elapsed=now-b->last,steps=elapsed/period;
+	if (steps&1u) b->on=!b->on;
+	b->last+=steps*period;
+	return b->on;
+}
+```
+## Explanation
+1. Compute unsigned elapsed ticks.
+2. Count complete periods and toggle on odd count.
+3. Advance last by complete periods without blocking.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Toggle LED when unsigned elapsed ticks >= period (period>0). Preserve phase by advancing last by whole elapsed periods, even if polling is delayed. Assume less than 2^32 ticks since last call. Return current LED state.
+
+**Complexity:** O(1) time and space.
+
+@@@ transition-table-fsm
+title: Implement a Table-Driven Finite State Machine
+difficulty: M
+category: Drivers & Peripherals
+order: 192
+## Problem
+State 0 idle,1 active,2 error. Events 0 start,1 complete,2 fault,3 reset. Idle start->active, active complete->idle, fault always->error, reset always->idle, other valid combinations stay. Invalid inputs leave state unchanged.
+
+Example: IDLE, START, FAULT, RESET.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+unsigned fsm_next(unsigned state, unsigned event)
+{
+	// Write your code here
+	return state;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(fsm_next(0,0)==1);
+	CHECK(fsm_next(1,1)==0);
+	CHECK(fsm_next(1,2)==2);
+	CHECK(fsm_next(2,0)==2);
+	CHECK(fsm_next(2,3)==0);
+	CHECK(fsm_next(8,0)==8&&fsm_next(1,8)==1);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Represent each valid state/event transition in constant table. Validate indices.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+unsigned fsm_next(unsigned state, unsigned event)
+{
+	static const unsigned table[3][4]={
+		{1,0,2,0},
+		{1,0,2,0},
+		{2,2,2,0}
+	};
+	return state<3 && event<4?table[state][event]:state;
+}
+```
+## Explanation
+1. Represent each valid state/event transition in constant table.
+2. Validate indices.
+3. Return indexed next state.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. State 0 idle,1 active,2 error. Events 0 start,1 complete,2 fault,3 reset. Idle start->active, active complete->idle, fault always->error, reset always->idle, other valid combinations stay. Invalid inputs leave state unchanged.
+
+**Complexity:** O(1) time, O(states*events) table storage.
+
+@@@ software-multiple-timers
+title: Implement Multiple Software Timers
+difficulty: M
+category: Drivers & Peripherals
+order: 193
+## Problem
+Four one-shot timers with start tick, duration and active flag. Poll at now; return bitmap of expired timers and deactivate them. Durations and elapsed time fit uint32; at most one wrap between start and poll.
+
+Example: A starts 0 duration 5, B starts 2 duration 8.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint32_t start,duration; bool active; } soft_timer_t;
+
+uint32_t timers_poll(soft_timer_t *t, uint32_t now)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	soft_timer_t t[4]={{0,5,true},{2,8,true},{UINT32_MAX-1,5,true},{0,1,false}};
+	CHECK(timers_poll(t,3)==4);
+	CHECK(timers_poll(t,5)==1);
+	CHECK(timers_poll(t,9)==0);
+	CHECK(timers_poll(t,10)==2);
+	CHECK(timers_poll(t,100)==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Scan active timers. Use unsigned subtraction for wrap-safe elapsed time.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint32_t start,duration; bool active; } soft_timer_t;
+
+uint32_t timers_poll(soft_timer_t *t, uint32_t now)
+{
+	uint32_t expired=0;
+	for (unsigned i=0;i<4;++i) {
+		if (t[i].active && (uint32_t)(now-t[i].start)>=t[i].duration) {
+			t[i].active=false;
+			expired|=UINT32_C(1)<<i;
+		}
+	}
+	return expired;
+}
+```
+## Explanation
+1. Scan active timers.
+2. Use unsigned subtraction for wrap-safe elapsed time.
+3. Set corresponding result bit and deactivate one-shot.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Four one-shot timers with start tick, duration and active flag. Poll at now; return bitmap of expired timers and deactivate them. Durations and elapsed time fit uint32; at most one wrap between start and poll.
+
+**Complexity:** O(number of timers) per poll, O(1) auxiliary space.
+
+@@@ crc32-ieee
+title: Implement CRC-32 IEEE (Bitwise and Lookup Table)
+difficulty: M
+category: Drivers & Peripherals
+order: 194
+## Problem
+Compute reflected IEEE CRC-32 using polynomial 0xEDB88320, initial/final XOR 0xFFFFFFFF. table=true uses locally generated 256-entry lookup table; false uses bitwise update. Empty yields 0.
+
+Example: ASCII 123456789.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+uint32_t crc32_ieee(const uint8_t *data, size_t n, bool table)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	const uint8_t *s=(const uint8_t *)"123456789";uint8_t z[]={0};
+	CHECK(crc32_ieee(s,9,false)==0xcbf43926u);
+	CHECK(crc32_ieee(s,9,true)==0xcbf43926u);
+	CHECK(crc32_ieee(NULL,0,false)==0);
+	CHECK(crc32_ieee(z,1,false)==0xd202ef8du);
+	CHECK(crc32_ieee(z,1,true)==0xd202ef8du);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Initialize CRC to all ones. XOR each byte and apply eight reflected polynomial steps or equivalent lookup.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+static uint32_t crc_step(uint32_t x)
+{
+	for (unsigned j=0;j<8;++j)
+		x=(x>>1)^((x&1u)?0xedb88320u:0u);
+	return x;
+}
+
+uint32_t crc32_ieee(const uint8_t *data, size_t n, bool table)
+{
+	uint32_t crc=UINT32_MAX;
+	if (table) {
+		uint32_t lut[256];
+		for (unsigned i=0;i<256;++i) lut[i]=crc_step(i);
+		for (size_t i=0;i<n;++i) crc=(crc>>8)^lut[(crc^data[i])&255u];
+	} else {
+		for (size_t i=0;i<n;++i) crc=crc_step(crc^data[i]);
+	}
+	return crc^UINT32_MAX;
+}
+```
+## Explanation
+1. Initialize CRC to all ones.
+2. XOR each byte and apply eight reflected polynomial steps or equivalent lookup.
+3. Complement final remainder.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Compute reflected IEEE CRC-32 using polynomial 0xEDB88320, initial/final XOR 0xFFFFFFFF. table=true uses locally generated 256-entry lookup table; false uses bitwise update. Empty yields 0.
+
+**Complexity:** O(8n) bitwise time or O(2048+n) table-build time, O(1) or 256 words space.
+
+@@@ producer-consumer-condvar
+title: Blocking Producer-Consumer with Mutex and Condition Variables
+difficulty: H
+category: Concurrency & RTOS
+order: 195
+## Problem
+Capacity 4 FIFO. Initialized pthread mutex and not_empty/not_full condition variables. put=true enqueues, false dequeues. Wait in a predicate loop; no cancellation or shutdown. Valid arguments.
+
+Example: producer pushes 3,4; consumer pops twice.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+typedef struct { pthread_mutex_t lock; pthread_cond_t not_empty,not_full; int data[4]; unsigned head,count; } queue_t;
+
+void pc_transfer(queue_t *q, int *v, bool put)
+{
+	// Write your code here
+	(void)q;
+	(void)v;
+	(void)put;
+}
+
+/* ---- tests ---- */
+typedef struct { queue_t *q; bool ok; } pc_test_t;
+static void *produce_test(void *arg)
+{
+	pc_test_t *s=(pc_test_t *)arg;
+	for (int i=0;i<128;++i) {int x=i;pc_transfer(s->q,&x,true);}
+	return NULL;
+}
+static void *consume_test(void *arg)
+{
+	pc_test_t *s=(pc_test_t *)arg;
+	s->ok=true;
+	for (int i=0;i<128;++i) {int x=-1;pc_transfer(s->q,&x,false);if(x!=i)s->ok=false;}
+	return NULL;
+}
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	queue_t q={};pthread_mutex_init(&q.lock,NULL);pthread_cond_init(&q.not_empty,NULL);pthread_cond_init(&q.not_full,NULL);
+	int x=3,y=4,z=0;
+	pc_transfer(&q,&x,true);
+	CHECK(q.count==1);
+	pc_transfer(&q,&y,true);
+	CHECK(q.count==2);
+	pc_transfer(&q,&z,false);
+	CHECK(z==3&&q.count==1);
+	pc_transfer(&q,&z,false);
+	CHECK(z==4&&q.count==0);
+	pc_test_t t={&q,false};pthread_t a,b;
+	int ea=pthread_create(&a,NULL,consume_test,&t),eb=pthread_create(&b,NULL,produce_test,&t);
+	CHECK(ea==0&&eb==0);
+	if(ea||eb)return 1;
+	pthread_join(a,NULL);pthread_join(b,NULL);
+	CHECK(t.ok&&q.count==0);
+	pthread_cond_destroy(&q.not_empty);pthread_cond_destroy(&q.not_full);pthread_mutex_destroy(&q.lock);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Lock shared state and wait while predicate false. Update queue under lock.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+typedef struct { pthread_mutex_t lock; pthread_cond_t not_empty,not_full; int data[4]; unsigned head,count; } queue_t;
+
+void pc_transfer(queue_t *q, int *v, bool put)
+{
+	pthread_mutex_lock(&q->lock);
+	if (put) {
+		while (q->count==4)
+			pthread_cond_wait(&q->not_full,&q->lock);
+		q->data[(q->head+q->count)%4]=*v;
+		++q->count;
+		pthread_cond_signal(&q->not_empty);
+	} else {
+		while (!q->count)
+			pthread_cond_wait(&q->not_empty,&q->lock);
+		*v=q->data[q->head];
+		q->head=(q->head+1)%4;
+		--q->count;
+		pthread_cond_signal(&q->not_full);
+	}
+	pthread_mutex_unlock(&q->lock);
+}
+```
+## Explanation
+1. Lock shared state and wait while predicate false.
+2. Update queue under lock.
+3. Signal opposite condition after transfer.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Capacity 4 FIFO. Initialized pthread mutex and not_empty/not_full condition variables. put=true enqueues, false dequeues. Wait in a predicate loop; no cancellation or shutdown. Valid arguments.
+
+**Complexity:** O(1) queue work per operation, blocking duration scheduler-dependent.
+
+@@@ ordered-three-threads
+title: Synchronize Three Threads in Fixed Order
+difficulty: H
+category: Concurrency & RTOS
+order: 196
+## Problem
+Host simulation. Three workers with id 0,1,2 each call ordered_worker exactly once; use initialized mutex/condition and shared state next=0. Append ID to output only on its turn; broadcast after increment. No thread cancellation.
+
+Example: workers 0,1,2.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+typedef struct { pthread_mutex_t lock; pthread_cond_t cv; unsigned next,out[3]; } ordered_t;
+
+void ordered_worker(ordered_t *s, unsigned id)
+{
+	// Write your code here
+	(void)s;
+	(void)id;
+}
+
+/* ---- tests ---- */
+typedef struct { ordered_t *s; unsigned id; } order_arg_t;
+static void *order_test(void *arg)
+{
+	order_arg_t *a=(order_arg_t *)arg;
+	ordered_worker(a->s,a->id);
+	return NULL;
+}
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	ordered_t s={};pthread_mutex_init(&s.lock,NULL);pthread_cond_init(&s.cv,NULL);
+	ordered_worker(&s,0);
+	CHECK(s.next==1&&s.out[0]==0);
+	ordered_worker(&s,1);
+	CHECK(s.next==2&&s.out[1]==1);
+	ordered_worker(&s,2);
+	CHECK(s.next==3&&s.out[2]==2);
+	CHECK(s.out[0]==0&&s.out[1]==1&&s.out[2]==2);
+	s.next=0; memset(s.out,255,sizeof s.out);
+	order_arg_t a[3]={{&s,0},{&s,1},{&s,2}};pthread_t th[3];
+	int e2=pthread_create(&th[2],NULL,order_test,&a[2]);
+	int e1=pthread_create(&th[1],NULL,order_test,&a[1]);
+	int e0=pthread_create(&th[0],NULL,order_test,&a[0]);
+	CHECK(!e0&&!e1&&!e2);
+	if(e0||e1||e2)return 1;
+	for(unsigned i=0;i<3;++i)pthread_join(th[i],NULL);
+	CHECK(s.next==3&&s.out[0]==0&&s.out[1]==1&&s.out[2]==2);
+	pthread_cond_destroy(&s.cv);pthread_mutex_destroy(&s.lock);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Use shared turn counter guarded by mutex. Wait in a loop until worker's ID matches turn.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+typedef struct { pthread_mutex_t lock; pthread_cond_t cv; unsigned next,out[3]; } ordered_t;
+
+void ordered_worker(ordered_t *s, unsigned id)
+{
+	pthread_mutex_lock(&s->lock);
+	while (s->next!=id)
+		pthread_cond_wait(&s->cv,&s->lock);
+	s->out[s->next++]=id;
+	pthread_cond_broadcast(&s->cv);
+	pthread_mutex_unlock(&s->lock);
+}
+```
+## Explanation
+1. Use shared turn counter guarded by mutex.
+2. Wait in a loop until worker's ID matches turn.
+3. Record ID and broadcast next turn.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Host simulation. Three workers with id 0,1,2 each call ordered_worker exactly once; use initialized mutex/condition and shared state next=0. Append ID to output only on its turn; broadcast after increment. No thread cancellation.
+
+**Complexity:** O(1) work per worker, waiting depends on scheduler.
+
+@@@ atomic-cas-increment
+title: Atomic Increment with Compare-and-Swap
+difficulty: M
+category: Concurrency & RTOS
+order: 197
+## Problem
+Atomically increment uint32 counter modulo 2^32 and return new value. Use GCC/Clang __atomic builtins. Counter accesses concurrent with other threads must also be atomic.
+
+Example: counter=5; two threads increment.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+
+uint32_t cas_inc(uint32_t *counter)
+{
+	// Write your code here
+	return *counter;
+}
+
+/* ---- tests ---- */
+static void *cas_test(void *p)
+{
+	uint32_t *counter=(uint32_t *)p;
+	for(unsigned i=0;i<1000;++i)cas_inc(counter);
+	return NULL;
+}
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint32_t c=0;
+	CHECK(cas_inc(&c)==1&&c==1);
+	CHECK(cas_inc(&c)==2&&c==2);
+	c=UINT32_MAX;
+	CHECK(cas_inc(&c)==0&&c==0);
+	CHECK(cas_inc(&c)==1&&c==1);
+	c=0;pthread_t a,b;
+	int e1=pthread_create(&a,NULL,cas_test,&c),e2=pthread_create(&b,NULL,cas_test,&c);
+	CHECK(e1==0&&e2==0);
+	if(e1||e2)return 1;
+	pthread_join(a,NULL);pthread_join(b,NULL);
+	CHECK(c==2000);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Load current counter atomically. Compute increment and attempt compare exchange.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+
+uint32_t cas_inc(uint32_t *counter)
+{
+	uint32_t old=__atomic_load_n(counter,__ATOMIC_RELAXED);
+	for (;;) {
+		uint32_t next=old+1u;
+		if (__atomic_compare_exchange_n(counter,&old,next,true,
+						__ATOMIC_RELAXED,__ATOMIC_RELAXED))
+			return next;
+	}
+}
+```
+## Explanation
+1. Load current counter atomically.
+2. Compute increment and attempt compare exchange.
+3. Retry with observed value on failure.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Atomically increment uint32 counter modulo 2^32 and return new value. Use GCC/Clang __atomic builtins. Counter accesses concurrent with other threads must also be atomic.
+
+**Complexity:** O(retries) time, O(1) space; lock-free only if target atomics are lock-free.
+
+@@@ counting-semaphore-condvar
+title: Implement a Counting Semaphore Using Mutex and Condition Variable
+difficulty: M
+category: Concurrency & RTOS
+order: 198
+## Problem
+Initialized semaphore with count <= max (max>0). wait=true blocks until count>0 and decrements; false posts unless at max. Return false on post overflow. No cancellation.
+
+Example: max=2, post twice then wait.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+typedef struct { pthread_mutex_t lock; pthread_cond_t cv; unsigned count,max; } custom_sem_t;
+
+bool sem_op(custom_sem_t *s, bool wait)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	custom_sem_t s={};s.max=2;pthread_mutex_init(&s.lock,NULL);pthread_cond_init(&s.cv,NULL);
+	CHECK(sem_op(&s,false)&&s.count==1);
+	CHECK(sem_op(&s,false)&&s.count==2);
+	CHECK(!sem_op(&s,false)&&s.count==2);
+	CHECK(sem_op(&s,true)&&s.count==1);
+	CHECK(sem_op(&s,true)&&s.count==0);
+	pthread_cond_destroy(&s.cv);pthread_mutex_destroy(&s.lock);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Protect count with mutex. Wait while count zero and consume permit.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+typedef struct { pthread_mutex_t lock; pthread_cond_t cv; unsigned count,max; } custom_sem_t;
+
+bool sem_op(custom_sem_t *s, bool wait)
+{
+	pthread_mutex_lock(&s->lock);
+	if (wait) {
+		while (!s->count)
+			pthread_cond_wait(&s->cv,&s->lock);
+		--s->count;
+	} else {
+		if (s->count==s->max) {
+			pthread_mutex_unlock(&s->lock);
+			return false;
+		}
+		++s->count;
+		pthread_cond_signal(&s->cv);
+	}
+	pthread_mutex_unlock(&s->lock);
+	return true;
+}
+```
+## Explanation
+1. Protect count with mutex.
+2. Wait while count zero and consume permit.
+3. Post with maximum check and wake waiter.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Initialized semaphore with count <= max (max>0). wait=true blocks until count>0 and decrements; false posts unless at max. Return false on post overflow. No cancellation.
+
+**Complexity:** O(1) counter work; waiting depends on scheduler.
+
+@@@ thread-safe-once
+title: Implement Thread-Safe One-Time Initialization
+difficulty: M
+category: Concurrency & RTOS
+order: 199
+## Problem
+Zero-initialize once_t. GCC atomics. Call supplied init callback exactly once across concurrent callers, all return only after callback completes. Callback must not recurse, fail or throw; callers may spin briefly.
+
+Example: two callers, initialization count starts 0.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+#include <sched.h>
+typedef struct { unsigned state; } once_t;
+typedef void (*init_fn)(void *);
+
+void call_once_custom(once_t *o, init_fn init, void *arg)
+{
+	// Write your code here
+	(void)o;
+	(void)init;
+	(void)arg;
+}
+
+/* ---- tests ---- */
+static void inc_init(void *p)
+{
+	__atomic_fetch_add((int *)p,1,__ATOMIC_RELAXED);
+}
+typedef struct {once_t *once;int *count;} once_arg_t;
+static void *once_test(void *p)
+{
+	once_arg_t *a=(once_arg_t *)p;
+	call_once_custom(a->once,inc_init,a->count);
+	return NULL;
+}
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	once_t o={0};int n=0;
+	call_once_custom(&o,inc_init,&n);
+	CHECK(n==1&&o.state==2);
+	call_once_custom(&o,inc_init,&n);
+	CHECK(n==1);
+	once_t p={0};
+	call_once_custom(&p,inc_init,&n);
+	CHECK(n==2&&p.state==2);
+	call_once_custom(&o,inc_init,&n);
+	CHECK(n==2);
+	once_t shared={0};int count=0;once_arg_t arg={&shared,&count};pthread_t a,b;
+	int e1=pthread_create(&a,NULL,once_test,&arg),e2=pthread_create(&b,NULL,once_test,&arg);
+	CHECK(e1==0&&e2==0);
+	if(e1||e2)return 1;
+	pthread_join(a,NULL);pthread_join(b,NULL);
+	CHECK(count==1&&shared.state==2);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+CAS state 0 to initializing. Winner runs callback and release-stores completed.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+#include <sched.h>
+typedef struct { unsigned state; } once_t;
+typedef void (*init_fn)(void *);
+
+void call_once_custom(once_t *o, init_fn init, void *arg)
+{
+	unsigned expected=0;
+	if (__atomic_compare_exchange_n(&o->state,&expected,1,false,
+					__ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE)) {
+		init(arg);
+		__atomic_store_n(&o->state,2,__ATOMIC_RELEASE);
+	} else {
+		while (__atomic_load_n(&o->state,__ATOMIC_ACQUIRE)!=2)
+			sched_yield();
+	}
+}
+```
+## Explanation
+1. CAS state 0 to initializing.
+2. Winner runs callback and release-stores completed.
+3. Other callers acquire-load completion before returning.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Zero-initialize once_t. GCC atomics. Call supplied init callback exactly once across concurrent callers, all return only after callback completes. Callback must not recurse, fail or throw; callers may spin briefly.
+
+**Complexity:** O(1) winner bookkeeping, wait time depends on initialization; O(1) state.
+
+@@@ event-flags
+title: Implement RTOS Event Flags with Atomic Bit Updates
+difficulty: M
+category: Concurrency & RTOS
+order: 200
+## Problem
+Atomically OR set_bits into flags. Try take requested mask: all=true requires all bits, otherwise any matching; return acquired bits and clear only them. Zero mask returns 0. GCC atomics; nonblocking model.
+
+Example: flags=0101, mask=0011.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+uint32_t event_update(uint32_t *flags, uint32_t set_bits, uint32_t mask, bool all)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint32_t f=0;
+	CHECK(event_update(&f,5,0,false)==0&&f==5);
+	CHECK(event_update(&f,0,3,true)==0&&f==5);
+	CHECK(event_update(&f,0,3,false)==1&&f==4);
+	CHECK(event_update(&f,2,6,true)==6&&f==0);
+	CHECK(event_update(&f,0,1,false)==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Publish event bits with atomic OR. Test mask for any/all predicate.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+uint32_t event_update(uint32_t *flags, uint32_t set_bits, uint32_t mask, bool all)
+{
+	if (set_bits) __atomic_fetch_or(flags,set_bits,__ATOMIC_RELEASE);
+	uint32_t old=__atomic_load_n(flags,__ATOMIC_ACQUIRE);
+	for (;;) {
+		uint32_t hit=old&mask;
+		if (!hit || (all && hit!=mask)) return 0;
+		uint32_t next=old&~hit;
+		if (__atomic_compare_exchange_n(flags,&old,next,true,
+						__ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE))
+			return hit;
+	}
+}
+```
+## Explanation
+1. Publish event bits with atomic OR.
+2. Test mask for any/all predicate.
+3. CAS clear only observed requested bits, retry on interference.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Atomically OR set_bits into flags. Try take requested mask: all=true requires all bits, otherwise any matching; return acquired bits and clear only them. Zero mask returns 0. GCC atomics; nonblocking model.
+
+**Complexity:** O(retries) time, O(1) space.
+
+@@@ timed-resource-pool
+title: Thread-Safe Resource Pool with Timeout
+difficulty: H
+category: Concurrency & RTOS
+order: 201
+## Problem
+Four resources, bitmap 1 means used. Initialized mutex/condition with CLOCK_REALTIME. acquire=true waits for a free resource until absolute deadline, returns lowest free ID or -1; release validates ID and wakes waiter. No cancellation.
+
+Example: pool full, release resource 2, acquire.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+#include <time.h>
+typedef struct { pthread_mutex_t lock; pthread_cond_t cv; unsigned used; } pool_t;
+
+int resource_op(pool_t *p, bool acquire, int id, const struct timespec *deadline)
+{
+	// Write your code here
+	return -1;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	pool_t p={};pthread_mutex_init(&p.lock,NULL);pthread_cond_init(&p.cv,NULL);
+	struct timespec deadline={0,0};
+	CHECK(resource_op(&p,true,0,&deadline)==0);
+	CHECK(resource_op(&p,true,0,&deadline)==1);
+	p.used=15;
+	CHECK(resource_op(&p,true,0,&deadline)==-1);
+	CHECK(resource_op(&p,false,2,&deadline)==2&&p.used==11);
+	CHECK(resource_op(&p,false,2,&deadline)==-1);
+	CHECK(resource_op(&p,true,0,&deadline)==2);
+	pthread_cond_destroy(&p.cv);pthread_mutex_destroy(&p.lock);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Lock bitmap and wait while all resources used. Select lowest zero bit and mark live.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+#include <time.h>
+typedef struct { pthread_mutex_t lock; pthread_cond_t cv; unsigned used; } pool_t;
+
+int resource_op(pool_t *p, bool acquire, int id, const struct timespec *deadline)
+{
+	pthread_mutex_lock(&p->lock);
+	if (acquire) {
+		while (p->used==15u) {
+			int e=pthread_cond_timedwait(&p->cv,&p->lock,deadline);
+			if (e && p->used==15u) {
+				pthread_mutex_unlock(&p->lock);
+				return -1;
+			}
+		}
+		id=__builtin_ctz(~p->used&15u);
+		p->used|=1u<<id;
+	} else {
+		if (id<0||id>=4||!(p->used&(1u<<id))) id=-1;
+		else {
+			p->used&=~(1u<<id);
+			pthread_cond_signal(&p->cv);
+		}
+	}
+	pthread_mutex_unlock(&p->lock);
+	return id;
+}
+```
+## Explanation
+1. Lock bitmap and wait while all resources used.
+2. Select lowest zero bit and mark live.
+3. On release validate and notify a waiting thread.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Four resources, bitmap 1 means used. Initialized mutex/condition with CLOCK_REALTIME. acquire=true waits for a free resource until absolute deadline, returns lowest free ID or -1; release validates ID and wakes waiter. No cancellation.
+
+**Complexity:** O(1) work per operation, waiting deadline/scheduler-dependent.
+
+@@@ fixed-thread-pool
+title: Fixed-Size Thread Pool Worker with Shared Job Queue
+difficulty: H
+category: Concurrency & RTOS
+order: 202
+## Problem
+Implement worker loop for initialized queue of up to 4 jobs, with mutex, condition, stop flag. Producers enqueue under lock and signal. Worker waits while empty and not stopping, pops FIFO job and runs callback outside lock; exits only when stopping and queue empty. No cancellation.
+
+Example: two queued jobs and stop requested.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+typedef void (*job_fn)(void *);
+typedef struct { job_fn fn; void *arg; } job_t;
+typedef struct { pthread_mutex_t lock; pthread_cond_t cv; job_t jobs[4]; unsigned head,count; bool stop; } pool_t;
+
+void worker_loop(pool_t *p)
+{
+	// Write your code here
+	(void)p;
+}
+
+/* ---- tests ---- */
+static void run_job(void *p)
+{
+	__atomic_fetch_add((int *)p,1,__ATOMIC_RELAXED);
+}
+static void *worker_test(void *p)
+{
+	worker_loop((pool_t *)p);
+	return NULL;
+}
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	pool_t p={};pthread_mutex_init(&p.lock,NULL);pthread_cond_init(&p.cv,NULL);
+	int n=0;p.stop=true;
+	worker_loop(&p);
+	CHECK(n==0&&p.count==0);
+	p.jobs[0].fn=run_job;p.jobs[0].arg=&n;p.jobs[1]=p.jobs[0];p.count=2;
+	worker_loop(&p);
+	CHECK(n==2);
+	CHECK(p.count==0&&p.head==2);
+	worker_loop(&p);
+	CHECK(n==2);
+	p.head=0;p.count=4;for(unsigned i=0;i<4;++i)p.jobs[i]=p.jobs[0];
+	pthread_t a,b;
+	int e1=pthread_create(&a,NULL,worker_test,&p),e2=pthread_create(&b,NULL,worker_test,&p);
+	CHECK(e1==0&&e2==0);
+	if(e1||e2)return 1;
+	pthread_join(a,NULL);pthread_join(b,NULL);
+	CHECK(n==6&&p.count==0);
+	pthread_cond_destroy(&p.cv);pthread_mutex_destroy(&p.lock);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Wait on queue predicate under mutex. Pop job and unlock before invoking callback.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+typedef void (*job_fn)(void *);
+typedef struct { job_fn fn; void *arg; } job_t;
+typedef struct { pthread_mutex_t lock; pthread_cond_t cv; job_t jobs[4]; unsigned head,count; bool stop; } pool_t;
+
+void worker_loop(pool_t *p)
+{
+	for (;;) {
+		pthread_mutex_lock(&p->lock);
+		while (!p->count && !p->stop)
+			pthread_cond_wait(&p->cv,&p->lock);
+		if (!p->count && p->stop) {
+			pthread_mutex_unlock(&p->lock);
+			return;
+		}
+		job_t j=p->jobs[p->head];
+		p->head=(p->head+1)%4;
+		--p->count;
+		pthread_mutex_unlock(&p->lock);
+		j.fn(j.arg);
+	}
+}
+```
+## Explanation
+1. Wait on queue predicate under mutex.
+2. Pop job and unlock before invoking callback.
+3. Drain queued work before shutdown.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Implement worker loop for initialized queue of up to 4 jobs, with mutex, condition, stop flag. Producers enqueue under lock and signal. Worker waits while empty and not stopping, pops FIFO job and runs callback outside lock; exits only when stopping and queue empty. No cancellation.
+
+**Complexity:** O(jobs) queue work plus callbacks, O(1) per worker.
+
+@@@ rtos-priority-bitmap
+title: Implement RTOS Ready Queue with Priority Bitmap
+difficulty: M
+category: Concurrency & RTOS
+order: 203
+## Problem
+Model 32 distinct priority levels, priority 0 highest. Set or clear ready bit; return highest ready priority or -1 if empty. One ready flag per priority; caller handles same-priority task queues and synchronization.
+
+Example: ready priorities 5 and 2.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+int ready_update(uint32_t *map, unsigned priority, bool ready)
+{
+	// Write your code here
+	return -1;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint32_t m=0;
+	CHECK(ready_update(&m,5,true)==5);
+	CHECK(ready_update(&m,2,true)==2);
+	CHECK(ready_update(&m,2,false)==5);
+	CHECK(ready_update(&m,5,false)==-1);
+	CHECK(ready_update(&m,31,true)==31);
+	CHECK(ready_update(&m,32,true)==31);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Map each priority to a bit. Update readiness while preserving others.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+int ready_update(uint32_t *map, unsigned priority, bool ready)
+{
+	if (priority<32) {
+		uint32_t mask=UINT32_C(1)<<priority;
+		if (ready) *map|=mask; else *map&=~mask;
+	}
+	return *map?__builtin_ctzll(*map):-1;
+}
+```
+## Explanation
+1. Map each priority to a bit.
+2. Update readiness while preserving others.
+3. Use trailing-zero count to select highest priority.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Model 32 distinct priority levels, priority 0 highest. Set or clear ready bit; return highest ready priority or -1 if empty. One ready flag per priority; caller handles same-priority task queues and synchronization.
+
+**Complexity:** O(1) time and space for 32 priorities.
+
+@@@ iterative-tree-traversal
+title: Iterative Inorder, Preorder and Postorder Tree Traversal
+difficulty: M
+category: Advanced Systems Programming
+order: 204
+## Problem
+Write traversal values into out with capacity at least number of nodes. mode 0 inorder, 1 preorder, 2 postorder; invalid mode returns 0. Tree has at most 32 nodes. Use explicit stack, no recursion.
+
+Example: root 2, left 1, right 3; inorder.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { int val; struct node *left,*right; } node_t;
+typedef struct { const node_t *p; unsigned stage; } frame_t;
+
+size_t traverse(const node_t *root, int *out, unsigned mode)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node_t a={1,NULL,NULL},b={3,NULL,NULL},r={2,&a,&b};int o[3];
+	CHECK(traverse(&r,o,0)==3&&o[0]==1&&o[1]==2&&o[2]==3);
+	CHECK(traverse(&r,o,1)==3&&o[0]==2&&o[1]==1&&o[2]==3);
+	CHECK(traverse(&r,o,2)==3&&o[0]==1&&o[1]==3&&o[2]==2);
+	CHECK(traverse(NULL,o,0)==0);
+	CHECK(traverse(&r,o,3)==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Push root frame with stage zero. Stage zero enters node, one follows left subtree, two follows right subtree.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node { int val; struct node *left,*right; } node_t;
+typedef struct { const node_t *p; unsigned stage; } frame_t;
+
+size_t traverse(const node_t *root, int *out, unsigned mode)
+{
+	if (!root || mode>2) return 0;
+	frame_t stack[32];
+	size_t top=1,n=0;
+	stack[0].p=root;stack[0].stage=0;
+	while (top) {
+		frame_t *f=&stack[top-1];
+		if (f->stage==(mode==0?1u:mode==1?0u:2u)) out[n++]=f->p->val;
+		if (f->stage==0) {
+			f->stage=1;
+			if (f->p->left) {stack[top].p=f->p->left;stack[top++].stage=0;}
+		} else if (f->stage==1) {
+			f->stage=2;
+			if (f->p->right) {stack[top].p=f->p->right;stack[top++].stage=0;}
+		} else --top;
+	}
+	return n;
+}
+```
+## Explanation
+1. Push root frame with stage zero.
+2. Stage zero enters node, one follows left subtree, two follows right subtree.
+3. Emit at preorder/inorder/postorder stage and pop completed frame.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Write traversal values into out with capacity at least number of nodes. mode 0 inorder, 1 preorder, 2 postorder; invalid mode returns 0. Tree has at most 32 nodes. Use explicit stack, no recursion.
+
+**Complexity:** O(n) time, O(h) logical stack, fixed capacity 32.
+
+@@@ multiword-resource-bitmap
+title: Allocate IRQ or DMA Channel IDs from a Multiword Bitmap
+difficulty: M
+category: Advanced Systems Programming
+order: 205
+## Problem
+Manage 96 resources with three uint32 bitmap words. Allocation picks lowest free ID or -1. Free validates ID and allocated state. Caller synchronizes access.
+
+Example: word0 full, word1 empty.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+int resource_bitmap(uint32_t *words, bool alloc, int id)
+{
+	// Write your code here
+	return -1;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint32_t w[]={UINT32_MAX,0,0};
+	CHECK(resource_bitmap(w,true,0)==32&&w[1]==1);
+	CHECK(resource_bitmap(w,true,0)==33&&w[1]==3);
+	CHECK(resource_bitmap(w,false,31)==31&&w[0]==0x7fffffffu);
+	CHECK(resource_bitmap(w,true,0)==31);
+	w[0]=w[1]=w[2]=UINT32_MAX;
+	CHECK(resource_bitmap(w,true,0)==-1);
+	CHECK(resource_bitmap(w,false,95)==95&&w[2]==0x7fffffffu);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Scan bitmap words for any zero bit. Find lowest free bit with ctz and translate to global ID.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+int resource_bitmap(uint32_t *words, bool alloc, int id)
+{
+	if (alloc) {
+		for (unsigned w=0;w<3;++w) {
+			uint32_t available=~words[w];
+			if (available) {
+				unsigned bit=(unsigned)__builtin_ctzll(available);
+				words[w]|=UINT32_C(1)<<bit;
+				return (int)(32*w+bit);
+			}
+		}
+		return -1;
+	}
+	if (id<0 || id>=96) return -1;
+	unsigned w=(unsigned)id/32,bit=(unsigned)id%32;
+	uint32_t mask=UINT32_C(1)<<bit;
+	if (!(words[w]&mask)) return -1;
+	words[w]&=~mask;
+	return id;
+}
+```
+## Explanation
+1. Scan bitmap words for any zero bit.
+2. Find lowest free bit with ctz and translate to global ID.
+3. Validate and clear on release.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Manage 96 resources with three uint32 bitmap words. Allocation picks lowest free ID or -1. Free validates ID and allocated state. Caller synchronizes access.
+
+**Complexity:** O(number of words) allocation, O(1) release, bitmap storage.
+
+@@@ buddy-allocator
+title: Implement a Simplified Buddy Memory Allocator
+difficulty: H
+category: Advanced Systems Programming
+order: 206
+## Problem
+Model an arena of 8 unit blocks using binary tree state 0 free,1 split,2 allocated. Allocation of order 0..3 reserves aligned 2^order units, lowest available address; return offset or -1. Release requires exact offset and order of live allocation; reject invalid, coalesce free siblings. Zero-init tree.
+
+Example: allocate two blocks of order 1, then release.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint8_t state[15]; } buddy_t;
+
+int buddy_op(buddy_t *b, unsigned order, int offset, bool alloc)
+{
+	// Write your code here
+	return -1;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	buddy_t b={};
+	CHECK(buddy_op(&b,1,0,true)==0);
+	CHECK(buddy_op(&b,1,0,true)==2);
+	CHECK(buddy_op(&b,2,0,true)==4);
+	CHECK(buddy_op(&b,0,0,true)==-1);
+	CHECK(buddy_op(&b,1,0,false)==0);
+	CHECK(buddy_op(&b,1,2,false)==2);
+	CHECK(buddy_op(&b,2,4,false)==4&&b.state[0]==0);
+	CHECK(buddy_op(&b,3,0,true)==0);
+	CHECK(buddy_op(&b,2,0,false)==-1);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Split a free larger block into equal buddies. Recursively select lowest fitting free block.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint8_t state[15]; } buddy_t;
+
+static int reserve_node(buddy_t *b, unsigned i, unsigned base, unsigned level, unsigned order)
+{
+	if (b->state[i]==2 || level<order) return -1;
+	if (level==order) {
+		if (b->state[i]) return -1;
+		b->state[i]=2;
+		return (int)base;
+	}
+	if (!b->state[i]) b->state[i]=1;
+	int r=reserve_node(b,2*i+1,base,level-1,order);
+	if (r<0) r=reserve_node(b,2*i+2,base+(1u<<(level-1)),level-1,order);
+	if (r<0 && !b->state[2*i+1] && !b->state[2*i+2]) b->state[i]=0;
+	return r;
+}
+
+static bool release_node(buddy_t *b,unsigned i,unsigned base,unsigned level,unsigned order,unsigned off)
+{
+	if (level==order) {
+		if (base!=off || b->state[i]!=2) return false;
+		b->state[i]=0;
+		return true;
+	}
+	if (b->state[i]!=1) return false;
+	unsigned half=1u<<(level-1);
+	bool ok=off<base+half?release_node(b,2*i+1,base,level-1,order,off):
+		release_node(b,2*i+2,base+half,level-1,order,off);
+	if (ok && !b->state[2*i+1] && !b->state[2*i+2]) b->state[i]=0;
+	return ok;
+}
+
+int buddy_op(buddy_t *b, unsigned order, int offset, bool alloc)
+{
+	if (order>3) return -1;
+	if (alloc) return reserve_node(b,0,0,3,order);
+	if (offset<0||offset>=8||((unsigned)offset&((1u<<order)-1))) return -1;
+	return release_node(b,0,0,3,order,(unsigned)offset)?offset:-1;
+}
+```
+## Explanation
+1. Split a free larger block into equal buddies.
+2. Recursively select lowest fitting free block.
+3. Release exact allocated node and coalesce both-free siblings upward.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Model an arena of 8 unit blocks using binary tree state 0 free,1 split,2 allocated. Allocation of order 0..3 reserves aligned 2^order units, lowest available address; return offset or -1. Release requires exact offset and order of live allocation; reject invalid, coalesce free siblings. Zero-init tree.
+
+**Complexity:** O(number of visited nodes) allocation worst case, O(log capacity) release, O(capacity) tree metadata.
+
+@@@ multilevel-page-table
+title: Simulate a Multilevel Page Table Walk
+difficulty: H
+category: Advanced Systems Programming
+order: 207
+## Problem
+Simulate a two-level translation with 4 entries at each level and 256-byte pages. VA is 12 bits; L1 bits 11:10 and L2 bits 9:8. Root entry stores table index (0..3) or -1; leaf stores physical frame or -1. Reject unmapped and invalid VA/frame. PA is uint32.
+
+Example: VA=0x623, root[1]=2, leaf[2][2]=9.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { int root[4],leaf[4][4]; } tables_t;
+
+bool page_walk(const tables_t *t, uint32_t va, uint32_t *pa)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	tables_t t={{-1,2,-1,-1},{{-1,-1,-1,-1},{-1,-1,-1,-1},{7,-1,9,-1},{-1,-1,-1,-1}}};uint32_t p=0;
+	CHECK(page_walk(&t,0x623,&p)&&p==0x923);
+	CHECK(page_walk(&t,0x401,&p)&&p==0x701);
+	CHECK(!page_walk(&t,0x501,&p)&&p==0x701);
+	CHECK(!page_walk(&t,0x001,&p));
+	CHECK(!page_walk(&t,0x1000,&p));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Split virtual address into L1 index, L2 index and offset. Validate root table and leaf frame.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { int root[4],leaf[4][4]; } tables_t;
+
+bool page_walk(const tables_t *t, uint32_t va, uint32_t *pa)
+{
+	if (va>=4096) return false;
+	int tab=t->root[(va>>10)&3u];
+	if (tab<0||tab>=4) return false;
+	int frame=t->leaf[tab][(va>>8)&3u];
+	if (frame<0 || (uint32_t)frame>UINT32_MAX/256u) return false;
+	*pa=((uint32_t)frame<<8)|(va&255u);
+	return true;
+}
+```
+## Explanation
+1. Split virtual address into L1 index, L2 index and offset.
+2. Validate root table and leaf frame.
+3. Combine physical frame base with unchanged offset.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Simulate a two-level translation with 4 entries at each level and 256-byte pages. VA is 12 bits; L1 bits 11:10 and L2 bits 9:8. Root entry stores table index (0..3) or -1; leaf stores physical frame or -1. Reject unmapped and invalid VA/frame. PA is uint32.
+
+**Complexity:** O(levels) time, O(1) auxiliary space.
+
+@@@ virtual-physical-translation
+title: Translate Virtual Addresses with a Simulated Page Table
+difficulty: M
+category: Advanced Systems Programming
+order: 208
+## Problem
+16 virtual pages of size 4096. entries[i] is physical frame number or UINT32_MAX for unmapped. Translate VA and reject invalid virtual page, unmapped entries and physical overflow. Store PA on success.
+
+Example: VA=0x2345, PTE[2]=9.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool translate_va(const uint32_t *entries, uint32_t va, uint32_t *pa)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint32_t t[16];for(unsigned i=0;i<16;++i)t[i]=UINT32_MAX;t[2]=9;t[15]=0xfffff;
+	uint32_t p=0;
+	CHECK(translate_va(t,0x2345,&p)&&p==0x9345);
+	CHECK(!translate_va(t,0x1000,&p)&&p==0x9345);
+	CHECK(!translate_va(t,0x10000,&p));
+	CHECK(translate_va(t,0xffff,&p)&&p==UINT32_MAX);
+	t[2]=0x100000;
+	CHECK(!translate_va(t,0x2000,&p));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Extract virtual page number and in-page offset. Check page-table index and physical frame bounds.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool translate_va(const uint32_t *entries, uint32_t va, uint32_t *pa)
+{
+	uint32_t vpn=va>>12;
+	if (vpn>=16) return false;
+	uint32_t pfn=entries[vpn];
+	if (pfn>UINT32_MAX/4096u) return false;
+	*pa=(pfn<<12)|(va&4095u);
+	return true;
+}
+```
+## Explanation
+1. Extract virtual page number and in-page offset.
+2. Check page-table index and physical frame bounds.
+3. Assemble physical base and offset.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. 16 virtual pages of size 4096. entries[i] is physical frame number or UINT32_MAX for unmapped. Translate VA and reject invalid virtual page, unmapped entries and physical overflow. Store PA on success.
+
+**Complexity:** O(1) time and space for single-level lookup.
+
+@@@ vm-memory-region-lookup
+title: Guest Physical Address Lookup Across VM Memory Regions
+difficulty: M
+category: Advanced Systems Programming
+order: 209
+## Problem
+Sorted nonoverlapping guest regions with base,length,host_offset, all ranges representable. Translate nonempty requested guest span to host offset if entirely contained in one region. Return false for holes, overflow or crossing boundaries. Binary search by base.
+
+Example: GPA 0x2010, region 0x2000 length 0x200 maps to 0xA000.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint64_t guest,length,host; } region_t;
+
+bool gpa_lookup(const region_t *r, size_t n, uint64_t addr, uint64_t len, uint64_t *host)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	region_t r[]={{0x1000,0x100,0x8000},{0x2000,0x200,0xa000}};uint64_t p=0;
+	CHECK(gpa_lookup(r,2,0x2010,16,&p)&&p==0xa010);
+	CHECK(!gpa_lookup(r,2,0x1100,1,&p));
+	CHECK(!gpa_lookup(r,2,0x10f0,32,&p));
+	CHECK(!gpa_lookup(r,2,0,1,&p));
+	CHECK(gpa_lookup(r,2,0x10ff,1,&p)&&p==0x80ff);
+	CHECK(!gpa_lookup(r,2,0x2000,0,&p));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Binary search last region whose base is at or before address. Compute guest offset and validate full span by subtraction.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint64_t guest,length,host; } region_t;
+
+bool gpa_lookup(const region_t *r, size_t n, uint64_t addr, uint64_t len, uint64_t *host)
+{
+	if (!len) return false;
+	size_t lo=0,hi=n;
+	while (lo<hi) {
+		size_t m=lo+(hi-lo)/2;
+		if (r[m].guest<=addr) lo=m+1; else hi=m;
+	}
+	if (!lo) return false;
+	const region_t *p=&r[lo-1];
+	uint64_t off=addr-p->guest;
+	if (off>=p->length||len>p->length-off||p->host>UINT64_MAX-off)
+		return false;
+	uint64_t start=p->host+off;
+	if (len-1>UINT64_MAX-start) return false;
+	*host=start;
+	return true;
+}
+```
+## Explanation
+1. Binary search last region whose base is at or before address.
+2. Compute guest offset and validate full span by subtraction.
+3. Add checked offset to host base.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Sorted nonoverlapping guest regions with base,length,host_offset, all ranges representable. Translate nonempty requested guest span to host offset if entirely contained in one region. Return false for holes, overflow or crossing boundaries. Binary search by base.
+
+**Complexity:** O(log n) time, O(1) space.
+
+@@@ mmio-callback-device
+title: Simulate MMIO Device Register Callbacks
+difficulty: M
+category: Advanced Systems Programming
+order: 210
+## Problem
+Model a device with control at byte offset 0 (read/write), status at 4 (read only), and W1C status clear at 8 (write only). Only aligned 32-bit accesses supported. Return false for invalid address/direction. Register values stored in struct.
+
+Example: status=0xF, write 0x5 to clear offset 8.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint32_t ctrl,status; } sim_dev_t;
+
+bool mmio_access(sim_dev_t *d, unsigned offset, uint32_t *value, bool write)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	sim_dev_t d={0,15};uint32_t v=7;
+	CHECK(mmio_access(&d,0,&v,true)&&d.ctrl==7);
+	v=0;
+	CHECK(mmio_access(&d,0,&v,false)&&v==7);
+	CHECK(!mmio_access(&d,4,&v,true)&&d.status==15);
+	v=5;
+	CHECK(mmio_access(&d,8,&v,true)&&d.status==10);
+	CHECK(!mmio_access(&d,8,&v,false));
+	CHECK(!mmio_access(&d,2,&v,false));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Dispatch validated offset to register action. Enforce read/write access permissions.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint32_t ctrl,status; } sim_dev_t;
+
+bool mmio_access(sim_dev_t *d, unsigned offset, uint32_t *value, bool write)
+{
+	switch (offset) {
+	case 0:
+		if (write) d->ctrl=*value; else *value=d->ctrl;
+		return true;
+	case 4:
+		if (write) return false;
+		*value=d->status;
+		return true;
+	case 8:
+		if (!write) return false;
+		d->status&=~*value;
+		return true;
+	default:
+		return false;
+	}
+}
+```
+## Explanation
+1. Dispatch validated offset to register action.
+2. Enforce read/write access permissions.
+3. Model W1C by clearing only bits written as one.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Model a device with control at byte offset 0 (read/write), status at 4 (read only), and W1C status clear at 8 (write only). Only aligned 32-bit accesses supported. Return false for invalid address/direction. Register values stored in struct.
+
+**Complexity:** O(1) time and space.
+
+@@@ virtio-split-descriptor-chain
+title: Validate a VirtIO Split Virtqueue Descriptor Chain
+difficulty: H
+category: Advanced Systems Programming
+order: 211
+## Problem
+Host model of split virtqueue direct descriptors only: addr,len,flags,next. flags bit0 NEXT, bit1 WRITE, bit2 INDIRECT unsupported; reject unknown flags, cycles, indices outside table, read after write, or any buffer span outside guest memory [0,mem_size). Reject zero length. Return total length or false; n<=64. Do not access guest memory.
+
+Example: descriptor0 read addr0 len8 then descriptor1 write addr16 len4.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint64_t addr; uint32_t len; uint16_t flags,next; } desc_t;
+
+bool validate_chain(const desc_t *d, unsigned n, unsigned head, uint64_t mem_size, uint64_t *total)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	desc_t d[]={{0,8,1,1},{16,4,2,0}};uint64_t t=0;
+	CHECK(validate_chain(d,2,0,32,&t)&&t==12);
+	d[1].flags=3;d[1].next=0;
+	CHECK(!validate_chain(d,2,0,32,&t));
+	d[1].flags=2;d[1].addr=31;
+	CHECK(!validate_chain(d,2,0,32,&t));
+	d[1].addr=16;d[0].next=2;
+	CHECK(!validate_chain(d,2,0,32,&t));
+	d[0].next=1;d[0].flags=5;
+	CHECK(!validate_chain(d,2,0,32,&t));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Check descriptor index and visited bit. Validate flags, direction ordering and bounded guest span.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint64_t addr; uint32_t len; uint16_t flags,next; } desc_t;
+
+bool validate_chain(const desc_t *d, unsigned n, unsigned head, uint64_t mem_size, uint64_t *total)
+{
+	if (!n||n>64) return false;
+	uint64_t seen=0,sum=0;
+	bool writing=false;
+	for (;;) {
+		if (head>=n) return false;
+		uint64_t bit=UINT64_C(1)<<head;
+		if (seen&bit) return false;
+		seen|=bit;
+		const desc_t *p=&d[head];
+		if ((p->flags&~3u)||!p->len||p->addr>=mem_size||p->len>mem_size-p->addr)
+			return false;
+		if (writing && !(p->flags&2u)) return false;
+		writing=writing||(p->flags&2u);
+		sum+=p->len;
+		if (!(p->flags&1u)) { *total=sum;return true; }
+		head=p->next;
+	}
+}
+```
+## Explanation
+1. Check descriptor index and visited bit.
+2. Validate flags, direction ordering and bounded guest span.
+3. Follow NEXT until final entry and publish total.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Host model of split virtqueue direct descriptors only: addr,len,flags,next. flags bit0 NEXT, bit1 WRITE, bit2 INDIRECT unsupported; reject unknown flags, cycles, indices outside table, read after write, or any buffer span outside guest memory [0,mem_size). Reject zero length. Return total length or false; n<=64. Do not access guest memory.
+
+**Complexity:** O(k) time for k descriptors, O(1) visited bitmap for <=64 entries.
+
+@@@ dirty-page-bitmap
+title: Track Dirty Guest Pages in a Bitmap
+difficulty: M
+category: Advanced Systems Programming
+order: 212
+## Problem
+64 pages of 4096 bytes. Mark all pages touched by nonempty byte range [addr,addr+len); return false if range outside guest memory or length zero. On failure leave bitmap unchanged. No synchronization in model.
+
+Example: addr=4095,len=2.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool mark_dirty(uint64_t *map, uint64_t addr, uint64_t len)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint64_t m=0;
+	CHECK(mark_dirty(&m,4095,2)&&m==3);
+	CHECK(mark_dirty(&m,8192,4096)&&m==7);
+	CHECK(!mark_dirty(&m,64u*4096u-1,2)&&m==7);
+	CHECK(!mark_dirty(&m,0,0));
+	CHECK(mark_dirty(&m,0,64u*4096u)&&m==UINT64_MAX);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Validate entire range with subtraction before computing end. Determine first and last page indices.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool mark_dirty(uint64_t *map, uint64_t addr, uint64_t len)
+{
+	const uint64_t cap=64u*4096u;
+	if (!len||addr>=cap||len>cap-addr) return false;
+	unsigned first=(unsigned)(addr>>12),last=(unsigned)((addr+len-1)>>12);
+	uint64_t mask=(UINT64_MAX>>(63u-last)) & (UINT64_MAX<<first);
+	*map|=mask;
+	return true;
+}
+```
+## Explanation
+1. Validate entire range with subtraction before computing end.
+2. Determine first and last page indices.
+3. Construct inclusive bit mask and OR into bitmap.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. 64 pages of 4096 bytes. Mark all pages touched by nonempty byte range [addr,addr+len); return false if range outside guest memory or length zero. On failure leave bitmap unchanged. No synchronization in model.
+
+**Complexity:** O(1) time and space for 64 pages.
+
+@@@ framebuffer-pixel-access
+title: Framebuffer Pixel Access with Stride and Format
+difficulty: M
+category: Advanced Systems Programming
+order: 213
+## Problem
+Access a byte framebuffer of size len, width,height,stride. bpp=2 RGB565 or 4 XRGB8888 in little-endian byte order. Coordinates must be in bounds; validate stride and byte offset without overflow. write stores low bpp bytes of *pixel; read decodes. Return false on invalid.
+
+Example: w=2,h=3,stride=8,bpp=2,x=1,y=1,pixel=0xABCD.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool pixel_access(uint8_t *buf, size_t len, size_t w, size_t h, size_t stride, unsigned bpp, size_t x, size_t y, uint32_t *pixel, bool write)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint8_t b[24]={0};uint32_t p=0xabcd;
+	CHECK(pixel_access(b,24,2,3,8,2,1,1,&p,true)&&b[10]==0xcd&&b[11]==0xab);
+	p=0;
+	CHECK(pixel_access(b,24,2,3,8,2,1,1,&p,false)&&p==0xabcd);
+	CHECK(!pixel_access(b,24,2,3,8,2,2,0,&p,false));
+	CHECK(!pixel_access(b,10,2,3,8,2,1,1,&p,false));
+	p=0x12345678;
+	CHECK(pixel_access(b,24,2,3,8,4,1,2,&p,true)&&b[20]==0x78&&b[23]==0x12);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Validate format, coordinates and row stride. Compute byte offset y*stride+x*bpp with checked bounds.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool pixel_access(uint8_t *buf, size_t len, size_t w, size_t h, size_t stride, unsigned bpp, size_t x, size_t y, uint32_t *pixel, bool write)
+{
+	if ((bpp!=2&&bpp!=4)||x>=w||y>=h||w>SIZE_MAX/bpp||stride<w*bpp)
+		return false;
+	if (y>SIZE_MAX/stride) return false;
+	size_t row=y*stride, col=x*bpp;
+	if (row>len||col>len-row||bpp>len-row-col) return false;
+	uint8_t *p=buf+row+col;
+	if (write) {
+		for (unsigned i=0;i<bpp;++i) p[i]=(uint8_t)(*pixel>>(8*i));
+	} else {
+		uint32_t v=0;
+		for (unsigned i=0;i<bpp;++i) v|=(uint32_t)p[i]<<(8*i);
+		*pixel=v;
+	}
+	return true;
+}
+```
+## Explanation
+1. Validate format, coordinates and row stride.
+2. Compute byte offset y*stride+x*bpp with checked bounds.
+3. Read/write bytes in explicit little-endian order.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Access a byte framebuffer of size len, width,height,stride. bpp=2 RGB565 or 4 XRGB8888 in little-endian byte order. Coordinates must be in bounds; validate stride and byte offset without overflow. write stores low bpp bytes of *pixel; read decodes. Return false on invalid.
+
+**Complexity:** O(bpp) time, O(1) space.
+
+@@@ framebuffer-rotate-90
+title: Rotate a Framebuffer 90 Degrees Clockwise
+difficulty: M
+category: Advanced Systems Programming
+order: 214
+## Problem
+Rotate a nonoverlapping source w×h uint32 pixel buffer into destination h×w. Both tightly packed, sizes valid, w*h fits size_t. Empty dimensions do nothing. Use explicit coordinate mapping.
+
+Example: source rows [1,2,3] and [4,5,6].
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+void rotate_pixels(const uint32_t *src, uint32_t *dst, size_t w, size_t h)
+{
+	// Write your code here
+	(void)src;
+	(void)dst;
+	(void)w;
+	(void)h;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint32_t a[]={1,2,3,4,5,6},b[6]={0},e[]={4,1,5,2,6,3};
+	CHECK((rotate_pixels(a,b,3,2),memcmp(b,e,sizeof e)==0));
+	uint32_t c[]={7},d[]={0};
+	CHECK((rotate_pixels(c,d,1,1),d[0]==7));
+	CHECK((rotate_pixels(NULL,NULL,0,0),true));
+	uint32_t f[]={1,2,3},g[3];
+	CHECK((rotate_pixels(f,g,1,3),g[0]==3&&g[1]==2&&g[2]==1));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Iterate source row and column. Map (x,y) to (h-1-y,x) in destination.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+void rotate_pixels(const uint32_t *src, uint32_t *dst, size_t w, size_t h)
+{
+	for (size_t y=0;y<h;++y)
+		for (size_t x=0;x<w;++x)
+			dst[x*h+(h-1-y)]=src[y*w+x];
+}
+```
+## Explanation
+1. Iterate source row and column.
+2. Map (x,y) to (h-1-y,x) in destination.
+3. Write each pixel exactly once.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Rotate a nonoverlapping source w×h uint32 pixel buffer into destination h×w. Both tightly packed, sizes valid, w*h fits size_t. Empty dimensions do nothing. Use explicit coordinate mapping.
+
+**Complexity:** O(w*h) time, O(1) auxiliary space excluding destination.
+
+@@@ device-dependency-toposort
+title: Topologically Sort Device Initialization Dependencies
+difficulty: M
+category: Advanced Systems Programming
+order: 215
+## Problem
+Up to 32 devices. deps[i] is bitmap of prerequisites for device i. Return true and fill order with a valid initialization sequence (lowest available ID first), false on cycles or out-of-range bits. No dynamic allocation.
+
+Example: device0 clock, 1 and 2 depend on 0, 3 depends on 1 and 2.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool init_order(const uint32_t *deps, unsigned n, unsigned *order)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint32_t deps[]={0,1,1,6},cycle[]={2,1},bad[]={4,0};unsigned o[4];
+	CHECK(init_order(deps,4,o)&&o[0]==0&&o[1]==1&&o[2]==2&&o[3]==3);
+	CHECK(!init_order(cycle,2,o));
+	CHECK(!init_order(bad,2,o));
+	CHECK(init_order(NULL,0,NULL));
+	uint32_t d[]={2,0};CHECK(init_order(d,2,o)&&o[0]==1&&o[1]==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Validate dependency bitmap domain. Repeatedly find lowest unfinished device whose prerequisites are all done.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+
+bool init_order(const uint32_t *deps, unsigned n, unsigned *order)
+{
+	if (n>32) return false;
+	uint32_t allowed=n==32?UINT32_MAX:((UINT32_C(1)<<n)-1u);
+	uint32_t done=0;
+	for (unsigned i=0;i<n;++i)
+		if (deps[i]&~allowed) return false;
+	for (unsigned k=0;k<n;++k) {
+		bool found=false;
+		for (unsigned i=0;i<n;++i) {
+			uint32_t bit=UINT32_C(1)<<i;
+			if (!(done&bit) && !(deps[i]&~done)) {
+				order[k]=i;
+				done|=bit;
+				found=true;
+				break;
+			}
+		}
+		if (!found) return false;
+	}
+	return true;
+}
+```
+## Explanation
+1. Validate dependency bitmap domain.
+2. Repeatedly find lowest unfinished device whose prerequisites are all done.
+3. Fail if no eligible device remains.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Up to 32 devices. deps[i] is bitmap of prerequisites for device i. Return true and fill order with a valid initialization sequence (lowest available ID first), false on cycles or out-of-range bits. No dynamic allocation.
+
+**Complexity:** O(n²) time, O(1) auxiliary space for up to 32 devices; adjacency-list Kahn algorithm can be O(V+E).
+
+@@@ character-device-operations
+title: Simulate Linux Character Device open, read, write, release and ioctl
+difficulty: H
+category: Advanced Systems Programming
+order: 216
+## Problem
+User-space simulation of a character driver, not a loadable kernel module. Single open allowed. Commands: 0 open,1 release,2 write from buf,3 read into buf,4 ioctl clear device and reset offset. Buffer capacity 16. Reads/writes advance file offset, transfer at most available bytes. ioctl clears data and length; open resets offset, release does not erase data. Return -1 for invalid commands/state.
+
+Example: open, write [1,2,3], reopen, read.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint8_t data[16]; size_t length,pos; bool opened; } char_dev_t;
+
+int char_device(char_dev_t *d, unsigned op, uint8_t *buf, size_t n)
+{
+	// Write your code here
+	return -1;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	char_dev_t d={};uint8_t in[]={1,2,3},out[4]={0};
+	CHECK(char_device(&d,2,in,3)==-1);
+	CHECK(char_device(&d,0,NULL,0)==0);
+	CHECK(char_device(&d,2,in,3)==3&&d.length==3);
+	CHECK(char_device(&d,0,NULL,0)==-1);
+	CHECK(char_device(&d,1,NULL,0)==0);
+	CHECK(char_device(&d,0,NULL,0)==0);
+	CHECK(char_device(&d,3,out,4)==3&&memcmp(out,in,3)==0);
+	CHECK(char_device(&d,3,out,1)==0);
+	CHECK(char_device(&d,4,NULL,0)==0&&d.length==0&&d.pos==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Validate open state and dispatch operation. Bound copies and update per-open offset.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint8_t data[16]; size_t length,pos; bool opened; } char_dev_t;
+
+int char_device(char_dev_t *d, unsigned op, uint8_t *buf, size_t n)
+{
+	if (op==0) {
+		if (d->opened) return -1;
+		d->opened=true;d->pos=0;return 0;
+	}
+	if (!d->opened) return -1;
+	if (op==1) {d->opened=false;return 0;}
+	if (op==4) {memset(d->data,0,sizeof d->data);d->length=d->pos=0;return 0;}
+	if (op!=2 && op!=3) return -1;
+	size_t limit=op==2?sizeof d->data:d->length;
+	size_t avail=d->pos<limit?limit-d->pos:0;
+	if (n>avail) n=avail;
+	if (n) {
+		if (op==2) memcpy(d->data+d->pos,buf,n);
+		else memcpy(buf,d->data+d->pos,n);
+		d->pos+=n;
+		if (op==2 && d->pos>d->length) d->length=d->pos;
+	}
+	return (int)n;
+}
+```
+## Explanation
+1. Validate open state and dispatch operation.
+2. Bound copies and update per-open offset.
+3. Implement ioctl clear and release semantics.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. User-space simulation of a character driver, not a loadable kernel module. Single open allowed. Commands: 0 open,1 release,2 write from buf,3 read into buf,4 ioctl clear device and reset offset. Buffer capacity 16. Reads/writes advance file offset, transfer at most available bytes. ioctl clears data and length; open resets offset, release does not erase data. Return -1 for invalid commands/state.
+
+**Complexity:** O(k) read/write, O(1) open/release, fixed buffer; real Linux uses file_operations, copy_to/from_user, locking and errno.
+
+@@@ i2c-register-write
+title: Build an I2C Register Write Transaction
+difficulty: M
+category: Drivers & Peripherals
+order: 217
+## Problem
+Build byte-level I2C write sequence: START, 7-bit address shifted left with write bit 0, register index, up to 8 payload bytes, STOP. op kind 0=start,1=write byte,4=stop. Return total operations or 0 for invalid addr, length or capacity. Host simulation, not actual bus transfer.
+
+Example: addr 0x50, register 0x12, data AA BB.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint8_t kind,byte; } bus_op_t;
+
+size_t i2c_write_seq(uint8_t addr, uint8_t reg, const uint8_t *data, size_t n, bus_op_t *out, size_t cap)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	bus_op_t o[12];uint8_t data[]={0xaa,0xbb};
+	CHECK(i2c_write_seq(0x50,0x12,data,2,o,12)==6&&o[0].kind==0&&o[1].byte==0xa0&&o[2].byte==0x12);
+	CHECK(o[3].byte==0xaa&&o[4].byte==0xbb&&o[5].kind==4);
+	CHECK(!i2c_write_seq(0x50,0x12,data,2,o,5));
+	CHECK(!i2c_write_seq(128,0,data,2,o,12));
+	CHECK(!i2c_write_seq(0,0,NULL,0,o,12));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Validate address and output capacity. Append START, write address and register.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { uint8_t kind,byte; } bus_op_t;
+
+size_t i2c_write_seq(uint8_t addr, uint8_t reg, const uint8_t *data, size_t n, bus_op_t *out, size_t cap)
+{
+	if (addr>127||!n||n>8||cap<n+4) return 0;
+	out[0].kind=0;out[0].byte=0;
+	out[1].kind=1;out[1].byte=(uint8_t)(addr<<1);
+	out[2].kind=1;out[2].byte=reg;
+	for (size_t i=0;i<n;++i) {
+		out[3+i].kind=1;out[3+i].byte=data[i];
+	}
+	out[n+3].kind=4;out[n+3].byte=0;
+	return n+4;
+}
+```
+## Explanation
+1. Validate address and output capacity.
+2. Append START, write address and register.
+3. Append data bytes followed by STOP.
+
+**Why it works:** The state shown in the visual dry run is updated using the problem's specified bounds and invariants. Build byte-level I2C write sequence: START, 7-bit address shifted left with write bit 0, register index, up to 8 payload bytes, STOP. op kind 0=start,1=write byte,4=stop. Return total operations or 0 for invalid addr, length or capacity. Host simulation, not actual bus transfer.
+
+**Complexity:** O(n) time, O(1) auxiliary space.
+
