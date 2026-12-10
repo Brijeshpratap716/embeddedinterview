@@ -254,19 +254,47 @@
     code.addEventListener("scroll", function () { gutter.scrollTop = code.scrollTop; var h = $("#codeHighlight"); if (h) { h.scrollTop = code.scrollTop; h.scrollLeft = code.scrollLeft; } });
     ["click", "keyup", "select"].forEach(function (event) { code.addEventListener(event, position); });
     code.addEventListener("keydown", function (e) {
-      var s = code.selectionStart, v = code.value;
+      var s = code.selectionStart, end = code.selectionEnd, v = code.value;
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault(); run(); return;
+      }
+      if (code.readOnly || e.isComposing) return;
+      var ls = s === 0 ? 0 : v.lastIndexOf("\n", s - 1) + 1;
       if (e.key === "Tab") {
         e.preventDefault();
-        code.value = v.slice(0, s) + "    " + v.slice(code.selectionEnd);
-        code.selectionStart = code.selectionEnd = s + 4; save();
-      } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault(); run();
-      } else if (e.key === "Enter") {             /* keep the current line's indentation */
-        var ls = v.lastIndexOf("\n", s - 1) + 1, ind = (v.slice(ls, s).match(/^[ \t]*/) || [""])[0];
-        if (v.charAt(s - 1) === "{") ind += "    ";
+        if (e.shiftKey || v.slice(s, end).indexOf("\n") >= 0) {
+          var last = end > s && v.charAt(end - 1) === "\n" ? end - 1 : end;
+          var le = v.indexOf("\n", last);
+          if (le < 0) le = v.length;
+          var oldLines = v.slice(ls, le);
+          var newLines = oldLines.split("\n").map(function (line) {
+            return e.shiftKey ? line.replace(/^(?:\t| {1,8})/, "") : "\t" + line;
+          }).join("\n");
+          var firstDelta = newLines.split("\n")[0].length - oldLines.split("\n")[0].length;
+          code.setRangeText(newLines, ls, le, "preserve");
+          code.setSelectionRange(Math.max(ls, s + firstDelta), Math.max(ls, end + newLines.length - oldLines.length));
+        } else {
+          code.setRangeText("\t", s, end, "end");
+        }
+        save();
+      } else if (e.key === "Enter") {
+        var prefix = v.slice(ls, s);
+        var ind = (prefix.match(/^[ \t]*/) || [""])[0];
+        var opens = /\{\s*$/.test(prefix);
+        var closes = /^\s*\}/.test(v.slice(end, v.indexOf("\n", end) < 0 ? v.length : v.indexOf("\n", end)));
         e.preventDefault();
-        code.value = v.slice(0, s) + "\n" + ind + v.slice(code.selectionEnd);
-        code.selectionStart = code.selectionEnd = s + 1 + ind.length; save();
+        if (opens && closes) {
+          code.setRangeText("\n" + ind + "\t\n" + ind, s, end, "end");
+          code.setSelectionRange(s + 2 + ind.length, s + 2 + ind.length);
+        } else {
+          code.setRangeText("\n" + ind + (opens ? "\t" : ""), s, end, "end");
+        }
+        save();
+      } else if (e.key === "}" && s === end && /^[ \t]+$/.test(v.slice(ls, s))) {
+        e.preventDefault();
+        var reduced = v.slice(ls, s).replace(/(?:\t| {1,8})$/, "");
+        code.setRangeText(reduced + "}", ls, s, "end");
+        save();
       }
     });
 

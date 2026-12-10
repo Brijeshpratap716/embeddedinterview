@@ -454,7 +454,7 @@ def build_problems(problems):
 <button class="tab on" data-tab="t-problem">Problem</button><button class="tab" data-tab="t-hint">Hint</button><button class="tab" data-tab="t-sol">Solution</button><button class="tab" data-tab="t-exp">Explanation</button>
 </div>
 <div class="tabpane prose on" id="t-problem">{md(s.get('problem',''))}
-<p class="howto">Implement the starter functions, then select <b>Run tests</b> (Ctrl / ⌘ + Enter). All test assertions are visible in the Test cases panel. Stateful tests may share setup or run in loops.</p></div>
+<p class="howto">Find <code>// Write your code here</code> in each starter function. Replace the placeholder body or return value with your implementation, then select <b>Run tests</b> (Ctrl / ⌘ + Enter). Keep the function signatures and provided helpers unchanged. All test assertions are visible in the Test cases panel.</p></div>
 <div class="tabpane prose" id="t-hint">{md(s.get('hint','Think about the constraints first.'))}</div>
 <div class="tabpane prose" id="t-sol"><div id="solution-c">{md(s.get('solution',''))}</div><div id="solution-cpp" hidden>{cpp_note}{cpp_solution_html}</div><p><button class="btn" id="loadSol">Load solution into editor</button></p></div>
 <div class="tabpane prose" id="t-exp">{md(s.get('explanation',''))}</div>
@@ -465,7 +465,7 @@ def build_problems(problems):
 <div class="edtop"><select id="codeLang" aria-label="Programming language" title="Select programming language"><option value="c">C (GCC)</option><option value="cpp">C++ (G++)</option></select><span class="file" id="codeFile">solution.c</span>
 <span class="sp"></span><button class="ghost sm" id="resetCode" title="Restore the starter code">Reset</button><button class="ghost sm" id="copyCode">Copy</button><button class="btn run" id="runCode">▶ Run tests</button></div>
 <div class="edwrap"><pre class="gutter" id="gutter" aria-hidden="true">1</pre><div class="code-layer"><pre id="codeHighlight" aria-hidden="true"></pre><textarea id="code" aria-label="Solution code editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off">{html.escape(user_code)}</textarea></div></div>
-<div class="editor-footer"><span id="editorPosition">Ln 1, Col 1</span><span>Spaces: 4 · Ctrl / ⌘ + Enter to run</span></div>
+<div class="editor-footer"><span id="editorPosition">Ln 1, Col 1</span><span>Tabs: 8 · Ctrl / ⌘ + Enter to run</span></div>
 <div class="test-panel">
 <div class="workspace-label test-label"><span>✓ &nbsp; Test cases</span><span id="testCount">Public tests</span></div>
 <div class="test-intro">Every check is shown below. The expected condition must be true; open the full harness for variable values, setup and loops.</div>
