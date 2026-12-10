@@ -1,0 +1,1163 @@
+{
+  "set-bit": {
+    "steps": [
+      "Build a single-bit unsigned mask",
+      "OR the mask with the input",
+      "return the unchanged other bits"
+    ],
+    "example": "v=0x0A, n=2",
+    "dryrun": [
+      "mask=0x04",
+      "0x0A OR 0x04=0x0E",
+      "return 0x0E"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "clear-bit": {
+    "steps": [
+      "Shift 1u to the selected bit",
+      "invert the mask",
+      "AND with the value"
+    ],
+    "example": "v=0xFF, n=3",
+    "dryrun": [
+      "mask=0x08",
+      "inverted mask=0xFFFFFFF7",
+      "result=0xF7"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "check-bit": {
+    "steps": [
+      "Shift the target bit to position zero",
+      "mask with 1",
+      "convert to bool"
+    ],
+    "example": "v=8, n=3",
+    "dryrun": [
+      "8 >> 3=1",
+      "1 AND 1=1",
+      "return true"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "toggle-bit": {
+    "steps": [
+      "Make a one-bit mask",
+      "XOR with the original",
+      "return the new value"
+    ],
+    "example": "v=0x10, n=4",
+    "dryrun": [
+      "mask=0x10",
+      "XOR=0",
+      "repeating restores 0x10"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "count-set-bits": {
+    "steps": [
+      "Start count at zero",
+      "clear the lowest set bit with x AND (x-1)",
+      "increment until x is zero"
+    ],
+    "example": "x=44 (101100)",
+    "dryrun": [
+      "44→40→32→0",
+      "counts 1→2→3",
+      "return 3"
+    ],
+    "complexity": "O(k) time for k set bits, O(1) space"
+  },
+  "reverse-bits-byte": {
+    "steps": [
+      "Swap nibbles",
+      "swap adjacent two-bit groups",
+      "swap adjacent single bits"
+    ],
+    "example": "b=0xB0",
+    "dryrun": [
+      "0xB0→0x0B→0x0E→0x0D",
+      "return 0x0D"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "swap-nibbles-endian": {
+    "steps": [
+      "Separate four bytes using shifts and masks",
+      "move them to opposite byte positions",
+      "OR the pieces (or assemble big-endian input bytes directly)"
+    ],
+    "example": "x=0x11223344",
+    "dryrun": [
+      "Move 0x44 to bits 31:24 (0x44000000).",
+      "Move 0x33 to bits 23:16 (0x00330000), 0x22 to bits 15:8 (0x00002200), and 0x11 to bits 7:0.",
+      "OR the four terms: 0x44332211."
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "register-field": {
+    "steps": [
+      "Make a width-bit mask from all ones",
+      "shift to extract or clear the target field",
+      "insert masked replacement while preserving neighbors"
+    ],
+    "example": "reg=0xAB00, shift=8, width=8, val=0x12",
+    "dryrun": [
+      "ones=0xFF",
+      "extract=0xAB",
+      "clear mask 0xFF00 then insert 0x1200",
+      "result=0x1200"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "safe-string-copy": {
+    "steps": [
+      "Copy until capacity minus one or source terminator",
+      "terminate when size is nonzero",
+      "scan remaining source to return full length"
+    ],
+    "example": "src=hello, size=4",
+    "dryrun": [
+      "copy h,e,l",
+      "write NUL at index 3",
+      "scan l,o",
+      "return 5, dst=hel"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "implement-memmove": {
+    "steps": [
+      "Return early for identical or zero-length ranges",
+      "choose forward copy unless destination overlaps from above",
+      "copy backward when required"
+    ],
+    "example": "buf=ABCDE__, dst=buf+2, n=5",
+    "dryrun": [
+      "copy E to 6, D to 5, C to 4, B to 3, A to 2",
+      "result ABABCDE"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "atoi-overflow": {
+    "steps": [
+      "Read optional sign and select unsigned magnitude limit",
+      "validate every digit and check before multiplying",
+      "convert magnitude safely and store only on success"
+    ],
+    "example": "s=-214",
+    "dryrun": [
+      "neg=true",
+      "magnitude 2→21→214",
+      "return true with -214"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "reverse-linked-list": {
+    "steps": [
+      "Save next before changing a link",
+      "redirect current node to previous",
+      "advance previous and current until null"
+    ],
+    "example": "1→2→3",
+    "dryrun": [
+      "prev=1, head=2",
+      "prev=2→1, head=3",
+      "prev=3→2→1, head=NULL"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "ring-buffer": {
+    "steps": [
+      "Read producer/consumer indices with appropriate atomic ordering",
+      "check occupancy and mask index",
+      "publish updated index with release ordering"
+    ],
+    "example": "capacity=8, head=8, tail=1, put 99",
+    "dryrun": [
+      "occupancy=7",
+      "slot=8 AND 7=0",
+      "store byte then head=9",
+      "occupancy=8, next put rejected"
+    ],
+    "complexity": "O(1) time per operation, O(1) auxiliary space"
+  },
+  "memory-pool": {
+    "steps": [
+      "Link free blocks on initialization",
+      "pop the free-list head to allocate",
+      "push a returned block back on free"
+    ],
+    "example": "free list A→B→C→D",
+    "dryrun": [
+      "alloc returns A and head=B",
+      "alloc returns B and head=C",
+      "free A makes A→C→D"
+    ],
+    "complexity": "O(n) init, O(1) alloc/free, O(1) auxiliary space"
+  },
+  "moving-average": {
+    "steps": [
+      "Subtract overwritten sample",
+      "add incoming sample and advance circular index",
+      "divide by number of valid samples"
+    ],
+    "example": "N=4, inputs 4,8,12,16,20",
+    "dryrun": [
+      "sum 4,12,24,40,56",
+      "count 1,2,3,4,4",
+      "averages 4,6,8,10,14"
+    ],
+    "complexity": "O(1) update, O(N) window storage"
+  },
+  "debounce-button": {
+    "steps": [
+      "Compare raw sample with stable state",
+      "reset counter on agreement or increment on disagreement",
+      "emit transition only at threshold"
+    ],
+    "example": "stable=0, samples 1,1,0,1,1,1,1,1",
+    "dryrun": [
+      "count 1,2,0,1,2,3,4,5",
+      "final stable=1 and event=+1"
+    ],
+    "complexity": "O(1) time and space per sample"
+  },
+  "wrap-safe-timeout": {
+    "steps": [
+      "Subtract start from current tick as unsigned 32-bit",
+      "compare elapsed against duration",
+      "avoid direct absolute-deadline comparison"
+    ],
+    "example": "start=0xFFFFFFFE, now=2, timeout=4",
+    "dryrun": [
+      "unsigned difference=4",
+      "4>=4",
+      "return true"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "crc16-ccitt": {
+    "steps": [
+      "Initialize remainder to 0xFFFF",
+      "XOR each byte into high bits",
+      "shift eight times applying polynomial on outgoing MSB"
+    ],
+    "example": "single zero byte",
+    "dryrun": [
+      "initial FFFF",
+      "after eight shifts E1F0",
+      "return 0xE1F0"
+    ],
+    "complexity": "O(8n) time, O(1) space"
+  },
+  "frame-parser": {
+    "steps": [
+      "Wait for sync byte",
+      "validate length and consume payload while XORing checksum",
+      "compare checksum and reset state"
+    ],
+    "example": "AA 02 10 20 32",
+    "dryrun": [
+      "START→LEN→DATA",
+      "checksum 02→12→32",
+      "receive 32, return length 2 and reset"
+    ],
+    "complexity": "O(1) per byte, O(max payload) storage"
+  },
+  "nmea-checksum": {
+    "steps": [
+      "Validate dollar prefix",
+      "XOR characters until asterisk",
+      "parse two hex digits and validate suffix"
+    ],
+    "example": "$AB*03",
+    "dryrun": [
+      "XOR 0x41 then 0x42 gives 0x03",
+      "parsed checksum=3",
+      "valid"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "bitbang-spi": {
+    "steps": [
+      "Drive MOSI while clock low",
+      "raise clock and sample MISO",
+      "lower clock and repeat eight bits"
+    ],
+    "example": "out=0xA5, peripheral=0x3C",
+    "dryrun": [
+      "out bits 10100101",
+      "sampled bits 00111100",
+      "after eight clocks receive 0x3C, clock low"
+    ],
+    "complexity": "O(8) time, O(1) space"
+  },
+  "reset-handler": {
+    "steps": [
+      "Copy flash words into data range",
+      "zero BSS range",
+      "stop exactly at exclusive end symbols"
+    ],
+    "example": "flash=[11,22,33], RAM=[X,X,X,X,X,X,X,X]",
+    "dryrun": [
+      "copy indices 0..2",
+      "zero 3..6",
+      "result [11,22,33,0,0,0,0,X]"
+    ],
+    "complexity": "O(data+bss) time, O(1) space"
+  },
+  "hardfault-handler": {
+    "steps": [
+      "Select MSP or PSP using EXC_RETURN bit 2",
+      "read stacked R0, LR, PC, xPSR by index",
+      "save to output"
+    ],
+    "example": "EXC_RETURN=0xFFFFFFFD, PSP PC=0x08000400",
+    "dryrun": [
+      "bit2=1 selects PSP",
+      "word6 is PC, word5 LR, word7 xPSR",
+      "save fields"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "aligned-malloc": {
+    "steps": [
+      "Validate alignment and overflow",
+      "reserve space for raw pointer and padding",
+      "round address up and store original pointer before aligned address"
+    ],
+    "example": "raw=0x1004, align=64, pointer bytes=8",
+    "dryrun": [
+      "start=0x100C",
+      "round to 0x1040",
+      "store raw at 0x1038",
+      "free retrieves raw"
+    ],
+    "complexity": "O(1) bookkeeping, allocator-dependent allocation time"
+  },
+  "q15-saturating-multiply": {
+    "steps": [
+      "Multiply into wider Q30 representation",
+      "add rounding bias and shift back to Q15",
+      "saturate to int16 bounds"
+    ],
+    "example": "a=16384, b=16384",
+    "dryrun": [
+      "product=268435456",
+      "add 16384",
+      "shift by 15 gives 8192 (0.25)"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "lookup-interpolation": {
+    "steps": [
+      "Clamp outside calibration table",
+      "binary search upper bracket",
+      "interpolate with widened integer arithmetic"
+    ],
+    "example": "ADC=1400",
+    "dryrun": [
+      "bracket (1000,600),(1800,350)",
+      "delta=-250*400/800=-125",
+      "result=475"
+    ],
+    "complexity": "O(log n) time, O(1) space"
+  },
+  "run-length-encoding": {
+    "steps": [
+      "Scan contiguous equal bytes up to 255",
+      "ensure two output bytes fit",
+      "write count and value then advance"
+    ],
+    "example": "AAA BB C (without spaces)",
+    "dryrun": [
+      "runs A×3, B×2, C×1",
+      "output [3,A,2,B,1,C]"
+    ],
+    "complexity": "O(n) time, O(1) auxiliary space"
+  },
+  "two-sum-sorted-array": {
+    "steps": [
+      "Initialize pointers at ends",
+      "compare widened sum with target",
+      "move the pointer that can correct the sum"
+    ],
+    "example": "[1,3,5,8], target=8",
+    "dryrun": [
+      "1+8=9, move right",
+      "1+5=6, move left",
+      "3+5=8, return indices 1,2"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "remove-duplicates-sorted": {
+    "steps": [
+      "Keep first element",
+      "scan and compare with last unique value",
+      "write each distinct value to next slot"
+    ],
+    "example": "[1,1,2,2,3]",
+    "dryrun": [
+      "skip second 1",
+      "write 2 at 1",
+      "skip second 2",
+      "write 3 at 2",
+      "length=3"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "remove-duplicates-hash": {
+    "steps": [
+      "Allocate a low-load-factor table",
+      "probe until value or empty slot",
+      "compact first occurrences in order"
+    ],
+    "example": "[3,1,3,2,1]",
+    "dryrun": [
+      "insert 3,1",
+      "hit 3 and skip",
+      "insert 2",
+      "hit 1",
+      "output [3,1,2]"
+    ],
+    "complexity": "Expected O(n) time, worst O(n²), O(n) space"
+  },
+  "sliding-window-max-sum": {
+    "steps": [
+      "Sum the first k elements",
+      "add incoming and subtract outgoing value on each step",
+      "track largest sum"
+    ],
+    "example": "[2,1,5,1,3,2], k=3",
+    "dryrun": [
+      "initial 8",
+      "slide to 7,9,6",
+      "best=9"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "binary-search": {
+    "steps": [
+      "Keep inclusive search bounds",
+      "calculate overflow-safe midpoint",
+      "discard the half that cannot contain target"
+    ],
+    "example": "[2,4,6,8,10], target=8",
+    "dryrun": [
+      "lo=0,hi=4,mid=2→6",
+      "lo=3,hi=4,mid=3→8",
+      "return 3"
+    ],
+    "complexity": "O(log n) time, O(1) space"
+  },
+  "kadane-max-subarray": {
+    "steps": [
+      "Initialize current and best from first element",
+      "choose extension or restart for each value",
+      "update global best"
+    ],
+    "example": "[-2,1,-3,4,-1,2,1]",
+    "dryrun": [
+      "current -2,1,-2,4,3,5,6",
+      "best=6"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "dutch-national-flag": {
+    "steps": [
+      "Maintain regions for zeros, ones, unchecked and twos",
+      "swap zero left or two right",
+      "advance mid only for zero/one"
+    ],
+    "example": "[2,0,1]",
+    "dryrun": [
+      "swap 2 with 1→[1,0,2]",
+      "advance mid",
+      "swap 0 left→[0,1,2]"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "single-number-xor": {
+    "steps": [
+      "Initialize accumulator zero",
+      "XOR every element into it",
+      "return survivor after duplicate pairs cancel"
+    ],
+    "example": "[4,2,4,2,7]",
+    "dryrun": [
+      "acc=4→6→2→0→7",
+      "return 7"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "implement-memcpy": {
+    "steps": [
+      "Cast pointers to byte pointers",
+      "copy exactly n bytes and advance",
+      "return original destination"
+    ],
+    "example": "src=[A,B,C], n=3",
+    "dryrun": [
+      "write A at 0, B at 1, C at 2",
+      "return dst"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "implement-strlen": {
+    "steps": [
+      "Retain start pointer",
+      "advance until NUL",
+      "subtract start from final pointer"
+    ],
+    "example": "s=abc",
+    "dryrun": [
+      "pointer offsets 0→1→2→3",
+      "index 3 is NUL",
+      "return 3"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "implement-strcpy": {
+    "steps": [
+      "Save original destination",
+      "copy each source byte including NUL",
+      "return saved pointer"
+    ],
+    "example": "src=hi",
+    "dryrun": [
+      "dst[0]=h",
+      "dst[1]=i",
+      "dst[2]=NUL",
+      "return dst"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "implement-strcmp": {
+    "steps": [
+      "Interpret characters as unsigned bytes",
+      "advance while equal and nonzero",
+      "return difference at first mismatch"
+    ],
+    "example": "s1=cat, s2=car",
+    "dryrun": [
+      "c=c, a=a",
+      "t-r=116-114=2",
+      "positive"
+    ],
+    "complexity": "O(min(m,n)) time, O(1) space"
+  },
+  "reverse-bits-32": {
+    "steps": [
+      "Swap adjacent bits then pairs",
+      "swap nibbles and bytes",
+      "swap 16-bit halves"
+    ],
+    "example": "n=0x0000000F",
+    "dryrun": [
+      "bit/pair swaps unchanged",
+      "nibble swap→0xF0",
+      "byte swap→0xF000",
+      "half swap→0xF0000000"
+    ],
+    "complexity": "O(log w) swap stages, O(1) space for w=32"
+  },
+  "first-set-bit": {
+    "steps": [
+      "Return 0 for zero",
+      "count trailing zeros (or use a guarded compiler intrinsic)",
+      "convert to one-based position"
+    ],
+    "example": "n=18 (10010)",
+    "dryrun": [
+      "one trailing zero",
+      "lowest set bit is at zero-based 1",
+      "return 2"
+    ],
+    "complexity": "O(1) for fixed word with intrinsic, O(1) space"
+  },
+  "check-endianness": {
+    "steps": [
+      "Store a known multi-byte word",
+      "inspect lowest-addressed byte through unsigned char",
+      "compare with low byte"
+    ],
+    "example": "word=0x12345678",
+    "dryrun": [
+      "little-endian bytes 78 56 34 12",
+      "first=78, return 1"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "swap-odd-even-bits": {
+    "steps": [
+      "Mask even and odd bit positions separately",
+      "shift even left and odd right",
+      "combine with OR"
+    ],
+    "example": "n=23 (0x17)",
+    "dryrun": [
+      "even bits=0x15→0x2A",
+      "odd bits=0x02→0x01",
+      "result=0x2B"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "container-of": {
+    "steps": [
+      "Find the member byte offset with offsetof",
+      "subtract it from member address using a byte pointer",
+      "cast to containing type"
+    ],
+    "example": "object=0x1000, member offset=16",
+    "dryrun": [
+      "member=0x1010",
+      "0x1010-16=0x1000",
+      "return enclosing object pointer"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "power-of-two": {
+    "steps": [
+      "Reject zero",
+      "clear lowest set bit with x AND (x-1)",
+      "test that result is zero"
+    ],
+    "example": "x=16",
+    "dryrun": [
+      "16 AND 15=0",
+      "nonzero input",
+      "true"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "rotate-register": {
+    "steps": [
+      "Reduce shift modulo 32",
+      "return input when zero",
+      "combine left and wraparound right shifts"
+    ],
+    "example": "x=0x80000001,n=1",
+    "dryrun": [
+      "left=0x00000002",
+      "right=1",
+      "OR=3"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "bit-distance": {
+    "steps": [
+      "XOR snapshots",
+      "clear lowest differing bit repeatedly",
+      "count iterations"
+    ],
+    "example": "a=8,b=7",
+    "dryrun": [
+      "XOR=15",
+      "15→14→12→8→0",
+      "return 4"
+    ],
+    "complexity": "O(k) time for k changed bits, O(1) space"
+  },
+  "isolate-low-bit": {
+    "steps": [
+      "Negate value in unsigned arithmetic",
+      "AND with original",
+      "return resulting single-bit mask"
+    ],
+    "example": "x=12",
+    "dryrun": [
+      "0-x=0xFFFFFFF4",
+      "AND 0xC=4"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "clear-low-bit": {
+    "steps": [
+      "Subtract one using unsigned arithmetic",
+      "AND with original",
+      "preserve remaining set bits"
+    ],
+    "example": "x=12 (1100)",
+    "dryrun": [
+      "x-1=11 (1011)",
+      "AND=8 (1000)"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "sign-extend-adc": {
+    "steps": [
+      "Mask low 12 bits",
+      "check whether sign bit is set",
+      "subtract 4096 for negative encodings"
+    ],
+    "example": "x=0x0FFF",
+    "dryrun": [
+      "masked=4095",
+      "4095>=2048",
+      "4095-4096=-1"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "round-power-two": {
+    "steps": [
+      "Handle 0/1 and overflow",
+      "decrement x then spread highest bit downward using shifts 1,2,4,8,16",
+      "add one"
+    ],
+    "example": "x=13",
+    "dryrun": [
+      "decrement=12",
+      "spread gives 15",
+      "add one gives 16"
+    ],
+    "complexity": "O(1) time for 32 bits, O(1) space"
+  },
+  "reverse-string": {
+    "steps": [
+      "Find length",
+      "swap matching endpoints moving inward",
+      "leave NUL untouched"
+    ],
+    "example": "abcde",
+    "dryrun": [
+      "swap a/e→ebcda",
+      "swap b/d→edcba",
+      "middle c unchanged"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "implement-memset": {
+    "steps": [
+      "Convert value to unsigned byte",
+      "write n bytes",
+      "return original pointer"
+    ],
+    "example": "value=0x1AB, n=3",
+    "dryrun": [
+      "byte=0xAB",
+      "write indices 0,1,2",
+      "following byte unchanged"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "first-unique-byte": {
+    "steps": [
+      "Count occurrences of all 256 byte values",
+      "scan original order",
+      "return first count-one byte"
+    ],
+    "example": "aabbcdd",
+    "dryrun": [
+      "counts a=2,b=2,c=1,d=2",
+      "skip a,a,b,b",
+      "return c"
+    ],
+    "complexity": "O(n+256) time, O(256) space"
+  },
+  "check-alignment": {
+    "steps": [
+      "Validate nonzero power-of-two alignment",
+      "calculate mask a-1",
+      "check address low bits"
+    ],
+    "example": "addr=0x1020,a=32",
+    "dryrun": [
+      "mask=31",
+      "addr AND 31=0",
+      "aligned"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "read-be32": {
+    "steps": [
+      "Cast each byte before shifting",
+      "shift 24,16,8,0 bits",
+      "OR into host integer"
+    ],
+    "example": "bytes 12 34 56 78 hex",
+    "dryrun": [
+      "0x12000000 OR 0x00340000 OR 0x00005600 OR 0x78=0x12345678"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "checksum8": {
+    "steps": [
+      "Reject empty packet",
+      "accumulate bytes modulo 256",
+      "accept if remainder zero"
+    ],
+    "example": "[10,20,226]",
+    "dryrun": [
+      "sum 10→30→0 (256 mod 256)",
+      "valid"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "tlv-validate": {
+    "steps": [
+      "Check at least two header bytes",
+      "verify payload length fits remaining bytes",
+      "advance by complete record until no bytes remain"
+    ],
+    "example": "[1,2,9,8,2,0]",
+    "dryrun": [
+      "first record consumes 4",
+      "second consumes 2",
+      "remaining=0",
+      "valid"
+    ],
+    "complexity": "O(r) time for r records, O(1) space"
+  },
+  "w1c-register": {
+    "steps": [
+      "AND pending and handled masks",
+      "return only intersecting bits",
+      "write this value rather than read-modify-write on actual W1C registers"
+    ],
+    "example": "pending=15,handled=5",
+    "dryrun": [
+      "1111 AND 0101=0101",
+      "acknowledge 5"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "saturating-add": {
+    "steps": [
+      "Promote samples to int32",
+      "add",
+      "clamp before narrowing"
+    ],
+    "example": "30000+10000",
+    "dryrun": [
+      "wide sum=40000",
+      "exceeds 32767",
+      "return 32767"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "linked-cycle": {
+    "steps": [
+      "Start slow and fast at head",
+      "move one and two links per iteration",
+      "detect equality or terminate at null"
+    ],
+    "example": "A→B→C→B",
+    "dryrun": [
+      "slow B, fast C",
+      "slow C, fast C",
+      "cycle found"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "reverse-array": {
+    "steps": [
+      "Iterate to half length",
+      "swap a[i] with a[n-1-i]",
+      "stop at midpoint"
+    ],
+    "example": "[1,2,3,4]",
+    "dryrun": [
+      "swap 1/4→[4,2,3,1]",
+      "swap 2/3→[4,3,2,1]"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "rotate-array": {
+    "steps": [
+      "Normalize k modulo n",
+      "reverse prefix and suffix separately",
+      "reverse entire array"
+    ],
+    "example": "[1,2,3,4,5], k=2",
+    "dryrun": [
+      "[2,1,3,4,5]→[2,1,5,4,3]→[3,4,5,1,2]"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "watchdog-health": {
+    "steps": [
+      "Mask observed bits with required",
+      "compare exact required mask",
+      "accept extras without requiring them"
+    ],
+    "example": "observed=7,required=5",
+    "dryrun": [
+      "111 AND 101=101",
+      "healthy"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "set-bits-range": {
+    "steps": [
+      "Validate one-based inclusive bounds",
+      "build width-bit mask and shift by l-1",
+      "OR with input"
+    ],
+    "example": "x=0,l=2,r=4",
+    "dryrun": [
+      "width=3",
+      "mask=0b1110",
+      "output=14"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "check-even-odd": {
+    "steps": [
+      "Convert to unsigned",
+      "isolate bit zero",
+      "return whether it is zero"
+    ],
+    "example": "n=-4",
+    "dryrun": [
+      "low bit=0",
+      "even=true"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "opposite-signs": {
+    "steps": [
+      "Convert both values to unsigned",
+      "XOR sign bits",
+      "shift sign difference to bit zero"
+    ],
+    "example": "x=-3,y=5",
+    "dryrun": [
+      "MSBs 1 and 0",
+      "XOR MSB=1",
+      "true"
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "missing-number": {
+    "steps": [
+      "Initialize XOR with n",
+      "XOR each index and array value",
+      "duplicate terms cancel"
+    ],
+    "example": "[0,1,3],n=3",
+    "dryrun": [
+      "3 XOR 0 XOR 0=3",
+      "XOR 1 XOR 1=3",
+      "XOR 2 XOR 3=2"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "second-largest": {
+    "steps": [
+      "Track max and whether second distinct value exists",
+      "promote old maximum when new max appears",
+      "update second for intermediate distinct values"
+    ],
+    "example": "[5,1,5,3]",
+    "dryrun": [
+      "max=5",
+      "second=1",
+      "skip duplicate 5",
+      "second=3",
+      "return 3"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "check-sorted-array": {
+    "steps": [
+      "Compare each value with previous",
+      "reject first decreasing pair",
+      "accept if all pairs pass"
+    ],
+    "example": "[1,3,2]",
+    "dryrun": [
+      "3>=1",
+      "2<3",
+      "return false"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "move-zeroes": {
+    "steps": [
+      "Compact nonzero values in order using write index",
+      "fill rest with zero",
+      "avoid extra arrays"
+    ],
+    "example": "[0,1,0,3,12]",
+    "dryrun": [
+      "write 1,3,12 at indices 0..2",
+      "fill 3..4",
+      "[1,3,12,0,0]"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "array-leaders": {
+    "steps": [
+      "Start from rightmost element",
+      "keep maximum seen to right",
+      "emit only strictly greater values"
+    ],
+    "example": "[16,17,4,3,5,2]",
+    "dryrun": [
+      "emit 2,5",
+      "skip 3,4",
+      "emit 17",
+      "skip 16",
+      "output [2,5,17]"
+    ],
+    "complexity": "O(n) time, O(1) auxiliary space"
+  },
+  "max-array-difference": {
+    "steps": [
+      "Track smallest previous value",
+      "compute widened current difference before updating minimum",
+      "keep best difference"
+    ],
+    "example": "[7,1,5,3,6]",
+    "dryrun": [
+      "best initially -6",
+      "min=1",
+      "diff 4,2,5",
+      "best=5"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "alternating-parity-subarray": {
+    "steps": [
+      "Initialize run and best to one for nonempty input",
+      "extend when adjacent parity differs",
+      "otherwise reset run"
+    ],
+    "example": "[2,3,4,6,7]",
+    "dryrun": [
+      "run 1,2,3,1,2",
+      "best=3"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "sorted-array-frequencies": {
+    "steps": [
+      "Start at first unprocessed element",
+      "advance over equal run",
+      "output value and run length"
+    ],
+    "example": "[10,10,30,30,30]",
+    "dryrun": [
+      "run 10 length 2",
+      "run 30 length 3",
+      "output two records"
+    ],
+    "complexity": "O(n) time, O(1) auxiliary space"
+  },
+  "stock-profit-multiple": {
+    "steps": [
+      "Compare successive prices",
+      "accumulate every positive increase",
+      "ignore decreases"
+    ],
+    "example": "[7,1,5,3,6,4]",
+    "dryrun": [
+      "gains 0,4,0,3,0",
+      "total=7"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "trapping-rain-water": {
+    "steps": [
+      "Keep two pointers and maxima from both ends",
+      "process smaller boundary",
+      "add its maximum minus current height"
+    ],
+    "example": "[3,0,2,0,4]",
+    "dryrun": [
+      "left max=3",
+      "water at indices 1,2,3=3,1,3",
+      "total=7"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "max-consecutive-ones": {
+    "steps": [
+      "Increment current run on one",
+      "reset on zero",
+      "track largest run"
+    ],
+    "example": "[1,1,0,1,1,1]",
+    "dryrun": [
+      "run=1,2,0,1,2,3",
+      "best=3"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "string-palindrome": {
+    "steps": [
+      "Measure length",
+      "compare opposing bytes",
+      "reject mismatch or accept after midpoint"
+    ],
+    "example": "radar",
+    "dryrun": [
+      "r=r",
+      "a=a",
+      "midpoint d",
+      "true"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "string-subsequence": {
+    "steps": [
+      "Scan text once",
+      "advance sub pointer only when characters match",
+      "accept if sub is exhausted"
+    ],
+    "example": "text=abcde, sub=ace",
+    "dryrun": [
+      "match a",
+      "skip b",
+      "match c",
+      "skip d",
+      "match e",
+      "true"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "string-anagram": {
+    "steps": [
+      "Count bytes in first string",
+      "subtract counts for second rejecting missing bytes",
+      "verify all counts zero"
+    ],
+    "example": "listen, silent",
+    "dryrun": [
+      "six counts incremented",
+      "each corresponding byte decremented",
+      "all zero, true"
+    ],
+    "complexity": "O(m+n+256) time, O(256) space"
+  },
+  "reverse-words": {
+    "steps": [
+      "Reverse full string",
+      "identify nonspace runs",
+      "reverse each run without moving separators"
+    ],
+    "example": "hello world",
+    "dryrun": [
+      "full reverse dlrow olleh",
+      "reverse dlrow→world",
+      "reverse olleh→hello",
+      "result world hello"
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "naive-pattern-search": {
+    "steps": [
+      "Measure pattern and text lengths",
+      "compare at every feasible offset",
+      "count overlaps and limit writes to capacity"
+    ],
+    "example": "text=aaaa, pattern=aa, cap=2",
+    "dryrun": [
+      "match at 0,1,2",
+      "write 0,1",
+      "return total 3"
+    ],
+    "complexity": "O(n*m) worst time, O(1) auxiliary space"
+  }
+}
