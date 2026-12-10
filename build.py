@@ -528,9 +528,9 @@ def build_problems(problems):
             raise ValueError(f"Incomplete solution guide: {slug}")
     if any(p.get("priority") not in ("1", "2", "3") or p.get("category") not in PROBLEM_TOPICS for p in problems):
         raise ValueError("Every coding problem requires a valid topic and interview priority")
-    # Keep original numbers and slugs for existing links and progress.
-    original_numbers = {p["slug"]: int(p["order"]) for p in problems}
+    # Number the final displayed order; stable slugs keep links and progress intact.
     problems = sorted(problems, key=lambda p: (PROBLEM_TOPICS.index(p["category"]), -int(p["priority"]), int(p["order"])))
+    display_numbers = {p["slug"]: i for i, p in enumerate(problems, 1)}
     cats = [c for c in PROBLEM_TOPICS if any(p["category"] == c for p in problems)]
     rows = []
     for cat in cats:
@@ -538,7 +538,7 @@ def build_problems(problems):
         items = [p for p in problems if p["category"] == cat]
         group = [f'<tr class="practice-group-heading"><th colspan="5" scope="rowgroup"><div class="practice-group-title"><h2>{html.escape(cat)}</h2><span class="practice-group-count" data-group-count>{len(items)} questions</span></div></th></tr>']
         for p in items:
-            group.append(f'<tr data-d="{p["difficulty"]}" data-t="{topic_id}" data-priority="{p["priority"]}" data-id="p/{p["slug"]}"><td class="st"></td><td class="n">{original_numbers[p["slug"]]}</td>'
+            group.append(f'<tr data-d="{p["difficulty"]}" data-t="{topic_id}" data-priority="{p["priority"]}" data-id="p/{p["slug"]}"><td class="st"></td><td class="n">{display_numbers[p["slug"]]}</td>'
                          f'<td class="practice-problem-name"><a href="{url(p["slug"] + "/")}">{html.escape(p["title"])}</a></td><td class="practice-priority">{priority_stars(p)}</td><td class="practice-difficulty">{badge(p["difficulty"])}</td></tr>')
         rows.append(f'<tbody data-practice-topic="{topic_id}">{"".join(group)}</tbody>')
     opts = "".join(f'<option value="{slugify(c)}">{html.escape(c)} ({sum(p["category"] == c for p in problems)})</option>' for c in cats)
@@ -580,9 +580,9 @@ def build_problems(problems):
         body = f"""
 <div class="ide practice-ide">
 <section class="ide-left">
-<div class="workspace-label"><span>▤ &nbsp; Description</span><span>Problem {original_numbers[p["slug"]]} / {len(problems)}</span></div>
+<div class="workspace-label"><span>▤ &nbsp; Description</span><span>Problem {display_numbers[p["slug"]]} / {len(problems)}</span></div>
 <div class="crumbs"><a href="../{url('')}">← All problems</a> · <a href="../{url('')}?topic={slugify(p['category'])}">{html.escape(p['category'])}</a></div>
-<h1>{original_numbers[p["slug"]]}. {html.escape(p['title'])}</h1>
+<h1>{display_numbers[p["slug"]]}. {html.escape(p['title'])}</h1>
 <div class="meta">{badge(p['difficulty'])}{priority_stars(p)}<span class="problem-priority-label">{PRIORITY_LABEL[int(p["priority"])]}</span><button class="mark" data-id="p/{p['slug']}">Mark as solved</button></div>
 <div class="tabs" role="tablist">
 <button class="tab on" data-tab="t-problem">Problem</button><button class="tab" data-tab="t-hint">Hint</button><button class="tab" data-tab="t-sol">Solution</button><button class="tab" data-tab="t-exp">Explanation</button>

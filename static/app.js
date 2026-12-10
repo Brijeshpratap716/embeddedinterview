@@ -79,10 +79,16 @@
     function apply() {
       var q = qi.value.trim().toLowerCase(), t = ti.value, d = di.value, p = pi ? pi.value : "", n = 0;
       rows.forEach(function (r) {
-        var ok = (!q || r.textContent.toLowerCase().indexOf(q) >= 0) && (!t || r.dataset.t === t) &&
+        var serial = groups.length ? $(".n", r) : null;
+        // Search the problem title, not the changing serial number.
+        var searchable = serial ? $("a", r).textContent : r.textContent;
+        var ok = (!q || searchable.toLowerCase().indexOf(q) >= 0) && (!t || r.dataset.t === t) &&
           (!d || r.dataset.d === d) && (!p || r.dataset.priority === p) && (!hd.checked || !isDone(r.dataset.id));
         r.classList.toggle("hidden", !ok);
-        if (ok) n++;
+        if (ok) {
+          n++;
+          if (serial) serial.textContent = String(n);
+        }
       });
       groups.forEach(function (group) {
         var items = $$("tr[data-id]", group);

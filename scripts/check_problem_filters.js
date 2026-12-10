@@ -19,7 +19,7 @@ function el() {
 }
 function run(practice, search="") {
   const rows=(practice?data:data.slice(0,12)).map(d=>{
-    let r=el();r.dataset=d;r.textContent=d.title;r.link={href:d.id};
+    let r=el();r.dataset=d;r.textContent=d.title;r.link={href:d.id,textContent:d.title};r.serial=el();
     r.classList={toggle:(k,v)=>v?r.classes.add(k):r.classes.delete(k),contains:k=>r.classes.has(k)};
     return r;
   });
@@ -30,7 +30,7 @@ function run(practice, search="") {
   map["#bankT"].options=[{value:""},...[...new Set(data.map(d=>d.t))].map(value=>({value}))];
   const solved=new Set([rows[0].dataset.id,rows[5].dataset.id]);
   const ctx={location:{search},URLSearchParams,isDone:id=>solved.has(id),
-    $:(q,node)=>q==="a"?node.link:q==="[data-group-count]"?node.count:map[q],
+    $:(q,node)=>q==="a"?node.link:q===".n"?node.serial:q==="[data-group-count]"?node.count:map[q],
     $$:(q,node)=>q==="tbody tr[data-id]"?rows:q==="tbody[data-practice-topic]"?groups:q==="tr[data-id]"?node.items:[]};
   vm.createContext(ctx);vm.runInContext(app.slice(begin,end),ctx);
   const apply=ctx.mountBank({});
@@ -39,6 +39,7 @@ function run(practice, search="") {
     const val=k=>map[k]?.value||"";
     const expected=rows.filter(r=>(!val("#bankQ")||r.textContent.toLowerCase().includes(val("#bankQ").toLowerCase().trim()))&&(!val("#bankT")||r.dataset.t===val("#bankT"))&&(!val("#bankD")||r.dataset.d===val("#bankD"))&&(!val("#bankP")||r.dataset.priority===val("#bankP"))&&(!map["#bankTodo"].checked||!solved.has(r.dataset.id)));
     assert.deepEqual(rows.filter(r=>!r.classes.has("hidden")),expected);
+    if(practice) assert.deepEqual(expected.map(r=>r.serial.textContent),expected.map((r,i)=>String(i+1)), "Visible serial numbers must be contiguous");
     assert.equal(map["#bankCount"].textContent,expected.length+" shown · 2 / "+rows.length+" done");
     for(const g of groups){const n=g.items.filter(r=>expected.includes(r)).length;assert.equal(g.hidden,!n);assert.equal(g.count.textContent,n===g.items.length?n+" questions":n+" / "+g.items.length+" questions");}
     if(practice){assert.equal(map["#practiceProgress"].value,2);assert.equal(map["#practiceEmpty"].hidden,!!expected.length);assert.equal(map["#continuePractice"].hidden,!expected.length);}
