@@ -414,7 +414,7 @@ def problem_sources(p):
     return {"c": split(starter, sol), "cpp": split(cpp_starter, cpp_sol)}
 
 
-def solution_guide_html(guide):
+def solution_guide_html(guide, slug, frames):
     """Render a problem-specific algorithm, example, trace and complexity."""
     def items(values):
         return "".join(f"<li>{html.escape(v)}</li>" for v in values)
@@ -425,16 +425,24 @@ def solution_guide_html(guide):
 <h2>Worked example</h2>
 <p class="solution-example">{html.escape(guide["example"])}</p>
 <h2>Step-by-step dry run</h2>
+{render_visual_trace(slug, frames)}
+<h3>Written walkthrough</h3>
 <ol class="solution-trace">{items(guide["dryrun"])}</ol>
 <h2>Time and space complexity</h2>
 <p class="solution-complexity">{html.escape(guide["complexity"])}</p>
 </div>"""
 
 
+from visual_trace import render_visual_trace, validate_traces
+
+
 def build_problems(problems):
     with open(os.path.join(CONTENT, "solution_guides.json"), encoding="utf-8") as guide_file:
         guides = json.load(guide_file)
     expected = {p["slug"] for p in problems}
+    with open(os.path.join(CONTENT, "visual_traces.json"), encoding="utf-8") as trace_file:
+        traces = json.load(trace_file)
+    validate_traces(traces, expected)
     if expected != set(guides):
         raise ValueError(f"Solution guide coverage mismatch: missing={expected - set(guides)}, extra={set(guides) - expected}")
     for slug, guide in guides.items():
@@ -470,7 +478,7 @@ def build_problems(problems):
         cpp_user, cpp_tests, cpp_sol = sources["cpp"]
         c_solution_html = md(chr(96)*3 + "c\n" + sol_user + chr(96)*3)
         cpp_solution_html = md(chr(96)*3 + "cpp\n" + cpp_sol + chr(96)*3)
-        guide_html = solution_guide_html(guides[p["slug"]])
+        guide_html = solution_guide_html(guides[p["slug"]], p["slug"], traces[p["slug"]])
         cpp_note = ("<p>In C++, atomic indices use acquire/release ordering to publish data safely between producer and consumer.</p>"
                     if p["slug"] == "ring-buffer" else "")
         nxt = problems[i + 1] if i + 1 < len(problems) else None
