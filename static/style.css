@@ -487,7 +487,7 @@ html.dark .qa summary:hover .qt{color:var(--accent)}
 .dr-viewport{min-height:170px;border:1px solid var(--dr-border);border-radius:9px;padding:12px;background:var(--dr-cell)}
 .dr-frame[hidden]{display:none!important}
 .dr-frame:not([hidden]){animation:dr-enter .28s ease-out both}
-@keyframes dr-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes dr-enter{from{opacity:0}to{opacity:1}}
 .prose .dr-note{font-size:14px;line-height:1.5;font-weight:600;margin:0 0 12px;overflow-wrap:anywhere}
 .dr-diagram{display:grid;gap:12px}
 .dr-lane{min-width:0}
@@ -525,7 +525,7 @@ html.dark .qa summary:hover .qt{color:var(--accent)}
 .dr-tree-node.active text,.dr-tree-node.done text,.dr-tree-node.warn text{fill:white}
 .dr-steps{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:12px 0}
 .dr-controls{display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between}
-.dr-player button{cursor:pointer;border:1px solid var(--dr-border);background:var(--dr-cell);color:var(--dr-ink);border-radius:6px;font:600 12px/1.2 inherit;padding:7px 9px}
+.dr-player button{cursor:pointer;border:1px solid var(--dr-border);background:var(--dr-cell);color:var(--dr-ink);border-radius:6px;font:inherit;font-size:12px;font-weight:600;line-height:1.2;padding:7px 9px}
 .dr-player button:focus-visible{outline:2px solid var(--dr-active);outline-offset:2px}
 .dr-player button:disabled{opacity:.45;cursor:default}
 .dr-player .dr-dot{padding:4px 8px;min-width:25px}
