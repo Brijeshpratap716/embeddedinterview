@@ -617,5 +617,55 @@
     });
   })();
 
+  /* ---------- interactive visual dry runs ---------- */
+  function mountDryRun(player) {
+    var frames = $(".dr-frame", player), dots = $(".dr-dot", player);
+    var counter = $(".dr-counter", player), prev = $('[data-dr-action="prev"]', player);
+    var next = $('[data-dr-action="next"]', player), play = $('[data-dr-action="play"]', player);
+    var restart = $('[data-dr-action="restart"]', player);
+    if (!frames.length || !counter || !prev || !next || !play || !restart) return;
+    var index = 0, interval = null;
+    function stop() {
+      if (interval !== null) clearInterval(interval);
+      interval = null;
+      play.textContent = "▶ Play";
+      play.setAttribute("aria-pressed", "false");
+    }
+    function show(i) {
+      index = Math.max(0, Math.min(frames.length - 1, i));
+      frames.forEach(function (frame, j) { frame.hidden = j !== index; });
+      dots.forEach(function (dot, j) { dot.setAttribute("aria-current", j === index ? "step" : "false"); });
+      counter.textContent = "Step " + (index + 1) + " of " + frames.length;
+      prev.disabled = index === 0;
+      next.disabled = index === frames.length - 1;
+      if (next.disabled) stop();
+    }
+    function manual(i) { stop(); show(i); }
+    prev.addEventListener("click", function () { manual(index - 1); });
+    next.addEventListener("click", function () { manual(index + 1); });
+    restart.addEventListener("click", function () { manual(0); });
+    dots.forEach(function (dot, i) { dot.addEventListener("click", function () { manual(i); }); });
+    play.addEventListener("click", function () {
+      if (interval !== null) { stop(); return; }
+      if (index === frames.length - 1) show(0);
+      play.textContent = "❚❚ Pause";
+      play.setAttribute("aria-pressed", "true");
+      interval = setInterval(function () {
+        if (document.hidden || !player.getClientRects().length) { stop(); return; }
+        show(index + 1);
+      }, 1600);
+    });
+    player.addEventListener("keydown", function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key === "ArrowRight") { e.preventDefault(); manual(index + 1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); manual(index - 1); }
+      if (e.key === "Home") { e.preventDefault(); manual(0); }
+      if (e.key === "End") { e.preventDefault(); manual(frames.length - 1); }
+    });
+    document.addEventListener("visibilitychange", function () { if (document.hidden) stop(); });
+    show(0);
+  }
+  $(".dr-player").forEach(mountDryRun);
+
   refresh();
 })();
