@@ -409,7 +409,7 @@
         body: JSON.stringify({
           source: src, lang: cfg.lang, allowStoreCodeDebug: false,
           options: {
-            userArguments: "-O1 -std=" + cfg.standard + " -Wall -fdiagnostics-color=never",
+            userArguments: "-O1 -std=" + cfg.standard + " -pthread -Wall -fdiagnostics-color=never",
             executeParameters: { args: [], stdin: "" },
             compilerOptions: { executorRequest: true },
             filters: { execute: true }, tools: [], libraries: []
@@ -438,7 +438,7 @@
           show("bad", "✗ Some tests failed (exit code " + r.code + ")", txt);
         }
       }).catch(function () {
-        show("bad", "Could not reach the online compiler.", "Check your internet connection and try again.\nYou can also run your code with the test harness locally: " + cfg.command + " -std=" + cfg.standard + " -Wall " + cfg.file + " && ./a.out");
+        show("bad", "Could not reach the online compiler.", "Check your internet connection and try again.\nYou can also run your code with the test harness locally: " + cfg.command + " -std=" + cfg.standard + " -pthread -Wall " + cfg.file + " && ./a.out");
       }).then(function () {
         running = false; code.readOnly = false;
         $("#runCode").disabled = false; $("#resetCode").disabled = false;
