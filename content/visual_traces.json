@@ -6724,5 +6724,5456 @@
         }
       ]
     }
+  ],
+  "highest-set-bit": [
+    {
+      "note": "Input has two set bits",
+      "lanes": [
+        {
+          "label": "Word",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "1",
+            "1",
+            "0",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Count 27 leading zeros in 32 bits",
+      "lanes": [
+        {
+          "label": "Leading zeros",
+          "kind": "v",
+          "values": [
+            "27"
+          ]
+        },
+        {
+          "label": "Word width",
+          "kind": "v",
+          "values": [
+            "32"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Compute zero-based index",
+      "lanes": [
+        {
+          "label": "Calculation",
+          "kind": "v",
+          "values": [
+            "31 - 27"
+          ]
+        },
+        {
+          "label": "Index",
+          "kind": "v",
+          "values": [
+            "+4"
+          ]
+        }
+      ]
+    }
+  ],
+  "single-number-three": [
+    {
+      "note": "Start with empty masks",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "2",
+            "2",
+            "9",
+            "2"
+          ]
+        },
+        {
+          "label": "Ones",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "label": "Twos",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Read first 2",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "*2",
+            "2",
+            "9",
+            "2"
+          ]
+        },
+        {
+          "label": "Ones",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "0"
+          ]
+        },
+        {
+          "label": "Twos",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Read second 2",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "2",
+            "*2",
+            "9",
+            "2"
+          ]
+        },
+        {
+          "label": "Ones",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "label": "Twos",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Read unique 9",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "2",
+            "2",
+            "*9",
+            "2"
+          ]
+        },
+        {
+          "label": "Ones",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "0",
+            "0",
+            "1"
+          ]
+        },
+        {
+          "label": "Twos",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Third 2 clears repeated bits",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "2",
+            "2",
+            "+9",
+            "*2"
+          ]
+        },
+        {
+          "label": "Ones",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "0",
+            "0",
+            "1"
+          ]
+        },
+        {
+          "label": "Twos",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "label": "Result",
+          "kind": "v",
+          "values": [
+            "+9"
+          ]
+        }
+      ]
+    }
+  ],
+  "add-without-plus": [
+    {
+      "note": "Start with 7 and 5",
+      "lanes": [
+        {
+          "label": "A",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "0",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "XOR gives sum 2 and shifted AND gives carry 10",
+      "lanes": [
+        {
+          "label": "Sum",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "0"
+          ]
+        },
+        {
+          "label": "Carry",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "0",
+            "1",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Repeat sum and carry",
+      "lanes": [
+        {
+          "label": "Sum",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "label": "Carry",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Carry becomes zero",
+      "lanes": [
+        {
+          "label": "Sum",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "1",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "label": "Carry",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "label": "Result",
+          "kind": "v",
+          "values": [
+            "+12"
+          ]
+        }
+      ]
+    }
+  ],
+  "clear-toggle-bit-range": [
+    {
+      "note": "Select zero-based positions 1 through 3",
+      "lanes": [
+        {
+          "label": "Value",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "1",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "label": "Range",
+          "kind": "v",
+          "values": [
+            "1..3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Build selection mask",
+      "lanes": [
+        {
+          "label": "Mask",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "1",
+            "1",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Clear with inverted mask",
+      "lanes": [
+        {
+          "label": "Keep",
+          "kind": "b",
+          "values": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "0",
+            "0",
+            "0",
+            "1"
+          ]
+        },
+        {
+          "label": "Result",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Alternatively toggle selected bits of original",
+      "lanes": [
+        {
+          "label": "XOR mask",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "1",
+            "1",
+            "0"
+          ]
+        },
+        {
+          "label": "Result",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "1"
+          ]
+        }
+      ]
+    }
+  ],
+  "recursive-binary-search": [
+    {
+      "note": "Search full array",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "1",
+            "3",
+            "*5",
+            "7",
+            "9"
+          ]
+        },
+        {
+          "label": "Target",
+          "kind": "v",
+          "values": [
+            "9"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Recurse on right suffix",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "7",
+            "*9"
+          ]
+        },
+        {
+          "label": "Offset",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Match at local index 1",
+      "lanes": [
+        {
+          "label": "Local index",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "Global index",
+          "kind": "v",
+          "values": [
+            "+4"
+          ]
+        }
+      ]
+    }
+  ],
+  "two-sum-unsorted": [
+    {
+      "note": "Initialize empty hash table",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "4",
+            "1",
+            "8"
+          ]
+        },
+        {
+          "label": "Target",
+          "kind": "v",
+          "values": [
+            "9"
+          ]
+        },
+        {
+          "label": "Earlier",
+          "kind": "h",
+          "values": [
+            "empty"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Look for 5 then insert 4",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "*4",
+            "1",
+            "8"
+          ]
+        },
+        {
+          "label": "Earlier",
+          "kind": "h",
+          "values": [
+            "4:index 0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Look for 8 then insert 1",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "4",
+            "*1",
+            "8"
+          ]
+        },
+        {
+          "label": "Earlier",
+          "kind": "h",
+          "values": [
+            "4:index 0",
+            "1:index 1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "8 needs 1 which is already present",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "4",
+            "+1",
+            "+8"
+          ]
+        },
+        {
+          "label": "Indices",
+          "kind": "v",
+          "values": [
+            "+1 and 2"
+          ]
+        }
+      ]
+    }
+  ],
+  "three-sum-zero": [
+    {
+      "note": "Sort array and fix first element",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "*-1",
+            "*0",
+            "1",
+            "*2"
+          ]
+        },
+        {
+          "label": "Sum",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Move right pointer to smaller value",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "*-1",
+            "*0",
+            "*1",
+            "2"
+          ]
+        },
+        {
+          "label": "Sum",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Three distinct indices form zero sum",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "+-1",
+            "+0",
+            "+1",
+            "2"
+          ]
+        },
+        {
+          "label": "Result",
+          "kind": "v",
+          "values": [
+            "+true"
+          ]
+        }
+      ]
+    }
+  ],
+  "merge-sorted-arrays": [
+    {
+      "note": "Start from both tails",
+      "lanes": [
+        {
+          "label": "A",
+          "kind": "a",
+          "values": [
+            "1",
+            "3",
+            "*5",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "a",
+          "values": [
+            "2",
+            "4",
+            "*6"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Write 6 then 5 into free suffix",
+      "lanes": [
+        {
+          "label": "A",
+          "kind": "a",
+          "values": [
+            "1",
+            "3",
+            "5",
+            "_",
+            "+5",
+            "+6"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "a",
+          "values": [
+            "2",
+            "*4",
+            "6"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Write 4 then 3",
+      "lanes": [
+        {
+          "label": "A",
+          "kind": "a",
+          "values": [
+            "1",
+            "3",
+            "+3",
+            "+4",
+            "+5",
+            "+6"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "a",
+          "values": [
+            "*2",
+            "4",
+            "6"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Write 2 and leave existing 1",
+      "lanes": [
+        {
+          "label": "A",
+          "kind": "a",
+          "values": [
+            "+1",
+            "+2",
+            "+3",
+            "+4",
+            "+5",
+            "+6"
+          ]
+        }
+      ]
+    }
+  ],
+  "majority-element": [
+    {
+      "note": "Start with zero votes",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "2",
+            "1",
+            "2"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "First 2 becomes candidate",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "*2",
+            "1",
+            "2"
+          ]
+        },
+        {
+          "label": "Candidate",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Different value cancels vote",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "2",
+            "*1",
+            "2"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Choose candidate again",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "2",
+            "1",
+            "*2"
+          ]
+        },
+        {
+          "label": "Candidate",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Verify true frequency",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "+2",
+            "1",
+            "+2"
+          ]
+        },
+        {
+          "label": "Frequency",
+          "kind": "v",
+          "values": [
+            "2 > 1"
+          ]
+        },
+        {
+          "label": "Return",
+          "kind": "v",
+          "values": [
+            "+2"
+          ]
+        }
+      ]
+    }
+  ],
+  "product-except-self": [
+    {
+      "note": "Initialize output for prefix pass",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Store products to the left of each index",
+      "lanes": [
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "1",
+            "1",
+            "2",
+            "6"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Right pass starts with suffix 1",
+      "lanes": [
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "1",
+            "1",
+            "*2",
+            "+6"
+          ]
+        },
+        {
+          "label": "Suffix",
+          "kind": "v",
+          "values": [
+            "4"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Multiply index 2 then index 1",
+      "lanes": [
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "1",
+            "+12",
+            "+8",
+            "+6"
+          ]
+        },
+        {
+          "label": "Suffix",
+          "kind": "v",
+          "values": [
+            "24"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Finish index 0",
+      "lanes": [
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "+24",
+            "+12",
+            "+8",
+            "+6"
+          ]
+        }
+      ]
+    }
+  ],
+  "implement-strcat": [
+    {
+      "note": "Find existing terminator",
+      "lanes": [
+        {
+          "label": "Destination",
+          "kind": "m",
+          "values": [
+            "a",
+            "b",
+            "*NUL",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Source",
+          "kind": "m",
+          "values": [
+            "c",
+            "d",
+            "NUL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Append source chars",
+      "lanes": [
+        {
+          "label": "Destination",
+          "kind": "m",
+          "values": [
+            "a",
+            "b",
+            "*c",
+            "*d",
+            "_"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Copy final NUL",
+      "lanes": [
+        {
+          "label": "Destination",
+          "kind": "m",
+          "values": [
+            "+a",
+            "+b",
+            "+c",
+            "+d",
+            "+NUL"
+          ]
+        }
+      ]
+    }
+  ],
+  "implement-strstr": [
+    {
+      "note": "Try offset zero",
+      "lanes": [
+        {
+          "label": "Text",
+          "kind": "a",
+          "values": [
+            "*a",
+            "b",
+            "a",
+            "b",
+            "a"
+          ]
+        },
+        {
+          "label": "Needle",
+          "kind": "a",
+          "values": [
+            "b",
+            "a"
+          ]
+        },
+        {
+          "label": "Match",
+          "kind": "v",
+          "values": [
+            "!no"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Try offset one",
+      "lanes": [
+        {
+          "label": "Text",
+          "kind": "a",
+          "values": [
+            "a",
+            "*b",
+            "*a",
+            "b",
+            "a"
+          ]
+        },
+        {
+          "label": "Needle",
+          "kind": "a",
+          "values": [
+            "b",
+            "a"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Complete match at first valid offset",
+      "lanes": [
+        {
+          "label": "Text",
+          "kind": "a",
+          "values": [
+            "a",
+            "+b",
+            "+a",
+            "b",
+            "a"
+          ]
+        },
+        {
+          "label": "Return",
+          "kind": "v",
+          "values": [
+            "+text + 1"
+          ]
+        }
+      ]
+    }
+  ],
+  "remove-duplicate-characters": [
+    {
+      "note": "Start with banana",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "b",
+            "a",
+            "n",
+            "a",
+            "n",
+            "a"
+          ]
+        },
+        {
+          "label": "Seen",
+          "kind": "h",
+          "values": [
+            "empty"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Keep b and a",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "+b",
+            "+a",
+            "n",
+            "a",
+            "n",
+            "a"
+          ]
+        },
+        {
+          "label": "Seen",
+          "kind": "h",
+          "values": [
+            "b",
+            "a"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Keep n and skip repeats",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "+b",
+            "+a",
+            "+n",
+            "!a",
+            "!n",
+            "!a"
+          ]
+        },
+        {
+          "label": "Seen",
+          "kind": "h",
+          "values": [
+            "b",
+            "a",
+            "n"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Terminate compacted prefix",
+      "lanes": [
+        {
+          "label": "String",
+          "kind": "m",
+          "values": [
+            "+b",
+            "+a",
+            "+n",
+            "+NUL"
+          ]
+        }
+      ]
+    }
+  ],
+  "longest-unique-substring": [
+    {
+      "note": "Process first a",
+      "lanes": [
+        {
+          "label": "String",
+          "kind": "a",
+          "values": [
+            "*a",
+            "b",
+            "b",
+            "a"
+          ]
+        },
+        {
+          "label": "Window",
+          "kind": "v",
+          "values": [
+            "[0..0]"
+          ]
+        },
+        {
+          "label": "Best",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Extend with b",
+      "lanes": [
+        {
+          "label": "String",
+          "kind": "a",
+          "values": [
+            "*a",
+            "*b",
+            "b",
+            "a"
+          ]
+        },
+        {
+          "label": "Window",
+          "kind": "v",
+          "values": [
+            "[0..1]"
+          ]
+        },
+        {
+          "label": "Best",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Second b moves left edge to index 2",
+      "lanes": [
+        {
+          "label": "String",
+          "kind": "a",
+          "values": [
+            "a",
+            "b",
+            "*b",
+            "a"
+          ]
+        },
+        {
+          "label": "Window",
+          "kind": "v",
+          "values": [
+            "[2..2]"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Add a without moving start backward",
+      "lanes": [
+        {
+          "label": "String",
+          "kind": "a",
+          "values": [
+            "a",
+            "b",
+            "+b",
+            "+a"
+          ]
+        },
+        {
+          "label": "Window",
+          "kind": "v",
+          "values": [
+            "[2..3]"
+          ]
+        },
+        {
+          "label": "Best",
+          "kind": "v",
+          "values": [
+            "+2"
+          ]
+        }
+      ]
+    }
+  ],
+  "implement-memcmp": [
+    {
+      "note": "Compare unsigned bytes at index zero",
+      "lanes": [
+        {
+          "label": "A",
+          "kind": "m",
+          "values": [
+            "*a",
+            "b",
+            "c"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "m",
+          "values": [
+            "*a",
+            "b",
+            "d"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Advance after equal bytes",
+      "lanes": [
+        {
+          "label": "A",
+          "kind": "m",
+          "values": [
+            "a",
+            "*b",
+            "c"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "m",
+          "values": [
+            "a",
+            "*b",
+            "d"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Stop at mismatch and subtract",
+      "lanes": [
+        {
+          "label": "A",
+          "kind": "m",
+          "values": [
+            "a",
+            "b",
+            "*c"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "m",
+          "values": [
+            "a",
+            "b",
+            "*d"
+          ]
+        },
+        {
+          "label": "Result",
+          "kind": "v",
+          "values": [
+            "+-1"
+          ]
+        }
+      ]
+    }
+  ],
+  "align-address": [
+    {
+      "note": "Address 17 with 16-byte alignment",
+      "lanes": [
+        {
+          "label": "Addresses",
+          "kind": "m",
+          "values": [
+            "0",
+            "16",
+            "*17",
+            "32",
+            "48"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Clear lowest four bits to round down",
+      "lanes": [
+        {
+          "label": "Mask",
+          "kind": "v",
+          "values": [
+            "15"
+          ]
+        },
+        {
+          "label": "Down",
+          "kind": "v",
+          "values": [
+            "+16"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Round up by 15 after checking overflow",
+      "lanes": [
+        {
+          "label": "Addresses",
+          "kind": "m",
+          "values": [
+            "0",
+            "16",
+            "17",
+            "+32",
+            "48"
+          ]
+        },
+        {
+          "label": "Up",
+          "kind": "v",
+          "values": [
+            "+32"
+          ]
+        }
+      ]
+    }
+  ],
+  "singly-list-operations": [
+    {
+      "note": "Remove value 1 from caller-owned nodes",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "*A(1)",
+            "B(2)",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Head",
+          "kind": "v",
+          "values": [
+            "A"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Redirect incoming head link to B",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "+B(2)",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Detached",
+          "kind": "l",
+          "values": [
+            "A(1)",
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Traverse remaining nodes",
+      "lanes": [
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "+1"
+          ]
+        }
+      ]
+    }
+  ],
+  "doubly-linked-list": [
+    {
+      "note": "Remove middle node",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "d",
+          "values": [
+            "A",
+            "*B",
+            "C"
+          ]
+        },
+        {
+          "label": "Head",
+          "kind": "v",
+          "values": [
+            "A"
+          ]
+        },
+        {
+          "label": "Tail",
+          "kind": "v",
+          "values": [
+            "C"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Reconnect adjacent forward and backward links",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "d",
+          "values": [
+            "+A",
+            "+C"
+          ]
+        },
+        {
+          "label": "Detached",
+          "kind": "v",
+          "values": [
+            "B"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Clear B links",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "d",
+          "values": [
+            "A",
+            "C"
+          ]
+        },
+        {
+          "label": "Removed",
+          "kind": "l",
+          "values": [
+            "B",
+            "NULL"
+          ]
+        }
+      ]
+    }
+  ],
+  "reverse-list-recursive": [
+    {
+      "note": "Recurse down the list",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "1",
+            "2",
+            "*3",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Calls",
+          "kind": "s",
+          "values": [
+            "reverse(1)",
+            "reverse(2)",
+            "*reverse(3)"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Base returns node 3",
+      "lanes": [
+        {
+          "label": "Reversed",
+          "kind": "l",
+          "values": [
+            "+3",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Calls",
+          "kind": "s",
+          "values": [
+            "reverse(1)",
+            "*reverse(2)"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Redirect 3.next to 2 and clear 2.next",
+      "lanes": [
+        {
+          "label": "Reversed",
+          "kind": "l",
+          "values": [
+            "3",
+            "+2",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Calls",
+          "kind": "s",
+          "values": [
+            "*reverse(1)"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Redirect 2.next to 1 and return 3",
+      "lanes": [
+        {
+          "label": "Reversed",
+          "kind": "l",
+          "values": [
+            "+3",
+            "+2",
+            "+1",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Calls",
+          "kind": "s",
+          "values": [
+            "empty"
+          ]
+        }
+      ]
+    }
+  ],
+  "linked-cycle-start": [
+    {
+      "note": "Start both pointers at A",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "*A",
+            "B",
+            "C",
+            "D",
+            "↩ B"
+          ]
+        },
+        {
+          "label": "Slow",
+          "kind": "v",
+          "values": [
+            "A"
+          ]
+        },
+        {
+          "label": "Fast",
+          "kind": "v",
+          "values": [
+            "A"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Advance one and two links",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "A",
+            "*B",
+            "*C",
+            "D",
+            "↩ B"
+          ]
+        },
+        {
+          "label": "Slow",
+          "kind": "v",
+          "values": [
+            "B"
+          ]
+        },
+        {
+          "label": "Fast",
+          "kind": "v",
+          "values": [
+            "C"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "After three steps meet at D",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "A",
+            "B",
+            "C",
+            "+D",
+            "↩ B"
+          ]
+        },
+        {
+          "label": "Slow",
+          "kind": "v",
+          "values": [
+            "D"
+          ]
+        },
+        {
+          "label": "Fast",
+          "kind": "v",
+          "values": [
+            "D"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Reset slow to A then advance both one",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "A",
+            "+B",
+            "C",
+            "D",
+            "↩ B"
+          ]
+        },
+        {
+          "label": "Entry",
+          "kind": "v",
+          "values": [
+            "+B"
+          ]
+        }
+      ]
+    }
+  ],
+  "remove-linked-cycle": [
+    {
+      "note": "Find meeting and cycle entry",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "A",
+            "*B",
+            "C",
+            "↩ B"
+          ]
+        },
+        {
+          "label": "Entry",
+          "kind": "v",
+          "values": [
+            "B"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Find node whose next points back to B",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "A",
+            "B",
+            "*C",
+            "↩ B"
+          ]
+        },
+        {
+          "label": "Predecessor",
+          "kind": "v",
+          "values": [
+            "C"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Replace C.next with NULL",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "+A",
+            "+B",
+            "+C",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Result",
+          "kind": "v",
+          "values": [
+            "+cycle removed"
+          ]
+        }
+      ]
+    }
+  ],
+  "middle-linked-list": [
+    {
+      "note": "Both pointers at head",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "*1",
+            "2",
+            "3",
+            "4",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Slow",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "Fast",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Move slow one and fast two",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "1",
+            "*2",
+            "*3",
+            "4",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Slow",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        },
+        {
+          "label": "Fast",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Fast reaches null",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "1",
+            "2",
+            "+3",
+            "4",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Slow",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        },
+        {
+          "label": "Fast",
+          "kind": "v",
+          "values": [
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Return second middle",
+      "lanes": [
+        {
+          "label": "Result",
+          "kind": "v",
+          "values": [
+            "+3"
+          ]
+        }
+      ]
+    }
+  ],
+  "nth-from-end": [
+    {
+      "note": "Need second from end",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "*1",
+            "2",
+            "3",
+            "4",
+            "NULL"
+          ]
+        },
+        {
+          "label": "n",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Move fast two links ahead",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "*1",
+            "2",
+            "*3",
+            "4",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Slow",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "Fast",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Advance both together",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "1",
+            "*2",
+            "3",
+            "*4",
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Fast reaches NULL and slow points to answer",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "1",
+            "2",
+            "+3",
+            "4",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Return",
+          "kind": "v",
+          "values": [
+            "+3"
+          ]
+        }
+      ]
+    }
+  ],
+  "merge-linked-lists": [
+    {
+      "note": "Start with sorted lists",
+      "lanes": [
+        {
+          "label": "A",
+          "kind": "l",
+          "values": [
+            "*1",
+            "3",
+            "NULL"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "l",
+          "values": [
+            "*2",
+            "4",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Merged",
+          "kind": "l",
+          "values": [
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Append 1 then 2",
+      "lanes": [
+        {
+          "label": "A",
+          "kind": "l",
+          "values": [
+            "*3",
+            "NULL"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "l",
+          "values": [
+            "*4",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Merged",
+          "kind": "l",
+          "values": [
+            "1",
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Append smaller 3",
+      "lanes": [
+        {
+          "label": "A",
+          "kind": "l",
+          "values": [
+            "NULL"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "l",
+          "values": [
+            "*4",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Merged",
+          "kind": "l",
+          "values": [
+            "1",
+            "2",
+            "3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Append remaining suffix",
+      "lanes": [
+        {
+          "label": "Merged",
+          "kind": "l",
+          "values": [
+            "+1",
+            "+2",
+            "+3",
+            "+4",
+            "NULL"
+          ]
+        }
+      ]
+    }
+  ],
+  "linked-list-intersection": [
+    {
+      "note": "Lists share same C and D nodes",
+      "lanes": [
+        {
+          "label": "A",
+          "kind": "l",
+          "values": [
+            "*A",
+            "C",
+            "D",
+            "NULL"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "l",
+          "values": [
+            "*B",
+            "E",
+            "C",
+            "D",
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Advance independently",
+      "lanes": [
+        {
+          "label": "A",
+          "kind": "l",
+          "values": [
+            "A",
+            "*C",
+            "D",
+            "NULL"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "l",
+          "values": [
+            "B",
+            "*E",
+            "C",
+            "D",
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Each pointer switches lists on reaching NULL",
+      "lanes": [
+        {
+          "label": "Path 1",
+          "kind": "f",
+          "values": [
+            "A",
+            "C",
+            "D",
+            "NULL",
+            "B",
+            "E",
+            "C"
+          ]
+        },
+        {
+          "label": "Path 2",
+          "kind": "f",
+          "values": [
+            "B",
+            "E",
+            "C",
+            "D",
+            "NULL",
+            "A",
+            "C"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Pointers align at shared node",
+      "lanes": [
+        {
+          "label": "Shared",
+          "kind": "l",
+          "values": [
+            "+C",
+            "D",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Return",
+          "kind": "v",
+          "values": [
+            "+address of C"
+          ]
+        }
+      ]
+    }
+  ],
+  "reverse-k-group": [
+    {
+      "note": "Locate first complete group of two",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "*1",
+            "*2",
+            "3",
+            "4",
+            "5",
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Reverse first group and reconnect",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "+2",
+            "+1",
+            "*3",
+            "*4",
+            "5",
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Reverse second complete group",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "2",
+            "1",
+            "+4",
+            "+3",
+            "*5",
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Leave incomplete final group unchanged",
+      "lanes": [
+        {
+          "label": "List",
+          "kind": "l",
+          "values": [
+            "+2",
+            "+1",
+            "+4",
+            "+3",
+            "+5",
+            "NULL"
+          ]
+        }
+      ]
+    }
+  ],
+  "array-stack": [
+    {
+      "note": "Start with empty capacity four",
+      "lanes": [
+        {
+          "label": "Stack",
+          "kind": "s",
+          "values": [
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Push 1",
+      "lanes": [
+        {
+          "label": "Stack",
+          "kind": "s",
+          "values": [
+            "*1",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Push 2",
+      "lanes": [
+        {
+          "label": "Stack",
+          "kind": "s",
+          "values": [
+            "1",
+            "*2",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Pop from top",
+      "lanes": [
+        {
+          "label": "Stack",
+          "kind": "s",
+          "values": [
+            "+1",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "Returned",
+          "kind": "v",
+          "values": [
+            "+2"
+          ]
+        }
+      ]
+    }
+  ],
+  "linked-stack": [
+    {
+      "note": "Push A",
+      "lanes": [
+        {
+          "label": "Top",
+          "kind": "l",
+          "values": [
+            "*A",
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Push B before A",
+      "lanes": [
+        {
+          "label": "Top",
+          "kind": "l",
+          "values": [
+            "*B",
+            "A",
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Pop B and clear its link",
+      "lanes": [
+        {
+          "label": "Top",
+          "kind": "l",
+          "values": [
+            "+A",
+            "NULL"
+          ]
+        },
+        {
+          "label": "Popped",
+          "kind": "l",
+          "values": [
+            "+B",
+            "NULL"
+          ]
+        }
+      ]
+    }
+  ],
+  "array-queue": [
+    {
+      "note": "Enqueue 1 and 2 and 3",
+      "lanes": [
+        {
+          "label": "FIFO",
+          "kind": "q",
+          "values": [
+            "1",
+            "2",
+            "3",
+            "_"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Read front element",
+      "lanes": [
+        {
+          "label": "FIFO",
+          "kind": "q",
+          "values": [
+            "*1",
+            "2",
+            "3",
+            "_"
+          ]
+        },
+        {
+          "label": "Returned",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Shift remaining left",
+      "lanes": [
+        {
+          "label": "FIFO",
+          "kind": "q",
+          "values": [
+            "+2",
+            "+3",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        }
+      ]
+    }
+  ],
+  "circular-queue": [
+    {
+      "note": "Two occupied slots at index 3 and 0",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "B",
+            "_",
+            "_",
+            "*A"
+          ]
+        },
+        {
+          "label": "Head",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Write at wrapped index 1",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "B",
+            "*7",
+            "_",
+            "A"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Dequeue slot 3 then wrap head",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "*B",
+            "7",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Head",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        },
+        {
+          "label": "Returned",
+          "kind": "v",
+          "values": [
+            "+A"
+          ]
+        }
+      ]
+    }
+  ],
+  "ring-buffer-peek": [
+    {
+      "note": "Empty capacity-four ring",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Head",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Write 7",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "*7",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Peek without advancing",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "*7",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Head",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "Returned",
+          "kind": "v",
+          "values": [
+            "7"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Read and remove",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Head",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        },
+        {
+          "label": "Returned",
+          "kind": "v",
+          "values": [
+            "+7"
+          ]
+        }
+      ]
+    }
+  ],
+  "ring-buffer-overwrite": [
+    {
+      "note": "Full FIFO",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "*1",
+            "2",
+            "3",
+            "4"
+          ]
+        },
+        {
+          "label": "Head",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Discard oldest and move head",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "_",
+            "*2",
+            "3",
+            "4"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Write 5 into old slot",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "+5",
+            "*2",
+            "3",
+            "4"
+          ]
+        },
+        {
+          "label": "Head",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "4"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Read in logical FIFO order",
+      "lanes": [
+        {
+          "label": "Read sequence",
+          "kind": "q",
+          "values": [
+            "+2",
+            "+3",
+            "+4",
+            "+5"
+          ]
+        }
+      ]
+    }
+  ],
+  "queue-two-stacks": [
+    {
+      "note": "Push 1 and 2 onto input",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "s",
+          "values": [
+            "1",
+            "*2"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "s",
+          "values": [
+            "empty"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Reverse into output stack",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "s",
+          "values": [
+            "empty"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "s",
+          "values": [
+            "2",
+            "*1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Pop 1 and push 3 into input",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "s",
+          "values": [
+            "*3"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "s",
+          "values": [
+            "*2"
+          ]
+        },
+        {
+          "label": "Returned",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Pop 2 then transfer 3",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "s",
+          "values": [
+            "empty"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "s",
+          "values": [
+            "*3"
+          ]
+        },
+        {
+          "label": "Returned",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Pop last item",
+      "lanes": [
+        {
+          "label": "Output",
+          "kind": "s",
+          "values": [
+            "empty"
+          ]
+        },
+        {
+          "label": "Returned",
+          "kind": "v",
+          "values": [
+            "+3"
+          ]
+        }
+      ]
+    }
+  ],
+  "valid-parentheses": [
+    {
+      "note": "Read opening delimiters",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "*{",
+            "*[",
+            "* (",
+            ")",
+            "]",
+            "}"
+          ]
+        },
+        {
+          "label": "Stack",
+          "kind": "s",
+          "values": [
+            "{",
+            "[",
+            "("
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Close round bracket",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "{",
+            "[",
+            "(",
+            "*)",
+            "]",
+            "}"
+          ]
+        },
+        {
+          "label": "Stack",
+          "kind": "s",
+          "values": [
+            "{",
+            "["
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Close square bracket",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "{",
+            "[",
+            "(",
+            ")",
+            "*]",
+            "}"
+          ]
+        },
+        {
+          "label": "Stack",
+          "kind": "s",
+          "values": [
+            "{"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Close curly bracket",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "{",
+            "[",
+            "(",
+            ")",
+            "]",
+            "+}"
+          ]
+        },
+        {
+          "label": "Stack",
+          "kind": "s",
+          "values": [
+            "empty"
+          ]
+        },
+        {
+          "label": "Result",
+          "kind": "v",
+          "values": [
+            "+balanced"
+          ]
+        }
+      ]
+    }
+  ],
+  "min-stack": [
+    {
+      "note": "Push 5 then 2",
+      "lanes": [
+        {
+          "label": "Values",
+          "kind": "s",
+          "values": [
+            "5",
+            "*2"
+          ]
+        },
+        {
+          "label": "Minimum",
+          "kind": "s",
+          "values": [
+            "5",
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Push 4 but retain min 2",
+      "lanes": [
+        {
+          "label": "Values",
+          "kind": "s",
+          "values": [
+            "5",
+            "2",
+            "*4"
+          ]
+        },
+        {
+          "label": "Minimum",
+          "kind": "s",
+          "values": [
+            "5",
+            "2",
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Pop 4",
+      "lanes": [
+        {
+          "label": "Values",
+          "kind": "s",
+          "values": [
+            "5",
+            "*2"
+          ]
+        },
+        {
+          "label": "Minimum",
+          "kind": "s",
+          "values": [
+            "5",
+            "2"
+          ]
+        },
+        {
+          "label": "Min",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Pop 2",
+      "lanes": [
+        {
+          "label": "Values",
+          "kind": "s",
+          "values": [
+            "*5"
+          ]
+        },
+        {
+          "label": "Minimum",
+          "kind": "s",
+          "values": [
+            "5"
+          ]
+        },
+        {
+          "label": "Min",
+          "kind": "v",
+          "values": [
+            "+5"
+          ]
+        }
+      ]
+    }
+  ],
+  "bitmap-allocator": [
+    {
+      "note": "Two blocks allocated",
+      "lanes": [
+        {
+          "label": "Bitmap",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Invert bitmap (low eight shown)",
+      "lanes": [
+        {
+          "label": "Free bits",
+          "kind": "b",
+          "values": [
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "1",
+            "0",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Find trailing zero count in free mask and allocate bit 2",
+      "lanes": [
+        {
+          "label": "Bitmap",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "label": "Index",
+          "kind": "v",
+          "values": [
+            "+2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Free allocated index 1",
+      "lanes": [
+        {
+          "label": "Bitmap",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "0",
+            "1"
+          ]
+        }
+      ]
+    }
+  ],
+  "free-list-allocator": [
+    {
+      "note": "Sixteen words initially free",
+      "lanes": [
+        {
+          "label": "Arena",
+          "kind": "m",
+          "values": [
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Allocate 9 bytes rounded to 2 words",
+      "lanes": [
+        {
+          "label": "Arena",
+          "kind": "m",
+          "values": [
+            "*A",
+            "*A",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Start",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        },
+        {
+          "label": "Length",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Allocate 8 bytes in next free word",
+      "lanes": [
+        {
+          "label": "Arena",
+          "kind": "m",
+          "values": [
+            "A",
+            "A",
+            "*B",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Free allocation A using its recorded length",
+      "lanes": [
+        {
+          "label": "Arena",
+          "kind": "m",
+          "values": [
+            "_",
+            "_",
+            "+B",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        }
+      ]
+    }
+  ],
+  "mmio-read-write": [
+    {
+      "note": "Simulated volatile register",
+      "lanes": [
+        {
+          "label": "Register",
+          "kind": "v",
+          "values": [
+            "0x1234"
+          ]
+        },
+        {
+          "label": "CPU",
+          "kind": "f",
+          "values": [
+            "CPU",
+            "MMIO"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Store requested value",
+      "lanes": [
+        {
+          "label": "CPU",
+          "kind": "f",
+          "values": [
+            "CPU",
+            "*write",
+            "register"
+          ]
+        },
+        {
+          "label": "Register",
+          "kind": "v",
+          "values": [
+            "0xFF"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Read back register",
+      "lanes": [
+        {
+          "label": "CPU",
+          "kind": "f",
+          "values": [
+            "register",
+            "*read",
+            "CPU"
+          ]
+        },
+        {
+          "label": "Return",
+          "kind": "v",
+          "values": [
+            "+0xFF"
+          ]
+        }
+      ]
+    }
+  ],
+  "poll-register-timeout": [
+    {
+      "note": "Budget three reads",
+      "lanes": [
+        {
+          "label": "Mask",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "label": "Budget",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "First status missing bits",
+      "lanes": [
+        {
+          "label": "Status",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "label": "Remaining",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Second status still missing",
+      "lanes": [
+        {
+          "label": "Status",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        {
+          "label": "Remaining",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Third status matches all required bits",
+      "lanes": [
+        {
+          "label": "Status",
+          "kind": "b",
+          "values": [
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "0",
+            "1",
+            "1"
+          ]
+        },
+        {
+          "label": "Remaining",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        },
+        {
+          "label": "Result",
+          "kind": "v",
+          "values": [
+            "+true"
+          ]
+        }
+      ]
+    }
+  ],
+  "uart-isr-ring-buffer": [
+    {
+      "note": "FIFO full when ISR receives 9",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ]
+        },
+        {
+          "label": "Head",
+          "kind": "v",
+          "values": [
+            "4"
+          ]
+        },
+        {
+          "label": "Tail",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Reject write and increment drop counter",
+      "lanes": [
+        {
+          "label": "Dropped",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "Result",
+          "kind": "v",
+          "values": [
+            "!full"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Consumer reads slot zero then publishes tail",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "_",
+            "2",
+            "3",
+            "4"
+          ]
+        },
+        {
+          "label": "Tail",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Next ISR writes into freed slot and publishes head",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "+9",
+            "2",
+            "3",
+            "4"
+          ]
+        },
+        {
+          "label": "Head",
+          "kind": "v",
+          "values": [
+            "5"
+          ]
+        },
+        {
+          "label": "Tail",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    }
+  ],
+  "nonblocking-state-machine": [
+    {
+      "note": "Wait in IDLE",
+      "lanes": [
+        {
+          "label": "States",
+          "kind": "f",
+          "values": [
+            "*IDLE",
+            "BUSY",
+            "DONE",
+            "ERROR"
+          ]
+        },
+        {
+          "label": "Event",
+          "kind": "v",
+          "values": [
+            "START"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "START transitions to BUSY",
+      "lanes": [
+        {
+          "label": "States",
+          "kind": "f",
+          "values": [
+            "IDLE",
+            "*BUSY",
+            "DONE",
+            "ERROR"
+          ]
+        },
+        {
+          "label": "Event",
+          "kind": "v",
+          "values": [
+            "COMPLETE"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "COMPLETE transitions to DONE",
+      "lanes": [
+        {
+          "label": "States",
+          "kind": "f",
+          "values": [
+            "IDLE",
+            "BUSY",
+            "*DONE",
+            "ERROR"
+          ]
+        },
+        {
+          "label": "Event",
+          "kind": "v",
+          "values": [
+            "RESET"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "RESET returns to IDLE",
+      "lanes": [
+        {
+          "label": "States",
+          "kind": "f",
+          "values": [
+            "+IDLE",
+            "BUSY",
+            "DONE",
+            "ERROR"
+          ]
+        }
+      ]
+    }
+  ],
+  "cooperative-scheduler": [
+    {
+      "note": "At time zero only A due",
+      "lanes": [
+        {
+          "label": "Tasks",
+          "kind": "v",
+          "values": [
+            "*A deadline 0",
+            "B deadline 10"
+          ]
+        },
+        {
+          "label": "Now",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Run A and set next deadline 5",
+      "lanes": [
+        {
+          "label": "Tasks",
+          "kind": "v",
+          "values": [
+            "A deadline 5",
+            "B deadline 10"
+          ]
+        },
+        {
+          "label": "Now",
+          "kind": "v",
+          "values": [
+            "5"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Run A and update deadline 10",
+      "lanes": [
+        {
+          "label": "Tasks",
+          "kind": "v",
+          "values": [
+            "A deadline 10",
+            "B deadline 10"
+          ]
+        },
+        {
+          "label": "Now",
+          "kind": "v",
+          "values": [
+            "10"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Both due run in array order",
+      "lanes": [
+        {
+          "label": "Run order",
+          "kind": "f",
+          "values": [
+            "*A",
+            "*B"
+          ]
+        },
+        {
+          "label": "Tasks",
+          "kind": "v",
+          "values": [
+            "+A deadline 15",
+            "+B deadline 20"
+          ]
+        }
+      ]
+    }
+  ],
+  "dma-descriptor-ring": [
+    {
+      "note": "Two outstanding descriptors",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "_",
+            "D1",
+            "D2",
+            "_"
+          ]
+        },
+        {
+          "label": "Producer",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        },
+        {
+          "label": "Consumer",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Submit descriptor into slot 3",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "_",
+            "D1",
+            "D2",
+            "*addr 5 len 64"
+          ]
+        },
+        {
+          "label": "Producer",
+          "kind": "v",
+          "values": [
+            "4"
+          ]
+        },
+        {
+          "label": "Consumer",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Consume oldest descriptor",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "q",
+          "values": [
+            "_",
+            "_",
+            "*D2",
+            "addr 5 len 64"
+          ]
+        },
+        {
+          "label": "Producer",
+          "kind": "v",
+          "values": [
+            "4"
+          ]
+        },
+        {
+          "label": "Consumer",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        },
+        {
+          "label": "Completed",
+          "kind": "v",
+          "values": [
+            "+D1"
+          ]
+        }
+      ]
+    }
+  ],
+  "producer-consumer-semaphore": [
+    {
+      "note": "Initially empty",
+      "lanes": [
+        {
+          "label": "Queue",
+          "kind": "q",
+          "values": [
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Slots",
+          "kind": "v",
+          "values": [
+            "4"
+          ]
+        },
+        {
+          "label": "Items",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Producer reserves slot before acquiring mutex",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        },
+        {
+          "label": "Items",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        },
+        {
+          "label": "Mutex",
+          "kind": "v",
+          "values": [
+            "*producer"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Publish item after enqueue and unlock",
+      "lanes": [
+        {
+          "label": "Queue",
+          "kind": "q",
+          "values": [
+            "*7",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Slots",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        },
+        {
+          "label": "Items",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Consumer reserves item and removes value",
+      "lanes": [
+        {
+          "label": "Queue",
+          "kind": "q",
+          "values": [
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Slots",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        },
+        {
+          "label": "Items",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        },
+        {
+          "label": "Returned",
+          "kind": "v",
+          "values": [
+            "7"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Release slot",
+      "lanes": [
+        {
+          "label": "Slots",
+          "kind": "v",
+          "values": [
+            "+4"
+          ]
+        },
+        {
+          "label": "Items",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        }
+      ]
+    }
+  ],
+  "odd-even-threads": [
+    {
+      "note": "Both workers start and odd owns turn",
+      "lanes": [
+        {
+          "label": "Odd",
+          "kind": "v",
+          "values": [
+            "*ready"
+          ]
+        },
+        {
+          "label": "Even",
+          "kind": "v",
+          "values": [
+            "waiting"
+          ]
+        },
+        {
+          "label": "Next",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Odd writes 1 then signals even",
+      "lanes": [
+        {
+          "label": "Odd",
+          "kind": "v",
+          "values": [
+            "waiting"
+          ]
+        },
+        {
+          "label": "Even",
+          "kind": "v",
+          "values": [
+            "*ready"
+          ]
+        },
+        {
+          "label": "Next",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "+1",
+            "_",
+            "_",
+            "_"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Even writes 2 then signals odd",
+      "lanes": [
+        {
+          "label": "Odd",
+          "kind": "v",
+          "values": [
+            "*ready"
+          ]
+        },
+        {
+          "label": "Even",
+          "kind": "v",
+          "values": [
+            "waiting"
+          ]
+        },
+        {
+          "label": "Next",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "1",
+            "+2",
+            "_",
+            "_"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Odd writes 3",
+      "lanes": [
+        {
+          "label": "Odd",
+          "kind": "v",
+          "values": [
+            "waiting"
+          ]
+        },
+        {
+          "label": "Even",
+          "kind": "v",
+          "values": [
+            "*ready"
+          ]
+        },
+        {
+          "label": "Next",
+          "kind": "v",
+          "values": [
+            "4"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "1",
+            "2",
+            "+3",
+            "_"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Even writes 4 and both exit",
+      "lanes": [
+        {
+          "label": "Odd",
+          "kind": "v",
+          "values": [
+            "+finished"
+          ]
+        },
+        {
+          "label": "Even",
+          "kind": "v",
+          "values": [
+            "+finished"
+          ]
+        },
+        {
+          "label": "Next",
+          "kind": "v",
+          "values": [
+            "5"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "+1",
+            "+2",
+            "+3",
+            "+4"
+          ]
+        }
+      ]
+    }
+  ],
+  "readers-writers-lock": [
+    {
+      "note": "Reader holds shared lock",
+      "lanes": [
+        {
+          "label": "Shared",
+          "kind": "v",
+          "values": [
+            "7"
+          ]
+        },
+        {
+          "label": "Lock",
+          "kind": "v",
+          "values": [
+            "*reader"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Writer try fails while reader holds lock",
+      "lanes": [
+        {
+          "label": "Writer",
+          "kind": "v",
+          "values": [
+            "!busy"
+          ]
+        },
+        {
+          "label": "Shared",
+          "kind": "v",
+          "values": [
+            "7"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Reader releases and writer acquires exclusive lock",
+      "lanes": [
+        {
+          "label": "Lock",
+          "kind": "v",
+          "values": [
+            "*writer"
+          ]
+        },
+        {
+          "label": "Shared",
+          "kind": "v",
+          "values": [
+            "9"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Writer releases and later reader sees 9",
+      "lanes": [
+        {
+          "label": "Lock",
+          "kind": "v",
+          "values": [
+            "unlocked"
+          ]
+        },
+        {
+          "label": "Read",
+          "kind": "v",
+          "values": [
+            "+9"
+          ]
+        }
+      ]
+    }
+  ],
+  "atomic-spinlock": [
+    {
+      "note": "Lock initially zero",
+      "lanes": [
+        {
+          "label": "Lock",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        },
+        {
+          "label": "A",
+          "kind": "v",
+          "values": [
+            "expects 0"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "v",
+          "values": [
+            "expects 0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "A compare-exchange succeeds",
+      "lanes": [
+        {
+          "label": "Lock",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "A",
+          "kind": "v",
+          "values": [
+            "+acquired"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "B compare-exchange fails",
+      "lanes": [
+        {
+          "label": "Lock",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "v",
+          "values": [
+            "!busy"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "A releases then B retries",
+      "lanes": [
+        {
+          "label": "Lock",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        },
+        {
+          "label": "A",
+          "kind": "v",
+          "values": [
+            "released"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "B acquires on retry",
+      "lanes": [
+        {
+          "label": "Lock",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "B",
+          "kind": "v",
+          "values": [
+            "+acquired"
+          ]
+        }
+      ]
+    }
+  ],
+  "thread-safe-bounded-queue": [
+    {
+      "note": "Queue initially empty",
+      "lanes": [
+        {
+          "label": "Queue",
+          "kind": "q",
+          "values": [
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Mutex",
+          "kind": "v",
+          "values": [
+            "unlocked"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Lock around push 1",
+      "lanes": [
+        {
+          "label": "Queue",
+          "kind": "q",
+          "values": [
+            "*1",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Lock around push 2",
+      "lanes": [
+        {
+          "label": "Queue",
+          "kind": "q",
+          "values": [
+            "1",
+            "*2",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Lock around pop front",
+      "lanes": [
+        {
+          "label": "Queue",
+          "kind": "q",
+          "values": [
+            "_",
+            "+2",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Head",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "Count",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "Returned",
+          "kind": "v",
+          "values": [
+            "+1"
+          ]
+        }
+      ]
+    }
+  ],
+  "atomic-reference-count": [
+    {
+      "note": "Object has one owner",
+      "lanes": [
+        {
+          "label": "Refs",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Get increments via CAS",
+      "lanes": [
+        {
+          "label": "Refs",
+          "kind": "v",
+          "values": [
+            "2"
+          ]
+        },
+        {
+          "label": "Get",
+          "kind": "v",
+          "values": [
+            "+true"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "First put decrements without final release",
+      "lanes": [
+        {
+          "label": "Refs",
+          "kind": "v",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "Put",
+          "kind": "v",
+          "values": [
+            "false"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Last put transitions to zero",
+      "lanes": [
+        {
+          "label": "Refs",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        },
+        {
+          "label": "Put",
+          "kind": "v",
+          "values": [
+            "+true"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Attempted get after zero is rejected (object must still be safely accessible)",
+      "lanes": [
+        {
+          "label": "Refs",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        },
+        {
+          "label": "Get",
+          "kind": "v",
+          "values": [
+            "!false"
+          ]
+        }
+      ]
+    }
+  ],
+  "quick-sort-c": [
+    {
+      "note": "Choose middle pivot 3",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "5",
+            "4",
+            "*3",
+            "2",
+            "1"
+          ]
+        },
+        {
+          "label": "Pivot",
+          "kind": "v",
+          "values": [
+            "3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Partition into three groups",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "*1",
+            "*2",
+            "+3",
+            "*4",
+            "*5"
+          ]
+        },
+        {
+          "label": "Groups",
+          "kind": "v",
+          "values": [
+            "less than 3",
+            "equal 3",
+            "greater than 3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Sort smaller partition recursively and iterate larger",
+      "lanes": [
+        {
+          "label": "Left",
+          "kind": "a",
+          "values": [
+            "+1",
+            "+2"
+          ]
+        },
+        {
+          "label": "Equal",
+          "kind": "v",
+          "values": [
+            "+3"
+          ]
+        },
+        {
+          "label": "Right",
+          "kind": "a",
+          "values": [
+            "+4",
+            "+5"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "All values sorted",
+      "lanes": [
+        {
+          "label": "Array",
+          "kind": "a",
+          "values": [
+            "+1",
+            "+2",
+            "+3",
+            "+4",
+            "+5"
+          ]
+        }
+      ]
+    }
+  ],
+  "merge-sort-c": [
+    {
+      "note": "Split input into halves",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "4",
+            "1",
+            "3",
+            "2"
+          ]
+        },
+        {
+          "label": "Left",
+          "kind": "a",
+          "values": [
+            "4",
+            "1"
+          ]
+        },
+        {
+          "label": "Right",
+          "kind": "a",
+          "values": [
+            "3",
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Recursively sort left half",
+      "lanes": [
+        {
+          "label": "Left",
+          "kind": "a",
+          "values": [
+            "+1",
+            "+4"
+          ]
+        },
+        {
+          "label": "Right",
+          "kind": "a",
+          "values": [
+            "3",
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Recursively sort right half",
+      "lanes": [
+        {
+          "label": "Left",
+          "kind": "a",
+          "values": [
+            "1",
+            "4"
+          ]
+        },
+        {
+          "label": "Right",
+          "kind": "a",
+          "values": [
+            "+2",
+            "+3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Merge smallest heads into scratch",
+      "lanes": [
+        {
+          "label": "Scratch",
+          "kind": "a",
+          "values": [
+            "+1",
+            "+2",
+            "+3",
+            "+4"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Copy scratch back",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "+1",
+            "+2",
+            "+3",
+            "+4"
+          ]
+        }
+      ]
+    }
+  ],
+  "lru-cache": [
+    {
+      "note": "Insert 1 then 2 then 3 (MRU on left)",
+      "lanes": [
+        {
+          "label": "Recency",
+          "kind": "d",
+          "values": [
+            "*3",
+            "2",
+            "1"
+          ]
+        },
+        {
+          "label": "Keys",
+          "kind": "h",
+          "values": [
+            "1",
+            "2",
+            "3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Get key 1 and move it to front",
+      "lanes": [
+        {
+          "label": "Recency",
+          "kind": "d",
+          "values": [
+            "*1",
+            "3",
+            "2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Insert 4 and evict least recent 2",
+      "lanes": [
+        {
+          "label": "Evicted",
+          "kind": "v",
+          "values": [
+            "!2"
+          ]
+        },
+        {
+          "label": "Recency",
+          "kind": "d",
+          "values": [
+            "*4",
+            "1",
+            "3"
+          ]
+        },
+        {
+          "label": "Keys",
+          "kind": "h",
+          "values": [
+            "+1",
+            "+3",
+            "+4"
+          ]
+        }
+      ]
+    }
+  ],
+  "binary-search-tree": [
+    {
+      "note": "Delete root 3 which has two children",
+      "lanes": [
+        {
+          "label": "Root",
+          "kind": "t",
+          "values": [
+            "*3"
+          ]
+        },
+        {
+          "label": "Level 1",
+          "kind": "t",
+          "values": [
+            "1",
+            "5"
+          ]
+        },
+        {
+          "label": "Level 2",
+          "kind": "t",
+          "values": [
+            "_",
+            "_",
+            "*4",
+            "_"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Find minimum in right subtree",
+      "lanes": [
+        {
+          "label": "Root",
+          "kind": "t",
+          "values": [
+            "3"
+          ]
+        },
+        {
+          "label": "Level 1",
+          "kind": "t",
+          "values": [
+            "1",
+            "5"
+          ]
+        },
+        {
+          "label": "Level 2",
+          "kind": "t",
+          "values": [
+            "_",
+            "_",
+            "+4",
+            "_"
+          ]
+        },
+        {
+          "label": "Successor",
+          "kind": "v",
+          "values": [
+            "4"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Detach successor from 5 and transplant to root",
+      "lanes": [
+        {
+          "label": "Root",
+          "kind": "t",
+          "values": [
+            "+4"
+          ]
+        },
+        {
+          "label": "Level 1",
+          "kind": "t",
+          "values": [
+            "1",
+            "5"
+          ]
+        },
+        {
+          "label": "Inorder",
+          "kind": "a",
+          "values": [
+            "+1",
+            "+4",
+            "+5"
+          ]
+        }
+      ]
+    }
+  ],
+  "binary-heap-priority-queue": [
+    {
+      "note": "Push 5",
+      "lanes": [
+        {
+          "label": "Heap",
+          "kind": "a",
+          "values": [
+            "*5"
+          ]
+        },
+        {
+          "label": "Root",
+          "kind": "t",
+          "values": [
+            "5"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Push 1 and sift up",
+      "lanes": [
+        {
+          "label": "Heap",
+          "kind": "a",
+          "values": [
+            "+1",
+            "5"
+          ]
+        },
+        {
+          "label": "Root",
+          "kind": "t",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "Children",
+          "kind": "t",
+          "values": [
+            "5"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Push 3",
+      "lanes": [
+        {
+          "label": "Heap",
+          "kind": "a",
+          "values": [
+            "1",
+            "5",
+            "*3"
+          ]
+        },
+        {
+          "label": "Root",
+          "kind": "t",
+          "values": [
+            "1"
+          ]
+        },
+        {
+          "label": "Children",
+          "kind": "t",
+          "values": [
+            "5",
+            "3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Remove root and replace with last item",
+      "lanes": [
+        {
+          "label": "Heap",
+          "kind": "a",
+          "values": [
+            "*3",
+            "5"
+          ]
+        },
+        {
+          "label": "Root",
+          "kind": "t",
+          "values": [
+            "3"
+          ]
+        },
+        {
+          "label": "Children",
+          "kind": "t",
+          "values": [
+            "5"
+          ]
+        },
+        {
+          "label": "Returned",
+          "kind": "v",
+          "values": [
+            "+1"
+          ]
+        }
+      ]
+    }
+  ],
+  "implement-offset-of": [
+    {
+      "note": "Typical layout with uint8 tag and uint32 length",
+      "lanes": [
+        {
+          "label": "Bytes",
+          "kind": "m",
+          "values": [
+            "tag",
+            "pad",
+            "pad",
+            "pad",
+            "len0",
+            "len1",
+            "len2",
+            "len3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Locate payload after length",
+      "lanes": [
+        {
+          "label": "Offsets",
+          "kind": "m",
+          "values": [
+            "0",
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7"
+          ]
+        },
+        {
+          "label": "Payload offset",
+          "kind": "v",
+          "values": [
+            "8"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Return compiler-calculated member displacement",
+      "lanes": [
+        {
+          "label": "Result",
+          "kind": "v",
+          "values": [
+            "+8 (example ABI)"
+          ]
+        }
+      ]
+    }
+  ],
+  "explicit-free-list-allocator": [
+    {
+      "note": "Initial contiguous free span",
+      "lanes": [
+        {
+          "label": "Arena",
+          "kind": "m",
+          "values": [
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Free list",
+          "kind": "l",
+          "values": [
+            "[0..16)",
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Allocate two words from first span",
+      "lanes": [
+        {
+          "label": "Arena",
+          "kind": "m",
+          "values": [
+            "*A",
+            "*A",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Free list",
+          "kind": "l",
+          "values": [
+            "[2..16)",
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Allocate next two words",
+      "lanes": [
+        {
+          "label": "Arena",
+          "kind": "m",
+          "values": [
+            "A",
+            "A",
+            "*B",
+            "*B",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Free list",
+          "kind": "l",
+          "values": [
+            "[4..16)",
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Free first allocation",
+      "lanes": [
+        {
+          "label": "Arena",
+          "kind": "m",
+          "values": [
+            "_",
+            "_",
+            "B",
+            "B",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Free list",
+          "kind": "l",
+          "values": [
+            "[0..2)",
+            "[4..16)",
+            "NULL"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Free B and coalesce adjacent ranges",
+      "lanes": [
+        {
+          "label": "Arena",
+          "kind": "m",
+          "values": [
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_",
+            "_"
+          ]
+        },
+        {
+          "label": "Free list",
+          "kind": "l",
+          "values": [
+            "+[0..16)",
+            "NULL"
+          ]
+        }
+      ]
+    }
   ]
 }
