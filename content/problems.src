@@ -8640,3 +8640,1034 @@ int bitmap_op(uint32_t *map, bool alloc, int index)
 Scan for a zero bit on allocation and clear an allocated bit on free. Use the provided interface and handle empty inputs as specified.
 
 **Complexity:** O(w) allocation, O(1) free and auxiliary space.
+
+@@@ free-list-allocator
+title: Implement a Free-List Style Arena malloc and free
+difficulty: H
+category: Pointers & Strings
+order: 120
+## Problem
+Implement an allocator for a 16-word arena (8 bytes per word). size>0 allocates the first contiguous run of ceil(size/8) free words; size=0 frees ptr, which must be an exact live allocation start, returning NULL. Track allocated runs in the supplied metadata; invalid frees are ignored. The arena starts zeroed. This is a bounded first-fit allocator exercise, not libc malloc.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	unsigned char used[16];
+	unsigned char length[16];
+	uint64_t data[16];
+} arena;
+
+void *arena_op(arena *a, size_t size, void *ptr)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	arena a={{0},{0},{0}}; void *p=NULL,*q=NULL;
+	CHECK((p=arena_op(&a,9,NULL),p==&a.data[0]));
+	CHECK((q=arena_op(&a,8,NULL),q==&a.data[2]));
+	CHECK(arena_op(&a,128,NULL)==NULL);
+	CHECK((arena_op(&a,0,p),arena_op(&a,16,NULL)==p));
+	CHECK((arena_op(&a,0,q),arena_op(&a,0,p),arena_op(&a,128,NULL)==&a.data[0]));
+	CHECK(arena_op(&a,129,NULL)==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+First-fit scans free runs; releasing a run allows neighboring free space to be reused. A conventional free-list variant stores explicit links and block sizes.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	unsigned char used[16];
+	unsigned char length[16];
+	uint64_t data[16];
+} arena;
+
+void *arena_op(arena *a, size_t size, void *ptr)
+{
+	if (!size) {
+		for (size_t i = 0; i < 16; ++i) {
+			if (ptr != &a->data[i] || !a->length[i])
+				continue;
+			for (size_t j = 0; j < a->length[i]; ++j)
+				a->used[i + j] = 0;
+			a->length[i] = 0;
+			break;
+		}
+		return NULL;
+	}
+	if (size > sizeof(a->data))
+		return NULL;
+	size_t n = (size + 7) / 8, run = 0;
+	for (size_t i = 0; i < 16; ++i) {
+		run = a->used[i] ? 0 : run + 1;
+		if (run == n) {
+			size_t start = i + 1 - n;
+			for (size_t j = start; j <= i; ++j)
+				a->used[j] = 1;
+			a->length[start] = (unsigned char)n;
+			return &a->data[start];
+		}
+	}
+	return NULL;
+}
+```
+## Explanation
+First-fit scans free runs; releasing a run allows neighboring free space to be reused. A conventional free-list variant stores explicit links and block sizes. Apply the boundary and failure conditions in the problem statement.
+
+**Complexity:** O(capacity) time, O(capacity) metadata.
+
+@@@ mmio-read-write
+title: Memory-Mapped Register Read and Write
+difficulty: E
+category: Drivers & Peripherals
+order: 121
+## Problem
+Implement an MMIO access helper for a valid aligned volatile uint32_t register pointer. If write is true store value; return the register value after the operation. Tests use simulated RAM registers; real device access needs architecture-specific ordering and mapping APIs.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint32_t mmio_access(volatile uint32_t *reg, bool write, uint32_t value)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	volatile uint32_t reg=0x1234;
+	CHECK(mmio_access(&reg,false,0)==0x1234);
+	CHECK(mmio_access(&reg,true,0xff)==0xff&&reg==0xff);
+	CHECK(mmio_access(&reg,false,0)==0xff);
+	CHECK(mmio_access(&reg,true,0)==0&&reg==0);
+	CHECK(mmio_access(&reg,true,UINT32_MAX)==UINT32_MAX);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Access the volatile object directly. Volatile alone does not provide inter-core or device ordering.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint32_t mmio_access(volatile uint32_t *reg, bool write, uint32_t value)
+{
+	if (write)
+		*reg = value;
+	return *reg;
+}
+```
+## Explanation
+Access the volatile object directly. Volatile alone does not provide inter-core or device ordering. Apply the boundary and failure conditions in the problem statement.
+
+**Complexity:** O(1) time and space.
+
+@@@ poll-register-timeout
+title: Poll a Status Register with a Timeout
+difficulty: M
+category: Drivers & Peripherals
+order: 122
+## Problem
+Given a supplied read-status callback and context, check whether all bits in mask are set within at most max_reads reads. Zero budget performs no reads. Return true on success. This is a read-budget timeout model; production drivers use a monotonic clock.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { unsigned calls; } mock_status;
+static uint32_t mock_read(void *p)
+{
+	mock_status *s = (mock_status *)p;
+	return ++s->calls >= 3 ? 3u : 0u;
+}
+
+bool poll_status(uint32_t (*read_status)(void *), void *ctx, uint32_t mask, unsigned max_reads)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	mock_status s={0};
+	CHECK(poll_status(mock_read,&s,3,3)&&s.calls==3);
+	CHECK((s.calls=0,!poll_status(mock_read,&s,3,2)&&s.calls==2));
+	CHECK((s.calls=0,!poll_status(mock_read,&s,3,0)&&s.calls==0));
+	CHECK((s.calls=0,poll_status(mock_read,&s,0,1)&&s.calls==1));
+	CHECK((s.calls=0,poll_status(mock_read,&s,1,5)&&s.calls==3));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Check the entire mask on each read, and decrement the budget even when not ready.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct { unsigned calls; } mock_status;
+static uint32_t mock_read(void *p)
+{
+	mock_status *s = (mock_status *)p;
+	return ++s->calls >= 3 ? 3u : 0u;
+}
+
+bool poll_status(uint32_t (*read_status)(void *), void *ctx, uint32_t mask, unsigned max_reads)
+{
+	while (max_reads--) {
+		if ((read_status(ctx) & mask) == mask)
+			return true;
+	}
+	return false;
+}
+```
+## Explanation
+Check the entire mask on each read, and decrement the budget even when not ready. Apply the boundary and failure conditions in the problem statement.
+
+**Complexity:** O(max_reads) time, O(1) space.
+
+@@@ uart-isr-ring-buffer
+title: Interrupt-Driven UART Receive Ring Buffer
+difficulty: H
+category: Drivers & Peripherals
+order: 123
+## Problem
+Implement the receive path with a four-byte FIFO. isr=true enqueues the received byte from *value, returning false and incrementing dropped if full. isr=false consumes into *value or returns false if empty. Assume one ISR producer, one consumer; use GCC atomic acquire/release operations for shared indices. Tests simulate IRQ events.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	uint8_t buf[4];
+	uint32_t head, tail, dropped;
+} uart_rx;
+
+bool uart_rx_op(uart_rx *r, bool isr, uint8_t *value)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uart_rx r={{0},0,0,0}; uint8_t v=0;
+	CHECK(!uart_rx_op(&r,false,&v));
+	CHECK((v=1,uart_rx_op(&r,true,&v)));
+	CHECK((v=2,uart_rx_op(&r,true,&v),v=3,uart_rx_op(&r,true,&v),v=4,uart_rx_op(&r,true,&v)));
+	CHECK(!uart_rx_op(&r,true,&v)&&r.dropped==1);
+	CHECK(uart_rx_op(&r,false,&v)&&v==1);
+	CHECK((v=5,uart_rx_op(&r,true,&v)));
+	CHECK(uart_rx_op(&r,false,&v)&&v==2);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Use free-running indices and release/acquire publication. Real ISR use requires lock-free atomics on the target.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	uint8_t buf[4];
+	uint32_t head, tail, dropped;
+} uart_rx;
+
+bool uart_rx_op(uart_rx *r, bool isr, uint8_t *value)
+{
+	if (isr) {
+		uint32_t h = __atomic_load_n(&r->head, __ATOMIC_RELAXED);
+		uint32_t t = __atomic_load_n(&r->tail, __ATOMIC_ACQUIRE);
+		if (h - t == 4u) {
+			__atomic_fetch_add(&r->dropped, 1u, __ATOMIC_RELAXED);
+			return false;
+		}
+		r->buf[h & 3u] = *value;
+		__atomic_store_n(&r->head, h + 1u, __ATOMIC_RELEASE);
+	} else {
+		uint32_t t = __atomic_load_n(&r->tail, __ATOMIC_RELAXED);
+		uint32_t h = __atomic_load_n(&r->head, __ATOMIC_ACQUIRE);
+		if (h == t)
+			return false;
+		*value = r->buf[t & 3u];
+		__atomic_store_n(&r->tail, t + 1u, __ATOMIC_RELEASE);
+	}
+	return true;
+}
+```
+## Explanation
+Use free-running indices and release/acquire publication. Real ISR use requires lock-free atomics on the target. Apply the boundary and failure conditions in the problem statement.
+
+**Complexity:** O(1) time and space per event.
+
+@@@ nonblocking-state-machine
+title: Implement a Non-Blocking Device State Machine
+difficulty: M
+category: Drivers & Peripherals
+order: 124
+## Problem
+Implement one step of a controller with states IDLE=0, BUSY=1, DONE=2, ERROR=3. Events START=0, COMPLETE=1, TIMEOUT=2, RESET=3. IDLE+START becomes BUSY; BUSY+COMPLETE becomes DONE; BUSY+TIMEOUT becomes ERROR; RESET always returns IDLE. Other events leave the state unchanged. No loops or waits.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+int device_step(int state, int event)
+{
+	// Write your code here
+	return state;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(device_step(0,0)==1);
+	CHECK(device_step(1,1)==2);
+	CHECK(device_step(1,2)==3);
+	CHECK(device_step(3,3)==0);
+	CHECK(device_step(2,0)==2);
+	CHECK(device_step(0,1)==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Each event causes at most one transition; return immediately to the caller.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+int device_step(int state, int event)
+{
+	if (event == 3)
+		return 0;
+	switch (state) {
+	case 0:
+		return event == 0 ? 1 : state;
+	case 1:
+		if (event == 1)
+			return 2;
+		return event == 2 ? 3 : state;
+	default:
+		return state;
+	}
+}
+```
+## Explanation
+Each event causes at most one transition; return immediately to the caller. Apply the boundary and failure conditions in the problem statement.
+
+**Complexity:** O(1) time and space.
+
+@@@ cooperative-scheduler
+title: Implement a Cooperative Periodic Task Scheduler
+difficulty: H
+category: Concurrency & RTOS
+order: 125
+## Problem
+Run each due task at most once per call, in array order; period is nonzero. Set its next deadline to now+period after running. Use unsigned wrap-safe comparison assuming every deadline differs from now by less than 2^31 ticks. Return number of tasks run.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	uint32_t next, period;
+	void (*run)(void *);
+	void *ctx;
+} task;
+static void count_run(void *p)
+{
+	++*(unsigned *)p;
+}
+
+size_t schedule(task *tasks, size_t n, uint32_t now)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	unsigned a=0,b=0; task t[]={{0,5,count_run,&a},{10,10,count_run,&b}},w={UINT32_MAX,3,count_run,&a};
+	CHECK(schedule(t,2,0)==1&&a==1&&b==0);
+	CHECK(schedule(t,2,4)==0);
+	CHECK(schedule(t,2,5)==1&&a==2);
+	CHECK(schedule(t,2,10)==2&&a==3&&b==1);
+	CHECK(schedule(&w,1,1)==1&&w.next==4);
+	CHECK(schedule(NULL,0,0)==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Scan once and compare wrap-safe unsigned time differences; callbacks must return promptly.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	uint32_t next, period;
+	void (*run)(void *);
+	void *ctx;
+} task;
+static void count_run(void *p)
+{
+	++*(unsigned *)p;
+}
+
+size_t schedule(task *tasks, size_t n, uint32_t now)
+{
+	size_t ran = 0;
+	for (size_t i = 0; i < n; ++i) {
+		if (now - tasks[i].next < 0x80000000u) {
+			tasks[i].run(tasks[i].ctx);
+			tasks[i].next = now + tasks[i].period;
+			++ran;
+		}
+	}
+	return ran;
+}
+```
+## Explanation
+Scan once and compare wrap-safe unsigned time differences; callbacks must return promptly. Apply the boundary and failure conditions in the problem statement.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ dma-descriptor-ring
+title: Implement a DMA Descriptor Ring
+difficulty: H
+category: Drivers & Peripherals
+order: 126
+## Problem
+Model a four-entry DMA submission/completion ring. submit=true copies descriptor *d into next free slot (len must be nonzero); otherwise consume the oldest descriptor into *d. Reject full/empty requests. Counters wrap as uint32_t. This host simulation does not perform real DMA or cache maintenance.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	uint32_t addr, len;
+} descriptor;
+typedef struct {
+	descriptor slots[4];
+	uint32_t prod, cons;
+} dma_ring;
+
+bool dma_ring_op(dma_ring *r, descriptor *d, bool submit)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	dma_ring r={{{0,0}},UINT32_MAX-1u,UINT32_MAX-1u}; descriptor d={1,64};
+	CHECK(!dma_ring_op(&r,&d,false));
+	CHECK(dma_ring_op(&r,&d,true));
+	CHECK((d.addr=2,dma_ring_op(&r,&d,true),d.addr=3,dma_ring_op(&r,&d,true),d.addr=4,dma_ring_op(&r,&d,true)));
+	CHECK(!dma_ring_op(&r,&d,true));
+	CHECK(dma_ring_op(&r,&d,false)&&d.addr==1);
+	CHECK((d.len=0,!dma_ring_op(&r,&d,true)));
+	CHECK(dma_ring_op(&r,&d,false)&&d.addr==2);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Separate producer and consumer counters and index with a mask. On hardware, ownership bits, DMA barriers, coherency and doorbells are also required.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	uint32_t addr, len;
+} descriptor;
+typedef struct {
+	descriptor slots[4];
+	uint32_t prod, cons;
+} dma_ring;
+
+bool dma_ring_op(dma_ring *r, descriptor *d, bool submit)
+{
+	if (submit) {
+		if (!d->len || r->prod - r->cons == 4u)
+			return false;
+		r->slots[r->prod++ & 3u] = *d;
+	} else {
+		if (r->prod == r->cons)
+			return false;
+		*d = r->slots[r->cons++ & 3u];
+	}
+	return true;
+}
+```
+## Explanation
+Separate producer and consumer counters and index with a mask. On hardware, ownership bits, DMA barriers, coherency and doorbells are also required. Apply the boundary and failure conditions in the problem statement.
+
+**Complexity:** O(1) time and space per operation.
+
+@@@ producer-consumer-semaphore
+title: Producer-Consumer Queue Using Mutex and Semaphores
+difficulty: M
+category: Concurrency & RTOS
+order: 127
+## Problem
+Implement a nonblocking bounded queue operation for producers/consumers using the provided mutex and counting semaphores (slots and items). On push acquire a slot with sem_trywait; on pop acquire an item. Return false when unavailable; protect indices/data with the mutex and post the opposite semaphore. Queue initialized by caller.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+#include <semaphore.h>
+#include <errno.h>
+typedef struct {
+	pthread_mutex_t lock;
+	sem_t slots, items;
+	int buf[4];
+	unsigned head, tail;
+} pc_queue;
+
+bool pc_op(pc_queue *q, int *value, bool push)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	pc_queue q; pthread_mutex_init(&q.lock,NULL); sem_init(&q.slots,0,4); sem_init(&q.items,0,0); q.head=q.tail=0; int v=0;
+	CHECK(!pc_op(&q,&v,false));
+	CHECK((v=1,pc_op(&q,&v,true)));
+	CHECK((v=2,pc_op(&q,&v,true),v=3,pc_op(&q,&v,true),v=4,pc_op(&q,&v,true)));
+	CHECK(!pc_op(&q,&v,true));
+	CHECK(pc_op(&q,&v,false)&&v==1);
+	CHECK(pc_op(&q,&v,false)&&v==2);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Reserve capacity before taking the mutex, publish availability after releasing it.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+#include <semaphore.h>
+#include <errno.h>
+typedef struct {
+	pthread_mutex_t lock;
+	sem_t slots, items;
+	int buf[4];
+	unsigned head, tail;
+} pc_queue;
+
+bool pc_op(pc_queue *q, int *value, bool push)
+{
+	sem_t *take = push ? &q->slots : &q->items;
+	sem_t *give = push ? &q->items : &q->slots;
+	int rc;
+	do {
+		rc = sem_trywait(take);
+	} while (rc && errno == EINTR);
+	if (rc)
+		return false;
+	pthread_mutex_lock(&q->lock);
+	if (push)
+		q->buf[q->head++ & 3u] = *value;
+	else
+		*value = q->buf[q->tail++ & 3u];
+	pthread_mutex_unlock(&q->lock);
+	sem_post(give);
+	return true;
+}
+```
+## Explanation
+Reserve capacity before taking the mutex, publish availability after releasing it. Apply the boundary and failure conditions in the problem statement.
+
+**Complexity:** O(1) queue work; mutex contention can delay execution.
+
+@@@ odd-even-threads
+title: Print Odd and Even Numbers Using Two Threads
+difficulty: M
+category: Concurrency & RTOS
+order: 128
+## Problem
+Implement the worker for a shared state initialized with next=1 and limit<=32. parity 0 handles even numbers, parity 1 odd numbers. Use a mutex and condition variable; write each number at output[number-1] instead of printing. Return after the limit; wake the peer on termination. Harness tests each worker separately with a single eligible number and with an already-finished state.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+typedef struct {
+	pthread_mutex_t lock;
+	pthread_cond_t ready;
+	unsigned next, limit;
+	unsigned output[32];
+} turn_state;
+
+void parity_worker(turn_state *s, unsigned parity)
+{
+	// Write your code here
+	(void)s;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	turn_state s; pthread_mutex_init(&s.lock,NULL); pthread_cond_init(&s.ready,NULL); s.next=1; s.limit=1; memset(s.output,0,sizeof(s.output));
+	CHECK((parity_worker(&s,1),s.next==2&&s.output[0]==1));
+	CHECK((s.limit=2,parity_worker(&s,0),s.next==3&&s.output[1]==2));
+	CHECK((parity_worker(&s,1),s.next==3));
+	CHECK((s.limit=3,parity_worker(&s,1),s.next==4&&s.output[2]==3));
+	CHECK((s.limit=4,parity_worker(&s,0),s.next==5&&s.output[3]==4));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Wait in a loop for the correct parity or completion; broadcast after advancing the shared counter.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+typedef struct {
+	pthread_mutex_t lock;
+	pthread_cond_t ready;
+	unsigned next, limit;
+	unsigned output[32];
+} turn_state;
+
+void parity_worker(turn_state *s, unsigned parity)
+{
+	pthread_mutex_lock(&s->lock);
+	for (;;) {
+		while (s->next <= s->limit && (s->next & 1u) != parity)
+			pthread_cond_wait(&s->ready, &s->lock);
+		if (s->next > s->limit) {
+			pthread_cond_broadcast(&s->ready);
+			break;
+		}
+		s->output[s->next - 1] = s->next;
+		++s->next;
+		pthread_cond_broadcast(&s->ready);
+	}
+	pthread_mutex_unlock(&s->lock);
+}
+```
+## Explanation
+Wait in a loop for the correct parity or completion; broadcast after advancing the shared counter. Apply the boundary and failure conditions in the problem statement.
+
+**Complexity:** O(n) total work, O(1) auxiliary space.
+
+@@@ readers-writers-lock
+title: Readers-Writers Synchronization
+difficulty: H
+category: Concurrency & RTOS
+order: 129
+## Problem
+Implement nonblocking access to a shared integer using a POSIX read-write lock. write=true attempts exclusive access and stores *v; otherwise acquire a shared read lock and copy to *v. Return false when lock cannot be acquired; release on success.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+typedef struct {
+	pthread_rwlock_t lock;
+	int value;
+} shared_value;
+
+bool rw_access(shared_value *s, int *v, bool write)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	shared_value s; pthread_rwlock_init(&s.lock,NULL); s.value=7; int v=0;
+	CHECK(rw_access(&s,&v,false)&&v==7);
+	CHECK((v=9,rw_access(&s,&v,true)&&s.value==9));
+	CHECK((pthread_rwlock_rdlock(&s.lock),!rw_access(&s,&v,true)));
+	CHECK((pthread_rwlock_unlock(&s.lock),rw_access(&s,&v,false)&&v==9));
+	CHECK((pthread_rwlock_wrlock(&s.lock),!rw_access(&s,&v,false)));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Use a shared lock for reads and exclusive lock for writes; try operations avoid waiting.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+typedef struct {
+	pthread_rwlock_t lock;
+	int value;
+} shared_value;
+
+bool rw_access(shared_value *s, int *v, bool write)
+{
+	int rc = write ? pthread_rwlock_trywrlock(&s->lock) : pthread_rwlock_tryrdlock(&s->lock);
+	if (rc)
+		return false;
+	if (write)
+		s->value = *v;
+	else
+		*v = s->value;
+	pthread_rwlock_unlock(&s->lock);
+	return true;
+}
+```
+## Explanation
+Use a shared lock for reads and exclusive lock for writes; try operations avoid waiting. Apply the boundary and failure conditions in the problem statement.
+
+**Complexity:** O(1) access work excluding lock overhead.
+
+@@@ atomic-spinlock
+title: Implement a Spinlock Using Atomic Compare-and-Swap
+difficulty: M
+category: Concurrency & RTOS
+order: 130
+## Problem
+Implement spin_trylock for a uint32_t lock (0 unlocked, 1 locked). If release is true, release the lock with release ordering (caller must own it) and return true. Otherwise attempt CAS 0→1 with acquire ordering and return success. A blocking spinlock retries the try operation.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+bool spin_op(uint32_t *lock, bool release)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint32_t l=0;
+	CHECK(spin_op(&l,false)&&l==1);
+	CHECK(!spin_op(&l,false)&&l==1);
+	CHECK(spin_op(&l,true)&&l==0);
+	CHECK(spin_op(&l,false)&&l==1);
+	CHECK(spin_op(&l,true)&&l==0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+CAS ensures only one claimant changes zero to one. Acquire/release orders the protected data.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+bool spin_op(uint32_t *lock, bool release)
+{
+	if (release) {
+		__atomic_store_n(lock, 0u, __ATOMIC_RELEASE);
+		return true;
+	}
+	uint32_t expected = 0;
+	return __atomic_compare_exchange_n(lock, &expected, 1u, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
+}
+```
+## Explanation
+CAS ensures only one claimant changes zero to one. Acquire/release orders the protected data. Apply the boundary and failure conditions in the problem statement.
+
+**Complexity:** O(1) per attempt, O(1) space.
+
+@@@ thread-safe-bounded-queue
+title: Implement a Thread-Safe Bounded Queue
+difficulty: H
+category: Concurrency & RTOS
+order: 131
+## Problem
+Implement a mutex-protected FIFO of capacity four. push=true inserts *v; otherwise remove the oldest into *v. Return false if full/empty. No blocking on capacity; mutex is initialized by caller.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+typedef struct {
+	pthread_mutex_t lock;
+	int buf[4];
+	unsigned head, count;
+} bounded_queue;
+
+bool bounded_op(bounded_queue *q, int *v, bool push)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	bounded_queue q; pthread_mutex_init(&q.lock,NULL); q.head=q.count=0; int v=0;
+	CHECK(!bounded_op(&q,&v,false));
+	CHECK((v=1,bounded_op(&q,&v,true)));
+	CHECK((v=2,bounded_op(&q,&v,true),v=3,bounded_op(&q,&v,true),v=4,bounded_op(&q,&v,true)));
+	CHECK(!bounded_op(&q,&v,true));
+	CHECK(bounded_op(&q,&v,false)&&v==1);
+	CHECK(bounded_op(&q,&v,false)&&v==2);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Hold the mutex across both the capacity check and the state change.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <pthread.h>
+typedef struct {
+	pthread_mutex_t lock;
+	int buf[4];
+	unsigned head, count;
+} bounded_queue;
+
+bool bounded_op(bounded_queue *q, int *v, bool push)
+{
+	bool ok = false;
+	pthread_mutex_lock(&q->lock);
+	if (push && q->count < 4) {
+		q->buf[(q->head + q->count++) & 3u] = *v;
+		ok = true;
+	} else if (!push && q->count) {
+		*v = q->buf[q->head];
+		q->head = (q->head + 1) & 3u;
+		--q->count;
+		ok = true;
+	}
+	pthread_mutex_unlock(&q->lock);
+	return ok;
+}
+```
+## Explanation
+Hold the mutex across both the capacity check and the state change. Apply the boundary and failure conditions in the problem statement.
+
+**Complexity:** O(1) queue work, O(1) extra space.
+
+@@@ atomic-reference-count
+title: Thread-Safe Atomic Reference Counting
+difficulty: H
+category: Concurrency & RTOS
+order: 132
+## Problem
+Implement ref_op for a live object's uint32_t reference count. get=true increments only if count is nonzero and not UINT32_MAX; returns true on success. get=false decrements if nonzero and returns true only on the final 1→0 transition. Caller guarantees the counter storage remains alive throughout the operation.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+bool ref_op(uint32_t *refs, bool get)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint32_t r=1;
+	CHECK(ref_op(&r,true)&&r==2);
+	CHECK(!ref_op(&r,false)&&r==1);
+	CHECK(ref_op(&r,false)&&r==0);
+	CHECK(!ref_op(&r,true)&&r==0);
+	CHECK(!ref_op(&r,false)&&r==0);
+	CHECK((r=UINT32_MAX,!ref_op(&r,true)&&r==UINT32_MAX));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+CAS retries when another thread changes the counter; prevent overflow and resurrection from zero. Object lifetime requires a separate ownership protocol.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+bool ref_op(uint32_t *refs, bool get)
+{
+	uint32_t old = __atomic_load_n(refs, __ATOMIC_RELAXED);
+	for (;;) {
+		if (!old || (get && old == UINT32_MAX))
+			return false;
+		uint32_t next = get ? old + 1u : old - 1u;
+		if (__atomic_compare_exchange_n(refs, &old, next, false, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED))
+			return get || next == 0;
+	}
+}
+```
+## Explanation
+CAS retries when another thread changes the counter; prevent overflow and resurrection from zero. Object lifetime requires a separate ownership protocol. Apply the boundary and failure conditions in the problem statement.
+
+**Complexity:** O(retries) time, O(1) space.
