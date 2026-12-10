@@ -670,6 +670,10 @@ int main(void)
     CHECK(memcmp(b, "345676789", 9) == 0);
     char c[4] = "abc", d[4] = { 0 };
     CHECK(my_memmove(d, c, 4) == d && strcmp(d, "abc") == 0);
+    CHECK(my_memmove(c,c,4)==c && strcmp(c,"abc")==0);
+    CHECK(my_memmove(d,c,0)==d && strcmp(d,"abc")==0);
+    char e[]="abcdef";
+    CHECK(my_memmove(e+1,e,5)==e+1 && strcmp(e,"aabcde")==0);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -1451,6 +1455,9 @@ int main(void)
     CHECK(crc16_ccitt(NULL, 0) == 0xFFFF);
     const uint8_t a = 'A';
     CHECK(crc16_ccitt(&a, 1) == 0xB915);
+    const uint8_t z[]={0,0};
+    CHECK(crc16_ccitt(z,1)==0xE1F0);
+    CHECK(crc16_ccitt(z,2)==0x1D0F);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -1777,6 +1784,10 @@ int main(void)
     CHECK(dev_rx == 0xA5);
     CHECK(in == 0x3C);
     CHECK(pin_sck == 0);       /* clock idles low */
+    dev_rx=0; dev_tx=0x81; dev_bit=7;
+    CHECK(spi_xfer(0x00)==0x81 && dev_rx==0 && pin_sck==0);
+    dev_rx=0; dev_tx=0x00; dev_bit=7;
+    CHECK(spi_xfer(0xff)==0 && dev_rx==0xff && pin_sck==0);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -1876,6 +1887,10 @@ int main(void)
     CHECK(ram[0] == 0x11111111u && ram[1] == 0x22222222u && ram[2] == 0x33333333u);
     CHECK(ram[3] == 0 && ram[4] == 0 && ram[5] == 0 && ram[6] == 0);
     CHECK(ram[7] == 0xDEAD);   /* must not touch memory past _ebss */
+    ram[0]=ram[1]=ram[2]=0; ram[3]=ram[6]=42; ram[7]=99;
+    reset_init();
+    CHECK(ram[0]==flash_image[0] && ram[2]==flash_image[2]);
+    CHECK(ram[3]==0 && ram[6]==0 && ram[7]==99);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -1963,6 +1978,12 @@ int main(void)
     CHECK(f.pc == 0x08000200u && f.lr == 0x08000101u && f.r0 == 1);
     fault_decode(0xFFFFFFFDu, main_stack, process_stack, &f);       /* thread mode, PSP */
     CHECK(f.pc == 0x08000400u && f.xpsr == 0x21000000u && f.r0 == 9);
+    CHECK(f.lr==0x08000301u);
+    fault_decode(0xFFFFFFF1u,main_stack,process_stack,&f);
+    CHECK(f.pc==0x08000200u && f.xpsr==0x01000000u && f.r0==1);
+    process_stack[6]=0; process_stack[0]=0xffffffffu;
+    fault_decode(0xFFFFFFFDu,main_stack,process_stack,&f);
+    CHECK(f.pc==0 && f.r0==0xffffffffu);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -2061,11 +2082,14 @@ int main(void)
         uint8_t *p = aligned_alloc_x(aligns[i], 100);
         CHECK(p != NULL);
         CHECK(((uintptr_t)p & (aligns[i] - 1)) == 0);
-        memset(p, 0xAB, 100);       /* must own all 100 bytes */
+        if (p) memset(p, 0xAB, 100);       /* must own all 100 bytes */
         aligned_free_x(p);
     }
     CHECK(aligned_alloc_x(24, 10) == NULL);   /* not a power of two */
     aligned_free_x(NULL);
+    CHECK(aligned_alloc_x(0,10)==NULL);
+    CHECK(aligned_alloc_x(64,SIZE_MAX)==NULL);
+    CHECK(aligned_alloc_x(3,10)==NULL);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -3615,6 +3639,11 @@ int main(void)
 {
     CHECK(is_little_endian() == 1);   /* x86-64 and almost all Arm systems */
     CHECK(is_little_endian() == is_little_endian());
+    uint32_t v=0x01020304u;
+    CHECK(is_little_endian()==(*(const unsigned char *)&v==4));
+    uint16_t w=0x0102u;
+    CHECK(is_little_endian()==(*(const unsigned char *)&w==2));
+    CHECK(is_little_endian()==0 || is_little_endian()==1);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -3965,6 +3994,8 @@ int main(void)
     CHECK(changed(0,0)==0);
     CHECK(changed(0,UINT32_MAX)==32);
     CHECK(changed(8,7)==4);
+    CHECK(changed(0x80000000u,0)==1);
+    CHECK(changed(0xaaaaaaaau,0x55555555u)==32);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -4016,6 +4047,8 @@ int main(void)
     CHECK(lowest(0)==0);
     CHECK(lowest(12)==4);
     CHECK(lowest(0x80000000u)==0x80000000u);
+    CHECK(lowest(UINT32_MAX)==1);
+    CHECK(lowest(0x80000100u)==0x100u);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -4067,6 +4100,8 @@ int main(void)
     CHECK(clear_low(0)==0);
     CHECK(clear_low(12)==8);
     CHECK(clear_low(1)==0);
+    CHECK(clear_low(UINT32_MAX)==0xfffffffeu);
+    CHECK(clear_low(0x80000000u)==0);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -4222,6 +4257,9 @@ int main(void)
     CHECK((reverse(a),strcmp(a,"cba")==0));
     CHECK((reverse(b),strcmp(b,"")==0));
     CHECK((reverse(a),strcmp(a,"abc")==0));
+    char c[]="a", d[]="abcd";
+    CHECK((reverse(c),strcmp(c,"a")==0));
+    CHECK((reverse(d),strcmp(d,"dcba")==0));
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -4273,6 +4311,8 @@ int main(void)
     CHECK(fill(a,0x1ab,3)==a);
     CHECK(a[0]==0xab && a[2]==0xab && a[3]==9);
     CHECK(fill(a,0,0)==a && a[0]==0xab);
+    CHECK(fill(a,-1,4)==a && a[0]==255 && a[3]==255);
+    CHECK(fill(NULL,0,0)==NULL);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -4324,6 +4364,8 @@ int main(void)
     CHECK(first_unique((const unsigned char*)"aabbcdd",7)=='c');
     CHECK(first_unique((const unsigned char*)"aa",2)==-1);
     CHECK(first_unique(a,3)==0);
+    CHECK(first_unique(NULL,0)==-1);
+    CHECK(first_unique(a,1)==255);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -4426,6 +4468,11 @@ int main(void)
     uint8_t a[]={0x12,0x34,0x56,0x78,0xff};
     CHECK(read_be(a)==0x12345678u);
     CHECK(read_be(a+1)==0x345678ffu);
+    uint8_t z[4]={0}, f[4]={255,255,255,255};
+    CHECK(read_be(z)==0);
+    CHECK(read_be(f)==UINT32_MAX);
+    uint8_t h[4]={128,0,0,0};
+    CHECK(read_be(h)==0x80000000u);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -4477,6 +4524,9 @@ int main(void)
     CHECK(valid_sum(a,3)==1);
     CHECK(valid_sum(a,2)==0);
     CHECK(valid_sum(a,0)==0);
+    uint8_t z[]={0}, b[]={255,1};
+    CHECK(valid_sum(z,1)==1);
+    CHECK(valid_sum(b,2)==1);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -4580,6 +4630,8 @@ int main(void)
     CHECK(ack_value(15,5)==5);
     CHECK(ack_value(2,1)==0);
     CHECK(ack_value(0,UINT32_MAX)==0);
+    CHECK(ack_value(UINT32_MAX,0)==0);
+    CHECK(ack_value(UINT32_MAX,0x80000000u)==0x80000000u);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -4631,6 +4683,8 @@ int main(void)
     CHECK(sat_add(30000,10000)==32767);
     CHECK(sat_add(-30000,-10000)==-32768);
     CHECK(sat_add(12,-5)==7);
+    CHECK(sat_add(INT16_MAX,1)==INT16_MAX);
+    CHECK(sat_add(INT16_MIN,INT16_MAX)==-1);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -4684,6 +4738,8 @@ int main(void)
     CHECK(has_cycle(NULL)==0);
     CHECK(has_cycle(&a)==0);
     CHECK((b.next=&a,has_cycle(&a)==1));
+    CHECK((b.next=&b,has_cycle(&b)==1));
+    CHECK((b.next=NULL,has_cycle(&a)==0));
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -4735,6 +4791,10 @@ int main(void)
     int a[]={1,2,3,4};
     CHECK((reverse_samples(a,4),a[0]==4 && a[3]==1 && a[1]==3));
     CHECK((reverse_samples(NULL,0),1));
+    int b[]={7},c[]={1,2,3};
+    CHECK((reverse_samples(b,1),b[0]==7));
+    CHECK((reverse_samples(c,3),c[0]==3 && c[1]==2 && c[2]==1));
+    CHECK((reverse_samples(a,4),a[0]==1 && a[3]==4));
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -4798,6 +4858,9 @@ int main(void)
     CHECK((rotate(a,5,2),a[0]==3 && a[4]==2 && a[3]==1));
     CHECK((rotate(a,5,8),a[0]==1 && a[4]==5));
     CHECK((rotate(NULL,0,9),1));
+    CHECK((rotate(a,5,0),a[0]==1 && a[4]==5));
+    int b[]={7};
+    CHECK((rotate(b,1,123),b[0]==7));
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -4849,6 +4912,8 @@ int main(void)
     CHECK(healthy(7,5)==1);
     CHECK(healthy(1,5)==0);
     CHECK(healthy(0,0)==1);
+    CHECK(healthy(UINT32_MAX,0x80000000u)==1);
+    CHECK(healthy(0,0x80000000u)==0);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -5481,6 +5546,9 @@ int main(void)
     CHECK(frequencies(a,6,out)==2 && out[0].value==10 && out[0].count==4 && out[1].value==30 && out[1].count==2);
     CHECK(frequencies(b,3,out)==3 && out[2].value==9 && out[2].count==1);
     CHECK(frequencies(NULL,0,NULL)==0);
+    int c[]={INT_MIN,INT_MIN,INT_MAX};
+    CHECK(frequencies(c,3,out)==2 && out[0].value==INT_MIN && out[0].count==2 && out[1].value==INT_MAX && out[1].count==1);
+    CHECK(frequencies(c,1,out)==1 && out[0].count==1);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
