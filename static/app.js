@@ -619,7 +619,7 @@
 
   /* ---------- interactive visual dry runs ---------- */
   function mountDryRun(player) {
-    var frames = $(".dr-frame", player), dots = $(".dr-dot", player);
+    var frames = $$(".dr-frame", player), dots = $$(".dr-dot", player);
     var counter = $(".dr-counter", player), prev = $('[data-dr-action="prev"]', player);
     var next = $('[data-dr-action="next"]', player), play = $('[data-dr-action="play"]', player);
     var restart = $('[data-dr-action="restart"]', player);
@@ -635,12 +635,12 @@
     // then animate from their old screen position to their new position.
     function positions(frame) {
       var found = Object.create(null), duplicates = Object.create(null);
-      $(".dr-lane", frame).forEach(function (lane) {
+      $$(".dr-lane", frame).forEach(function (lane) {
         var label = $(".dr-label", lane), group = $(".dr-lane-values", lane);
         if (!label || !group) return;
         var linked = group.classList.contains("dr-kind-l") || group.classList.contains("dr-kind-d");
         if (!linked && !group.classList.contains("dr-kind-a") && !group.classList.contains("dr-kind-q")) return;
-        $(".dr-cell", group).forEach(function (cell) {
+        $$(".dr-cell", group).forEach(function (cell) {
           var value = cell.textContent.trim();
           if (value === "NULL" || value === "·" || value === "empty" || value.indexOf("↩") === 0) return;
           var key = (linked ? "linked" : label.textContent) + ":" + value;
@@ -701,7 +701,7 @@
     document.addEventListener("visibilitychange", function () { if (document.hidden) stop(); });
     show(0);
   }
-  $(".dr-player").forEach(mountDryRun);
+  $$(".dr-player").forEach(mountDryRun);
 
   refresh();
 })();
