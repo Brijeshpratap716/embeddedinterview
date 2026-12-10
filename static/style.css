@@ -456,3 +456,18 @@ html.dark .qa summary:hover .qt{color:var(--accent)}
 /* Keep successful private-to-the-UI checks out of the visible case grid. */
 .case-card[hidden],.hidden-case-note[hidden]{display:none!important}
 .hidden-case-note{margin:0 14px 12px;padding:8px 10px;border:1px dashed #304053;border-radius:7px;color:#a5b5c7;font-size:12px}
+
+/* Reference solution language and worked examples */
+.solution-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+.solution-toolbar label{font-size:13px;font-weight:600;color:var(--muted)}
+.solution-toolbar select{font:inherit;font-size:13px;padding:7px 24px 7px 10px;border:1px solid #46566b;border-radius:7px;background:#172330;color:#e6edf7}
+.solution-toolbar button{margin-left:auto}
+.solution-language-note{font-size:13px;color:var(--muted)}
+.solution-guide{margin-top:24px;border-top:1px solid #46566b;padding-top:8px}
+.solution-guide h2{margin-top:20px}
+.solution-guide ol{padding-left:24px}
+.solution-guide li{padding:4px 0;line-height:1.6}
+.solution-example,.solution-complexity{border:1px solid #46566b;border-radius:7px;padding:10px 12px;overflow-wrap:anywhere}
+.solution-example{font-family:var(--mono);font-size:13px}
+.solution-trace{overflow-wrap:anywhere}
+@media(max-width:600px){.solution-toolbar button{margin-left:0}}
