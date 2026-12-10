@@ -414,7 +414,32 @@ def problem_sources(p):
     return {"c": split(starter, sol), "cpp": split(cpp_starter, cpp_sol)}
 
 
+def solution_guide_html(guide):
+    """Render a problem-specific algorithm, example, trace and complexity."""
+    def items(values):
+        return "".join(f"<li>{html.escape(v)}</li>" for v in values)
+    return f"""
+<div class="solution-guide">
+<h2>Approach and algorithm</h2>
+<ol>{items(guide["steps"])}</ol>
+<h2>Worked example</h2>
+<p class="solution-example">{html.escape(guide["example"])}</p>
+<h2>Step-by-step dry run</h2>
+<ol class="solution-trace">{items(guide["dryrun"])}</ol>
+<h2>Time and space complexity</h2>
+<p class="solution-complexity">{html.escape(guide["complexity"])}</p>
+</div>"""
+
+
 def build_problems(problems):
+    with open(os.path.join(CONTENT, "solution_guides.json"), encoding="utf-8") as guide_file:
+        guides = json.load(guide_file)
+    expected = {p["slug"] for p in problems}
+    if expected != set(guides):
+        raise ValueError(f"Solution guide coverage mismatch: missing={expected - set(guides)}, extra={set(guides) - expected}")
+    for slug, guide in guides.items():
+        if len(guide["steps"]) < 2 or len(guide["dryrun"]) < 2 or not guide["example"] or not guide["complexity"]:
+            raise ValueError(f"Incomplete solution guide: {slug}")
     rows = []
     cats = sorted({p["category"] for p in problems})
     for i, p in enumerate(problems, 1):
@@ -443,7 +468,9 @@ def build_problems(problems):
         sources = problem_sources(p)
         user_code, tests, sol_user = sources["c"]
         cpp_user, cpp_tests, cpp_sol = sources["cpp"]
+        c_solution_html = md(chr(96)*3 + "c\n" + sol_user + chr(96)*3)
         cpp_solution_html = md(chr(96)*3 + "cpp\n" + cpp_sol + chr(96)*3)
+        guide_html = solution_guide_html(guides[p["slug"]])
         cpp_note = ("<p>In C++, atomic indices use acquire/release ordering to publish data safely between producer and consumer.</p>"
                     if p["slug"] == "ring-buffer" else "")
         nxt = problems[i + 1] if i + 1 < len(problems) else None
@@ -462,8 +489,17 @@ def build_problems(problems):
 </div>
 <div class="tabpane prose on" id="t-problem">{md(s.get('problem',''))}</div>
 <div class="tabpane prose" id="t-hint">{md(s.get('hint','Think about the constraints first.'))}</div>
-<div class="tabpane prose" id="t-sol"><div id="solution-c">{md(s.get('solution',''))}</div><div id="solution-cpp" hidden>{cpp_note}{cpp_solution_html}</div><p><button class="btn" id="loadSol">Load solution into editor</button></p></div>
-<div class="tabpane prose" id="t-exp">{md(s.get('explanation',''))}</div>
+<div class="tabpane prose" id="t-sol">
+<h2>Reference solution</h2>
+<div class="solution-toolbar"><label for="solutionLang">Solution language</label><select id="solutionLang" aria-label="Reference solution language"><option value="c">C</option><option value="cpp">C++</option></select><button class="ghost sm" id="copySol">Copy solution</button></div>
+<p class="solution-language-note">Choose a language independently of the editor. Both implementations use the same tested interface and embedded-friendly algorithm.</p>
+<div id="solution-c">{c_solution_html}</div><div id="solution-cpp" hidden>{cpp_note}{cpp_solution_html}</div>
+<p><button class="btn" id="loadSol">Load selected solution into editor &amp; run tests</button></p>
+{guide_html}
+<h2>Explanation and trade-offs</h2>
+{md(s.get('explanation',''))}
+</div>
+<div class="tabpane prose" id="t-exp">{guide_html}<h2>Explanation and trade-offs</h2>{md(s.get('explanation',''))}</div>
 {pn}
 </section>
 <section class="ide-right">
