@@ -452,3 +452,7 @@ html.dark .qa summary:hover .qt{color:var(--accent)}
 .practice-ide #outText:empty{min-height:48px}.practice-ide button:disabled{opacity:.55;cursor:wait}
 @media(max-width:900px){.practice-hero{grid-template-columns:1fr;padding:22px}.practice-ide{grid-template-columns:1fr;padding:8px}.practice-ide .ide-left{position:static;max-height:none}.practice-ide .edwrap{height:380px}}
 @media(max-width:520px){.practice-hero{padding:18px}.practice-ide .ide-left{padding-left:14px;padding-right:14px}.practice-ide .ide-left>.workspace-label{margin-left:-14px;margin-right:-14px;padding-left:14px}.practice-list-title{align-items:flex-start}.practice-ide .edtop .file{display:none}.editor-footer{font-size:10px}.case-list{max-height:350px}}
+
+/* Keep successful private-to-the-UI checks out of the visible case grid. */
+.case-card[hidden],.hidden-case-note[hidden]{display:none!important}
+.hidden-case-note{margin:0 14px 12px;padding:8px 10px;border:1px dashed #304053;border-radius:7px;color:#a5b5c7;font-size:12px}

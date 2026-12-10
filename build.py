@@ -454,7 +454,7 @@ def build_problems(problems):
 <button class="tab on" data-tab="t-problem">Problem</button><button class="tab" data-tab="t-hint">Hint</button><button class="tab" data-tab="t-sol">Solution</button><button class="tab" data-tab="t-exp">Explanation</button>
 </div>
 <div class="tabpane prose on" id="t-problem">{md(s.get('problem',''))}
-<p class="howto">Find <code>// Write your code here</code> in each starter function. Replace the placeholder body or return value with your implementation, then select <b>Run tests</b> (Ctrl / ⌘ + Enter). Keep the function signatures and provided helpers unchanged. All test assertions are visible in the Test cases panel.</p></div>
+<p class="howto">Find <code>// Write your code here</code> in each starter function. Replace the placeholder body or return value with your implementation, then select <b>Run tests</b> (Ctrl / ⌘ + Enter). Keep the function signatures and provided helpers unchanged. The first three checks (or fewer if the problem has fewer checks) are visible. All checks run, but additional cases are revealed only if they fail.</p></div>
 <div class="tabpane prose" id="t-hint">{md(s.get('hint','Think about the constraints first.'))}</div>
 <div class="tabpane prose" id="t-sol"><div id="solution-c">{md(s.get('solution',''))}</div><div id="solution-cpp" hidden>{cpp_note}{cpp_solution_html}</div><p><button class="btn" id="loadSol">Load solution into editor</button></p></div>
 <div class="tabpane prose" id="t-exp">{md(s.get('explanation',''))}</div>
@@ -467,10 +467,10 @@ def build_problems(problems):
 <div class="edwrap"><pre class="gutter" id="gutter" aria-hidden="true">1</pre><div class="code-layer"><pre id="codeHighlight" aria-hidden="true"></pre><textarea id="code" aria-label="Solution code editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off">{html.escape(user_code)}</textarea></div></div>
 <div class="editor-footer"><span id="editorPosition">Ln 1, Col 1</span><span>Tabs: 8 · Ctrl / ⌘ + Enter to run</span></div>
 <div class="test-panel">
-<div class="workspace-label test-label"><span>✓ &nbsp; Test cases</span><span id="testCount">Public tests</span></div>
-<div class="test-intro">Every check is shown below. The expected condition must be true; open the full harness for variable values, setup and loops.</div>
-<div id="testCases" class="case-list" aria-label="Public test assertions"></div>
-<details class="tests"><summary>View full test harness (inputs, setup &amp; expected conditions)</summary><pre id="testPreview">{html.escape(tests)}</pre></details>
+<div class="workspace-label test-label"><span>✓ &nbsp; Test cases</span><span id="testCount">Sample checks</span></div>
+<div class="test-intro">The first three checks are shown. Run tests to execute the full suite; additional checks appear only when they fail.</div>
+<div id="testCases" class="case-list" aria-label="Sample checks and failed hidden checks"></div>
+<p id="hiddenCaseNote" class="hidden-case-note" aria-live="polite" hidden></p>
 <div class="out" id="out"><div class="outhead"><span>Test result / Console</span><span class="muted" id="outStatus" role="status" aria-live="polite">Press Run tests to compile and execute.</span></div><pre id="outText"></pre></div>
 </div>
 <textarea id="starter" hidden>{html.escape(user_code)}</textarea><textarea id="tests" hidden>{html.escape(tests)}</textarea><textarea id="solsrc" hidden>{html.escape(sol_user)}</textarea>

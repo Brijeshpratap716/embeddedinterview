@@ -161,7 +161,6 @@
       if ($("#codeFile")) $("#codeFile").textContent = configs[language].file;
       if ($("#solution-c")) $("#solution-c").hidden = language !== "c";
       if ($("#solution-cpp")) $("#solution-cpp").hidden = language !== "cpp";
-      if ($("#testPreview")) $("#testPreview").textContent = source("tests");
       renderCases();
       lines();
       position();
@@ -169,6 +168,22 @@
     }
 
     var caseNodes;
+    var PUBLIC_CASE_LIMIT = 3;
+    function updateCaseVisibility() {
+      var cases = Object.keys(caseNodes || {}).map(function (k) { return caseNodes[k]; });
+      var hidden = cases.filter(function (c) { return !c.isPublic; });
+      var revealed = hidden.filter(function (c) { return c.failed; });
+      var notice = $("#hiddenCaseNote");
+      if (notice) {
+        notice.hidden = !hidden.length;
+        notice.textContent = hidden.length + " hidden check" + (hidden.length === 1 ? "" : "s") +
+          (revealed.length ? " · " + revealed.length + " failed and revealed" : " · revealed only on failure");
+      }
+    }
+    function initialCaseCount() {
+      var total = Object.keys(caseNodes || {}).length;
+      return Math.min(total, PUBLIC_CASE_LIMIT) + " visible · " + total + " total checks";
+    }
     function renderCases() {
       var panel = $("#testCases");
       if (!panel) return;
@@ -181,15 +196,20 @@
         card.className = "case-card"; heading.className = "case-heading"; title.textContent = "Case " + (++count) + " · line " + (i + 1);
         status.className = "case-state"; status.textContent = "Not run";
         expr.textContent = line.trim(); heading.append(title, status); card.append(heading, expr); panel.append(card);
-        caseNodes[i + 1] = { card: card, status: status };
+        var isPublic = count <= PUBLIC_CASE_LIMIT;
+        card.hidden = !isPublic;
+        caseNodes[i + 1] = { card: card, status: status, isPublic: isPublic, failed: false };
       });
-      $("#testCount").textContent = count + " public check" + (count === 1 ? "" : "s");
-      if (!count) panel.textContent = "See the full test harness for this problem.";
+      $("#testCount").textContent = initialCaseCount();
+      updateCaseVisibility();
+      if (!count) panel.textContent = "No individual checks available for this problem.";
     }
     function setCaseState(state) {
       Object.keys(caseNodes || {}).forEach(function (k) {
         var c = caseNodes[k]; c.card.className = "case-card"; c.status.textContent = state;
+        c.failed = false; c.card.hidden = !c.isPublic;
       });
+      updateCaseVisibility();
     }
     function instrument(harness, cfg) {
       // Collect counts by source line, including repeated assertions inside loops.
@@ -207,16 +227,28 @@
     }
     function readCaseResults(stdout) {
       var passed = 0, failed = 0, reported = 0;
+      // A failing CHECK may be printed before an early exit or timeout.
+      stdout.replace(/^FAIL line (\d+):[^\r\n]*/gm, function (message, line) {
+        var c = caseNodes && caseNodes[line];
+        if (c) {
+          c.failed = true; c.card.hidden = false;
+          c.card.className = "case-card case-fail"; c.status.textContent = "Failed";
+        }
+        return message;
+      });
       var clean = stdout.replace(/^EI_RESULT (\d+) (\d+) (\d+)\r?$/gm, function (_, line, ok, bad) {
         var c = caseNodes && caseNodes[line];
         if (c) {
           passed += +ok; failed += +bad; reported++;
-          c.card.className = "case-card " + (+bad ? "case-fail" : "case-pass");
-          c.status.textContent = +bad ? "Failed · " + bad + " / " + (+ok + +bad) : "Passed" + (+ok > 1 ? " × " + ok : "");
+          c.failed = +bad > 0;
+          c.card.hidden = !c.isPublic && !c.failed;
+          c.card.className = "case-card " + (c.failed ? "case-fail" : "case-pass");
+          c.status.textContent = c.failed ? "Failed · " + bad + " / " + (+ok + +bad) : "Passed" + (+ok > 1 ? " × " + ok : "");
         }
         return "";
       }).replace(/\n{3,}/g, "\n\n").trim();
       if (reported) $("#testCount").textContent = passed + " passed · " + failed + " failed (assertions)";
+      updateCaseVisibility();
       return clean;
     }
     function position() {
@@ -243,7 +275,7 @@
       }
       gutter.scrollTop = code.scrollTop;
     }
-    function save() { store.set(key(), code.value); lines(); position(); if ($("#editorSaved")) $("#editorSaved").textContent = "Saved locally"; if (!running) { setCaseState("Not run"); $("#testCount").textContent = Object.keys(caseNodes || {}).length + " public checks"; show("", "Code changed · run tests again.", ""); } }
+    function save() { store.set(key(), code.value); lines(); position(); if ($("#editorSaved")) $("#editorSaved").textContent = "Saved locally"; if (!running) { setCaseState("Not run"); $("#testCount").textContent = initialCaseCount(); show("", "Code changed · run tests again.", ""); } }
     restoreLanguage(store.get("ei-code-language", "c"));
     if (langSelect) langSelect.addEventListener("change", function () {
       if (running) { langSelect.value = language; return; }
