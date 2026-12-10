@@ -38,7 +38,11 @@ jobs:
         run: python3 scripts/check_problem_starters.py
       - name: Validate all C and C++ reference solutions (visible and hidden tests)
         run: python3 scripts/check_problem_solutions.py
+      - name: Validate interactive visual dry-run controls
+        run: node scripts/check_visual_traces.js
       - run: python3 build.py
+      - name: Verify diagrams on every generated problem page
+        run: python3 scripts/check_visual_pages.py
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
