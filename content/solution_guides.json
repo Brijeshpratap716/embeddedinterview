@@ -777,7 +777,9 @@
     ],
     "example": "bytes 12 34 56 78 hex",
     "dryrun": [
-      "0x12000000 OR 0x00340000 OR 0x00005600 OR 0x78=0x12345678"
+      "Shift 0x12 by 24 bits and 0x34 by 16 bits: 0x12000000 and 0x00340000.",
+      "Shift 0x56 by 8 bits to 0x00005600; keep 0x78 unchanged.",
+      "OR all four pieces to get 0x12345678."
     ],
     "complexity": "O(1) time, O(1) space"
   },
@@ -871,7 +873,9 @@
     ],
     "example": "[1,2,3,4,5], k=2",
     "dryrun": [
-      "[2,1,3,4,5]→[2,1,5,4,3]→[3,4,5,1,2]"
+      "Reverse prefix [1,2]: [2,1,3,4,5].",
+      "Reverse suffix [3,4,5]: [2,1,5,4,3].",
+      "Reverse the whole array: [3,4,5,1,2]."
     ],
     "complexity": "O(n) time, O(1) space"
   },
@@ -1168,9 +1172,9 @@
     ],
     "example": "x=0x18 (11000)",
     "dryrun": [
-      "27 leading zeros",
-      "31-27=4",
-      "return 4"
+      "For x=24, there are 27 leading zeros in 32 bits (59 in the 64-bit intrinsic argument).",
+      "Subtract from the matching width minus one: 31-27=4 (or 63-59=4).",
+      "Return index 4."
     ],
     "complexity": "O(1) for fixed word using intrinsic, O(1) space"
   },
