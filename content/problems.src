@@ -7045,3 +7045,1598 @@ bool align_address(uintptr_t x, uintptr_t a, bool up, uintptr_t *out)
 Mask off the lower bits; check overflow before advancing to the next boundary. Handle the boundary cases stated in the problem.
 
 **Complexity:** O(1) time and space.
+
+@@@ singly-list-operations
+title: Singly Linked List: Insert, Delete and Traverse
+difficulty: E
+category: Linked Lists
+order: 100
+## Problem
+Implement a command-based singly linked list using caller-owned nodes. op=0 inserts item at head; op=1 removes the first node with matching value; op=2 counts nodes. Return the resulting node count. No allocation; item must not already belong to the list on insertion.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+size_t list_op(node **head, node *item, int value, int op)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node a={1,NULL},b={2,NULL},*h=NULL;
+	CHECK(list_op(&h,&a,0,0)==1&&h==&a);
+	CHECK(list_op(&h,&b,0,0)==2&&h==&b&&b.next==&a);
+	CHECK(list_op(&h,NULL,1,1)==1&&h==&b&&b.next==NULL);
+	CHECK(list_op(&h,NULL,99,1)==1);
+	CHECK(list_op(&h,NULL,2,1)==0&&h==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Use a pointer to the link being changed; traversal counts the remaining nodes.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+size_t list_op(node **head, node *item, int value, int op)
+{
+	if (op == 0) {
+		item->next = *head;
+		*head = item;
+	} else if (op == 1) {
+		node **p = head;
+		while (*p && (*p)->value != value)
+			p = &(*p)->next;
+		if (*p) {
+			node *old = *p;
+			*p = old->next;
+			old->next = NULL;
+		}
+	}
+	size_t n = 0;
+	for (node *p = *head; p; p = p->next)
+		++n;
+	return n;
+}
+```
+## Explanation
+Use a pointer to the link being changed; traversal counts the remaining nodes. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ doubly-linked-list
+title: Doubly Linked List Insert and Remove
+difficulty: M
+category: Linked Lists
+order: 101
+## Problem
+Given head and tail pointers and a caller-owned node, append when insert is true; otherwise remove that node, which is guaranteed to belong to the list. Clear removed links.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct dnode {
+	int value;
+	struct dnode *prev, *next;
+} dnode;
+
+void dlist_op(dnode **head, dnode **tail, dnode *item, bool insert)
+{
+	// Write your code here
+	(void)item;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	dnode a={1,NULL,NULL},b={2,NULL,NULL},c={3,NULL,NULL},*h=NULL,*t=NULL;
+	CHECK((dlist_op(&h,&t,&a,true),h==&a&&t==&a));
+	CHECK((dlist_op(&h,&t,&b,true),t==&b&&a.next==&b&&b.prev==&a));
+	CHECK((dlist_op(&h,&t,&c,true),t==&c&&c.prev==&b));
+	CHECK((dlist_op(&h,&t,&b,false),a.next==&c&&c.prev==&a&&b.prev==NULL&&b.next==NULL));
+	CHECK((dlist_op(&h,&t,&a,false),dlist_op(&h,&t,&c,false),h==NULL&&t==NULL));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Update both neighboring links and the head or tail when a boundary changes.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct dnode {
+	int value;
+	struct dnode *prev, *next;
+} dnode;
+
+void dlist_op(dnode **head, dnode **tail, dnode *item, bool insert)
+{
+	if (insert) {
+		item->prev = *tail;
+		item->next = NULL;
+		if (*tail)
+			(*tail)->next = item;
+		else
+			*head = item;
+		*tail = item;
+	} else {
+		if (item->prev)
+			item->prev->next = item->next;
+		else
+			*head = item->next;
+		if (item->next)
+			item->next->prev = item->prev;
+		else
+			*tail = item->prev;
+		item->prev = item->next = NULL;
+	}
+}
+```
+## Explanation
+Update both neighboring links and the head or tail when a boundary changes. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(1) time and space.
+
+@@@ reverse-list-recursive
+title: Reverse a Linked List Recursively
+difficulty: M
+category: Linked Lists
+order: 102
+## Problem
+Reverse an acyclic singly linked list by recursion and return its new head. Empty lists return NULL.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *reverse_recursive(node *head)
+{
+	// Write your code here
+	return head;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node c={3,NULL},b={2,&c},a={1,&b},d={4,NULL},f={6,NULL},e={5,&f},h={8,NULL},g={7,&h};
+	CHECK(reverse_recursive(&a)==&c&&c.next==&b&&b.next==&a&&a.next==NULL);
+	CHECK(reverse_recursive(NULL)==NULL);
+	CHECK(reverse_recursive(&d)==&d&&d.next==NULL);
+	CHECK(reverse_recursive(&e)==&f&&f.next==&e&&e.next==NULL);
+	CHECK(reverse_recursive(&g)==&h&&h.next==&g&&g.next==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Reverse the suffix, then point its old first node back at the current node.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *reverse_recursive(node *head)
+{
+	if (!head || !head->next)
+		return head;
+	node *new_head = reverse_recursive(head->next);
+	head->next->next = head;
+	head->next = NULL;
+	return new_head;
+}
+```
+## Explanation
+Reverse the suffix, then point its old first node back at the current node. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(n) time, O(n) call stack.
+
+@@@ linked-cycle-start
+title: Find the Start of a Linked List Cycle
+difficulty: M
+category: Linked Lists
+order: 103
+## Problem
+Return the node where a cycle begins, or NULL if the list is acyclic. Compare node addresses, not values.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *cycle_start(node *head)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node a={1,NULL},b={2,NULL},c={3,NULL},d={4,NULL},e={5,NULL}; a.next=&b; b.next=&c; c.next=&b; d.next=&d;
+	CHECK(cycle_start(&a)==&b);
+	CHECK(cycle_start(&d)==&d);
+	CHECK(cycle_start(&e)==NULL);
+	CHECK(cycle_start(NULL)==NULL);
+	CHECK(cycle_start(&b)==&b);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+After Floyd's pointers meet, reset one to head and advance both one step at a time.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *cycle_start(node *head)
+{
+	node *slow = head, *fast = head;
+	while (fast && fast->next) {
+		slow = slow->next;
+		fast = fast->next->next;
+		if (slow == fast) {
+			slow = head;
+			while (slow != fast) {
+				slow = slow->next;
+				fast = fast->next;
+			}
+			return slow;
+		}
+	}
+	return NULL;
+}
+```
+## Explanation
+After Floyd's pointers meet, reset one to head and advance both one step at a time. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ remove-linked-cycle
+title: Detect and Remove a Linked List Cycle
+difficulty: M
+category: Linked Lists
+order: 104
+## Problem
+Remove a cycle by setting its last node's next pointer to NULL. Return true if a cycle was removed, false otherwise. Preserve all reachable nodes.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+bool remove_cycle(node *head)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node a={1,NULL},b={2,NULL},c={3,NULL},d={4,NULL},e={5,NULL},f={6,NULL}; a.next=&b; b.next=&c; c.next=&b; d.next=&d; e.next=&f; f.next=&e;
+	CHECK(remove_cycle(&a)&&a.next==&b&&b.next==&c&&c.next==NULL);
+	CHECK(!remove_cycle(&a));
+	CHECK(remove_cycle(&d)&&d.next==NULL);
+	CHECK(!remove_cycle(NULL));
+	CHECK(remove_cycle(&e)&&f.next==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Find the entry with Floyd's algorithm and walk around the cycle to its predecessor.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+bool remove_cycle(node *head)
+{
+	node *slow = head, *fast = head;
+	while (fast && fast->next) {
+		slow = slow->next;
+		fast = fast->next->next;
+		if (slow == fast) {
+			slow = head;
+			while (slow != fast) {
+				slow = slow->next;
+				fast = fast->next;
+			}
+			while (fast->next != slow)
+				fast = fast->next;
+			fast->next = NULL;
+			return true;
+		}
+	}
+	return false;
+}
+```
+## Explanation
+Find the entry with Floyd's algorithm and walk around the cycle to its predecessor. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ middle-linked-list
+title: Find the Middle of a Linked List
+difficulty: E
+category: Linked Lists
+order: 105
+## Problem
+Return the middle node of an acyclic list, selecting the second middle when length is even. Return NULL for empty input.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *middle(node *head)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node d={4,NULL},c={3,&d},b={2,&c},a={1,&b};
+	CHECK(middle(&a)==&c);
+	CHECK(middle(&b)==&c);
+	CHECK(middle(&c)==&d);
+	CHECK(middle(&d)==&d);
+	CHECK(middle(NULL)==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Advance one pointer one step and another two steps.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *middle(node *head)
+{
+	node *slow = head, *fast = head;
+	while (fast && fast->next) {
+		slow = slow->next;
+		fast = fast->next->next;
+	}
+	return slow;
+}
+```
+## Explanation
+Advance one pointer one step and another two steps. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ nth-from-end
+title: Nth Node from the End of a Linked List
+difficulty: M
+category: Linked Lists
+order: 106
+## Problem
+Return the nth node from the end in one pass, using one-based n. Return NULL if n is zero or exceeds length.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *nth_end(node *head, size_t n)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node c={3,NULL},b={2,&c},a={1,&b};
+	CHECK(nth_end(&a,1)==&c);
+	CHECK(nth_end(&a,2)==&b);
+	CHECK(nth_end(&a,3)==&a);
+	CHECK(nth_end(&a,4)==NULL);
+	CHECK(nth_end(&a,0)==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Move the leading pointer n nodes ahead before moving both pointers together.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *nth_end(node *head, size_t n)
+{
+	if (!n)
+		return NULL;
+	node *fast = head;
+	while (n--) {
+		if (!fast)
+			return NULL;
+		fast = fast->next;
+	}
+	while (fast) {
+		fast = fast->next;
+		head = head->next;
+	}
+	return head;
+}
+```
+## Explanation
+Move the leading pointer n nodes ahead before moving both pointers together. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ merge-linked-lists
+title: Merge Two Sorted Linked Lists
+difficulty: M
+category: Linked Lists
+order: 107
+## Problem
+Merge two disjoint acyclic sorted lists by relinking their nodes, without allocating new nodes. Return the new head.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *merge_lists(node *a, node *b)
+{
+	// Write your code here
+	return a;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node c={3,NULL},d={4,NULL},a={1,&c},b={2,&d},e={5,NULL},f={6,NULL},g={7,NULL},h={7,NULL};
+	CHECK(merge_lists(&a,&b)==&a&&a.next==&b&&b.next==&c&&c.next==&d);
+	CHECK(merge_lists(NULL,&e)==&e);
+	CHECK(merge_lists(&f,NULL)==&f);
+	CHECK(merge_lists(NULL,NULL)==NULL);
+	CHECK(merge_lists(&g,&h)==&g&&g.next==&h);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Keep a tail pointer and append the smaller current node.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *merge_lists(node *a, node *b)
+{
+	node dummy = {0,NULL}, *tail = &dummy;
+	while (a && b) {
+		node **p = a->value <= b->value ? &a : &b;
+		tail->next = *p;
+		*p = (*p)->next;
+		tail = tail->next;
+	}
+	tail->next = a ? a : b;
+	return dummy.next;
+}
+```
+## Explanation
+Keep a tail pointer and append the smaller current node. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(m+n) time, O(1) space.
+
+@@@ linked-list-intersection
+title: Intersection of Two Linked Lists
+difficulty: M
+category: Linked Lists
+order: 108
+## Problem
+Return the first shared node of two acyclic lists, comparing addresses. Return NULL if disjoint. Do not change either list.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *intersection(node *a, node *b)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node c={3,NULL},a={1,&c},b={2,&c},d={3,NULL};
+	CHECK(intersection(&a,&b)==&c);
+	CHECK(intersection(&a,&d)==NULL);
+	CHECK(intersection(NULL,&a)==NULL);
+	CHECK(intersection(&c,&c)==&c);
+	CHECK(intersection(&a,&c)==&c);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Switch each pointer to the opposite head on reaching NULL to equalize path lengths.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *intersection(node *a, node *b)
+{
+	node *p = a, *q = b;
+	while (p != q) {
+		p = p ? p->next : b;
+		q = q ? q->next : a;
+	}
+	return p;
+}
+```
+## Explanation
+Switch each pointer to the opposite head on reaching NULL to equalize path lengths. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(m+n) time, O(1) space.
+
+@@@ reverse-k-group
+title: Reverse Linked List in Groups of K
+difficulty: H
+category: Linked Lists
+order: 109
+## Problem
+Reverse each full group of k nodes of an acyclic list in place. Leave an incomplete final group unchanged. k=0 or 1 leaves the list unchanged.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *reverse_k(node *head, size_t k)
+{
+	// Write your code here
+	return head;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node e={5,NULL},d={4,&e},c={3,&d},b={2,&c},a={1,&b},f={6,NULL};
+	CHECK(reverse_k(&a,2)==&b&&b.next==&a&&a.next==&d&&d.next==&c&&c.next==&e);
+	CHECK(reverse_k(NULL,2)==NULL);
+	CHECK(reverse_k(&f,1)==&f);
+	CHECK(reverse_k(&f,0)==&f);
+	CHECK(reverse_k(&f,2)==&f&&f.next==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Locate a complete group before reversing its links; reconnect both boundaries.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *reverse_k(node *head, size_t k)
+{
+	if (k < 2)
+		return head;
+	node dummy = {0,head}, *before = &dummy;
+	for (;;) {
+		node *last = before;
+		for (size_t i = 0; i < k && last; ++i)
+			last = last->next;
+		if (!last)
+			break;
+		node *after = last->next, *first = before->next;
+		node *p = first, *prev = after;
+		while (p != after) {
+			node *next = p->next;
+			p->next = prev;
+			prev = p;
+			p = next;
+		}
+		before->next = last;
+		before = first;
+	}
+	return dummy.next;
+}
+```
+## Explanation
+Locate a complete group before reversing its links; reconnect both boundaries. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(n) time, O(1) space.
+
+@@@ array-stack
+title: Implement a Fixed-Size Array Stack
+difficulty: E
+category: Stacks, Queues & Ring Buffers
+order: 110
+## Problem
+Implement a stack of capacity four. push=true inserts *value; otherwise pop into *value. Return false on overflow or underflow without changing the stack. Initially zero initialized.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int data[4];
+	size_t count;
+} stack;
+
+bool stack_op(stack *s, int *value, bool push)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	stack s={{0},0}; int v=1;
+	CHECK(stack_op(&s,&v,true));
+	CHECK((v=2,stack_op(&s,&v,true)));
+	CHECK(stack_op(&s,&v,false)&&v==2);
+	CHECK(stack_op(&s,&v,false)&&v==1);
+	CHECK(!stack_op(&s,&v,false));
+	CHECK((s.count=4,!stack_op(&s,&v,true)));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Use count as the index of the next free slot.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int data[4];
+	size_t count;
+} stack;
+
+bool stack_op(stack *s, int *value, bool push)
+{
+	if (push) {
+		if (s->count == 4)
+			return false;
+		s->data[s->count++] = *value;
+	} else {
+		if (!s->count)
+			return false;
+		*value = s->data[--s->count];
+	}
+	return true;
+}
+```
+## Explanation
+Use count as the index of the next free slot. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(1) time and space per operation.
+
+@@@ linked-stack
+title: Implement a Stack Using a Linked List
+difficulty: E
+category: Stacks, Queues & Ring Buffers
+order: 111
+## Problem
+Use caller-owned nodes. Push item when non-NULL (it is not already on stack); otherwise pop the top and return it. Push returns item; empty pop returns NULL. Clear popped next.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *linked_stack(node **top, node *item)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	node a={1,NULL},b={2,NULL},*top=NULL;
+	CHECK(linked_stack(&top,&a)==&a);
+	CHECK(linked_stack(&top,&b)==&b&&b.next==&a);
+	CHECK(linked_stack(&top,NULL)==&b&&b.next==NULL);
+	CHECK(linked_stack(&top,NULL)==&a&&top==NULL);
+	CHECK(linked_stack(&top,NULL)==NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Push and pop at the head of the list.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *linked_stack(node **top, node *item)
+{
+	if (item) {
+		item->next = *top;
+		*top = item;
+		return item;
+	}
+	node *p = *top;
+	if (p) {
+		*top = p->next;
+		p->next = NULL;
+	}
+	return p;
+}
+```
+## Explanation
+Push and pop at the head of the list. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(1) time and space per operation.
+
+@@@ array-queue
+title: Implement a Queue Using an Array
+difficulty: E
+category: Stacks, Queues & Ring Buffers
+order: 112
+## Problem
+Implement FIFO queue of capacity four. push=true appends *value; otherwise remove the oldest into *value. Return false on full or empty. Use a simple compact array.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int data[4];
+	size_t count;
+} queue;
+
+bool queue_op(queue *q, int *value, bool push)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	queue q={{0},0}; int v=1;
+	CHECK(queue_op(&q,&v,true));
+	CHECK((v=2,queue_op(&q,&v,true)));
+	CHECK(queue_op(&q,&v,false)&&v==1);
+	CHECK(queue_op(&q,&v,false)&&v==2);
+	CHECK(!queue_op(&q,&v,false));
+	CHECK((q.count=4,!queue_op(&q,&v,true)));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Append at count and shift remaining entries after a dequeue.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int data[4];
+	size_t count;
+} queue;
+
+bool queue_op(queue *q, int *value, bool push)
+{
+	if (push) {
+		if (q->count == 4)
+			return false;
+		q->data[q->count++] = *value;
+	} else {
+		if (!q->count)
+			return false;
+		*value = q->data[0];
+		for (size_t i = 1; i < q->count; ++i)
+			q->data[i - 1] = q->data[i];
+		--q->count;
+	}
+	return true;
+}
+```
+## Explanation
+Append at count and shift remaining entries after a dequeue. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(n) dequeue, O(1) enqueue and auxiliary space.
+
+@@@ circular-queue
+title: Implement a Circular Queue
+difficulty: M
+category: Stacks, Queues & Ring Buffers
+order: 113
+## Problem
+Implement FIFO operations on a zero-initialized circular queue of capacity four. push=true enqueues *value; otherwise dequeue into *value. Reject full or empty operations.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int data[4];
+	size_t head, count;
+} ring;
+
+bool circular_op(ring *q, int *value, bool push)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	ring q={{0},0,0}; int v=1;
+	CHECK(circular_op(&q,&v,true));
+	CHECK((v=2,circular_op(&q,&v,true)));
+	CHECK(circular_op(&q,&v,false)&&v==1);
+	CHECK((v=3,circular_op(&q,&v,true),v=4,circular_op(&q,&v,true),v=5,circular_op(&q,&v,true)));
+	CHECK(!circular_op(&q,&v,true));
+	CHECK(circular_op(&q,&v,false)&&v==2);
+	CHECK(circular_op(&q,&v,false)&&v==3);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Use modulo arithmetic and count to distinguish full and empty.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int data[4];
+	size_t head, count;
+} ring;
+
+bool circular_op(ring *q, int *value, bool push)
+{
+	if (push) {
+		if (q->count == 4)
+			return false;
+		q->data[(q->head + q->count++) % 4] = *value;
+	} else {
+		if (!q->count)
+			return false;
+		*value = q->data[q->head];
+		q->head = (q->head + 1) % 4;
+		--q->count;
+	}
+	return true;
+}
+```
+## Explanation
+Use modulo arithmetic and count to distinguish full and empty. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(1) time and space per operation.
+
+@@@ ring-buffer-peek
+title: Ring Buffer: Read, Write, Peek, Full and Empty
+difficulty: M
+category: Stacks, Queues & Ring Buffers
+order: 114
+## Problem
+Implement ring operations: op 0 writes *value; 1 reads and removes oldest into *value; 2 peeks without removal; 3 returns whether full; 4 returns whether empty. Capacity four. Reject invalid operations and failed reads/writes.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int data[4];
+	size_t head, count;
+} ring;
+
+bool ring_op(ring *r, int op, int *value)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	ring r={{0},0,0}; int v=7;
+	CHECK(ring_op(&r,4,NULL));
+	CHECK(ring_op(&r,0,&v));
+	CHECK(ring_op(&r,2,&v)&&v==7&&r.count==1);
+	CHECK(ring_op(&r,1,&v)&&v==7&&r.count==0);
+	CHECK(!ring_op(&r,1,&v));
+	CHECK((r.count=4,ring_op(&r,3,NULL)&&!ring_op(&r,0,&v)));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Track the oldest index and occupancy; only a read advances the head.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int data[4];
+	size_t head, count;
+} ring;
+
+bool ring_op(ring *r, int op, int *value)
+{
+	if (op == 3)
+		return r->count == 4;
+	if (op == 4)
+		return r->count == 0;
+	if (op == 0) {
+		if (r->count == 4)
+			return false;
+		r->data[(r->head + r->count++) % 4] = *value;
+		return true;
+	}
+	if ((op != 1 && op != 2) || !r->count)
+		return false;
+	*value = r->data[r->head];
+	if (op == 1) {
+		r->head = (r->head + 1) % 4;
+		--r->count;
+	}
+	return true;
+}
+```
+## Explanation
+Track the oldest index and occupancy; only a read advances the head. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(1) time and space per operation.
+
+@@@ ring-buffer-overwrite
+title: Ring Buffer with Overwrite on Full
+difficulty: M
+category: Stacks, Queues & Ring Buffers
+order: 115
+## Problem
+Write always succeeds, dropping the oldest item if full. Read returns false on empty or retrieves oldest into *value. Capacity four, initially zero initialized.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int data[4];
+	size_t head, count;
+} ring;
+
+bool overwrite_op(ring *r, int *value, bool write)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	ring r={{0},0,0}; int v=0;
+	CHECK(!overwrite_op(&r,&v,false));
+	CHECK((v=1,overwrite_op(&r,&v,true)));
+	CHECK((v=2,overwrite_op(&r,&v,true),v=3,overwrite_op(&r,&v,true),v=4,overwrite_op(&r,&v,true),v=5,overwrite_op(&r,&v,true)));
+	CHECK(overwrite_op(&r,&v,false)&&v==2);
+	CHECK(overwrite_op(&r,&v,false)&&v==3);
+	CHECK(overwrite_op(&r,&v,false)&&v==4);
+	CHECK(overwrite_op(&r,&v,false)&&v==5);
+	CHECK(!overwrite_op(&r,&v,false));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+When full, advance the oldest index before writing the new item.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int data[4];
+	size_t head, count;
+} ring;
+
+bool overwrite_op(ring *r, int *value, bool write)
+{
+	if (write) {
+		if (r->count == 4) {
+			r->head = (r->head + 1) % 4;
+			--r->count;
+		}
+		r->data[(r->head + r->count++) % 4] = *value;
+	} else {
+		if (!r->count)
+			return false;
+		*value = r->data[r->head];
+		r->head = (r->head + 1) % 4;
+		--r->count;
+	}
+	return true;
+}
+```
+## Explanation
+When full, advance the oldest index before writing the new item. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(1) time and space per operation.
+
+@@@ queue-two-stacks
+title: Implement a Queue Using Two Stacks
+difficulty: M
+category: Stacks, Queues & Ring Buffers
+order: 116
+## Problem
+Implement FIFO capacity four with two arrays treated as stacks. push inserts *value, pop retrieves oldest. Reject overflow and underflow.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int in[4], out[4];
+	size_t ni, no;
+} two_stack_queue;
+
+bool two_stack_op(two_stack_queue *q, int *value, bool push)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	two_stack_queue q={{0},{0},0,0}; int v=1;
+	CHECK(two_stack_op(&q,&v,true));
+	CHECK((v=2,two_stack_op(&q,&v,true)));
+	CHECK(two_stack_op(&q,&v,false)&&v==1);
+	CHECK((v=3,two_stack_op(&q,&v,true)));
+	CHECK(two_stack_op(&q,&v,false)&&v==2);
+	CHECK(two_stack_op(&q,&v,false)&&v==3);
+	CHECK(!two_stack_op(&q,&v,false));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Move the input stack to the output stack only when the latter is empty.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int in[4], out[4];
+	size_t ni, no;
+} two_stack_queue;
+
+bool two_stack_op(two_stack_queue *q, int *value, bool push)
+{
+	if (push) {
+		if (q->ni + q->no == 4)
+			return false;
+		q->in[q->ni++] = *value;
+	} else {
+		if (!q->no)
+			while (q->ni)
+				q->out[q->no++] = q->in[--q->ni];
+		if (!q->no)
+			return false;
+		*value = q->out[--q->no];
+	}
+	return true;
+}
+```
+## Explanation
+Move the input stack to the output stack only when the latter is empty. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** Amortized O(1) per operation, O(capacity) storage.
+
+@@@ valid-parentheses
+title: Balanced Parentheses Using a Stack
+difficulty: E
+category: Stacks, Queues & Ring Buffers
+order: 117
+## Problem
+Return true when a string containing only (), [] and {} is balanced and correctly nested. Maximum length 256; reject other characters. Empty is valid.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+bool balanced(const char *s)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(balanced("{[()]}"));
+	CHECK(!balanced("([)]"));
+	CHECK(balanced(""));
+	CHECK(!balanced("("));
+	CHECK(!balanced("a"));
+	CHECK(!balanced(")"));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Push opening delimiters and match every closing delimiter against the top.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+bool balanced(const char *s)
+{
+	char stack[256];
+	size_t n = 0;
+	for (; *s; ++s) {
+		char c = *s;
+		if (c == '(' || c == '[' || c == '{') {
+			if (n == sizeof(stack))
+				return false;
+			stack[n++] = c;
+		} else {
+			if (!n)
+				return false;
+			char p = stack[--n];
+			if (!((p == '(' && c == ')') || (p == '[' && c == ']') || (p == '{' && c == '}')))
+				return false;
+		}
+	}
+	return n == 0;
+}
+```
+## Explanation
+Push opening delimiters and match every closing delimiter against the top. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(n) time, O(n) stack storage bounded at 256.
+
+@@@ min-stack
+title: Min Stack with Constant-Time Minimum
+difficulty: M
+category: Stacks, Queues & Ring Buffers
+order: 118
+## Problem
+op 0 pushes *value; op 1 pops into *value; op 2 writes the current minimum without popping. Capacity four; return false on invalid operations, overflow or empty stack.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int data[4], mins[4];
+	size_t count;
+} min_stack;
+
+bool min_stack_op(min_stack *s, int op, int *value)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	min_stack s={{0},{0},0}; int v=5;
+	CHECK(min_stack_op(&s,0,&v));
+	CHECK((v=2,min_stack_op(&s,0,&v)));
+	CHECK(min_stack_op(&s,2,&v)&&v==2);
+	CHECK(min_stack_op(&s,1,&v)&&v==2);
+	CHECK(min_stack_op(&s,2,&v)&&v==5);
+	CHECK(min_stack_op(&s,1,&v)&&v==5);
+	CHECK(!min_stack_op(&s,2,&v));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Keep the prefix minimum at each stack depth.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct {
+	int data[4], mins[4];
+	size_t count;
+} min_stack;
+
+bool min_stack_op(min_stack *s, int op, int *value)
+{
+	if (op == 0) {
+		if (s->count == 4)
+			return false;
+		size_t i = s->count++;
+		s->data[i] = *value;
+		s->mins[i] = i && s->mins[i - 1] < *value ? s->mins[i - 1] : *value;
+		return true;
+	}
+	if (!s->count || (op != 1 && op != 2))
+		return false;
+	*value = op == 1 ? s->data[--s->count] : s->mins[s->count - 1];
+	return true;
+}
+```
+## Explanation
+Keep the prefix minimum at each stack depth. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(1) per operation, O(capacity) storage.
+
+@@@ bitmap-allocator
+title: Implement a Bitmap Memory Allocator
+difficulty: M
+category: Pointers & Strings
+order: 119
+## Problem
+A 32-bit bitmap uses one bit per block, 1 means allocated. op=true allocates the lowest free block and returns index, or -1 if full. Otherwise free index (0..31) and return index, or -1 if invalid or already free.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+int bitmap_op(uint32_t *map, bool alloc, int index)
+{
+	// Write your code here
+	return -1;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint32_t map=0;
+	CHECK(bitmap_op(&map,true,0)==0&&map==1);
+	CHECK(bitmap_op(&map,true,0)==1&&map==3);
+	CHECK(bitmap_op(&map,false,0)==0&&map==2);
+	CHECK(bitmap_op(&map,false,0)==-1);
+	CHECK((map=UINT32_MAX,bitmap_op(&map,true,0)==-1));
+	CHECK(bitmap_op(&map,false,31)==31&&map==0x7fffffffu);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Scan for a zero bit on allocation and clear an allocated bit on free.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+int bitmap_op(uint32_t *map, bool alloc, int index)
+{
+	if (alloc) {
+		for (int i = 0; i < 32; ++i) {
+			uint32_t mask = 1u << i;
+			if (!(*map & mask)) {
+				*map |= mask;
+				return i;
+			}
+		}
+		return -1;
+	}
+	if (index < 0 || index >= 32 || !(*map & (1u << index)))
+		return -1;
+	*map &= ~(1u << index);
+	return index;
+}
+```
+## Explanation
+Scan for a zero bit on allocation and clear an allocated bit on free. Use the provided interface and handle empty inputs as specified.
+
+**Complexity:** O(w) allocation, O(1) free and auxiliary space.
