@@ -163,6 +163,16 @@
     var baseKey = "ei-code2:" + location.pathname;
     var gutter = $("#gutter"), outText = $("#outText"), outStatus = $("#outStatus"), out = $("#out");
     var langSelect = $("#codeLang"), language = "c";
+    var solutionSelect = $("#solutionLang"), solutionLanguage = "c";
+    function restoreSolutionLanguage(next) {
+      solutionLanguage = next === "cpp" && $("#solsrc-cpp") ? "cpp" : "c";
+      if (solutionSelect) solutionSelect.value = solutionLanguage;
+      if ($("#solution-c")) $("#solution-c").hidden = solutionLanguage !== "c";
+      if ($("#solution-cpp")) $("#solution-cpp").hidden = solutionLanguage !== "cpp";
+    }
+    function selectedSolution() {
+      return $("#solsrc" + (solutionLanguage === "cpp" ? "-cpp" : "")).value;
+    }
     var configs = {
       c: { compiler: "cg132", lang: "c", standard: "gnu11", file: "solution.c", command: "gcc", suffix: "" },
       cpp: { compiler: "g132", lang: "c++", standard: "gnu++17", file: "solution.cpp", command: "g++", suffix: "-cpp" }
@@ -189,8 +199,6 @@
       }
       code.value = typeof saved === "string" ? saved : starter;
       if ($("#codeFile")) $("#codeFile").textContent = configs[language].file;
-      if ($("#solution-c")) $("#solution-c").hidden = language !== "c";
-      if ($("#solution-cpp")) $("#solution-cpp").hidden = language !== "cpp";
       renderCases();
       lines();
       position();
@@ -307,6 +315,30 @@
     }
     function save() { store.set(key(), code.value); lines(); position(); if ($("#editorSaved")) $("#editorSaved").textContent = "Saved locally"; if (!running) { setCaseState("Not run"); $("#testCount").textContent = initialCaseCount(); show("", "Code changed · run tests again.", ""); } }
     restoreLanguage(store.get("ei-code-language", "c"));
+    restoreSolutionLanguage(store.get("ei-solution-language", language));
+    if (solutionSelect) solutionSelect.addEventListener("change", function () {
+      restoreSolutionLanguage(solutionSelect.value);
+      store.set("ei-solution-language", solutionLanguage);
+    });
+    var copySol = $("#copySol");
+    if (copySol) copySol.addEventListener("click", function () {
+      var selected = selectedSolution();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(selected).then(function () {
+          copySol.textContent = "Copied";
+          setTimeout(function () { copySol.textContent = "Copy solution"; }, 1200);
+        }, function () { copyFallback(); });
+      } else copyFallback();
+      function copyFallback() {
+        var tmp = document.createElement("textarea");
+        tmp.value = selected;
+        document.body.appendChild(tmp);
+        tmp.select();
+        try { if (document.execCommand("copy")) copySol.textContent = "Copied"; } catch (e) {}
+        tmp.remove();
+        setTimeout(function () { copySol.textContent = "Copy solution"; }, 1200);
+      }
+    });
     if (langSelect) langSelect.addEventListener("change", function () {
       if (running) { langSelect.value = language; return; }
       restoreLanguage(langSelect.value);
@@ -369,8 +401,12 @@
     });
     var ls = $("#loadSol");
     if (ls) ls.addEventListener("click", function () {
-      if (!confirm("Replace your code with the reference solution?")) return;
-      code.value = source("solsrc"); save(); run();
+      if (running || !confirm("Replace the " + (solutionLanguage === "cpp" ? "C++" : "C") + " editor code with the selected reference solution?")) return;
+      if (language !== solutionLanguage) {
+        restoreLanguage(solutionLanguage);
+        store.set("ei-code-language", language);
+      }
+      code.value = selectedSolution(); save(); run();
     });
 
     /* tabs */
