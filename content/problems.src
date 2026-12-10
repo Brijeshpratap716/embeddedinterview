@@ -1,12 +1,14 @@
-@@@ set-clear-toggle-bits
-title: Set, Clear, Toggle and Test a Bit
+@@@ set-bit
+title: Set a Bit
 difficulty: E
 category: Bit Manipulation
 order: 1
 ## Problem
-Write four functions that operate on a 32-bit register value: `bit_set`, `bit_clear`, `bit_toggle` and `bit_test`. Each takes the value and a bit position `n` (0–31). The first three return the new value; `bit_test` returns `true` if bit `n` is set.
+Set bit `n` of a 32-bit unsigned value `v` to 1 without changing any other bit. Return the updated value.
 
-This is the most common opening question in firmware interviews. Write it without hesitation and explain why you use `1u`.
+**Example:** Input: `v = 0x0A, n = 2` → Output: `0x0E`.
+
+**Constraints:** `0 <= n <= 31`; `v` is a 32-bit unsigned integer.
 ## Starter code
 ```c
 #include <stdio.h>
@@ -19,17 +21,117 @@ uint32_t bit_set(uint32_t v, unsigned n)
 	return v;
 }
 
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(bit_set(0, 0) == 1u);
+	CHECK(bit_set(0, 31) == 0x80000000u);
+	CHECK(bit_set(0x0Au, 2) == 0x0Eu);
+	CHECK(bit_set(0xFFFFFFFFu, 15) == 0xFFFFFFFFu);
+	CHECK(bit_set(0x10u, 4) == 0x10u);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Create a mask using `1u << n`. Which bitwise operator sets a bit without changing the others?
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+
+uint32_t bit_set(uint32_t v, unsigned n)
+{
+	return v | (1u << n);
+}
+```
+## Explanation
+OR combines the original value with a mask containing a single 1. For `v = 0b1010` and `n = 2`, the mask is `0b0100`, giving `0b1110`. Setting a bit that is already set leaves the value unchanged.
+
+Use `1u` for unsigned shifts. A shift by 32 or more is outside the valid range for a 32-bit value.
+
+**Time complexity:** O(1).
+
+**Space complexity:** O(1).
+
+@@@ clear-bit
+title: Clear a Bit
+difficulty: E
+category: Bit Manipulation
+order: 2
+## Problem
+Clear bit `n` of a 32-bit unsigned value `v` to 0 without changing any other bit. Return the updated value.
+
+**Example:** Input: `v = 0xFF, n = 3` → Output: `0xF7`.
+
+**Constraints:** `0 <= n <= 31`; `v` is a 32-bit unsigned integer.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+
 uint32_t bit_clear(uint32_t v, unsigned n)
 {
 	// Write your code here
 	return v;
 }
 
-uint32_t bit_toggle(uint32_t v, unsigned n)
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
 {
-	// Write your code here
-	return v;
+	CHECK(bit_clear(0xFFu, 3) == 0xF7u);
+	CHECK(bit_clear(0x80000000u, 31) == 0u);
+	CHECK(bit_clear(0x0Au, 1) == 0x08u);
+	CHECK(bit_clear(0u, 7) == 0u);
+	CHECK(bit_clear(0xFFFFFFFFu, 0) == 0xFFFFFFFEu);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
 }
+```
+## Hint
+Create a one-bit mask, invert it, then combine it with `v` using bitwise AND.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+
+uint32_t bit_clear(uint32_t v, unsigned n)
+{
+	return v & ~(1u << n);
+}
+```
+## Explanation
+The inverted mask has a zero only at bit `n`. AND clears that bit and preserves all others. Clearing an already-clear bit leaves the original value unchanged.
+
+Use `1u` for unsigned shifts. A shift by 32 or more is outside the valid range for a 32-bit value.
+
+**Time complexity:** O(1).
+
+**Space complexity:** O(1).
+
+@@@ check-bit
+title: Check if a Bit Is Set
+difficulty: E
+category: Bit Manipulation
+order: 3
+## Problem
+Return `true` if bit `n` of a 32-bit unsigned value `v` is set, or `false` if it is clear. Do not modify the original value.
+
+**Example:** Input: `v = 0x08, n = 3` → Output: `true`.
+
+**Constraints:** `0 <= n <= 31`; `v` is a 32-bit unsigned integer.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
 
 bool bit_test(uint32_t v, unsigned n)
 {
@@ -42,55 +144,101 @@ static int fails;
 #define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
 int main(void)
 {
-    CHECK(bit_set(0, 0) == 1u);
-    CHECK(bit_set(0, 31) == 0x80000000u);
-    CHECK(bit_clear(0xFFu, 3) == 0xF7u);
-    CHECK(bit_toggle(0x10u, 4) == 0u);
-    CHECK(bit_toggle(0u, 7) == 0x80u);
-    CHECK(bit_test(0x8u, 3));
-    CHECK(!bit_test(0x8u, 2));
-    puts(fails ? "Some tests failed" : "All tests passed");
-    return fails != 0;
+	CHECK(bit_test(0x8u, 3));
+	CHECK(!bit_test(0x8u, 2));
+	CHECK(bit_test(0x80000000u, 31));
+	CHECK(!bit_test(0u, 0));
+	CHECK(bit_test(0xFFFFFFFFu, 15));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
 }
 ```
 ## Hint
-Build a mask with a single 1 at position `n` by shifting `1u`. OR sets, AND with the inverted mask clears, XOR toggles.
+Shift the target bit down to bit zero, then isolate it with a mask of 1.
 ## Solution
 ```c
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
 
-uint32_t bit_set(uint32_t v, unsigned n)    { return v | (1u << n); }
-uint32_t bit_clear(uint32_t v, unsigned n)  { return v & ~(1u << n); }
-uint32_t bit_toggle(uint32_t v, unsigned n) { return v ^ (1u << n); }
-bool     bit_test(uint32_t v, unsigned n)   { return (v >> n) & 1u; }
+bool bit_test(uint32_t v, unsigned n)
+{
+	return ((v >> n) & 1u) != 0u;
+}
 ```
 ## Explanation
-Using `1u` makes the shift unsigned. With a plain `1`, `1 << 31` shifts into the sign bit of a signed `int`, which is undefined behaviour before C23. Shifting by 32 or more is undefined for any type, so production code often adds `n &= 31` or an assertion.
+Right-shifting by `n` moves the target bit to bit zero. AND with `1u` isolates it; the comparison converts it to a boolean. Do not compare an unshifted mask directly to 1, because higher set bits have different numeric values.
 
-**Follow-ups:** How would you do this on a real register shared with an ISR? (Critical section, or atomic set/reset registers like STM32 `BSRR`.) What about a multi-bit field? See *Extract and Insert a Register Field*.
+Use `1u` for unsigned shifts. A shift by 32 or more is outside the valid range for a 32-bit value.
 
-**Walk-through with x = 0b1010, n = 1**
+**Time complexity:** O(1).
 
-| operation | mask | result |
-|---|---|---|
-| set | `1u << 1` = 0b0010 | `x | mask` = 0b1010 (already set) |
-| clear | `~(1u << 1)` = …1101 | `x & ~mask` = 0b1000 |
-| toggle | 0b0010 | `x ^ mask` = 0b1000 |
-| test | 0b0010 | `(x >> 1) & 1u` = 1 → true |
+**Space complexity:** O(1).
 
-**Common mistakes:** `1 << 31` on a signed int (undefined before C23 — use `1u`); `x & 1 << n` without parentheses (works here, but `x & 1 << n == 0` does not, because `==` binds tighter than `&`); testing with `x & (1u << n) == 1`, which is false for any bit except bit 0.
+@@@ toggle-bit
+title: Toggle a Bit
+difficulty: E
+category: Bit Manipulation
+order: 4
+## Problem
+Invert bit `n` of a 32-bit unsigned value `v`: change 0 to 1 or 1 to 0. Leave all other bits unchanged and return the updated value.
 
-**Interview follow-ups:** do it on a hardware register (read-modify-write races with interrupts → use the peripheral's set/clear registers or a critical section); set or clear several bits at once with a mask; write the macros `BIT(n)`, `SET_BITS(reg, mask)` with proper parentheses.
+**Example:** Input: `v = 0x10, n = 4` → Output: `0x00`.
 
-**Complexity:** O(1), one or two instructions each.
+**Constraints:** `0 <= n <= 31`; `v` is a 32-bit unsigned integer.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+
+uint32_t bit_toggle(uint32_t v, unsigned n)
+{
+	// Write your code here
+	return v;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(bit_toggle(0x10u, 4) == 0u);
+	CHECK(bit_toggle(0u, 7) == 0x80u);
+	CHECK(bit_toggle(0u, 31) == 0x80000000u);
+	CHECK(bit_toggle(0xFFFFFFFFu, 0) == 0xFFFFFFFEu);
+	CHECK(bit_toggle(bit_toggle(0xABu, 3), 3) == 0xABu);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+XOR with 1 flips a bit; XOR with 0 preserves it. Build a mask with only bit `n` set.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+
+uint32_t bit_toggle(uint32_t v, unsigned n)
+{
+	return v ^ (1u << n);
+}
+```
+## Explanation
+XOR with `1u << n` flips exactly one bit. Applying the same mask twice restores the original value. For a hardware register shared with an ISR, a read-modify-write operation can race with another writer; use a suitable hardware atomic operation or synchronization.
+
+Use `1u` for unsigned shifts. A shift by 32 or more is outside the valid range for a 32-bit value.
+
+**Time complexity:** O(1).
+
+**Space complexity:** O(1).
 
 @@@ count-set-bits
 title: Count the Set Bits
 difficulty: E
 category: Bit Manipulation
-order: 2
+order: 5
 ## Problem
 Implement `popcount(uint32_t x)` that returns the number of 1 bits in `x`. Your loop should run once per **set** bit, not once per bit.
 ## Starter code
@@ -167,7 +315,7 @@ For constant time, use the SWAR (parallel bit count) method, or a 16-entry nibbl
 title: Reverse the Bits of a Byte
 difficulty: E
 category: Bit Manipulation
-order: 3
+order: 6
 ## Problem
 Write `uint8_t reverse8(uint8_t b)` that mirrors the bit order: bit 0 becomes bit 7, bit 1 becomes bit 6, and so on. For example `0x01` becomes `0x80` and `0xB0` becomes `0x0D`.
 
@@ -241,7 +389,7 @@ Each step uses two masks and two shifts: three steps for 8 bits, five for 32 bit
 title: Swap Byte Order of a 32-bit Value
 difficulty: E
 category: Bit Manipulation
-order: 4
+order: 7
 ## Problem
 Write `uint32_t bswap32(uint32_t x)` that reverses the byte order (`0x11223344` becomes `0x44332211`), and `uint32_t load_be32(const uint8_t *p)` that reads a big-endian 32-bit value from a byte buffer, correctly on any host and at any alignment.
 ## Starter code
@@ -321,7 +469,7 @@ Note the casts to `uint32_t` before shifting: `p[0]` promotes to `int`, and `0xD
 title: Extract and Insert a Register Field
 difficulty: M
 category: Bit Manipulation
-order: 5
+order: 8
 ## Problem
 Hardware registers pack several fields into one word. Write:
 
@@ -410,7 +558,7 @@ When applied to a real register this is a read-modify-write. If an ISR or anothe
 title: Safe String Copy (strlcpy)
 difficulty: E
 category: Pointers & Strings
-order: 6
+order: 9
 ## Problem
 Implement `size_t my_strlcpy(char *dst, const char *src, size_t size)`:
 
@@ -494,7 +642,7 @@ Edge cases interviewers check: `size == 0`, empty source, and exact-fit strings.
 title: Implement memmove
 difficulty: M
 category: Pointers & Strings
-order: 7
+order: 10
 ## Problem
 Implement `void *my_memmove(void *dst, const void *src, size_t n)` that copies `n` bytes correctly even when the source and destination regions overlap.
 ## Starter code
@@ -577,7 +725,7 @@ Comparing unrelated pointers with `<` is technically unspecified in C, which is 
 title: String to Integer with Error Checking
 difficulty: M
 category: Pointers & Strings
-order: 8
+order: 11
 ## Problem
 Write `bool parse_int32(const char *s, int32_t *out)` that converts a decimal string to an `int32_t`.
 
@@ -679,7 +827,7 @@ Accumulate in a wider or in the negative range. One clean way: accumulate the ma
 title: Reverse a Singly Linked List
 difficulty: E
 category: Data Structures
-order: 9
+order: 12
 ## Problem
 Given the head of a singly linked list, reverse it in place and return the new head. Use O(1) extra memory and no recursion.
 ## Starter code
@@ -767,7 +915,7 @@ Return `prev` (node 3).
 title: Lock-Free Ring Buffer (SPSC)
 difficulty: M
 category: Data Structures
-order: 10
+order: 13
 ## Problem
 Implement a byte FIFO for a UART receive path where the ISR is the only producer and the main loop is the only consumer.
 
@@ -905,7 +1053,7 @@ Wrap-around of the 32-bit counters after 4 billion bytes is harmless: unsigned s
 title: Fixed-Block Memory Pool
 difficulty: M
 category: Data Structures
-order: 11
+order: 14
 ## Problem
 Many firmware projects forbid `malloc`. Implement a pool of `POOL_BLOCKS` blocks of `BLOCK_SIZE` bytes from a static array:
 
@@ -1029,7 +1177,7 @@ alloc() → A    (last freed is reused first)
 title: Moving Average Filter
 difficulty: E
 category: Signal Processing
-order: 12
+order: 15
 ## Problem
 Implement a moving average over the last `N` ADC samples (12-bit values in a `uint16_t`). `ma_add(x)` adds a sample and returns the current average. Until `N` samples have arrived, average over the samples received so far. Each call must be O(1).
 ## Starter code
@@ -1110,7 +1258,7 @@ Alternatives: an exponential moving average `avg += (x - avg) >> k` uses no buff
 title: Debounce a Push Button
 difficulty: M
 category: Drivers & Peripherals
-order: 13
+order: 16
 ## Problem
 A button is sampled every 1 ms by a timer ISR that calls `debounce(raw)`, where `raw` is the current pin level (1 = pressed). The function should return:
 
@@ -1211,7 +1359,7 @@ The counter resets whenever the raw level matches the current stable state, so o
 title: Wrap-Safe Timeout Check
 difficulty: E
 category: Drivers & Peripherals
-order: 14
+order: 17
 ## Problem
 A 32-bit millisecond tick counter overflows every 49.7 days. Write `bool timeout_expired(uint32_t now, uint32_t start, uint32_t timeout_ms)` that returns `true` once at least `timeout_ms` have passed since `start`, and stays correct across the counter wrapping from `0xFFFFFFFF` to `0`.
 ## Starter code
@@ -1277,7 +1425,7 @@ Unsigned subtraction is modulo 2³², which is exactly the elapsed time as long 
 title: CRC-16/CCITT-FALSE
 difficulty: M
 category: Protocols & Parsing
-order: 15
+order: 18
 ## Problem
 Implement `uint16_t crc16_ccitt(const uint8_t *data, size_t len)` using polynomial `0x1021`, initial value `0xFFFF`, no input/output reflection and no final XOR (the "CCITT-FALSE" variant). The standard check value for the ASCII string `"123456789"` is `0x29B1`.
 ## Starter code
@@ -1353,7 +1501,7 @@ There are dozens of "CRC-16" variants differing in polynomial, initial value, re
 title: UART Packet Parser State Machine
 difficulty: H
 category: Protocols & Parsing
-order: 16
+order: 19
 ## Problem
 A sensor sends packets over UART in this format:
 
@@ -1477,7 +1625,7 @@ WAIT_START --0xAA--> GET_LEN --1..16--> GET_PAYLOAD (len bytes) --> GET_CHECKSUM
 title: Validate an NMEA Sentence
 difficulty: M
 category: Protocols & Parsing
-order: 17
+order: 20
 ## Problem
 GPS modules output NMEA 0183 sentences like:
 
@@ -1582,7 +1730,7 @@ static int hexval(char c)
 title: Bit-Banged SPI Transfer (Mode 0)
 difficulty: M
 category: Drivers & Peripherals
-order: 18
+order: 21
 ## Problem
 Implement `uint8_t spi_xfer(uint8_t out)` that sends and receives one byte, MSB first, in **SPI mode 0** (CPOL = 0, CPHA = 0) using three GPIO helper functions: `sck(int level)`, `mosi(int level)` and `miso()`. The clock idles low. The test harness simulates a peripheral that samples MOSI on the rising edge and changes MISO on the falling edge.
 ## Starter code
@@ -1697,7 +1845,7 @@ Per bit: put the output bit on MOSI while SCK is low, raise SCK (both sides samp
 title: Write the Reset Handler
 difficulty: M
 category: Startup & Boot
-order: 19
+order: 22
 ## Problem
 Before `main()` runs, start-up code must copy the `.data` section's initial values from flash to RAM and zero `.bss`. Implement `reset_init()` using the linker-provided symbols. In this simulation the "flash" and "RAM" are arrays, and the symbols are pointers into them.
 ## Starter code
@@ -1784,7 +1932,7 @@ A real reset handler then calls `SystemInit()` (clocks, FPU enable), `__libc_ini
 title: HardFault Handler that Captures the Stack Frame
 difficulty: H
 category: Startup & Boot
-order: 20
+order: 23
 ## Problem
 When a Cortex-M HardFault occurs, the hardware has pushed `R0, R1, R2, R3, R12, LR, PC, xPSR` (in that order) onto whichever stack was in use. Bit 2 of the `EXC_RETURN` value in `LR` tells you which: 0 means MSP, 1 means PSP.
 
@@ -1878,7 +2026,7 @@ The frame at the selected stack pointer is `[R0, R1, R2, R3, R12, LR, PC, xPSR]`
 title: Aligned Allocation
 difficulty: H
 category: Pointers & Strings
-order: 21
+order: 24
 ## Problem
 DMA engines and caches often need buffers aligned to 32 or 64 bytes. Using only `malloc` and `free`, write:
 
@@ -1975,7 +2123,7 @@ C11 provides `aligned_alloc(align, size)` (size must be a multiple of align) and
 title: Q15 Fixed-Point Multiply with Saturation
 difficulty: H
 category: Signal Processing
-order: 22
+order: 25
 ## Problem
 Many MCUs lack an FPU, so DSP code uses **Q15** fixed point: an `int16_t` represents a value in [-1, 1) as `value × 32768`. Write:
 
@@ -2066,7 +2214,7 @@ The only product that overflows Q15 is −1 × −1 = +1, which cannot be repres
 title: Calibration Table Interpolation
 difficulty: M
 category: Signal Processing
-order: 23
+order: 26
 ## Problem
 A thermistor is calibrated with a table of (ADC reading, temperature in 0.1 °C) points, sorted by ADC value. Write `int16_t adc_to_temp(uint16_t adc)` that:
 
@@ -2164,7 +2312,7 @@ Watch for overflow in `dt * (adc - a->adc)` when tables have large ranges, and n
 title: Run-Length Encoding
 difficulty: M
 category: Algorithms
-order: 24
+order: 27
 ## Problem
 Implement `size_t rle_encode(const uint8_t *in, size_t n, uint8_t *out, size_t cap)` that writes pairs of (count, value) bytes. Runs longer than 255 are split. Return the number of bytes written, or 0 if `out` is too small (never write past `cap`).
 
@@ -2256,7 +2404,7 @@ size_t rle_decode(const uint8_t *in, size_t n, uint8_t *out, size_t cap)
 title: Two Sum in a Sorted Array (Two Pointers)
 difficulty: E
 category: Arrays & Searching
-order: 25
+order: 28
 ## Problem
 Given an array sorted in ascending order and a `target`, find two **different** elements whose sum equals `target`.
 
@@ -2353,7 +2501,7 @@ Each step moves one pointer, so it is **O(n) time, O(1) memory**, versus O(n²) 
 title: Remove Duplicates from a Sorted Array (In Place)
 difficulty: E
 category: Arrays & Searching
-order: 26
+order: 29
 ## Problem
 Given an array sorted in ascending order, remove the duplicates **in place** so each value appears once, keeping the original order. Return the new length. Elements beyond the new length don't matter. Use O(1) extra memory.
 
@@ -2436,7 +2584,7 @@ Return `w + 1 = 5`.
 title: Remove Duplicates from an Unsorted Array (Hash Table)
 difficulty: M
 category: Arrays & Searching
-order: 27
+order: 30
 ## Problem
 Remove duplicates from an **unsorted** array in place, keeping the **first** occurrence of each value and the original order. Return the new length, or `-1` if memory allocation fails.
 
@@ -2544,7 +2692,7 @@ Design choices worth explaining in the interview:
 title: Maximum Sum of k Consecutive Elements (Sliding Window)
 difficulty: E
 category: Arrays & Searching
-order: 28
+order: 31
 ## Problem
 Implement `bool max_window_sum(const int *a, size_t n, size_t k, long *out)` that finds the largest sum of any `k` **consecutive** elements and writes it to `*out`. Return `false` if `k` is 0 or larger than `n`. Run in O(n) time.
 
@@ -2628,7 +2776,7 @@ Re-adding all `k` elements for every window costs **O(n·k)**. The sliding windo
 title: Binary Search in a Sorted Array
 difficulty: E
 category: Arrays & Searching
-order: 29
+order: 32
 ## Problem
 Implement `int binary_search(const int *a, int n, int target)` that returns the index of `target` in an array sorted ascending, or `-1` if it is not present. Use O(log n) comparisons and no recursion.
 
@@ -2707,7 +2855,7 @@ Each comparison halves the search range, so at most ⌈log₂(n+1)⌉ comparison
 title: Maximum Subarray Sum (Kadane's Algorithm)
 difficulty: M
 category: Arrays & Searching
-order: 30
+order: 33
 ## Problem
 Implement `long max_subarray_sum(const int *a, size_t n)` that returns the largest sum of any **non-empty contiguous** subarray. Run in O(n) time and O(1) memory. Assume `n >= 1`.
 
@@ -2789,7 +2937,7 @@ Kadane's algorithm is dynamic programming with one variable of state. If the run
 title: Sort 0s, 1s and 2s in One Pass (Dutch National Flag)
 difficulty: M
 category: Arrays & Searching
-order: 31
+order: 34
 ## Problem
 An array contains only the values `0`, `1` and `2`. Sort it **in place in a single pass** with O(1) extra memory and without counting.
 
@@ -2891,7 +3039,7 @@ Each step shrinks the unknown region by one, so it is **one pass, O(n) time, O(1
 title: Find the Element That Appears Once (XOR)
 difficulty: E
 category: Bit Manipulation
-order: 32
+order: 35
 ## Problem
 Every element of an array appears **exactly twice**, except one element that appears once. Find that element in O(n) time and O(1) extra memory, without sorting.
 
@@ -2976,7 +3124,7 @@ Doing the XOR on `unsigned int` keeps every bit pattern well defined, including 
 title: Implement memcpy
 difficulty: E
 category: Pointers & Strings
-order: 33
+order: 36
 ## Problem
 Implement `void *my_memcpy(void *dst, const void *src, size_t n)` that copies exactly `n` bytes from `src` to `dst` and returns `dst`. The regions do not overlap. Do not use any library function.
 
@@ -3063,7 +3211,7 @@ Your version is correct. The casts `(unsigned char *)dst` are optional in C, bec
 title: Implement strlen
 difficulty: E
 category: Pointers & Strings
-order: 34
+order: 37
 ## Problem
 Implement `size_t my_strlen(const char *s)` that returns the number of characters before the terminating `'\0'`, without using the standard library.
 
@@ -3135,7 +3283,7 @@ Your index version (`while (s[len] != '\0') len++;`) is correct. The pointer ver
 title: Implement strcpy
 difficulty: E
 category: Pointers & Strings
-order: 35
+order: 38
 ## Problem
 Implement `char *my_strcpy(char *dst, const char *src)` that copies the string `src`, **including** the terminating `'\0'`, into `dst` and returns `dst`. Assume `dst` is large enough.
 
@@ -3206,7 +3354,7 @@ Your version is correct: the assignment inside the condition copies the characte
 title: Implement strcmp
 difficulty: E
 category: Pointers & Strings
-order: 36
+order: 39
 ## Problem
 Implement `int my_strcmp(const char *s1, const char *s2)` that returns a negative value if `s1` sorts before `s2`, zero if they are equal, and a positive value if `s1` sorts after `s2`. Characters must be compared as **unsigned char**, like the standard function.
 ## Starter code
@@ -3279,7 +3427,7 @@ The loop stops at the first difference **or** at the end of `s1`. You don't need
 title: Reverse the Bits of a 32-bit Integer
 difficulty: E
 category: Bit Manipulation
-order: 37
+order: 40
 ## Problem
 Implement `uint32_t reverse_bits(uint32_t n)` that mirrors all 32 bits: bit 0 becomes bit 31, bit 1 becomes bit 30, and so on.
 
@@ -3367,7 +3515,7 @@ Both of your versions are correct.
 title: Position of the First (Lowest) Set Bit
 difficulty: E
 category: Bit Manipulation
-order: 38
+order: 41
 ## Problem
 Implement `int first_set_bit(uint32_t n)` that returns the **1-based** position of the lowest set bit, or `0` if no bit is set. This matches the POSIX `ffs()` function.
 
@@ -3444,7 +3592,7 @@ Result: 2.
 title: Detect the CPU's Endianness
 difficulty: E
 category: Bit Manipulation
-order: 39
+order: 42
 ## Problem
 Write `int is_little_endian(void)` that returns `1` if the CPU stores multi-byte values little-endian and `0` if big-endian, by inspecting how a known value is laid out in memory.
 
@@ -3509,7 +3657,7 @@ Your program is correct. Accessing an object through `unsigned char *` is always
 title: Swap Odd and Even Bits
 difficulty: E
 category: Bit Manipulation
-order: 40
+order: 43
 ## Problem
 Implement `uint32_t swap_odd_even_bits(uint32_t n)` that swaps every pair of adjacent bits: bit 0 with bit 1, bit 2 with bit 3, and so on.
 
@@ -3580,7 +3728,7 @@ Your version is correct. Each even bit moves up one position into the odd slot n
 title: Implement container_of
 difficulty: M
 category: Pointers & Strings
-order: 41
+order: 44
 ## Problem
 Linux and most RTOS kernels embed list nodes **inside** the structures they link. Given a pointer to the embedded member, you need the address of the structure that contains it.
 
@@ -3686,7 +3834,7 @@ Given `ptr = 0x1010` for `node`, the macro computes `0x1010 − 16 = 0x1000`, th
 title: Check Power-of-Two Buffer Size
 difficulty: E
 category: Bit Manipulation
-order: 42
+order: 45
 ## Problem
 Return 1 only when x is a nonzero power of two.
 Implement `int power2(uint32_t x)`.
@@ -3739,7 +3887,7 @@ A power of two has exactly one set bit.
 title: Rotate a 32-bit Register Left
 difficulty: E
 category: Bit Manipulation
-order: 43
+order: 46
 ## Problem
 Rotate x left by n positions, wrapping bits around. Accept any unsigned n.
 Implement `uint32_t rotl(uint32_t x, unsigned n)`.
@@ -3791,7 +3939,7 @@ The two shifts combine wrapped and retained bits without shifting by 32.
 title: Count Changed Register Bits
 difficulty: E
 category: Bit Manipulation
-order: 44
+order: 47
 ## Problem
 Return how many bit positions differ between two register snapshots.
 Implement `unsigned changed(uint32_t a, uint32_t b)`.
@@ -3842,7 +3990,7 @@ Each iteration removes one differing bit.
 title: Isolate Lowest Active Interrupt Bit
 difficulty: E
 category: Bit Manipulation
-order: 45
+order: 48
 ## Problem
 Return a mask containing only the lowest set bit, or zero.
 Implement `uint32_t lowest(uint32_t x)`.
@@ -3893,7 +4041,7 @@ Unsigned negation and AND preserve only the lowest one.
 title: Clear Lowest Pending Event
 difficulty: E
 category: Bit Manipulation
-order: 46
+order: 49
 ## Problem
 Clear the lowest set bit of a pending-event mask.
 Implement `uint32_t clear_low(uint32_t x)`.
@@ -3944,7 +4092,7 @@ Subtraction flips the trailing zeros and lowest one.
 title: Sign Extend a 12-bit ADC Sample
 difficulty: M
 category: Bit Manipulation
-order: 47
+order: 50
 ## Problem
 Interpret the low 12 bits as a signed two's-complement sample; ignore upper bits.
 Implement `int32_t adc_signed(uint16_t x)`.
@@ -3996,7 +4144,7 @@ The subtraction produces the signed value without implementation-defined signed 
 title: Round Capacity Up to Power of Two
 difficulty: M
 category: Bit Manipulation
-order: 48
+order: 51
 ## Problem
 Return the smallest power of two at least x, with minimum 1. Return zero on overflow.
 Implement `uint32_t capacity(uint32_t x)`.
@@ -4048,7 +4196,7 @@ The spread fills lower bits; adding one rounds up.
 title: Reverse a Writable String In Place
 difficulty: E
 category: Pointers & Strings
-order: 49
+order: 52
 ## Problem
 Reverse a valid NUL-terminated writable string without allocating memory.
 Implement `void reverse(char *s)`.
@@ -4099,7 +4247,7 @@ Two indices reverse the bytes in linear time and constant space.
 title: Fill a Memory Region with a Byte
 difficulty: E
 category: Pointers & Strings
-order: 50
+order: 53
 ## Problem
 Implement memset semantics without calling libc. Assume n bytes are writable when n is nonzero.
 Implement `void *fill(void *p, int value, size_t n)`.
@@ -4150,7 +4298,7 @@ Convert the value to a byte and write exactly n bytes.
 title: Find First Unique Byte in a String
 difficulty: E
 category: Pointers & Strings
-order: 51
+order: 54
 ## Problem
 Return the first byte occurring exactly once in a length-delimited buffer, or -1.
 Implement `int first_unique(const unsigned char *s, size_t n)`.
@@ -4201,7 +4349,7 @@ A fixed frequency table avoids dynamic allocation.
 title: Check DMA Address Alignment
 difficulty: E
 category: Pointers & Strings
-order: 52
+order: 55
 ## Problem
 Return 1 if a is a nonzero power of two and addr is aligned to a bytes.
 Implement `int aligned(uintptr_t addr, uintptr_t a)`.
@@ -4253,7 +4401,7 @@ Aligned addresses have all offset bits clear.
 title: Decode an Unaligned Big-Endian Word
 difficulty: E
 category: Protocols & Parsing
-order: 53
+order: 56
 ## Problem
 Read four available bytes as a big-endian uint32_t without casting the buffer to a word pointer.
 Implement `uint32_t read_be(const uint8_t *p)`.
@@ -4303,7 +4451,7 @@ Byte access is alignment-independent and works on either CPU byte order.
 title: Validate an Additive Packet Checksum
 difficulty: E
 category: Protocols & Parsing
-order: 54
+order: 57
 ## Problem
 A valid nonempty packet including its checksum sums to zero modulo 256. Return 1 for valid packets.
 Implement `int valid_sum(const uint8_t *p, size_t n)`.
@@ -4354,7 +4502,7 @@ An eight-bit accumulator naturally retains the low byte of the sum.
 title: Validate Length-Delimited Sensor Records
 difficulty: M
 category: Protocols & Parsing
-order: 55
+order: 58
 ## Problem
 Each record has one type byte, one length byte and that many payload bytes. Return 1 if the entire buffer consists of complete records; empty is valid.
 Implement `int valid_tlv(const uint8_t *p, size_t n)`.
@@ -4406,7 +4554,7 @@ Subtracting header size only after checking avoids underflow and out-of-bounds r
 title: Acknowledge Write-One-to-Clear Flags
 difficulty: E
 category: Drivers & Peripherals
-order: 56
+order: 59
 ## Problem
 Return the value to write to a simulated write-one-to-clear status register, acknowledging only handled pending bits.
 Implement `uint32_t ack_value(uint32_t pending, uint32_t handled)`.
@@ -4457,7 +4605,7 @@ Writing one clears that bit; do not use a read-modify-write on a W1C register.
 title: Saturating 16-bit Sensor Addition
 difficulty: E
 category: Signal Processing
-order: 57
+order: 60
 ## Problem
 Add two signed 16-bit samples and clamp to the representable range.
 Implement `int16_t sat_add(int16_t a, int16_t b)`.
@@ -4508,7 +4656,7 @@ A wider intermediate avoids overflow before clamping.
 title: Detect a Cycle in a Linked List
 difficulty: M
 category: Data Structures
-order: 58
+order: 61
 ## Problem
 Return 1 if a singly linked list contains a loop, otherwise zero. Use constant extra memory.
 Implement `int has_cycle(struct node *head)`.
@@ -4561,7 +4709,7 @@ The pointers meet inside a cycle; otherwise the fast pointer reaches the end.
 title: Reverse a Sample Buffer In Place
 difficulty: E
 category: Arrays & Searching
-order: 59
+order: 62
 ## Problem
 Reverse n samples in place with no extra array.
 Implement `void reverse_samples(int *a, size_t n)`.
@@ -4612,7 +4760,7 @@ Only half the array needs to be visited.
 title: Rotate a Sample Buffer Left
 difficulty: M
 category: Arrays & Searching
-order: 60
+order: 63
 ## Problem
 Rotate n samples left by k positions in place, accepting k greater than n.
 Implement `void rotate(int *a, size_t n, size_t k)`.
@@ -4675,7 +4823,7 @@ Three reversals achieve O(n) time and O(1) space.
 title: Check Required Task Heartbeats
 difficulty: E
 category: Drivers & Peripherals
-order: 61
+order: 64
 ## Problem
 A watchdog supervisor may feed the watchdog only when all required task heartbeat bits have been observed in the current window. Return 1 if healthy.
 Implement `int healthy(uint32_t observed,uint32_t required)`.
@@ -4726,7 +4874,7 @@ Extra heartbeat bits do not affect the decision. In firmware, synchronize snapsh
 title: Set All Bits in a Given Range
 difficulty: E
 category: Bit Manipulation
-order: 62
+order: 65
 ## Problem
 Set every bit from l to r inclusive, using 1-based positions (1 is the least significant bit). Preserve all other bits. For invalid ranges return x unchanged.
 Implement `uint32_t set_range(uint32_t x, unsigned l, unsigned r)`.
@@ -4784,7 +4932,7 @@ OR sets the entire range. Using an all-ones unsigned mask avoids shifting by 32.
 title: Check Whether an Integer Is Even or Odd Using Bits
 difficulty: E
 category: Bit Manipulation
-order: 63
+order: 66
 ## Problem
 Return 1 if n is even and 0 if it is odd, without division or modulo.
 Implement `int is_even(int32_t n)`.
@@ -4839,7 +4987,7 @@ Even values have a zero least significant bit, including negative even values af
 title: Check Whether Two Integers Have Opposite Signs
 difficulty: E
 category: Bit Manipulation
-order: 64
+order: 67
 ## Problem
 Return 1 when exactly one of x and y is negative. Treat zero as nonnegative. Use bitwise operations.
 Implement `int opposite_signs(int32_t x, int32_t y)`.
@@ -4894,7 +5042,7 @@ XOR sets the top bit when the signs differ. Unsigned conversion and shifting avo
 title: Find the Missing Number from 0 to N
 difficulty: E
 category: Arrays & Searching
-order: 65
+order: 68
 ## Problem
 An array of n distinct values from 0 through n has exactly one missing value. Return it in O(n) time and O(1) extra space.
 Implement `uint32_t missing(const uint32_t *a, uint32_t n)`.
@@ -4950,7 +5098,7 @@ Matching values cancel, leaving the missing value. This avoids overflow possible
 title: Find the Second Largest Distinct Element
 difficulty: E
 category: Arrays & Searching
-order: 66
+order: 69
 ## Problem
 Find the second largest distinct integer in one pass. Return 1 and write it to out if it exists, otherwise return 0. Assume out is valid.
 Implement `int second_largest(const int *a, size_t n, int *out)`.
@@ -5012,7 +5160,7 @@ When a new maximum arrives, the old maximum becomes second largest. A flag handl
 title: Check Whether an Array Is Sorted
 difficulty: E
 category: Arrays & Searching
-order: 67
+order: 70
 ## Problem
 Return 1 if the array is sorted in nondecreasing order. Duplicates, empty arrays and single elements are allowed.
 Implement `int is_sorted(const int *a, size_t n)`.
@@ -5067,7 +5215,7 @@ A descending adjacent pair proves the array is not sorted. Starting at index 1 a
 title: Move All Zeroes to the End of an Array
 difficulty: E
 category: Arrays & Searching
-order: 68
+order: 71
 ## Problem
 Move every zero to the end in place while keeping the relative order of nonzero elements. Use O(1) extra space.
 Implement `void move_zeroes(int *a, size_t n)`.
@@ -5124,7 +5272,7 @@ A write index never exceeds the read index, so the forward compaction cannot ove
 title: Find Leaders in an Array
 difficulty: E
 category: Arrays & Searching
-order: 69
+order: 72
 ## Problem
 A leader is strictly greater than every element to its right; the last element is always a leader. Write leaders in right-to-left discovery order to a separate output array with capacity n. Return the count.
 Implement `size_t leaders(const int *a, size_t n, int *out)`.
@@ -5182,7 +5330,7 @@ Each new strict maximum is a leader. This matches the right-to-left order of the
 title: Maximum Difference Between Two Ordered Array Elements
 difficulty: M
 category: Arrays & Searching
-order: 70
+order: 73
 ## Problem
 Return the maximum a[j]-a[i] for i<j. A decreasing array may produce a negative result; return 0 if n<2.
 Implement `int64_t max_difference(const int32_t *a, size_t n)`.
@@ -5243,7 +5391,7 @@ Compare before updating the minimum to enforce i<j. Widen subtraction to avoid o
 title: Longest Alternating Even-Odd Subarray
 difficulty: E
 category: Arrays & Searching
-order: 71
+order: 74
 ## Problem
 Return the length of the longest contiguous subarray whose adjacent elements alternate between even and odd. Return zero for an empty array.
 Implement `size_t longest_alternating(const int *a, size_t n)`.
@@ -5303,7 +5451,7 @@ Extend the current run when parity changes; otherwise reset it to one.
 title: Count Occurrences of Each Element in a Sorted Array
 difficulty: E
 category: Arrays & Searching
-order: 72
+order: 75
 ## Problem
 Given a sorted array, write one value/count record per distinct element to a separate output array of capacity n. Return the number of records.
 Implement `size_t frequencies(const int *a, size_t n, struct frequency *out)`.
@@ -5365,7 +5513,7 @@ Scan each run once, recording its value and length. Time O(n), excluding the cal
 title: Stock Buy and Sell for Maximum Profit (Multiple Transactions)
 difficulty: E
 category: Arrays & Searching
-order: 73
+order: 76
 ## Problem
 Given nonnegative daily prices, find the maximum profit with unlimited transactions, at most one share held at a time, and no fees. Assume the answer fits int64_t.
 Implement `int64_t max_profit(const int32_t *prices, size_t n)`.
@@ -5421,7 +5569,7 @@ Consecutive rises can be combined into a single buy/sell transaction. Declines c
 title: Trapping Rain Water
 difficulty: M
 category: Arrays & Searching
-order: 74
+order: 77
 ## Problem
 Given nonnegative bar heights of unit width, return the total water trapped after rainfall. Assume the answer fits uint64_t.
 Implement `uint64_t trapped_water(const uint32_t *a, size_t n)`.
@@ -5482,7 +5630,7 @@ The lower side determines a safe water level. Two pointers avoid the two tempora
 title: Maximum Consecutive Ones in a Binary Array
 difficulty: E
 category: Arrays & Searching
-order: 75
+order: 78
 ## Problem
 Given an array containing only 0 and 1, return the length of its longest contiguous run of ones.
 Implement `size_t max_ones(const int *a, size_t n)`.
@@ -5538,7 +5686,7 @@ Keep the largest run observed so far. Time O(n), extra space O(1).
 title: Check Whether a String Is a Palindrome
 difficulty: E
 category: Pointers & Strings
-order: 76
+order: 79
 ## Problem
 Return 1 if a NUL-terminated string reads identically forward and backward, otherwise 0. Compare bytes exactly, including case and spaces.
 Implement `int is_palindrome(const char *s)`.
@@ -5595,7 +5743,7 @@ Only half of the string needs comparison. Empty and one-character strings are pa
 title: Check Whether One String Is a Subsequence of Another
 difficulty: E
 category: Pointers & Strings
-order: 77
+order: 80
 ## Problem
 Return 1 if sub can be formed by deleting zero or more characters from text without changing the order of remaining characters. Empty sub always matches.
 Implement `int is_subsequence(const char *text, const char *sub)`.
@@ -5651,7 +5799,7 @@ Stop once all subsequence characters have matched. Matching need not be contiguo
 title: Check Whether Two Strings Are Anagrams
 difficulty: E
 category: Pointers & Strings
-order: 78
+order: 81
 ## Problem
 Return 1 if the strings contain the same multiset of bytes, ignoring order but not case or spaces. Assume 8-bit bytes.
 Implement `int is_anagram(const char *a, const char *b)`.
@@ -5710,7 +5858,7 @@ Increment for the first string and decrement for the second, rejecting unmatched
 title: Reverse the Order of Words in a String In Place
 difficulty: M
 category: Pointers & Strings
-order: 79
+order: 82
 ## Problem
 Reverse the order of words in a writable NUL-terminated string without allocating another string. Words are separated by spaces. Preserve the spaces as produced by reversing the complete string, including repeated spaces.
 Implement `void reverse_words(char *s)`.
@@ -5780,7 +5928,7 @@ The first reversal changes word order; the second restores the letters within ea
 title: Find All Occurrences of a Pattern in a String
 difficulty: M
 category: Pointers & Strings
-order: 80
+order: 83
 ## Problem
 Find every starting index where a nonempty pattern occurs in text, including overlapping matches. Store at most cap indices in out and return the total match count. Empty patterns return zero.
 Implement `size_t find_pattern(const char *text, const char *pattern, size_t *out, size_t cap)`.

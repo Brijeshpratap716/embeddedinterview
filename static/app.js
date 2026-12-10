@@ -141,6 +141,22 @@
     if (e.key === "Enter" && links[sel]) location.href = links[sel].href;
   });
 
+  /* Recover old combined-exercise drafts without merging them into new problems. */
+  var legacyBitDraft = $("#legacyBitDraft");
+  if (legacyBitDraft) {
+    ["", ":cpp"].forEach(function (suffix) {
+      var old = store.get("ei-code2:" + location.pathname + suffix, null);
+      if (typeof old !== "string") return;
+      var heading = document.createElement("h3");
+      heading.textContent = suffix ? "C++ draft" : "C draft";
+      var draft = document.createElement("textarea");
+      draft.value = old; draft.readOnly = true; draft.rows = 12; draft.style.width = "100%";
+      draft.setAttribute("aria-label", heading.textContent);
+      $("#legacyBitDrafts").append(heading, draft);
+      legacyBitDraft.hidden = false;
+    });
+  }
+
   /* ---------- problem editor ---------- */
   var code = $("#code");
   if (code) {
@@ -153,11 +169,25 @@
     };
     function key() { return baseKey + (language === "cpp" ? ":cpp" : ""); }
     function source(id) { return $("#" + id + configs[language].suffix).value; }
+    function starterFingerprint(value) {
+      // Ignore formatting and generated guidance only, not arbitrary user comments or changes.
+      return value.replace(/^[ \t]*\/\/ Write your (?:code|macro implementation) here\.?[ \t]*$/gm, "")
+        .replace(/\/\* Provided helper: reverse (?:an array segment|a character range)\. \*\//g, "")
+        .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\S\r\n]+|[\r\n]+/g, function (token) {
+          return /^["']/.test(token) ? token : "";
+        });
+    }
     function restoreLanguage(next) {
       language = next === "cpp" && $("#starter-cpp") ? "cpp" : "c";
       if (langSelect) langSelect.value = language;
+      var starter = source("starter");
       var saved = store.get(key(), null);
-      code.value = saved !== null ? saved : source("starter");
+      if (typeof saved === "string" && starterFingerprint(saved) === starterFingerprint(starter)) {
+        // Upgrade an untouched old template without discarding edited solutions.
+        saved = null;
+        store.set(key(), null);
+      }
+      code.value = typeof saved === "string" ? saved : starter;
       if ($("#codeFile")) $("#codeFile").textContent = configs[language].file;
       if ($("#solution-c")) $("#solution-c").hidden = language !== "c";
       if ($("#solution-cpp")) $("#solution-cpp").hidden = language !== "cpp";

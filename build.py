@@ -431,6 +431,13 @@ def build_problems(problems):
     write("problems/index.html", page("problems/index.html", "Embedded C and C++ Coding Interview Questions", body,
           "Embedded C and C++ coding practice problems with hints and solutions: bit manipulation, ring buffers, drivers, RTOS.", "problems/"))
 
+    # Keep the previous combined exercise URL usable for existing bookmarks.
+    legacy_links = "".join(f'<li><a href="../{url(slug + "/")}">{title}</a></li>'
+                           for slug, title in [("set-bit", "Set a Bit"), ("clear-bit", "Clear a Bit"),
+                                               ("check-bit", "Check if a Bit Is Set"), ("toggle-bit", "Toggle a Bit")])
+    legacy_body = f'<section class="wrap narrow single"><h1>Bit manipulation practice</h1><p>This combined exercise is now four separate problems.</p><ol>{legacy_links}</ol><p><a href="../{url("")}">All coding problems</a></p><div id="legacyBitDraft" hidden><h2>Previous saved code</h2><p>Your old combined exercise draft is available below for copying.</p><div id="legacyBitDrafts"></div></div></section>'
+    write("problems/set-clear-toggle-bits/index.html", page("problems/set-clear-toggle-bits/index.html", "Bit manipulation practice", legacy_body, "Practice setting, clearing, checking and toggling bits in four separate exercises.", "problems/"))
+
     for i, p in enumerate(problems):
         s = section_body(p["body"])
         sources = problem_sources(p)
@@ -453,8 +460,7 @@ def build_problems(problems):
 <div class="tabs" role="tablist">
 <button class="tab on" data-tab="t-problem">Problem</button><button class="tab" data-tab="t-hint">Hint</button><button class="tab" data-tab="t-sol">Solution</button><button class="tab" data-tab="t-exp">Explanation</button>
 </div>
-<div class="tabpane prose on" id="t-problem">{md(s.get('problem',''))}
-<p class="howto">Find <code>// Write your code here</code> in each starter function. Replace the placeholder body or return value with your implementation, then select <b>Run tests</b> (Ctrl / ⌘ + Enter). Keep the function signatures and provided helpers unchanged. The first three checks (or fewer if the problem has fewer checks) are visible. All checks run, but additional cases are revealed only if they fail.</p></div>
+<div class="tabpane prose on" id="t-problem">{md(s.get('problem',''))}</div>
 <div class="tabpane prose" id="t-hint">{md(s.get('hint','Think about the constraints first.'))}</div>
 <div class="tabpane prose" id="t-sol"><div id="solution-c">{md(s.get('solution',''))}</div><div id="solution-cpp" hidden>{cpp_note}{cpp_solution_html}</div><p><button class="btn" id="loadSol">Load solution into editor</button></p></div>
 <div class="tabpane prose" id="t-exp">{md(s.get('explanation',''))}</div>
