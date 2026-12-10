@@ -6,6 +6,30 @@ const app = fs.readFileSync("static/app.js", "utf8");
 const start = app.indexOf("    var caseNodes;");
 const end = app.indexOf("    function position()", start);
 assert(start >= 0 && end > start, "Unable to find test-case functions");
+
+// Test the independent solution selector against the production JS functions.
+const selectorStart = app.indexOf("    function restoreSolutionLanguage(next)");
+const selectorEnd = app.indexOf("    var configs", selectorStart);
+assert(selectorStart >= 0 && selectorEnd > selectorStart, "Missing solution language controls");
+const selectorElements = {
+  "#solutionLang": {value:"c"}, "#solution-c": {hidden:false},
+  "#solution-cpp": {hidden:true}, "#solsrc": {value:"C source"},
+  "#solsrc-cpp": {value:"C++ source"}
+};
+const selectorCtx = {
+  solutionLanguage:"c", language:"c", solutionSelect:selectorElements["#solutionLang"],
+  $:id=>selectorElements[id]
+};
+vm.createContext(selectorCtx);
+vm.runInContext(app.slice(selectorStart, selectorEnd),selectorCtx);
+selectorCtx.restoreSolutionLanguage("cpp");
+assert.equal(selectorCtx.selectedSolution(),"C++ source");
+assert.equal(selectorCtx.language,"c","Solution selection must not alter editor language");
+assert(selectorElements["#solution-c"].hidden && !selectorElements["#solution-cpp"].hidden);
+selectorCtx.restoreSolutionLanguage("c");
+assert.equal(selectorCtx.selectedSolution(),"C source");
+assert(!selectorElements["#solution-c"].hidden && selectorElements["#solution-cpp"].hidden);
+
 const inputs = JSON.parse(fs.readFileSync(0, "utf8"));
 function el() {
   return {hidden:false, textContent:"", className:"", children:[],
