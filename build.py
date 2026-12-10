@@ -101,8 +101,30 @@ def page(path, title, body, desc="", active="", schema=None):
     nav = "".join(
         f'<a href="{root}{url(h)}" class="{"on" if active == h else ""}">{n}</a>' for n, h in NAV)
     canon = SITE_URL + "/" + (path[: -len("index.html")] if path.endswith("index.html") else path)
-    full_title = f"{title} | {SITE_NAME}" if title != SITE_NAME else "Embedded Systems Interview Questions & C/C++ Practice | EmbeddedInterview"
-    ld = f'<script type="application/ld+json">{json.dumps(schema)}</script>' if schema else ""
+    full_title = f"{title} | {SITE_NAME}" if title != SITE_NAME else "Embedded Interview Questions & C/C++ Practice | EmbeddedInterview"
+    # Breadcrumb markup uses actual parent paths and the visible page topic.
+    # Existing article and website schema stays intact.
+    structured = []
+    if schema:
+        if "@graph" in schema:
+            structured.extend(schema["@graph"])
+        else:
+            structured.append({k: v for k, v in schema.items() if k != "@context"})
+    parts = [p for p in path.removesuffix("index.html").split("/") if p]
+    if path.endswith("index.html") and parts:
+        labels = {"topics": "Interview topics", "questions": "Embedded interview questions",
+                  "problems": "Coding problems", "articles": "Articles",
+                  "companies": "Company guides", "forum": "Interview forum"}
+        breadcrumbs = [{"@type": "ListItem", "position": 1, "name": "Home", "item": SITE_URL + "/"}]
+        for i, segment in enumerate(parts):
+            name = title if i == len(parts) - 1 else labels.get(segment, segment.replace("-", " ").title())
+            breadcrumbs.append({"@type": "ListItem", "position": i + 2, "name": name,
+                                "item": SITE_URL + "/" + "/".join(parts[:i+1]) + "/"})
+        structured.append({"@type": "BreadcrumbList", "itemListElement": breadcrumbs})
+    ld = ('<script type="application/ld+json">' +
+          json.dumps({"@context": "https://schema.org", "@graph": structured}).replace("<", "\\u003c") +
+          "</script>") if structured else ""
+    noindex = path in ("404.html", "problems/set-clear-toggle-bits/index.html") or PREVIEW
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -111,6 +133,7 @@ def page(path, title, body, desc="", active="", schema=None):
 <title>{html.escape(full_title)}</title>
 <meta name="description" content="{html.escape(desc or 'Embedded systems interview questions, coding practice and articles: C, Embedded C, RTOS, Linux device drivers, ARM, I2C, SPI, UART, CAN.')}">
 <link rel="canonical" href="{canon}">
+{'<meta name="robots" content="noindex,follow">' if noindex else '<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">'}
 <meta property="og:title" content="{html.escape(full_title)}">
 <meta property="og:description" content="{html.escape(desc)}">
 <meta property="og:type" content="website">
@@ -154,8 +177,8 @@ def page(path, title, body, desc="", active="", schema=None):
   <div class="wrap cols">
     <div><a class="brand" href="{root}{url('')}"><span class="chip">&lt;/&gt;</span>Embedded<b>Interview</b></a>
       <p class="muted">Free interview preparation for embedded software, firmware and Linux kernel engineers.</p></div>
-    <div><h4>Learn</h4><a href="{root}{url('topics/')}">All topics</a><a href="{root}{url('questions/')}">Question bank</a><a href="{root}{url('roadmap/')}">Roadmap</a></div>
-    <div><h4>Practice</h4><a href="{root}{url('problems/')}">Coding problems</a><a href="{root}{url('quiz/')}">MCQ quiz</a><a href="{root}{url('articles/')}">Articles</a><a href="{root}{url('companies/')}">Company guides</a><a href="{root}{url('forum/')}">Forum</a></div>
+    <div><h4>Learn</h4><a href="{root}{url('topics/')}">All topics</a><a href="{root}{url('questions/')}">Embedded interview questions</a><a href="{root}{url('topics/embedded-c/')}">Embedded C interview questions</a><a href="{root}{url('roadmap/')}">Roadmap</a></div>
+    <div><h4>Practice</h4><a href="{root}{url('problems/')}">Embedded C/C++ coding practice</a><a href="{root}{url('quiz/')}">MCQ quiz</a><a href="{root}{url('articles/')}">Articles</a><a href="{root}{url('companies/')}">Company guides</a><a href="{root}{url('forum/')}">Forum</a></div>
     <div><h4>Site</h4><a href="{root}{url('about/')}">About</a><a href="{root}{url('contact/')}">Contact</a><a href="{root}{url('privacy/')}">Privacy</a><a href="{root}{url('terms/')}">Terms</a></div>
   </div>
   <div class="wrap copy">© {datetime.date.today().year} EmbeddedInterview.com. All rights reserved.<p>Unauthorized reproduction, redistribution, commercial reuse, or bulk scraping of original website content and source code is prohibited, except as permitted by law.</p></div>
@@ -243,7 +266,7 @@ def inline(text):
 
 
 TOPIC_SEO = {
-    "embedded-c": ("Embedded C Interview Questions and Answers", "Prepare for embedded C interviews with questions on volatile, interrupts, registers, memory-mapped I/O, startup code, linker scripts and firmware."),
+    "embedded-c": ("Embedded C Interview Questions and Answers", "Embedded C interview questions for freshers and experienced engineers, with answers on volatile, interrupts, registers, linker scripts, startup code and firmware."),
     "c-programming": ("C Programming Interview Questions for Embedded Engineers", "Practice C programming interview questions on pointers, arrays, structures, memory, macros and bitwise operations for embedded software roles."),
     "linux-device-drivers": ("Linux Device Driver Interview Questions and Answers", "Prepare for Linux device driver interviews: kernel modules, character drivers, interrupts, DMA, device tree, synchronization and driver debugging."),
     "arm-architecture": ("ARM Architecture Interview Questions and Answers", "Prepare for ARM architecture interviews: registers, exception levels, MMU, TLB, caches, barriers, interrupts, boot and virtualization."),
@@ -273,10 +296,19 @@ def build_topics(topics):
 </details>""")
         schema = {"@context": "https://schema.org", "@type": "CollectionPage", "name": seo_title,
                   "description": seo_desc, "url": SITE_URL + "/topics/" + t["slug"] + "/"}
+        related = ""
+        if t["slug"] == "embedded-c":
+            related = f"""
+<div class="prose seo-intro">
+<h2>Embedded C interview preparation for freshers and experienced engineers</h2>
+<p>Start with volatile, storage classes, pointers, memory layout and bitwise operations. Then explain interrupt handling, atomicity, memory-mapped registers, startup code and linker scripts. For experienced firmware roles, practise debugging and concurrency scenarios as well as writing C code under memory and timing constraints.</p>
+<p>Each embedded C interview question below has a model answer and technical follow-ups. Test your understanding with the <a href="../../{url('problems/')}">embedded C coding interview questions</a>, revise <a href="../{url('c-programming/')}">C programming interview questions</a> and <a href="../{url('pointers-memory/')}">pointers and memory</a>, or browse the <a href="../../{url('questions/')}">complete embedded interview question bank</a>.</p>
+</div>"""
         body = f"""
 <section class="wrap pagehead"><div class="crumbs"><a href="../{url('')}">Topics</a> / {html.escape(t['title'])}</div>
 <h1><span class="ticon" aria-hidden="true">{t.get('icon','')}</span>{html.escape(seo_title)}</h1>
 <div class="lead">{md(t['intro'])}</div>
+{related}
 <p class="byline">Written by <a href="../../{url('about/')}">Brijesh Pratap Singh</a>, senior embedded software engineer (Qualcomm, Intel, Boeing)</p>
 <div class="meta"><span>{len(t['qs'])} questions</span><span>Level: {t.get('level','')}</span><span class="prog" data-topic="{t['slug']}" data-total="{len(t['qs'])}"></span></div>
 <div class="filters" data-target=".qa"><button class="f on" data-f="all">All</button><button class="f" data-f="E">Easy</button><button class="f" data-f="M">Medium</button><button class="f" data-f="H">Hard</button><button class="f" data-f="todo">Not done</button><button class="ghost" id="expandAll">Expand all</button></div>
@@ -302,6 +334,7 @@ def build_topics(topics):
 <div class="meta">{badge(q['d'])}<span>{html.escape(t['title'])}</span><button class="mark" data-id="{qid}">Mark as done</button></div>
 <div class="prose">{md(q['md'])}</div>
 <p class="byline">Written by <a href="../../../{url('about/')}">Brijesh Pratap Singh</a>, senior embedded software engineer</p>
+<p class="muted">Continue learning: <a href="../{url('')}">{html.escape(seo_title)}</a> · <a href="../../../{url('questions/')}">All embedded interview questions</a> · <a href="../../../{url('problems/')}">Embedded C/C++ coding practice</a></p>
 {pn}
 </article>"""
             write(f"topics/{t['slug']}/{q['slug']}/index.html",
@@ -323,15 +356,43 @@ def build_question_bank(topics):
             rows.append(f'<tr data-d="{q["d"]}" data-t="{t["slug"]}" data-id="{t["slug"]}/{q["slug"]}"><td class="st"></td>'
                         f'<td><a href="../{url("topics/" + t["slug"] + "/" + q["slug"] + "/")}">{inline(q["q"])}</a></td>'
                         f'<td class="tt">{html.escape(t["title"])}</td><td>{badge(q["d"])}</td></tr>')
+    # An index alone is less useful for a searcher than a selection of actual
+    # answers. Resolve links against the existing question objects, not guessed URLs.
+    samples = [
+        ("microcontrollers-arm", "What is the difference between a microcontroller and a microprocessor?", "A microcontroller combines a CPU, memory and peripherals on one chip, often for dedicated control tasks. A microprocessor generally relies on external memory and peripherals and is common in systems requiring more processing power."),
+        ("embedded-c", "What is volatile and when must you use it?", "volatile tells the compiler that an object's value may change outside its ordinary view and that the accesses required by the abstract machine must be performed. Use it for suitable memory-mapped registers and interrupt-shared flags; it does not provide atomicity or synchronization."),
+        ("embedded-c", "Does volatile make a variable thread-safe or atomic?", "No. Volatile does not make read-modify-write operations indivisible, establish inter-thread happens-before, or supply a memory barrier. Use atomics, locks or a suitable interrupt critical section."),
+        ("c-programming", "What does the static keyword do in different contexts?", "A block-scope static object has static storage duration and retains its value across calls. At file scope, static gives an object or function internal linkage."),
+        ("pointers-memory", "What is the difference between stack and heap?", "A stack typically holds call frames and automatic objects, with predictable allocation and release as functions enter and exit. A heap supports dynamic allocation and requires explicit lifetime management in C; fragmentation and allocation latency matter in firmware."),
+        ("bit-manipulation", "How do you set, clear, toggle and check the nth bit?", "For a valid zero-based bit index n, form an unsigned mask 1u << n. OR sets, AND with the complement clears, XOR toggles, and AND followed by a nonzero comparison tests the bit."),
+        ("embedded-c", "What is an ISR and what are the rules for writing one?", "An interrupt service routine handles an interrupt event. Keep it short, acknowledge the hardware as required, avoid blocking operations, and transfer lengthy work to a task or deferred handler."),
+        ("embedded-c", "What is a linker script and what does it contain?", "A linker script describes how input sections map into output sections and memory regions. It defines placement, addresses and symbols used by startup code to initialize data and BSS."),
+        ("rtos", "What is an RTOS? How is it different from a general-purpose operating system like Linux?", "An RTOS is designed for predictable timing and meeting real-time deadlines. A general-purpose OS usually prioritizes overall throughput and responsiveness; real-time Linux configurations can improve bounded scheduling latency."),
+        ("rtos", "What is the difference between a mutex, binary semaphore and counting semaphore?", "A mutex protects shared state with ownership. A binary semaphore represents a single available event or resource, while a counting semaphore represents multiple available resources or events. Mutexes may support priority inheritance."),
+        ("linux-device-drivers", "What is the device tree and why is it used?", "A device tree describes hardware to the operating system, including compatible devices, register ranges, interrupts, clocks and other resources. The kernel uses it to discover devices and match suitable drivers."),
+        ("microcontrollers-arm", "What causes a HardFault and how do you debug one?", "Inspect fault status registers and the saved exception frame, particularly PC, LR and xPSR. Correlate the fault address and disassembly with the firmware's ELF or map file, accounting for precise versus imprecise faults."),
+    ]
+    lookup = {(t["slug"], q["q"]): q["slug"] for t in topics for q in t["qs"]}
+    sample_cards = []
+    for topic, question, answer in samples:
+        slug = lookup[(topic, question)]
+        sample_cards.append(f'<article class="qa seo-sample"><h3>{html.escape(question)}</h3><p>{html.escape(answer)}</p><a href="../{url("topics/" + topic + "/" + slug + "/")}">Read full answer and follow-up questions →</a></article>')
+    top_links = "".join(f'<li><a href="../{url("topics/" + t["slug"] + "/")}">{html.escape(TOPIC_SEO.get(t["slug"], (t["title"] + " interview questions", ""))[0])}</a> <span class="muted">({len(t["qs"])} questions)</span></li>' for t in topics)
     opts = "".join(f'<option value="{t["slug"]}">{html.escape(t["title"])}</option>' for t in topics)
     body = f"""
-<section class="wrap pagehead"><h1>Embedded Systems Interview Questions and Answers</h1><p class="lead">All {total} embedded interview questions and answers on one page: Embedded C, pointers, bit manipulation, ARM Cortex-M, RTOS, I2C/SPI/UART/CAN and Linux device drivers. Filter by topic and difficulty and track what you have finished.</p>
+<section class="wrap pagehead"><h1>{total} Embedded Systems Interview Questions and Answers</h1><p class="lead">Prepare for embedded software, firmware, BSP and Linux driver interviews with {total} embedded interview questions and answers for freshers and experienced engineers. Learn Embedded C, pointers, bit manipulation, ARM Cortex-M, RTOS, I2C/SPI/UART/CAN and Linux device drivers.</p>
+<p><a href="#common-questions">Start with 12 common interview questions and answers</a> · <a href="../{url('topics/embedded-c/')}">Embedded C interview questions</a> · <a href="../{url('problems/')}">Interactive coding practice</a></p>
+<p class="byline">Written by <a href="../{url('about/')}">Brijesh Pratap Singh</a>, embedded software engineer with experience at Qualcomm, Intel and Boeing. Independent preparation resource.</p>
+<h2>Complete embedded interview question bank</h2><p>Filter by topic and difficulty, open the detailed answer, and track your progress.</p>
 <div class="filters bank"><input id="bankQ" type="search" placeholder="Filter questions…"><select id="bankT"><option value="">All topics</option>{opts}</select>
 <select id="bankD"><option value="">All levels</option><option value="E">Easy</option><option value="M">Medium</option><option value="H">Hard</option></select>
 <label class="chk"><input type="checkbox" id="bankTodo"> Hide done</label><span class="count" id="bankCount"></span></div></section>
-<section class="wrap"><table class="tbl" id="bank"><thead><tr><th></th><th>Question</th><th>Topic</th><th>Level</th></tr></thead><tbody>{''.join(rows)}</tbody></table></section>"""
+<section class="wrap"><table class="tbl" id="bank"><thead><tr><th></th><th>Question</th><th>Topic</th><th>Level</th></tr></thead><tbody>{''.join(rows)}</tbody></table></section>
+<section class="wrap prose" id="common-questions"><h2>12 commonly asked embedded interview questions and answers</h2><p>Use these examples to practise concise interview answers, then follow each link for the complete explanation and code where applicable.</p>{''.join(sample_cards)}</section>
+<section class="wrap prose"><h2>Embedded systems interview questions by topic</h2><ul>{top_links}</ul>
+<h2>How to prepare for an embedded systems interview</h2><p>For fresher roles, focus on C, memory layout, bitwise operators, microcontrollers, interrupts and communication protocols. For experienced roles, add RTOS scheduling, DMA, cache coherency, device drivers, debugging and design trade-offs. Practise explaining your own projects: requirements, constraints, failures, debugging steps and measurable results.</p><p>Use the <a href="../{url('roadmap/')}">embedded interview preparation roadmap</a> and the <a href="../{url('problems/')}">C and C++ coding problems with animated dry runs</a> to prepare for practical rounds.</p></section>"""
     write("questions/index.html", page("questions/index.html", f"{total} Embedded Systems Interview Questions and Answers", body,
-          f"All {total} embedded interview questions and answers in one list: Embedded C, pointers, bit manipulation, ARM Cortex-M, RTOS, I2C, SPI, UART, CAN and Linux device drivers. Filter by topic and difficulty.", "questions/"))
+          f"{total} embedded interview questions and answers for freshers and experienced engineers. Embedded C, ARM, RTOS, Linux drivers and coding practice.", "questions/", {"@context": "https://schema.org", "@type": "CollectionPage", "name": f"{total} Embedded Systems Interview Questions and Answers", "url": SITE_URL + "/questions/", "author": AUTHOR}))
 
 
 def section_body(body):
@@ -456,13 +517,14 @@ def build_problems(problems):
     opts = "".join(f'<option value="{slugify(c)}">{html.escape(c)}</option>' for c in cats)
     body = f"""
 <section class="wrap pagehead practice-head"><div class="practice-hero"><div><p class="practice-kicker">EMBEDDED INTERVIEW / PRACTICE</p><h1>Embedded C and C++ Coding Interview Questions</h1><p class="lead">Build real embedded engineering skills, one problem at a time. Practice bit manipulation, memory, drivers, buffers, algorithms and RTOS patterns in an interactive C/C++ workspace.</p><a class="btn" id="continuePractice" href="{url(problems[0]['slug'] + '/')}">Start practicing →</a></div><aside class="practice-progress"><span>Your progress</span><strong id="practiceSolved">0 / {len(problems)}</strong><progress id="practiceProgress" max="{len(problems)}" value="0"></progress><div class="practice-levels"><span class="level-e">Easy · <b id="practiceE">0</b> / {sum(p['difficulty'] == 'E' for p in problems)}</span><span class="level-m">Medium · <b id="practiceM">0</b> / {sum(p['difficulty'] == 'M' for p in problems)}</span><span class="level-h">Hard · <b id="practiceH">0</b> / {sum(p['difficulty'] == 'H' for p in problems)}</span></div><small>Progress is saved on this browser.</small></aside></div>
+<p>Practise embedded C interview coding questions with tested C and C++ solutions, step-by-step explanations and interactive animated dry runs. For theory rounds, use the <a href="../{url('topics/embedded-c/')}">Embedded C interview questions and answers</a> or the <a href="../{url('questions/')}">embedded systems interview question bank</a>.</p>
 <div class="practice-list-title"><h2>Problem set</h2><span>{len(cats)} categories · C &amp; C++</span></div>
 <div class="filters bank"><input id="bankQ" type="search" placeholder="Filter problems…"><select id="bankT"><option value="">All categories</option>{opts}</select>
 <select id="bankD"><option value="">All levels</option><option value="E">Easy</option><option value="M">Medium</option><option value="H">Hard</option></select>
 <label class="chk"><input type="checkbox" id="bankTodo"> Hide solved</label><span class="count" id="bankCount"></span></div></section>
 <section class="wrap practice-list"><div class="practice-table"><table class="tbl" id="bank"><thead><tr><th aria-label="Status">Status</th><th>#</th><th>Problem</th><th>Category</th><th>Difficulty</th></tr></thead><tbody>{''.join(rows)}</tbody></table><p id="practiceEmpty" hidden>No matching problems. Try changing your filters.</p></div></section>"""
     write("problems/index.html", page("problems/index.html", "Embedded C and C++ Coding Interview Questions", body,
-          "Embedded C and C++ coding practice problems with hints and solutions: bit manipulation, ring buffers, drivers, RTOS.", "problems/"))
+          f"{len(problems)} embedded C and C++ coding interview questions with online tests, solutions, animated dry runs, bit manipulation, arrays, drivers and RTOS.", "problems/", {"@context": "https://schema.org", "@type": "CollectionPage", "name": "Embedded C and C++ Coding Interview Questions", "url": SITE_URL + "/problems/"}))
 
     # Keep the previous combined exercise URL usable for existing bookmarks.
     legacy_links = "".join(f'<li><a href="../{url(slug + "/")}">{title}</a></li>'
@@ -588,9 +650,9 @@ def build_home(topics, problems, articles, nquiz):
     <div class="home-hero-copy">
       <p class="home-kicker"><span class="home-live"></span> FREE EMBEDDED SYSTEMS INTERVIEW PREPARATION</p>
       <h1>Embedded systems interview questions <span>and coding practice.</span></h1>
-      <p class="home-intro">Prepare for embedded software, firmware, BSP and Linux device driver interviews with clear technical answers, hands-on C/C++ coding problems and company interview guides. From freshers to experienced engineers.</p>
+      <p class="home-intro">Prepare with {total:,} embedded interview questions and answers, {len(problems)} interactive C/C++ coding problems, and company interview guides. Learn Embedded C, ARM, RTOS and Linux device drivers for fresher and experienced roles.</p>
       <div class="home-actions">
-        <a class="home-primary" href="{url('questions/')}">Explore interview questions <span aria-hidden="true">→</span></a>
+        <a class="home-primary" href="{url('questions/')}">Embedded interview questions <span aria-hidden="true">→</span></a>
         <a class="home-secondary" href="{url('problems/')}"><span aria-hidden="true">&lt;/&gt;</span> Practice C/C++</a>
       </div>
       <div class="home-metrics" aria-label="Learning resources">
@@ -630,15 +692,15 @@ def build_home(topics, problems, articles, nquiz):
     <a href="{url('companies/')}"><span class="home-entry-icon" aria-hidden="true">Co.</span><span><strong>Company guides</strong><small>Prepare for interview rounds</small></span><span class="home-entry-arrow" aria-hidden="true">→</span></a>
   </nav>
 </div>
-<section class="wrap home-top" id="learn"><div class="sechead"><h2>Embedded interview questions by topic</h2><a href="{url('topics/')}">All topics →</a></div><p class="home-section-intro">Build your foundations or revise the topics that matter most for your next interview.</p><div class="home-topic-links" aria-label="Popular topics"><a href="{url('topics/c-programming/')}">C programming</a><a href="{url('topics/embedded-c/')}">Embedded C</a><a href="{url('topics/microcontrollers-arm/')}">ARM Cortex-M</a><a href="{url('topics/rtos/')}">RTOS</a><a href="{url('topics/linux-device-drivers/')}">Linux device drivers</a><a href="{url('topics/embedded-linux/')}">Embedded Linux</a></div><div class="grid cards">{cards}</div></section>
+<section class="wrap home-top" id="learn"><div class="sechead"><h2>Embedded interview questions by topic</h2><a href="{url('topics/')}">All topics →</a></div><p class="home-section-intro">Build your foundations or revise the topics that matter most for your next interview.</p><div class="home-topic-links" aria-label="Popular topics"><a href="{url('topics/c-programming/')}">C programming</a><a href="{url('topics/embedded-c/')}">Embedded C interview questions</a><a href="{url('topics/microcontrollers-arm/')}">ARM Cortex-M</a><a href="{url('topics/rtos/')}">RTOS</a><a href="{url('topics/linux-device-drivers/')}">Linux device drivers</a><a href="{url('topics/embedded-linux/')}">Embedded Linux</a></div><div class="grid cards">{cards}</div></section>
 <section class="wrap home-why" aria-labelledby="home-why-title">
 <div class="home-why-inner">
-<div><p class="home-small-label">YOUR INTERVIEW PREPARATION ROADMAP</p><h2 id="home-why-title">Looking for the best embedded systems interview preparation website?</h2>
+<div><p class="home-small-label">YOUR INTERVIEW PREPARATION ROADMAP</p><h2 id="home-why-title">Prepare for embedded systems interviews with theory and practical coding</h2>
 <p>Choose a resource that covers both the fundamentals and real embedded engineering problems. EmbeddedInterview.com brings together {total:,} technical questions and answers, {len(problems)} coding exercises and {len(topics)} topics in one free platform for freshers and experienced engineers.</p>
 <a class="btn" href="{url('roadmap/')}">Explore the preparation roadmap →</a></div>
 <div class="home-why-links">
 <a href="{url('topics/embedded-c/')}"><strong>Embedded C interview questions</strong><span>Volatile, pointers, interrupts, startup and registers.</span></a>
-<a href="{url('problems/')}"><strong>C/C++ coding interview practice</strong><span>Browser editor, test cases, hints and solutions.</span></a>
+<a href="{url('problems/')}"><strong>C/C++ coding interview practice</strong><span>Browser editor, visible and hidden tests, C/C++ solutions and animated dry runs.</span></a>
 <a href="{url('topics/arm-architecture/')}"><strong>ARM architecture interview questions</strong><span>Exceptions, memory barriers, MMU and caches.</span></a><a href="{url('topics/rtos/')}"><strong>RTOS interview questions</strong><span>Scheduling, synchronization and real-time concepts.</span></a>
 <a href="{url('topics/linux-device-drivers/')}"><strong>Linux device driver interview questions</strong><span>Kernel, BSP, device tree, memory and driver fundamentals.</span></a>
 <a href="{url('companies/')}"><strong>Company interview preparation</strong><span>Company guides and <span>community interview experiences</span>.</span></a>
@@ -660,7 +722,7 @@ def build_home(topics, problems, articles, nquiz):
     schema = {"@context": "https://schema.org", "@graph": [
         {"@type": "WebSite", "name": SITE_NAME, "alternateName": "Embedded Interview", "url": SITE_URL, "inLanguage": "en"},
         {"@type": "Organization", "name": SITE_NAME, "url": SITE_URL, "logo": SITE_URL + "/static/og.png", "founder": AUTHOR}]}
-    write("index.html", page("index.html", SITE_NAME, body, f"Free embedded systems interview preparation: {total} questions and answers, {len(problems)} C/C++ coding problems, ARM, RTOS, Linux drivers, quizzes and company guides.", "", schema))
+    write("index.html", page("index.html", SITE_NAME, body, f"{total} embedded interview questions and answers, {len(problems)} C/C++ coding problems with animated dry runs. Free Embedded C, ARM, RTOS and Linux preparation.", "", schema))
 
 
 def build_search(topics, problems, articles, companies=()):
@@ -684,6 +746,8 @@ def build_sitemap():
             if f == "index.html":
                 rel = os.path.relpath(os.path.join(dp, f), OUT).replace("\\", "/")
                 rel = rel[: -len("index.html")]
+                if rel == "problems/set-clear-toggle-bits/":
+                    continue
                 urls.append(f"<url><loc>{SITE_URL}/{rel}</loc></url>")
     write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(sorted(urls)) + "\n</urlset>\n")
     write("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n")
