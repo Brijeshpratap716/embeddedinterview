@@ -276,12 +276,12 @@ What does `x & (x - 1)` do to the lowest set bit?
 
 unsigned popcount(uint32_t x)
 {
-    unsigned n = 0;
-    while (x) {
-        x &= x - 1;   /* clear lowest set bit */
-        n++;
-    }
-    return n;
+	unsigned n = 0;
+	while (x) {
+		x &= x - 1;   /* clear lowest set bit */
+		n++;
+	}
+	return n;
 }
 ```
 ## Explanation
@@ -355,10 +355,10 @@ Swap the two nibbles, then swap pairs of bits within each nibble, then swap adja
 
 uint8_t reverse8(uint8_t b)
 {
-    b = (uint8_t)((b & 0xF0u) >> 4 | (b & 0x0Fu) << 4);
-    b = (uint8_t)((b & 0xCCu) >> 2 | (b & 0x33u) << 2);
-    b = (uint8_t)((b & 0xAAu) >> 1 | (b & 0x55u) << 1);
-    return b;
+	b = (uint8_t)((b & 0xF0u) >> 4 | (b & 0x0Fu) << 4);
+	b = (uint8_t)((b & 0xCCu) >> 2 | (b & 0x33u) << 2);
+	b = (uint8_t)((b & 0xAAu) >> 1 | (b & 0x55u) << 1);
+	return b;
 }
 ```
 ## Explanation
@@ -432,16 +432,16 @@ Move each byte to its new position with shifts and masks. For `load_be32`, build
 
 uint32_t bswap32(uint32_t x)
 {
-    return  (x >> 24) |
-           ((x >> 8) & 0x0000FF00u) |
-           ((x << 8) & 0x00FF0000u) |
-            (x << 24);
+	return  (x >> 24) |
+		   ((x >> 8) & 0x0000FF00u) |
+		   ((x << 8) & 0x00FF0000u) |
+			(x << 24);
 }
 
 uint32_t load_be32(const uint8_t *p)
 {
-    return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 |
-           (uint32_t)p[2] << 8  | (uint32_t)p[3];
+	return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 |
+		   (uint32_t)p[2] << 8  | (uint32_t)p[3];
 }
 ```
 ## Explanation
@@ -476,7 +476,7 @@ Hardware registers pack several fields into one word. Write:
 - `field_get(reg, shift, width)`: returns the `width`-bit field starting at bit `shift`.
 - `field_set(reg, shift, width, val)`: returns `reg` with that field replaced by `val`, leaving every other bit unchanged. Bits of `val` that do not fit in the field must be ignored.
 
-Both must work for `width == 32`.
+Both must work for `width == 32`. Valid fields satisfy `0 <= shift < 32`, `0 <= width <= 32 - shift`. An invalid or zero-width field extracts 0 and leaves the register unchanged on insertion.
 ## Starter code
 ```c
 #include <stdio.h>
@@ -505,6 +505,9 @@ int main(void)
     CHECK(field_set(0xFFFFFFFFu, 4, 4, 0x0u) == 0xFFFFFF0Fu);
     CHECK(field_set(0x00000000u, 4, 4, 0x1Fu) == 0x000000F0u);   /* extra bits dropped */
     CHECK(field_set(0xDEADBEEFu, 0, 32, 0x1u) == 0x1u);
+    CHECK(field_get(0xffffffffu, 32, 1) == 0);
+    CHECK(field_set(0x12345678u, 31, 2, 3) == 0x12345678u);
+    CHECK(field_get(0xffffffffu, 0, 0) == 0);
     puts(fails ? "Some tests failed" : "All tests passed");
     return fails != 0;
 }
@@ -518,18 +521,22 @@ Build the mask without ever computing `1u << 32`. `0xFFFFFFFFu >> (32 - width)` 
 
 static inline uint32_t ones(unsigned width)
 {
-    return width ? (0xFFFFFFFFu >> (32u - width)) : 0u;
+	return width ? (0xFFFFFFFFu >> (32u - width)) : 0u;
 }
 
 uint32_t field_get(uint32_t reg, unsigned shift, unsigned width)
 {
-    return (reg >> shift) & ones(width);
+	if (shift >= 32 || width > 32 - shift || !width)
+		return 0;
+	return (reg >> shift) & ones(width);
 }
 
 uint32_t field_set(uint32_t reg, unsigned shift, unsigned width, uint32_t val)
 {
-    uint32_t mask = ones(width) << shift;
-    return (reg & ~mask) | ((val << shift) & mask);
+	if (shift >= 32 || width > 32 - shift || !width)
+		return reg;
+	uint32_t mask = ones(width) << shift;
+	return (reg & ~mask) | ((val << shift) & mask);
 }
 ```
 ## Explanation
@@ -602,14 +609,14 @@ Copy while there is room, then keep counting the rest of `src` without copying t
 
 size_t my_strlcpy(char *dst, const char *src, size_t size)
 {
-    const char *s = src;
-    if (size) {
-        while (--size && *s)
-            *dst++ = *s++;
-        *dst = '\0';
-    }
-    while (*s) s++;            /* count the remainder */
-    return (size_t)(s - src);
+	const char *s = src;
+	if (size) {
+		while (--size && *s)
+			*dst++ = *s++;
+		*dst = '\0';
+	}
+	while (*s) s++;            /* count the remainder */
+	return (size_t)(s - src);
 }
 ```
 ## Explanation
@@ -689,22 +696,22 @@ If the destination starts after the source and they overlap, copying forwards ov
 
 void *my_memmove(void *dst, const void *src, size_t n)
 {
-    unsigned char *d = dst;
-    const unsigned char *s = src;
+	unsigned char *d = dst;
+	const unsigned char *s = src;
 
-    if (d == s || n == 0)
-        return dst;
-    if ((uintptr_t)d < (uintptr_t)s || (uintptr_t)d >= (uintptr_t)s + n) {
-        while (n--) *d++ = *s++;            /* forward copy is safe */
-    } else {
-        d += n; s += n;
-        while (n--) *--d = *--s;            /* copy backwards */
-    }
-    return dst;
+	if (d == s || n == 0)
+		return dst;
+	if ((uintptr_t)d < (uintptr_t)s || (uintptr_t)d - (uintptr_t)s >= n) {
+		while (n--) *d++ = *s++;            /* forward copy is safe */
+	} else {
+		d += n; s += n;
+		while (n--) *--d = *--s;            /* copy backwards */
+	}
+	return dst;
 }
 ```
 ## Explanation
-Comparing unrelated pointers with `<` is technically unspecified in C, which is why the comparison is done on `uintptr_t`. Real library versions copy word by word once both pointers are aligned, which is much faster for large buffers.
+Relational comparison of unrelated pointers is undefined in C, which is why the comparison is done on `uintptr_t`. Real library versions copy word by word once both pointers are aligned, which is much faster for large buffers.
 
 **Follow-up:** why is `memcpy` allowed to be faster? Because its `restrict` parameters let it assume no overlap and copy in any order, including with SIMD or DMA.
 
@@ -723,7 +730,7 @@ Comparing unrelated pointers with `<` is technically unspecified in C, which is 
 
 **Edge cases tested:** `n == 0`, `dst == src`, full overlap in both directions, and non-overlapping copies.
 
-**Performance follow-up:** copy word-sized chunks after aligning, in either direction (the backward loop aligns from the end). Comparing unrelated pointers with `<` is technically unspecified in C; converting to `uintptr_t` (as libraries do) avoids the issue.
+**Performance follow-up:** copy word-sized chunks after aligning, in either direction (the backward loop aligns from the end). Relational comparison of unrelated pointers is undefined in C; converting to `uintptr_t` (as libraries do) avoids the issue.
 
 @@@ atoi-overflow
 title: String to Integer with Error Checking
@@ -780,21 +787,21 @@ Accumulate the magnitude as an unsigned 32-bit (or 64-bit) value and check the l
 
 bool parse_int32(const char *s, int32_t *out)
 {
-    bool neg = false;
-    uint32_t mag = 0;
+	bool neg = false;
+	uint32_t mag = 0;
 
-    if (*s == '+' || *s == '-') neg = (*s++ == '-');
-    if (*s == '\0') return false;
+	if (*s == '+' || *s == '-') neg = (*s++ == '-');
+	if (*s == '\0') return false;
 
-    const uint32_t limit = neg ? 2147483648u : 2147483647u;
-    for (; *s; s++) {
-        if (*s < '0' || *s > '9') return false;
-        uint32_t d = (uint32_t)(*s - '0');
-        if (mag > (limit - d) / 10u) return false;   /* mag*10 + d > limit */
-        mag = mag * 10u + d;
-    }
-    *out = neg ? (int32_t)(0u - mag) : (int32_t)mag;
-    return true;
+	const uint32_t limit = neg ? 2147483648u : 2147483647u;
+	for (; *s; s++) {
+		if (*s < '0' || *s > '9') return false;
+		uint32_t d = (uint32_t)(*s - '0');
+		if (mag > (limit - d) / 10u) return false;   /* mag*10 + d > limit */
+		mag = mag * 10u + d;
+	}
+	*out = neg ? (mag == 2147483648u ? INT32_MIN : -(int32_t)mag) : (int32_t)mag;
+	return true;
 }
 ```
 ## Explanation
@@ -879,14 +886,14 @@ struct node { int val; struct node *next; };
 
 struct node *reverse(struct node *head)
 {
-    struct node *prev = NULL;
-    while (head) {
-        struct node *next = head->next;
-        head->next = prev;
-        prev = head;
-        head = next;
-    }
-    return prev;
+	struct node *prev = NULL;
+	while (head) {
+		struct node *next = head->next;
+		head->next = prev;
+		prev = head;
+		head = next;
+	}
+	return prev;
 }
 ```
 ## Explanation
@@ -1049,9 +1056,9 @@ Let `head` and `tail` count up forever instead of wrapping them at `RB_SIZE`. Th
 #define RB_SIZE 8u
 
 typedef struct {
-    uint8_t buf[RB_SIZE];
-    uint32_t head;
-    uint32_t tail;
+	uint8_t buf[RB_SIZE];
+	uint32_t head;
+	uint32_t tail;
 } ring_t;
 
 void rb_init(ring_t *r)
@@ -1187,8 +1194,8 @@ A free block is not in use, so you can store a "next free block" pointer inside 
 #define POOL_BLOCKS 4u
 
 typedef union block {
-    union block *next;                 /* valid while free */
-    unsigned char data[BLOCK_SIZE];    /* valid while allocated */
+	union block *next;                 /* valid while free */
+	unsigned char data[BLOCK_SIZE];    /* valid while allocated */
 } block_t;
 
 static block_t  pool[POOL_BLOCKS];
@@ -1196,25 +1203,25 @@ static block_t *free_list;
 
 void pool_init(void)
 {
-    for (unsigned i = 0; i < POOL_BLOCKS - 1u; i++)
-        pool[i].next = &pool[i + 1];
-    pool[POOL_BLOCKS - 1u].next = NULL;
-    free_list = &pool[0];
+	for (unsigned i = 0; i < POOL_BLOCKS - 1u; i++)
+		pool[i].next = &pool[i + 1];
+	pool[POOL_BLOCKS - 1u].next = NULL;
+	free_list = &pool[0];
 }
 
 void *pool_alloc(void)
 {
-    block_t *b = free_list;
-    if (b) free_list = b->next;
-    return b;
+	block_t *b = free_list;
+	if (b) free_list = b->next;
+	return b;
 }
 
 void pool_free(void *p)
 {
-    if (!p) return;
-    block_t *b = p;
-    b->next = free_list;
-    free_list = b;
+	if (!p) return;
+	block_t *b = p;
+	b->next = free_list;
+	free_list = b;
 }
 ```
 ## Explanation
@@ -1286,16 +1293,16 @@ Keep a running sum. On each new sample subtract the value leaving the window and
 
 uint16_t ma_add(uint16_t x)
 {
-    static uint16_t win[N];
-    static uint32_t sum;
-    static uint32_t idx, count;
+	static uint16_t win[N];
+	static uint32_t sum;
+	static uint32_t idx, count;
 
-    sum -= win[idx];       /* zero until the window fills */
-    sum += x;
-    win[idx] = x;
-    idx = (idx + 1u) % N;
-    if (count < N) count++;
-    return (uint16_t)(sum / count);
+	sum -= win[idx];       /* zero until the window fills */
+	sum += x;
+	win[idx] = x;
+	idx = (idx + 1u) % N;
+	if (count < N) count++;
+	return (uint16_t)(sum / count);
 }
 ```
 ## Explanation
@@ -1378,19 +1385,19 @@ Keep the current stable state and a counter. Count samples that differ from the 
 
 int debounce(int raw)
 {
-    static int stable;        /* 0 = released, 1 = pressed */
-    static unsigned cnt;
+	static int stable;        /* 0 = released, 1 = pressed */
+	static unsigned cnt;
 
-    if (raw == stable) {
-        cnt = 0;              /* agrees with current state */
-        return 0;
-    }
-    if (++cnt >= STABLE_SAMPLES) {
-        stable = raw;
-        cnt = 0;
-        return stable ? 1 : -1;
-    }
-    return 0;
+	if (raw == stable) {
+		cnt = 0;              /* agrees with current state */
+		return 0;
+	}
+	if (++cnt >= STABLE_SAMPLES) {
+		stable = raw;
+		cnt = 0;
+		return stable ? 1 : -1;
+	}
+	return 0;
 }
 ```
 ## Explanation
@@ -1465,7 +1472,7 @@ Compute the elapsed time first, using unsigned subtraction.
 
 bool timeout_expired(uint32_t now, uint32_t start, uint32_t timeout_ms)
 {
-    return (uint32_t)(now - start) >= timeout_ms;
+	return (uint32_t)(now - start) >= timeout_ms;
 }
 ```
 ## Explanation
@@ -1536,13 +1543,13 @@ XOR each byte into the **top** 8 bits of the CRC, then shift left 8 times; whene
 
 uint16_t crc16_ccitt(const uint8_t *data, size_t len)
 {
-    uint16_t crc = 0xFFFFu;
-    while (len--) {
-        crc ^= (uint16_t)(*data++) << 8;
-        for (int i = 0; i < 8; i++)
-            crc = (crc & 0x8000u) ? (uint16_t)((crc << 1) ^ 0x1021u) : (uint16_t)(crc << 1);
-    }
-    return crc;
+	uint16_t crc = 0xFFFFu;
+	while (len--) {
+		crc ^= (uint16_t)(*data++) << 8;
+		for (int i = 0; i < 8; i++)
+			crc = (crc & 0x8000u) ? (uint16_t)((crc << 1) ^ 0x1021u) : (uint16_t)(crc << 1);
+	}
+	return crc;
 }
 ```
 ## Explanation
@@ -1634,32 +1641,32 @@ typedef enum { ST_START, ST_LEN, ST_DATA, ST_CSUM } pstate_t;
 
 int parser_feed(uint8_t byte)
 {
-    static pstate_t st = ST_START;
-    static uint8_t len, idx, csum;
+	static pstate_t st = ST_START;
+	static uint8_t len, idx, csum;
 
-    switch (st) {
-    case ST_START:
-        if (byte == 0xAA) st = ST_LEN;
-        break;
-    case ST_LEN:
-        if (byte >= 1 && byte <= sizeof rx_payload) {
-            len = byte; idx = 0; csum = byte;
-            st = ST_DATA;
-        } else {
-            st = (byte == 0xAA) ? ST_LEN : ST_START;   /* resync */
-        }
-        break;
-    case ST_DATA:
-        rx_payload[idx++] = byte;
-        csum ^= byte;
-        if (idx == len) st = ST_CSUM;
-        break;
-    case ST_CSUM:
-        st = ST_START;
-        if (byte == csum) return len;
-        break;
-    }
-    return 0;
+	switch (st) {
+	case ST_START:
+		if (byte == 0xAA) st = ST_LEN;
+		break;
+	case ST_LEN:
+		if (byte >= 1 && byte <= sizeof rx_payload) {
+			len = byte; idx = 0; csum = byte;
+			st = ST_DATA;
+		} else {
+			st = (byte == 0xAA) ? ST_LEN : ST_START;   /* resync */
+		}
+		break;
+	case ST_DATA:
+		rx_payload[idx++] = byte;
+		csum ^= byte;
+		if (idx == len) st = ST_CSUM;
+		break;
+	case ST_CSUM:
+		st = ST_START;
+		if (byte == csum) return len;
+		break;
+	}
+	return 0;
 }
 ```
 ## Explanation
@@ -1744,29 +1751,29 @@ Write a small helper that converts one hex character to its value or returns -1.
 
 static int hexval(char c)
 {
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-    return -1;
+	if (c >= '0' && c <= '9') return c - '0';
+	if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+	if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+	return -1;
 }
 
 bool nmea_valid(const char *s)
 {
-    if (*s++ != '$') return false;
+	if (*s++ != '$') return false;
 
-    uint8_t sum = 0;
-    while (*s && *s != '*') sum ^= (uint8_t)*s++;
-    if (*s++ != '*') return false;
+	uint8_t sum = 0;
+	while (*s && *s != '*') sum ^= (uint8_t)*s++;
+	if (*s++ != '*') return false;
 
-    int hi = hexval(s[0]);
-    if (hi < 0) return false;
-    int lo = hexval(s[1]);
-    if (lo < 0) return false;
-    s += 2;
+	int hi = hexval(s[0]);
+	if (hi < 0) return false;
+	int lo = hexval(s[1]);
+	if (lo < 0) return false;
+	s += 2;
 
-    if (s[0] == '\r' && s[1] == '\n') s += 2;
-    if (*s != '\0') return false;
-    return sum == (uint8_t)(hi << 4 | lo);
+	if (s[0] == '\r' && s[1] == '\n') s += 2;
+	if (*s != '\0') return false;
+	return sum == (uint8_t)(hi << 4 | lo);
 }
 ```
 ## Explanation
@@ -1867,23 +1874,23 @@ static uint8_t dev_rx, dev_tx = 0x3C;
 static int dev_bit = 7;
 static void sck(int level)
 {
-    if (!pin_sck && level) dev_rx = (uint8_t)(dev_rx << 1 | pin_mosi);
-    if (pin_sck && !level && dev_bit > 0) dev_bit--;
-    pin_sck = level;
+	if (!pin_sck && level) dev_rx = (uint8_t)(dev_rx << 1 | pin_mosi);
+	if (pin_sck && !level && dev_bit > 0) dev_bit--;
+	pin_sck = level;
 }
 static void mosi(int level) { pin_mosi = level ? 1 : 0; }
 static int  miso(void)      { return (dev_tx >> dev_bit) & 1; }
 
 uint8_t spi_xfer(uint8_t out)
 {
-    uint8_t in = 0;
-    for (int i = 7; i >= 0; i--) {
-        mosi((out >> i) & 1);      /* set data while SCK is low */
-        sck(1);                    /* rising edge: both sides sample */
-        in = (uint8_t)(in << 1 | miso());
-        sck(0);                    /* falling edge: both sides shift */
-    }
-    return in;
+	uint8_t in = 0;
+	for (int i = 7; i >= 0; i--) {
+		mosi((out >> i) & 1);      /* set data while SCK is low */
+		sck(1);                    /* rising edge: both sides sample */
+		in = (uint8_t)(in << 1 | miso());
+		sck(0);                    /* falling edge: both sides shift */
+	}
+	return in;
 }
 ```
 ## Explanation
@@ -1974,11 +1981,11 @@ static uint32_t *_sbss  = &ram[3], *_ebss  = &ram[7];
 
 void reset_init(void)
 {
-    const uint32_t *src = _sidata;
-    for (uint32_t *dst = _sdata; dst < _edata; )
-        *dst++ = *src++;
-    for (uint32_t *dst = _sbss; dst < _ebss; )
-        *dst++ = 0;
+	const uint32_t *src = _sidata;
+	for (uint32_t *dst = _sdata; dst < _edata; )
+		*dst++ = *src++;
+	for (uint32_t *dst = _sbss; dst < _ebss; )
+		*dst++ = 0;
 }
 ```
 ## Explanation
@@ -2064,11 +2071,11 @@ enum { F_R0, F_R1, F_R2, F_R3, F_R12, F_LR, F_PC, F_XPSR };
 
 void fault_decode(uint32_t exc_return, uint32_t *msp, uint32_t *psp, fault_info_t *out)
 {
-    const uint32_t *frame = (exc_return & 4u) ? psp : msp;
-    out->r0   = frame[F_R0];
-    out->lr   = frame[F_LR];
-    out->pc   = frame[F_PC];
-    out->xpsr = frame[F_XPSR];
+	const uint32_t *frame = (exc_return & 4u) ? psp : msp;
+	out->r0   = frame[F_R0];
+	out->lr   = frame[F_LR];
+	out->pc   = frame[F_PC];
+	out->xpsr = frame[F_XPSR];
 }
 
 /*
@@ -2168,23 +2175,23 @@ Over-allocate by `align - 1` bytes plus room for one pointer. Round the address 
 
 void *aligned_alloc_x(size_t align, size_t size)
 {
-    if (align == 0 || (align & (align - 1)) != 0) return NULL;
-    if (align < sizeof(void *)) align = sizeof(void *);
+	if (align == 0 || (align & (align - 1)) != 0) return NULL;
+	if (align < sizeof(void *)) align = sizeof(void *);
 
-    size_t extra = align - 1 + sizeof(void *);
-    if (size > SIZE_MAX - extra) return NULL;
+	size_t extra = align - 1 + sizeof(void *);
+	if (size > SIZE_MAX - extra) return NULL;
 
-    void *raw = malloc(size + extra);
-    if (!raw) return NULL;
+	void *raw = malloc(size + extra);
+	if (!raw) return NULL;
 
-    uintptr_t p = ((uintptr_t)raw + sizeof(void *) + align - 1) & ~(uintptr_t)(align - 1);
-    ((void **)p)[-1] = raw;           /* remember the original pointer */
-    return (void *)p;
+	uintptr_t p = ((uintptr_t)raw + sizeof(void *) + align - 1) & ~(uintptr_t)(align - 1);
+	((void **)p)[-1] = raw;           /* remember the original pointer */
+	return (void *)p;
 }
 
 void aligned_free_x(void *p)
 {
-    if (p) free(((void **)p)[-1]);
+	if (p) free(((void **)p)[-1]);
 }
 ```
 ## Explanation
@@ -2259,21 +2266,21 @@ Multiply in 32 bits: the product of two Q15 numbers is Q30. Add half an LSB (`1 
 
 static inline int16_t sat16(int32_t x)
 {
-    if (x > INT16_MAX) return INT16_MAX;
-    if (x < INT16_MIN) return INT16_MIN;
-    return (int16_t)x;
+	if (x > INT16_MAX) return INT16_MAX;
+	if (x < INT16_MIN) return INT16_MIN;
+	return (int16_t)x;
 }
 
 int16_t q15_mul(int16_t a, int16_t b)
 {
-    int32_t p = (int32_t)a * b;          /* Q30 */
-    p += 1 << 14;                         /* round to nearest */
-    return sat16(p >> 15);                /* back to Q15 */
+	int32_t p = (int32_t)a * b;          /* Q30 */
+	p += 1 << 14;                         /* round to nearest */
+	return sat16(p >> 15);                /* back to Q15 */
 }
 
 int16_t q15_add(int16_t a, int16_t b)
 {
-    return sat16((int32_t)a + b);
+	return sat16((int32_t)a + b);
 }
 ```
 ## Explanation
@@ -2353,25 +2360,25 @@ Binary-search for the first entry whose `adc` is ≥ the input. Then interpolate
 
 typedef struct { uint16_t adc; int16_t temp; } cal_t;
 static const cal_t table[] = {
-    {  500,  850 }, { 1000,  600 }, { 1800,  350 }, { 2600,  150 }, { 3400, -100 },
+	{  500,  850 }, { 1000,  600 }, { 1800,  350 }, { 2600,  150 }, { 3400, -100 },
 };
 #define TABLE_LEN (sizeof table / sizeof table[0])
 
 int16_t adc_to_temp(uint16_t adc)
 {
-    if (adc <= table[0].adc) return table[0].temp;
-    if (adc >= table[TABLE_LEN - 1].adc) return table[TABLE_LEN - 1].temp;
+	if (adc <= table[0].adc) return table[0].temp;
+	if (adc >= table[TABLE_LEN - 1].adc) return table[TABLE_LEN - 1].temp;
 
-    size_t lo = 1, hi = TABLE_LEN - 1;          /* first index with table[i].adc >= adc */
-    while (lo < hi) {
-        size_t mid = lo + (hi - lo) / 2;
-        if (table[mid].adc < adc) lo = mid + 1;
-        else hi = mid;
-    }
-    const cal_t *a = &table[lo - 1], *b = &table[lo];
-    int32_t dt = (int32_t)b->temp - a->temp;
-    int32_t dx = (int32_t)b->adc - a->adc;
-    return (int16_t)(a->temp + dt * (int32_t)(adc - a->adc) / dx);
+	size_t lo = 1, hi = TABLE_LEN - 1;          /* first index with table[i].adc >= adc */
+	while (lo < hi) {
+		size_t mid = lo + (hi - lo) / 2;
+		if (table[mid].adc < adc) lo = mid + 1;
+		else hi = mid;
+	}
+	const cal_t *a = &table[lo - 1], *b = &table[lo];
+	int32_t dt = (int32_t)b->temp - a->temp;
+	int32_t dx = (int32_t)b->adc - a->adc;
+	return (int16_t)(a->temp + dt * (int32_t)(adc - a->adc) / dx);
 }
 ```
 ## Explanation
@@ -2444,17 +2451,17 @@ Walk the input with an index `i`. Count how many bytes starting at `i` equal `in
 
 size_t rle_encode(const uint8_t *in, size_t n, uint8_t *out, size_t cap)
 {
-    size_t i = 0, o = 0;
-    while (i < n) {
-        uint8_t v = in[i];
-        size_t run = 1;
-        while (i + run < n && in[i + run] == v && run < 255) run++;
-        if (o + 2 > cap) return 0;
-        out[o++] = (uint8_t)run;
-        out[o++] = v;
-        i += run;
-    }
-    return o;
+	size_t i = 0, o = 0;
+	while (i < n) {
+		uint8_t v = in[i];
+		size_t run = 1;
+		while (i + run < n && in[i + run] == v && run < 255) run++;
+		if (o + 2 > cap) return 0;
+		out[o++] = (uint8_t)run;
+		out[o++] = v;
+		i += run;
+	}
+	return o;
 }
 ```
 ## Explanation
@@ -2541,28 +2548,29 @@ int main(void)
 Start one pointer at each end. If the sum is too small, the only way to grow it is to move the **left** pointer right; if it is too large, move the **right** pointer left.
 ## Solution
 ```c
+#include <stdint.h>
 #include <stdio.h>
 #include <stdbool.h>
 #include <stddef.h>
 
 bool two_sum_sorted(const int *a, size_t n, int target, size_t *i, size_t *j)
 {
-    if (n < 2) return false;
-    size_t left = 0, right = n - 1;
+	if (n < 2) return false;
+	size_t left = 0, right = n - 1;
 
-    while (left < right) {
-        long sum = (long)a[left] + a[right];   /* avoid int overflow */
-        if (sum == target) {
-            *i = left;
-            *j = right;
-            return true;
-        }
-        if (sum < target)
-            left++;            /* need a bigger sum */
-        else
-            right--;           /* need a smaller sum */
-    }
-    return false;
+	while (left < right) {
+		int64_t sum = (int64_t)a[left] + a[right];   /* avoid int overflow */
+		if (sum == target) {
+			*i = left;
+			*j = right;
+			return true;
+		}
+		if (sum < target)
+			left++;            /* need a bigger sum */
+		else
+			right--;           /* need a smaller sum */
+	}
+	return false;
 }
 ```
 ## Explanation
@@ -2637,14 +2645,14 @@ Duplicates are always next to each other in a sorted array. Keep a "write" index
 
 size_t remove_duplicates_sorted(int *a, size_t n)
 {
-    if (n == 0) return 0;
+	if (n == 0) return 0;
 
-    size_t w = 0;                    /* index of the last unique value */
-    for (size_t r = 1; r < n; r++) {
-        if (a[r] != a[w])
-            a[++w] = a[r];           /* new value: keep it */
-    }
-    return w + 1;
+	size_t w = 0;                    /* index of the last unique value */
+	for (size_t r = 1; r < n; r++) {
+		if (a[r] != a[w])
+			a[++w] = a[r];           /* new value: keep it */
+	}
+	return w + 1;
 }
 ```
 ## Explanation
@@ -2722,32 +2730,32 @@ Allocate an open-addressing table with about twice as many slots as elements, ea
 #include <string.h>
 
 typedef struct {
-    int value;
-    unsigned char used;
+	int value;
+	unsigned char used;
 } slot_t;
 
 int remove_duplicates_hash(int *a, int n)
 {
-    if (n <= 0) return 0;
+	if (n <= 0) return 0;
 
-    size_t cap = 2 * (size_t)n + 1;              /* load factor < 0.5 */
-    slot_t *tab = calloc(cap, sizeof *tab);
-    if (!tab) return -1;
+	size_t cap = 2 * (size_t)n + 1;              /* load factor < 0.5 */
+	slot_t *tab = calloc(cap, sizeof *tab);
+	if (!tab) return -1;
 
-    int w = 0;
-    for (int r = 0; r < n; r++) {
-        size_t k = (unsigned int)a[r] % cap;     /* negatives handled by the cast */
-        while (tab[k].used && tab[k].value != a[r])
-            k = (k + 1) % cap;                   /* linear probing */
+	int w = 0;
+	for (int r = 0; r < n; r++) {
+		size_t k = (unsigned int)a[r] % cap;     /* negatives handled by the cast */
+		while (tab[k].used && tab[k].value != a[r])
+			k = (k + 1) % cap;                   /* linear probing */
 
-        if (!tab[k].used) {                      /* first time we see this value */
-            tab[k].used = 1;
-            tab[k].value = a[r];
-            a[w++] = a[r];
-        }
-    }
-    free(tab);
-    return w;
+		if (!tab[k].used) {                      /* first time we see this value */
+			tab[k].used = 1;
+			tab[k].value = a[r];
+			a[w++] = a[r];
+		}
+	}
+	free(tab);
+	return w;
 }
 ```
 ## Explanation
@@ -2828,19 +2836,19 @@ Compute the sum of the first `k` elements once. Each time the window moves right
 
 bool max_window_sum(const int *a, size_t n, size_t k, long *out)
 {
-    if (k == 0 || k > n) return false;
+	if (k == 0 || k > n) return false;
 
-    long long sum = 0;
-    for (size_t i = 0; i < k; i++)        /* first window */
-        sum += a[i];
+	long long sum = 0;
+	for (size_t i = 0; i < k; i++)        /* first window */
+		sum += a[i];
 
-    long long best = sum;
-    for (size_t i = k; i < n; i++) {
-        sum += a[i] - (long long)a[i - k];  /* slide: add new, drop old */
-        if (sum > best) best = sum;
-    }
-    *out = (long)best;
-    return true;
+	long long best = sum;
+	for (size_t i = k; i < n; i++) {
+		sum += a[i] - (long long)a[i - k];  /* slide: add new, drop old */
+		if (sum > best) best = sum;
+	}
+	*out = (long)best;
+	return true;
 }
 ```
 ## Explanation
@@ -2906,18 +2914,18 @@ Keep an inclusive range `[low, high]`. Compare the target with the middle elemen
 
 int binary_search(const int *a, int n, int target)
 {
-    int low = 0, high = n - 1;              /* inclusive range */
+	int low = 0, high = n - 1;              /* inclusive range */
 
-    while (low <= high) {
-        int mid = low + (high - low) / 2;   /* no overflow */
-        if (a[mid] == target)
-            return mid;
-        if (target < a[mid])
-            high = mid - 1;                 /* search left half */
-        else
-            low = mid + 1;                  /* search right half */
-    }
-    return -1;
+	while (low <= high) {
+		int mid = low + (high - low) / 2;   /* no overflow */
+		if (a[mid] == target)
+			return mid;
+		if (target < a[mid])
+			high = mid - 1;                 /* search left half */
+		else
+			low = mid + 1;                  /* search right half */
+	}
+	return -1;
 }
 ```
 ## Explanation
@@ -2988,15 +2996,15 @@ For each position, the best subarray **ending here** either extends the best one
 
 long max_subarray_sum(const int *a, size_t n)
 {
-    long long cur = a[0];     /* best sum of a subarray ending at i */
-    long long best = a[0];    /* best sum seen anywhere */
+	long long cur = a[0];     /* best sum of a subarray ending at i */
+	long long best = a[0];    /* best sum seen anywhere */
 
-    for (size_t i = 1; i < n; i++) {
-        long long extend = cur + a[i];
-        cur = (extend > a[i]) ? extend : a[i];   /* extend or restart */
-        if (cur > best) best = cur;
-    }
-    return (long)best;
+	for (size_t i = 1; i < n; i++) {
+		long long extend = cur + a[i];
+		cur = (extend > a[i]) ? extend : a[i];   /* extend or restart */
+		if (cur > best) best = cur;
+	}
+	return (long)best;
 }
 ```
 ## Explanation
@@ -3077,20 +3085,20 @@ static void swap(int *x, int *y) { int t = *x; *x = *y; *y = t; }
 
 void sort_012(int *a, size_t n)
 {
-    if (n == 0) return;
-    size_t low = 0, mid = 0, high = n - 1;
+	if (n == 0) return;
+	size_t low = 0, mid = 0, high = n - 1;
 
-    while (mid <= high) {
-        if (a[mid] == 0) {
-            swap(&a[low++], &a[mid++]);
-        } else if (a[mid] == 1) {
-            mid++;
-        } else {                       /* a[mid] == 2 */
-            swap(&a[mid], &a[high]);
-            if (high == 0) break;      /* avoid size_t underflow */
-            high--;                    /* mid stays: new a[mid] is unchecked */
-        }
-    }
+	while (mid <= high) {
+		if (a[mid] == 0) {
+			swap(&a[low++], &a[mid++]);
+		} else if (a[mid] == 1) {
+			mid++;
+		} else {                       /* a[mid] == 2 */
+			swap(&a[mid], &a[high]);
+			if (high == 0) break;      /* avoid size_t underflow */
+			high--;                    /* mid stays: new a[mid] is unchecked */
+		}
+	}
 }
 ```
 ## Explanation
@@ -3172,10 +3180,10 @@ What is `x ^ x`? What is `x ^ 0`? XOR is also commutative and associative, so th
 
 int single_number(const int *a, size_t n)
 {
-    unsigned int r = 0;
-    for (size_t i = 0; i < n; i++)
-        r ^= (unsigned int)a[i];     /* pairs cancel out */
-    return (int)r;
+	unsigned int r = 0;
+	for (size_t i = 0; i < n; i++)
+		r ^= (unsigned int)a[i];     /* pairs cancel out */
+	return (int)r;
 }
 ```
 ## Explanation
@@ -3264,13 +3272,13 @@ int main(void)
 
 void *my_memcpy(void *dst, const void *src, size_t n)
 {
-    unsigned char *d = dst;            /* void * converts implicitly in C */
-    const unsigned char *s = src;
+	unsigned char *d = dst;            /* void * converts implicitly in C */
+	const unsigned char *s = src;
 
-    while (n--)
-        *d++ = *s++;
+	while (n--)
+		*d++ = *s++;
 
-    return dst;                        /* original pointer, not d */
+	return dst;                        /* original pointer, not d */
 }
 ```
 ## Explanation
@@ -3340,10 +3348,10 @@ Walk the string until you reach `'\0'`. Count with a `size_t`, not an `int`. You
 
 size_t my_strlen(const char *s)
 {
-    const char *p = s;
-    while (*p)
-        p++;
-    return (size_t)(p - s);      /* distance from start to the '\0' */
+	const char *p = s;
+	while (*p)
+		p++;
+	return (size_t)(p - s);      /* distance from start to the '\0' */
 }
 ```
 ## Explanation
@@ -3411,10 +3419,10 @@ Copy one character at a time and stop **after** you have copied the `'\0'`. Save
 
 char *my_strcpy(char *dst, const char *src)
 {
-    char *ret = dst;
-    while ((*dst++ = *src++) != '\0')
-        ;                          /* copy includes the '\0' */
-    return ret;
+	char *ret = dst;
+	while ((*dst++ = *src++) != '\0')
+		;                          /* copy includes the '\0' */
+	return ret;
 }
 ```
 ## Explanation
@@ -3480,14 +3488,14 @@ Advance while both characters are equal and not the terminator. Then return the 
 
 int my_strcmp(const char *s1, const char *s2)
 {
-    const unsigned char *a = (const unsigned char *)s1;
-    const unsigned char *b = (const unsigned char *)s2;
+	const unsigned char *a = (const unsigned char *)s1;
+	const unsigned char *b = (const unsigned char *)s2;
 
-    while (*a && *a == *b) {
-        a++;
-        b++;
-    }
-    return *a - *b;          /* both promote to int: no overflow */
+	while (*a && *a == *b) {
+		a++;
+		b++;
+	}
+	return *a - *b;          /* both promote to int: no overflow */
 }
 ```
 ## Explanation
@@ -3555,48 +3563,18 @@ Loop 32 times: shift the result left to make room, copy the lowest bit of `n` in
 #include <stdio.h>
 #include <stdint.h>
 
-/* Simple version: 32 iterations */
+/* Five fixed stages, independent of the input bit pattern. */
 uint32_t reverse_bits(uint32_t n)
 {
-    uint32_t rev = 0;
-    for (int i = 0; i < 32; i++) {
-        rev = (rev << 1) | (n & 1u);   /* append lowest bit of n */
-        n >>= 1;
-    }
-    return rev;
-}
-
-/* Constant-time version: swap ever-larger groups (also correct) */
-uint32_t reverse_bits_fast(uint32_t n)
-{
-    n = ((n & 0x55555555u) << 1) | ((n >> 1) & 0x55555555u);  /* swap single bits */
-    n = ((n & 0x33333333u) << 2) | ((n >> 2) & 0x33333333u);  /* swap pairs       */
-    n = ((n & 0x0F0F0F0Fu) << 4) | ((n >> 4) & 0x0F0F0F0Fu);  /* swap nibbles     */
-    n = ((n & 0x00FF00FFu) << 8) | ((n >> 8) & 0x00FF00FFu);  /* swap bytes       */
-    return (n << 16) | (n >> 16);                              /* swap halves      */
+	n = ((n & 0x55555555u) << 1) | ((n >> 1) & 0x55555555u);
+	n = ((n & 0x33333333u) << 2) | ((n >> 2) & 0x33333333u);
+	n = ((n & 0x0F0F0F0Fu) << 4) | ((n >> 4) & 0x0F0F0F0Fu);
+	n = ((n & 0x00FF00FFu) << 8) | ((n >> 8) & 0x00FF00FFu);
+	return (n << 16) | (n >> 16);
 }
 ```
 ## Explanation
-Both of your versions are correct.
-
-**Loop version:** each iteration takes the lowest bit off `n` and pushes it onto the right of `rev`. After 32 steps, the bit that started at position 0 has been shifted left 31 times, so it ends at position 31. It must run all 32 iterations even when `n` becomes 0 early, otherwise leading bits are lost.
-
-**Walk-through on 4 bits, n = 0b0011**
-
-| i | n & 1 | rev | n after |
-|---|---|---|---|
-| 0 | 1 | 0001 | 0001 |
-| 1 | 1 | 0011 | 0000 |
-| 2 | 0 | 0110 | 0000 |
-| 3 | 0 | 1100 | 0000 |
-
-**Fast version:** five swap stages of width 1, 2, 4, 8 and 16 bits. Each stage uses a mask to select one half of every group, moves it by the group width and merges. That is about 15 operations with no loop or branch, which is O(log w) for a w-bit word.
-
-**On real hardware:** Armv7-M and later have a single instruction, `RBIT` (`__RBIT()` in CMSIS); Clang also provides `__builtin_bitreverse32`. A 256-entry byte table is another fast option when flash is available.
-
-**Small fixes worth mentioning:** use `1u` and `u`-suffixed masks so all arithmetic is unsigned, and print a `uint32_t` with `"%08" PRIX32` from `<inttypes.h>` rather than `%08X`, which assumes `unsigned int` is 32 bits.
-
-**Where it is used:** LSB-first vs MSB-first peripherals, CRC implementations with reflected polynomials, and FFT bit-reversed addressing.
+The optimized SWAR solution reverses all bits in five fixed swap stages instead of 32 loop iterations. Every stage exchanges adjacent groups of twice the previous size. The masks ensure that bits do not leak into neighboring groups. On Arm targets with RBIT, the compiler or target intrinsic can perform a reversal in one instruction. The simple shift loop remains useful when teaching the concept.
 
 @@@ first-set-bit
 title: Position of the First (Lowest) Set Bit
@@ -3643,37 +3621,12 @@ Handle `0` first, or the loop never ends. Then shift right until the lowest bit 
 
 int first_set_bit(uint32_t n)
 {
-    if (n == 0)
-        return 0;              /* no set bit: also prevents an endless loop */
-
-    int pos = 1;
-    while ((n & 1u) == 0) {
-        n >>= 1;
-        pos++;
-    }
-    return pos;
+	/* GCC/Clang ctz is undefined for zero. */
+	return n ? 1 + __builtin_ctzll(n) : 0;
 }
 ```
 ## Explanation
-Your version is correct, and the `n == 0` check is essential: without it the loop shifts zeros forever.
-
-**Walk-through: n = 18 = 0b10010**
-
-| n | n & 1 | pos |
-|---|---|---|
-| 10010 | 0 | 1 → shift |
-| 01001 | 1 | 2 → stop |
-
-Result: 2.
-
-**Faster ways (what interviewers ask next):**
-- `n & -n` (or `n & (~n + 1)`) keeps only the lowest set bit: 18 → `00010`. Its position is then a single count.
-- Built-ins: `__builtin_ctz(n) + 1` (count trailing zeros, undefined for 0) or `__builtin_ffs(n)`, which compile to one or two instructions. On Arm, `ctz` is `RBIT` followed by `CLZ`.
-- Highest set bit instead: `32 - __builtin_clz(n)` gives the 1-based position (this is ⌊log₂ n⌋ + 1).
-
-**Where it is used in firmware:** finding the highest-priority pending interrupt or ready task from a bitmap (RTOS schedulers such as FreeRTOS's optimised port and Zephyr do this with `CLZ`), allocating the first free slot from a bitmap, and decoding which flag in a status register fired.
-
-**Note the convention:** this question uses 1-based positions with 0 meaning "none". If an interviewer asks for 0-based positions, you need another way to signal "no bit set", such as returning −1.
+Count trailing zeros with a guarded compiler intrinsic. Adding one converts the zero-based count to the specified one-based position. On a target without a suitable instruction, a portable fallback shifts right until the low bit is one. The zero guard is mandatory.
 
 @@@ check-endianness
 title: Detect the CPU's Endianness
@@ -3720,9 +3673,9 @@ Store a value whose bytes are all different, such as `0x12345678`, then look at 
 
 int is_little_endian(void)
 {
-    uint32_t x = 0x12345678u;
-    const unsigned char *p = (const unsigned char *)&x;
-    return p[0] == 0x78;          /* lowest address holds the least significant byte */
+	uint32_t x = 0x12345678u;
+	const unsigned char *p = (const unsigned char *)&x;
+	return p[0] == 0x78;          /* lowest address holds the least significant byte */
 }
 ```
 ## Explanation
@@ -3790,9 +3743,9 @@ int main(void)
 
 uint32_t swap_odd_even_bits(uint32_t n)
 {
-    uint32_t even = n & 0x55555555u;   /* bits 0, 2, 4, ... */
-    uint32_t odd  = n & 0xAAAAAAAAu;   /* bits 1, 3, 5, ... */
-    return (even << 1) | (odd >> 1);
+	uint32_t even = n & 0x55555555u;   /* bits 0, 2, 4, ... */
+	uint32_t odd  = n & 0xAAAAAAAAu;   /* bits 1, 3, 5, ... */
+	return (even << 1) | (odd >> 1);
 }
 ```
 ## Explanation
@@ -3888,14 +3841,14 @@ int main(void)
 #include <stddef.h>
 
 #define container_of(ptr, type, member) \
-    ((type *)((char *)(ptr) - offsetof(type, member)))
+	((type *)((char *)(ptr) - offsetof(type, member)))
 
 struct list_node { struct list_node *next; };
 struct sensor { int id; char name[12]; struct list_node node; float value; };
 
 struct sensor *sensor_from_node(struct list_node *n)
 {
-    return n ? container_of(n, struct sensor, node) : NULL;
+	return n ? container_of(n, struct sensor, node) : NULL;
 }
 ```
 ## Explanation
@@ -3969,7 +3922,7 @@ Clear the lowest set bit.
 
 int power2(uint32_t x)
 {
-    return x && !(x & (x-1));
+	return x && !(x & (x-1));
 }
 ```
 ## Explanation
@@ -4021,7 +3974,7 @@ Reduce n modulo 32 and handle zero separately.
 
 uint32_t rotl(uint32_t x, unsigned n)
 {
-    n %= 32; return n ? (x << n) | (x >> (32-n)) : x;
+	n %= 32; return n ? (x << n) | (x >> (32-n)) : x;
 }
 ```
 ## Explanation
@@ -4074,7 +4027,7 @@ XOR marks changed bits.
 
 unsigned changed(uint32_t a, uint32_t b)
 {
-    uint32_t x=a^b; unsigned n=0; while(x){x &= x-1; ++n;} return n;
+	uint32_t x=a^b; unsigned n=0; while(x){x &= x-1; ++n;} return n;
 }
 ```
 ## Explanation
@@ -4127,7 +4080,7 @@ Use unsigned modular negation.
 
 uint32_t lowest(uint32_t x)
 {
-    return x & (0u-x);
+	return x & (0u-x);
 }
 ```
 ## Explanation
@@ -4180,7 +4133,7 @@ Subtract one and AND.
 
 uint32_t clear_low(uint32_t x)
 {
-    return x & (x-1u);
+	return x & (x-1u);
 }
 ```
 ## Explanation
@@ -4232,7 +4185,7 @@ Subtract 4096 for values with bit 11 set.
 
 int32_t adc_signed(uint16_t x)
 {
-    int32_t v=x & 0xfff; return v>=2048 ? v-4096 : v;
+	int32_t v=x & 0xfff; return v>=2048 ? v-4096 : v;
 }
 ```
 ## Explanation
@@ -4284,7 +4237,7 @@ Spread the highest set bit after subtracting one.
 
 uint32_t capacity(uint32_t x)
 {
-    if(x<=1)return 1; if(x>0x80000000u)return 0; --x; for(unsigned s=1;s<32;s*=2)x|=x>>s; return x+1;
+	if(x<=1)return 1; if(x>0x80000000u)return 0; --x; for(unsigned s=1;s<32;s*=2)x|=x>>s; return x+1;
 }
 ```
 ## Explanation
@@ -4338,7 +4291,7 @@ Swap opposite characters.
 
 void reverse(char *s)
 {
-    size_t n=0; while(s[n])++n; for(size_t i=0;i<n/2;++i){char t=s[i];s[i]=s[n-1-i];s[n-1-i]=t;}
+	size_t n=0; while(s[n])++n; for(size_t i=0;i<n/2;++i){char t=s[i];s[i]=s[n-1-i];s[n-1-i]=t;}
 }
 ```
 ## Explanation
@@ -4391,7 +4344,7 @@ Use unsigned char for byte access.
 
 void *fill(void *p, int value, size_t n)
 {
-    unsigned char *b=p; for(size_t i=0;i<n;++i)b[i]=(unsigned char)value; return p;
+	unsigned char *b=p; for(size_t i=0;i<n;++i)b[i]=(unsigned char)value; return p;
 }
 ```
 ## Explanation
@@ -4444,7 +4397,7 @@ Count byte frequencies before scanning again.
 
 int first_unique(const unsigned char *s, size_t n)
 {
-    size_t counts[256]={0}; for(size_t i=0;i<n;++i)++counts[s[i]]; for(size_t i=0;i<n;++i)if(counts[s[i]]==1)return s[i]; return -1;
+	size_t counts[256]={0}; for(size_t i=0;i<n;++i)++counts[s[i]]; for(size_t i=0;i<n;++i)if(counts[s[i]]==1)return s[i]; return -1;
 }
 ```
 ## Explanation
@@ -4496,7 +4449,7 @@ Mask the address with alignment minus one.
 
 int aligned(uintptr_t addr, uintptr_t a)
 {
-    return a && !(a & (a-1)) && !(addr & (a-1));
+	return a && !(a & (a-1)) && !(addr & (a-1));
 }
 ```
 ## Explanation
@@ -4551,7 +4504,7 @@ Shift each byte into its destination position.
 
 uint32_t read_be(const uint8_t *p)
 {
-    return ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];
+	return ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|p[3];
 }
 ```
 ## Explanation
@@ -4605,7 +4558,7 @@ Accumulate modulo 256.
 
 int valid_sum(const uint8_t *p, size_t n)
 {
-    if(!n)return 0; uint8_t s=0; for(size_t i=0;i<n;++i)s=(uint8_t)(s+p[i]); return s==0;
+	if(!n)return 0; uint8_t s=0; for(size_t i=0;i<n;++i)s=(uint8_t)(s+p[i]); return s==0;
 }
 ```
 ## Explanation
@@ -4657,7 +4610,7 @@ Check remaining length before accessing or advancing.
 
 int valid_tlv(const uint8_t *p, size_t n)
 {
-    while(n){if(n<2)return 0; size_t len=p[1]; if(len>n-2)return 0; p+=2+len; n-=2+len;} return 1;
+	while(n){if(n<2)return 0; size_t len=p[1]; if(len>n-2)return 0; p+=2+len; n-=2+len;} return 1;
 }
 ```
 ## Explanation
@@ -4710,7 +4663,7 @@ Intersect pending and handled masks.
 
 uint32_t ack_value(uint32_t pending, uint32_t handled)
 {
-    return pending & handled;
+	return pending & handled;
 }
 ```
 ## Explanation
@@ -4763,7 +4716,7 @@ Widen before adding.
 
 int16_t sat_add(int16_t a, int16_t b)
 {
-    int32_t s=(int32_t)a+b; if(s>INT16_MAX)return INT16_MAX; if(s<INT16_MIN)return INT16_MIN; return (int16_t)s;
+	int32_t s=(int32_t)a+b; if(s>INT16_MAX)return INT16_MAX; if(s<INT16_MIN)return INT16_MIN; return (int16_t)s;
 }
 ```
 ## Explanation
@@ -4818,7 +4771,7 @@ Advance one pointer twice as fast as the other.
 struct node { struct node *next; };
 int has_cycle(struct node *head)
 {
-    struct node *slow=head,*fast=head; while(fast && fast->next){slow=slow->next;fast=fast->next->next;if(slow==fast)return 1;}return 0;
+	struct node *slow=head,*fast=head; while(fast && fast->next){slow=slow->next;fast=fast->next->next;if(slow==fast)return 1;}return 0;
 }
 ```
 ## Explanation
@@ -4873,7 +4826,7 @@ Swap mirrored positions.
 
 void reverse_samples(int *a, size_t n)
 {
-    for(size_t i=0;i<n/2;++i){int t=a[i];a[i]=a[n-1-i];a[n-1-i]=t;}
+	for(size_t i=0;i<n/2;++i){int t=a[i];a[i]=a[n-1-i];a[n-1-i]=t;}
 }
 ```
 ## Explanation
@@ -4939,7 +4892,7 @@ Reverse each segment, then the entire array.
 static void rev(int *a,size_t n){for(size_t i=0;i<n/2;++i){int t=a[i];a[i]=a[n-1-i];a[n-1-i]=t;}}
 void rotate(int *a, size_t n, size_t k)
 {
-    if(!n)return; k%=n; rev(a,k); rev(a+k,n-k); rev(a,n);
+	if(!n)return; k%=n; rev(a,k); rev(a+k,n-k); rev(a,n);
 }
 ```
 ## Explanation
@@ -4992,7 +4945,7 @@ Mask observed events with required events.
 
 int healthy(uint32_t observed,uint32_t required)
 {
-    return (observed & required)==required;
+	return (observed & required)==required;
 }
 ```
 ## Explanation
@@ -5048,9 +5001,9 @@ Create a mask of r-l+1 ones and shift it by l-1.
 
 uint32_t set_range(uint32_t x, unsigned l, unsigned r)
 {
-    if(l<1 || r>32 || l>r)return x;
-    uint32_t mask=(UINT32_MAX >> (32-(r-l+1))) << (l-1);
-    return x | mask;
+	if(l<1 || r>32 || l>r)return x;
+	uint32_t mask=(UINT32_MAX >> (32-(r-l+1))) << (l-1);
+	return x | mask;
 }
 ```
 ## Explanation
@@ -5105,7 +5058,7 @@ Inspect bit zero.
 
 int is_even(int32_t n)
 {
-    return ((uint32_t)n & 1u)==0;
+	return ((uint32_t)n & 1u)==0;
 }
 ```
 ## Explanation
@@ -5160,7 +5113,7 @@ XOR the sign bits.
 
 int opposite_signs(int32_t x, int32_t y)
 {
-    return (((uint32_t)x ^ (uint32_t)y) >> 31)!=0;
+	return (((uint32_t)x ^ (uint32_t)y) >> 31)!=0;
 }
 ```
 ## Explanation
@@ -5214,9 +5167,9 @@ XOR the expected and actual values.
 
 uint32_t missing(const uint32_t *a, uint32_t n)
 {
-    uint32_t x=n;
-    for(uint32_t i=0;i<n;++i)x ^= i ^ a[i];
-    return x;
+	uint32_t x=n;
+	for(uint32_t i=0;i<n;++i)x ^= i ^ a[i];
+	return x;
 }
 ```
 ## Explanation
@@ -5271,14 +5224,14 @@ Track the largest and second largest separately.
 
 int second_largest(const int *a, size_t n, int *out)
 {
-    if(!n)return 0;
-    int max=a[0], second=0, found=0;
-    for(size_t i=1;i<n;++i){
-        if(a[i]>max){second=max;max=a[i];found=1;}
-        else if(a[i]<max && (!found || a[i]>second)){second=a[i];found=1;}
-    }
-    if(found)*out=second;
-    return found;
+	if(!n)return 0;
+	int max=a[0], second=0, found=0;
+	for(size_t i=1;i<n;++i){
+		if(a[i]>max){second=max;max=a[i];found=1;}
+		else if(a[i]<max && (!found || a[i]>second)){second=a[i];found=1;}
+	}
+	if(found)*out=second;
+	return found;
 }
 ```
 ## Explanation
@@ -5332,8 +5285,8 @@ Compare each element with its predecessor, starting at index 1.
 
 int is_sorted(const int *a, size_t n)
 {
-    for(size_t i=1;i<n;++i)if(a[i]<a[i-1])return 0;
-    return 1;
+	for(size_t i=1;i<n;++i)if(a[i]<a[i-1])return 0;
+	return 1;
 }
 ```
 ## Explanation
@@ -5388,9 +5341,9 @@ Compact nonzero elements, then fill the rest with zero.
 
 void move_zeroes(int *a, size_t n)
 {
-    size_t j=0;
-    for(size_t i=0;i<n;++i)if(a[i]!=0)a[j++]=a[i];
-    while(j<n)a[j++]=0;
+	size_t j=0;
+	for(size_t i=0;i<n;++i)if(a[i]!=0)a[j++]=a[i];
+	while(j<n)a[j++]=0;
 }
 ```
 ## Explanation
@@ -5444,11 +5397,11 @@ Scan from the right while tracking the largest value seen.
 
 size_t leaders(const int *a, size_t n, int *out)
 {
-    if(!n)return 0;
-    int max=a[n-1]; size_t k=0;
-    out[k++]=max;
-    for(size_t i=n-1;i>0;){--i;if(a[i]>max){max=a[i];out[k++]=max;}}
-    return k;
+	if(!n)return 0;
+	int max=a[n-1]; size_t k=0;
+	out[k++]=max;
+	for(size_t i=n-1;i>0;){--i;if(a[i]>max){max=a[i];out[k++]=max;}}
+	return k;
 }
 ```
 ## Explanation
@@ -5502,14 +5455,14 @@ Track the minimum value strictly before the current element.
 
 int64_t max_difference(const int32_t *a, size_t n)
 {
-    if(n<2)return 0;
-    int32_t min=a[0]; int64_t best=(int64_t)a[1]-a[0];
-    for(size_t i=1;i<n;++i){
-        int64_t d=(int64_t)a[i]-min;
-        if(d>best)best=d;
-        if(a[i]<min)min=a[i];
-    }
-    return best;
+	if(n<2)return 0;
+	int32_t min=a[0]; int64_t best=(int64_t)a[1]-a[0];
+	for(size_t i=1;i<n;++i){
+		int64_t d=(int64_t)a[i]-min;
+		if(d>best)best=d;
+		if(a[i]<min)min=a[i];
+	}
+	return best;
 }
 ```
 ## Explanation
@@ -5563,13 +5516,13 @@ Compare the parity of adjacent values.
 
 size_t longest_alternating(const int *a, size_t n)
 {
-    if(!n)return 0;
-    size_t run=1,best=1;
-    for(size_t i=1;i<n;++i){
-        run=(((unsigned)a[i] ^ (unsigned)a[i-1]) & 1u) ? run+1 : 1;
-        if(run>best)best=run;
-    }
-    return best;
+	if(!n)return 0;
+	size_t run=1,best=1;
+	for(size_t i=1;i<n;++i){
+		run=(((unsigned)a[i] ^ (unsigned)a[i-1]) & 1u) ? run+1 : 1;
+		if(run>best)best=run;
+	}
+	return best;
 }
 ```
 ## Explanation
@@ -5628,13 +5581,13 @@ Equal elements form consecutive runs.
 struct frequency { int value; size_t count; };
 size_t frequencies(const int *a, size_t n, struct frequency *out)
 {
-    size_t k=0;
-    for(size_t i=0;i<n;){
-        size_t j=i+1;
-        while(j<n && a[j]==a[i])++j;
-        out[k++]=(struct frequency){a[i],j-i}; i=j;
-    }
-    return k;
+	size_t k=0;
+	for(size_t i=0;i<n;){
+		size_t j=i+1;
+		while(j<n && a[j]==a[i])++j;
+		out[k++]=(struct frequency){a[i],j-i}; i=j;
+	}
+	return k;
 }
 ```
 ## Explanation
@@ -5688,9 +5641,9 @@ Add every positive increase between consecutive days.
 
 int64_t max_profit(const int32_t *prices, size_t n)
 {
-    int64_t profit=0;
-    for(size_t i=1;i<n;++i)if(prices[i]>prices[i-1])profit+=(int64_t)prices[i]-prices[i-1];
-    return profit;
+	int64_t profit=0;
+	for(size_t i=1;i<n;++i)if(prices[i]>prices[i-1])profit+=(int64_t)prices[i]-prices[i-1];
+	return profit;
 }
 ```
 ## Explanation
@@ -5745,13 +5698,13 @@ Track the highest wall from each side and process the lower boundary.
 
 uint64_t trapped_water(const uint32_t *a, size_t n)
 {
-    if(n<3)return 0;
-    size_t l=0,r=n-1; uint32_t lm=0,rm=0; uint64_t total=0;
-    while(l<r){
-        if(a[l]<=a[r]){if(a[l]>lm)lm=a[l];total+=lm-a[l];++l;}
-        else{if(a[r]>rm)rm=a[r];total+=rm-a[r];--r;}
-    }
-    return total;
+	if(n<3)return 0;
+	size_t l=0,r=n-1; uint32_t lm=0,rm=0; uint64_t total=0;
+	while(l<r){
+		if(a[l]<=a[r]){if(a[l]>lm)lm=a[l];total+=lm-a[l];++l;}
+		else{if(a[r]>rm)rm=a[r];total+=rm-a[r];--r;}
+	}
+	return total;
 }
 ```
 ## Explanation
@@ -5805,9 +5758,9 @@ Reset the running count at every zero.
 
 size_t max_ones(const int *a, size_t n)
 {
-    size_t run=0,best=0;
-    for(size_t i=0;i<n;++i){run=a[i]==1 ? run+1 : 0;if(run>best)best=run;}
-    return best;
+	size_t run=0,best=0;
+	for(size_t i=0;i<n;++i){run=a[i]==1 ? run+1 : 0;if(run>best)best=run;}
+	return best;
 }
 ```
 ## Explanation
@@ -5862,9 +5815,9 @@ Compare the two ends and move inward.
 
 int is_palindrome(const char *s)
 {
-    size_t n=strlen(s);
-    for(size_t i=0;i<n/2;++i)if(s[i]!=s[n-1-i])return 0;
-    return 1;
+	size_t n=strlen(s);
+	for(size_t i=0;i<n/2;++i)if(s[i]!=s[n-1-i])return 0;
+	return 1;
 }
 ```
 ## Explanation
@@ -5919,8 +5872,8 @@ Advance the subsequence pointer only on a matching character.
 
 int is_subsequence(const char *text, const char *sub)
 {
-    while(*text && *sub){if(*text==*sub)++sub;++text;}
-    return *sub=='\0';
+	while(*text && *sub){if(*text==*sub)++sub;++text;}
+	return *sub=='\0';
 }
 ```
 ## Explanation
@@ -5975,11 +5928,11 @@ Count all byte values using a 256-entry frequency table.
 
 int is_anagram(const char *a, const char *b)
 {
-    size_t count[256]={0};
-    for(;*a;++a)++count[(unsigned char)*a];
-    for(;*b;++b){unsigned char c=(unsigned char)*b;if(!count[c])return 0;--count[c];}
-    for(size_t i=0;i<256;++i)if(count[i])return 0;
-    return 1;
+	size_t count[256]={0};
+	for(;*a;++a)++count[(unsigned char)*a];
+	for(;*b;++b){unsigned char c=(unsigned char)*b;if(!count[c])return 0;--count[c];}
+	for(size_t i=0;i<256;++i)if(count[i])return 0;
+	return 1;
 }
 ```
 ## Explanation
@@ -6043,13 +5996,13 @@ Reverse the entire string, then reverse each individual word.
 static void rev_chars(char *s,size_t n){for(size_t i=0;i<n/2;++i){char t=s[i];s[i]=s[n-1-i];s[n-1-i]=t;}}
 void reverse_words(char *s)
 {
-    size_t n=strlen(s);
-    rev_chars(s,n);
-    for(size_t i=0;i<n;){
-        if(s[i]==' '){++i;continue;}
-        size_t j=i;while(j<n && s[j]!=' ')++j;
-        rev_chars(s+i,j-i);i=j;
-    }
+	size_t n=strlen(s);
+	rev_chars(s,n);
+	for(size_t i=0;i<n;){
+		if(s[i]==' '){++i;continue;}
+		size_t j=i;while(j<n && s[j]!=' ')++j;
+		rev_chars(s+i,j-i);i=j;
+	}
 }
 ```
 ## Explanation
@@ -6105,13 +6058,13 @@ Slide the pattern across the text, comparing characters at each offset.
 
 size_t find_pattern(const char *text, const char *pattern, size_t *out, size_t cap)
 {
-    size_t n=strlen(text),m=strlen(pattern),k=0;
-    if(!m || m>n)return 0;
-    for(size_t i=0;i<=n-m;++i){
-        size_t j=0;while(j<m && text[i+j]==pattern[j])++j;
-        if(j==m){if(k<cap)out[k]=i;++k;}
-    }
-    return k;
+	size_t n=strlen(text),m=strlen(pattern),k=0;
+	if(!m || m>n)return 0;
+	for(size_t i=0;i<=n-m;++i){
+		size_t j=0;while(j<m && text[i+j]==pattern[j])++j;
+		if(j==m){if(k<cap)out[k]=i;++k;}
+	}
+	return k;
 }
 ```
 ## Explanation
@@ -6159,25 +6112,18 @@ Shift right until the value becomes zero, counting shifts.
 ```c
 #include <stdio.h>
 #include <stdint.h>
-#include <stdbool.h>
-#include <stddef.h>
-#include <string.h>
-#include <stdlib.h>
 #include <limits.h>
+
 int highest_bit(uint32_t x)
 {
-	int pos = -1;
-	while (x) {
-		x >>= 1;
-		++pos;
-	}
-	return pos;
+	if (!x)
+		return -1;
+	return (int)(sizeof(unsigned long long) * CHAR_BIT - 1) -
+		__builtin_clzll(x);
 }
 ```
 ## Explanation
-Shift right until the value becomes zero, counting shifts. Handle the boundary cases stated in the problem.
-
-**Complexity:** O(w) time, O(1) space; w = 32.
+The highest set bit is the width of the promoted unsigned word minus one minus its leading-zero count. Guard zero because the intrinsic is undefined for that input. GCC/Clang choose the appropriate target implementation; a bounded binary search over bits is a portable alternative.
 
 @@@ single-number-three
 title: Single Number Among Triplicates
@@ -6461,22 +6407,38 @@ int main(void)
 	CHECK(!two_sum(a,3,100,&i,&j));
 	CHECK(!two_sum(NULL,0,0,&i,&j));
 	CHECK(!two_sum(c,2,-2,&i,&j));
+	int d[]={INT_MIN,INT_MAX,0}, e[]={-3,7,4,-1};
+	CHECK(two_sum(d,3,-1,&i,&j)&&i==0&&j==1);
+	CHECK(two_sum(e,4,3,&i,&j)&&i==2&&j==3);
 	puts(fails ? "Some tests failed" : "All tests passed");
 	return fails != 0;
 }
 ```
 ## Hint
-A nested scan avoids allocation; for linear expected time, use a hash table of complements.
+Look up the complement in a hash table of earlier elements; do the lookup before insertion. If dynamic allocation is forbidden, use the nested scan.
 ## Solution
 ```c
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include <string.h>
 #include <stdlib.h>
 #include <limits.h>
-bool two_sum(const int *a, size_t n, int target, size_t *i_out, size_t *j_out)
+
+static size_t hash_index(int value, size_t mask)
+{
+	uint32_t x = (uint32_t)value;
+
+	x ^= x >> 16;
+	x *= UINT32_C(0x7feb352d);
+	x ^= x >> 15;
+	x *= UINT32_C(0x846ca68b);
+	x ^= x >> 16;
+	return (size_t)x & mask;
+}
+
+static bool scan_pairs(const int *a, size_t n, int target,
+		       size_t *i_out, size_t *j_out)
 {
 	for (size_t i = 0; i < n; ++i)
 		for (size_t j = i + 1; j < n; ++j)
@@ -6487,11 +6449,58 @@ bool two_sum(const int *a, size_t n, int target, size_t *i_out, size_t *j_out)
 			}
 	return false;
 }
+
+bool two_sum(const int *a, size_t n, int target,
+	     size_t *i_out, size_t *j_out)
+{
+	if (n < 2)
+		return false;
+	if (n > SIZE_MAX / 2)
+		return scan_pairs(a, n, target, i_out, j_out);
+
+	size_t cap = 1;
+	while (cap < 2 * n) {
+		if (cap > SIZE_MAX / 2)
+			return scan_pairs(a, n, target, i_out, j_out);
+		cap <<= 1;
+	}
+	if (cap > SIZE_MAX / sizeof(size_t))
+		return scan_pairs(a, n, target, i_out, j_out);
+
+	/* Store index+1; zero marks an empty slot. */
+	size_t *table = (size_t *)calloc(cap, sizeof(*table));
+	if (!table)
+		return scan_pairs(a, n, target, i_out, j_out);
+
+	for (size_t j = 0; j < n; ++j) {
+		int64_t want = (int64_t)target - a[j];
+
+		if (want >= INT_MIN && want <= INT_MAX) {
+			size_t k = hash_index((int)want, cap - 1);
+			while (table[k]) {
+				size_t i = table[k] - 1;
+				if (a[i] == (int)want) {
+					*i_out = i;
+					*j_out = j;
+					free(table);
+					return true;
+				}
+				k = (k + 1) & (cap - 1);
+			}
+		}
+
+		size_t k = hash_index(a[j], cap - 1);
+		while (table[k] && a[table[k] - 1] != a[j])
+			k = (k + 1) & (cap - 1);
+		if (!table[k])
+			table[k] = j + 1;
+	}
+	free(table);
+	return false;
+}
 ```
 ## Explanation
-A nested scan avoids allocation; for linear expected time, use a hash table of complements. Handle the boundary cases stated in the problem.
-
-**Complexity:** O(n²) time, O(1) space for this memory-constrained solution.
+A low-load-factor open-addressing hash table stores indices of values already visited. Looking for the complement before insertion guarantees different indices, including when the two values are equal. Widened arithmetic avoids signed overflow; bounds checks protect allocation size. Expected running time is linear, although adversarial collisions can make it quadratic. The allocation-free nested-scan fallback preserves correctness when memory is unavailable; for strict real-time firmware, prefer fixed workspace or the simple scan when n is small.
 
 @@@ three-sum-zero
 title: Three Sum: Find a Zero-Sum Triplet
@@ -8745,32 +8754,27 @@ Scan for a zero bit on allocation and clear an allocated bit on free.
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include <stddef.h>
-#include <string.h>
-#include <stdlib.h>
-#include <limits.h>
+
 int bitmap_op(uint32_t *map, bool alloc, int index)
 {
 	if (alloc) {
-		for (int i = 0; i < 32; ++i) {
-			uint32_t mask = 1u << i;
-			if (!(*map & mask)) {
-				*map |= mask;
-				return i;
-			}
-		}
-		return -1;
+		uint32_t free_bits = ~*map;
+
+		if (!free_bits)
+			return -1;
+		index = __builtin_ctzll(free_bits);
+		*map |= UINT32_C(1) << index;
+		return index;
 	}
-	if (index < 0 || index >= 32 || !(*map & (1u << index)))
+	if (index < 0 || index >= 32 ||
+	    !(*map & (UINT32_C(1) << index)))
 		return -1;
-	*map &= ~(1u << index);
+	*map &= ~(UINT32_C(1) << index);
 	return index;
 }
 ```
 ## Explanation
-Scan for a zero bit on allocation and clear an allocated bit on free. Use the provided interface and handle empty inputs as specified.
-
-**Complexity:** O(w) allocation, O(1) free and auxiliary space.
+Complementing the allocation bitmap transforms free blocks into set bits. A guarded count-trailing-zero intrinsic finds the lowest free block without scanning all 32 entries. Freeing validates the index before shifting and rejects an already free block. This routine is single-threaded; a shared allocator requires synchronization.
 
 @@@ free-list-allocator
 title: Implement a First-Fit Arena malloc and free
@@ -9860,6 +9864,9 @@ int main(void)
 	CHECK((quick_sort(c,1),c[0]==7));
 	CHECK((quick_sort(NULL,0),true));
 	CHECK((quick_sort(d,4),d[0]==INT_MIN&&d[1]==0&&d[2]==1&&d[3]==INT_MAX));
+	int e[]={7,7,7,7,7}, f[]={1,2,3,4,5};
+	CHECK((quick_sort(e,5),e[0]==7 && e[4]==7));
+	CHECK((quick_sort(f,5),memcmp(f,expected,sizeof(f))==0));
 	puts(fails ? "Some tests failed" : "All tests passed");
 	return fails != 0;
 }
@@ -9869,35 +9876,49 @@ Partition around a pivot, then recurse on the two disjoint subarrays. A determin
 ## Solution
 ```c
 #include <stdio.h>
-#include <stdint.h>
-#include <stdbool.h>
 #include <stddef.h>
 #include <string.h>
-#include <stdlib.h>
+#include <stdbool.h>
 #include <limits.h>
+
+static void swap_int(int *a, int *b)
+{
+	int tmp = *a;
+
+	*a = *b;
+	*b = tmp;
+}
+
 void quick_sort(int *a, size_t n)
 {
-	if (n < 2)
-		return;
-	int pivot = a[n - 1];
-	size_t j = 0;
-	for (size_t i = 0; i + 1 < n; ++i) {
-		if (a[i] < pivot) {
-			int t = a[i];
-			a[i] = a[j];
-			a[j++] = t;
+	while (n > 1) {
+		int pivot = a[n / 2];
+		size_t lo = 0, i = 0, hi = n;
+
+		/* [0,lo) < pivot; [lo,i) == pivot; [hi,n) > pivot. */
+		while (i < hi) {
+			if (a[i] < pivot)
+				swap_int(&a[lo++], &a[i++]);
+			else if (a[i] > pivot)
+				swap_int(&a[i], &a[--hi]);
+			else
+				++i;
+		}
+
+		/* Recurse on the smaller partition only. */
+		if (lo < n - hi) {
+			quick_sort(a, lo);
+			a += hi;
+			n -= hi;
+		} else {
+			quick_sort(a + hi, n - hi);
+			n = lo;
 		}
 	}
-	a[n - 1] = a[j];
-	a[j] = pivot;
-	quick_sort(a, j);
-	quick_sort(a + j + 1, n - j - 1);
 }
 ```
 ## Explanation
-Partition around a pivot, then recurse on the two disjoint subarrays. A deterministic end pivot can be poor on sorted input.
-
-**Complexity:** Average O(n log n), worst O(n²) time; average O(log n), worst O(n) stack space.
+Three-way partitioning skips equal values, so arrays with many duplicates do not trigger unnecessary recursion. Choosing a middle element avoids the common sorted-input pathology of an end pivot. Recursing only on the smaller partition and looping over the larger guarantees logarithmic stack depth even when partition sizes are unbalanced. Worst-case running time remains quadratic; introsort adds a heapsort fallback if a strict worst-case bound is needed.
 
 @@@ merge-sort-c
 title: Implement Merge Sort in C
