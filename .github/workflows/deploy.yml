@@ -40,7 +40,11 @@ jobs:
         run: python3 scripts/check_problem_solutions.py
       - name: Validate interactive visual dry-run controls
         run: node scripts/check_visual_traces.js
+      - name: Validate combined topic and star priority filters
+        run: node scripts/check_problem_filters.js
       - run: python3 build.py
+      - name: Verify topic grouping and priority labels
+        run: python3 scripts/check_problem_groups.py
       - name: Verify diagrams on every generated problem page
         run: python3 scripts/check_visual_pages.py
       - name: Validate technical SEO and keyword landing pages

@@ -66,18 +66,30 @@
   if (location.hash) { var h = document.getElementById(location.hash.slice(1)); if (h && h.tagName === "DETAILS") h.open = true; }
 
   /* ---------- bank / problem table filters ---------- */
-  var applyBank = null;
-  var bank = $("#bank");
-  if (bank) {
+  function mountBank(bank) {
     var qi = $("#bankQ"), ti = $("#bankT"), di = $("#bankD"), hd = $("#bankTodo");
+    var pi = $("#bankP"), reset = $("#bankReset");
     var params = new URLSearchParams(location.search);
     if (params.get("q")) qi.value = params.get("q");
-    applyBank = function () {
-      var q = qi.value.toLowerCase(), t = ti.value, d = di.value, n = 0, rows = $$("tbody tr", bank);
+    if (params.get("topic") && Array.from(ti.options).some(function (o) { return o.value === params.get("topic"); })) ti.value = params.get("topic");
+    if (pi && /^[123]$/.test(params.get("priority") || "")) pi.value = params.get("priority");
+    if (/^[EMH]$/.test(params.get("difficulty") || "")) di.value = params.get("difficulty");
+    var rows = $$("tbody tr[data-id]", bank);
+    var groups = $$("tbody[data-practice-topic]", bank);
+    function apply() {
+      var q = qi.value.trim().toLowerCase(), t = ti.value, d = di.value, p = pi ? pi.value : "", n = 0;
       rows.forEach(function (r) {
         var ok = (!q || r.textContent.toLowerCase().indexOf(q) >= 0) && (!t || r.dataset.t === t) &&
-          (!d || r.dataset.d === d) && (!hd.checked || !isDone(r.dataset.id));
-        r.classList.toggle("hidden", !ok); if (ok) n++;
+          (!d || r.dataset.d === d) && (!p || r.dataset.priority === p) && (!hd.checked || !isDone(r.dataset.id));
+        r.classList.toggle("hidden", !ok);
+        if (ok) n++;
+      });
+      groups.forEach(function (group) {
+        var items = $$("tr[data-id]", group);
+        var visible = items.filter(function (r) { return !r.classList.contains("hidden"); }).length;
+        group.hidden = !visible;
+        var count = $("[data-group-count]", group);
+        if (count) count.textContent = visible === items.length ? items.length + " questions" : visible + " / " + items.length + " questions";
       });
       var dn = rows.filter(function (r) { return isDone(r.dataset.id); }).length;
       $("#bankCount").textContent = n + " shown · " + dn + " / " + rows.length + " done";
@@ -88,12 +100,27 @@
           $("#practice" + level).textContent = rows.filter(function (r) { return r.dataset.d === level && isDone(r.dataset.id); }).length;
         });
         $("#practiceEmpty").hidden = n !== 0;
-        var next = rows.find(function (r) { return !isDone(r.dataset.id); }) || rows[0];
-        if (next) { $("#continuePractice").href = $("a", next).href; $("#continuePractice").textContent = dn ? (dn === rows.length ? "Review problems →" : "Continue practicing →") : "Start practicing →"; }
+        var visibleRows = rows.filter(function (r) { return !r.classList.contains("hidden"); });
+        var next = visibleRows.find(function (r) { return !isDone(r.dataset.id); }) || visibleRows[0];
+        var cta = $("#continuePractice");
+        if (next) {
+          cta.href = $("a", next).href;
+          cta.hidden = false;
+          cta.textContent = isDone(next.dataset.id) ? "Review problems →" : (dn ? "Continue practicing →" : "Start practicing →");
+        } else cta.hidden = true;
       }
-    };
-    [qi, ti, di, hd].forEach(function (el) { el.addEventListener("input", applyBank); el.addEventListener("change", applyBank); });
+    }
+    [qi, ti, di, hd, pi].filter(Boolean).forEach(function (el) { el.addEventListener("input", apply); el.addEventListener("change", apply); });
+    if (reset) reset.addEventListener("click", function () {
+      qi.value = ti.value = di.value = "";
+      if (pi) pi.value = "";
+      hd.checked = false;
+      apply();
+    });
+    return apply;
   }
+  var bank = $("#bank");
+  var applyBank = bank ? mountBank(bank) : null;
 
   /* ---------- search ---------- */
   var pop = $("#searchPop"), inp = $("#searchInput"), res = $("#searchResults"), idx = null, sel = 0;

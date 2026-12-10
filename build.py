@@ -497,6 +497,23 @@ def solution_guide_html(guide, slug, frames):
 from visual_trace import render_visual_trace, validate_traces
 
 
+PROBLEM_TOPICS = (
+    "Bit Manipulation", "Arrays, Sorting & Searching", "Strings", "Linked Lists",
+    "Stacks & Queues", "Ring Buffers", "Pointers & Memory Management",
+    "Trees, Heaps & Caches", "Drivers & Peripherals", "Protocols & Parsing",
+    "Concurrency & RTOS", "Startup & Boot", "Signal Processing",
+    "Virtualization & Systems Programming",
+)
+PRIORITY_LABEL = {3: "Most important", 2: "Important", 1: "Lower priority"}
+
+
+def priority_stars(p):
+    rank = int(p["priority"])
+    label = f"{rank} of 3 stars: {PRIORITY_LABEL[rank]}"
+    return (f'<span class="problem-stars priority-{rank}" role="img" aria-label="{label}" title="{label}">'
+            f'<span aria-hidden="true">{"★" * rank}<span class="star-empty">{"☆" * (3-rank)}</span></span></span>')
+
+
 def build_problems(problems):
     with open(os.path.join(CONTENT, "solution_guides.json"), encoding="utf-8") as guide_file:
         guides = json.load(guide_file)
@@ -509,20 +526,33 @@ def build_problems(problems):
     for slug, guide in guides.items():
         if len(guide["steps"]) < 2 or len(guide["dryrun"]) < 2 or not guide["example"] or not guide["complexity"]:
             raise ValueError(f"Incomplete solution guide: {slug}")
+    if any(p.get("priority") not in ("1", "2", "3") or p.get("category") not in PROBLEM_TOPICS for p in problems):
+        raise ValueError("Every coding problem requires a valid topic and interview priority")
+    # Keep original numbers and slugs for existing links and progress.
+    original_numbers = {p["slug"]: int(p["order"]) for p in problems}
+    problems = sorted(problems, key=lambda p: (PROBLEM_TOPICS.index(p["category"]), -int(p["priority"]), int(p["order"])))
+    cats = [c for c in PROBLEM_TOPICS if any(p["category"] == c for p in problems)]
     rows = []
-    cats = sorted({p["category"] for p in problems})
-    for i, p in enumerate(problems, 1):
-        rows.append(f'<tr data-d="{p["difficulty"]}" data-t="{slugify(p["category"])}" data-id="p/{p["slug"]}"><td class="st"></td><td class="n">{i}</td>'
-                    f'<td><a href="{url(p["slug"] + "/")}">{html.escape(p["title"])}</a></td><td class="tt">{html.escape(p["category"])}</td><td>{badge(p["difficulty"])}</td></tr>')
-    opts = "".join(f'<option value="{slugify(c)}">{html.escape(c)}</option>' for c in cats)
+    for cat in cats:
+        topic_id = slugify(cat)
+        items = [p for p in problems if p["category"] == cat]
+        group = [f'<tr class="practice-group-heading"><th colspan="5" scope="rowgroup"><div class="practice-group-title"><h2>{html.escape(cat)}</h2><span class="practice-group-count" data-group-count>{len(items)} questions</span></div></th></tr>']
+        for p in items:
+            group.append(f'<tr data-d="{p["difficulty"]}" data-t="{topic_id}" data-priority="{p["priority"]}" data-id="p/{p["slug"]}"><td class="st"></td><td class="n">{original_numbers[p["slug"]]}</td>'
+                         f'<td class="practice-problem-name"><a href="{url(p["slug"] + "/")}">{html.escape(p["title"])}</a></td><td class="practice-priority">{priority_stars(p)}</td><td class="practice-difficulty">{badge(p["difficulty"])}</td></tr>')
+        rows.append(f'<tbody data-practice-topic="{topic_id}">{"".join(group)}</tbody>')
+    opts = "".join(f'<option value="{slugify(c)}">{html.escape(c)} ({sum(p["category"] == c for p in problems)})</option>' for c in cats)
+    priority_opts = "".join(f'<option value="{rank}">{"★" * rank} — {PRIORITY_LABEL[rank]} ({sum(int(p["priority"]) == rank for p in problems)})</option>' for rank in (3, 2, 1))
     body = f"""
 <section class="wrap pagehead practice-head"><div class="practice-hero"><div><p class="practice-kicker">EMBEDDED INTERVIEW / PRACTICE</p><h1>Embedded C and C++ Coding Interview Questions</h1><p class="lead">Build real embedded engineering skills, one problem at a time. Practice bit manipulation, memory, drivers, buffers, algorithms and RTOS patterns in an interactive C/C++ workspace.</p><a class="btn" id="continuePractice" href="{url(problems[0]['slug'] + '/')}">Start practicing →</a></div><aside class="practice-progress"><span>Your progress</span><strong id="practiceSolved">0 / {len(problems)}</strong><progress id="practiceProgress" max="{len(problems)}" value="0"></progress><div class="practice-levels"><span class="level-e">Easy · <b id="practiceE">0</b> / {sum(p['difficulty'] == 'E' for p in problems)}</span><span class="level-m">Medium · <b id="practiceM">0</b> / {sum(p['difficulty'] == 'M' for p in problems)}</span><span class="level-h">Hard · <b id="practiceH">0</b> / {sum(p['difficulty'] == 'H' for p in problems)}</span></div><small>Progress is saved on this browser.</small></aside></div>
 <p>Practise embedded C interview coding questions with tested C and C++ solutions, step-by-step explanations and interactive animated dry runs. For theory rounds, use the <a href="../{url('topics/embedded-c/')}">Embedded C interview questions and answers</a> or the <a href="../{url('questions/')}">embedded systems interview question bank</a>.</p>
-<div class="practice-list-title"><h2>Problem set</h2><span>{len(cats)} categories · C &amp; C++</span></div>
-<div class="filters bank"><input id="bankQ" type="search" placeholder="Filter problems…"><select id="bankT"><option value="">All categories</option>{opts}</select>
-<select id="bankD"><option value="">All levels</option><option value="E">Easy</option><option value="M">Medium</option><option value="H">Hard</option></select>
-<label class="chk"><input type="checkbox" id="bankTodo"> Hide solved</label><span class="count" id="bankCount"></span></div></section>
-<section class="wrap practice-list"><div class="practice-table"><table class="tbl" id="bank"><thead><tr><th aria-label="Status">Status</th><th>#</th><th>Problem</th><th>Category</th><th>Difficulty</th></tr></thead><tbody>{''.join(rows)}</tbody></table><p id="practiceEmpty" hidden>No matching problems. Try changing your filters.</p></div></section>"""
+<div class="practice-list-title"><h2>Problems by topic</h2><span>{len(cats)} topics · {len(problems)} questions · C &amp; C++</span></div>
+<p class="practice-priority-help"><span class="problem-stars" aria-hidden="true">★★★</span> Most important · <span class="problem-stars" aria-hidden="true">★★</span> Important · <span class="problem-stars" aria-hidden="true">★</span> Lower priority. Ratings are recommended interview preparation priorities, not measured company question frequency. Difficulty is separate.</p>
+<div class="filters bank practice-filters"><input id="bankQ" type="search" aria-label="Search coding problems" placeholder="Filter problems…"><select id="bankT" aria-label="Filter by topic"><option value="">All topics</option>{opts}</select>
+<select id="bankP" aria-label="Filter by interview priority"><option value="">All star ratings</option>{priority_opts}</select>
+<select id="bankD" aria-label="Filter by difficulty"><option value="">All levels</option><option value="E">Easy</option><option value="M">Medium</option><option value="H">Hard</option></select>
+<label class="chk"><input type="checkbox" id="bankTodo"> Hide solved</label><button type="button" class="ghost sm" id="bankReset">Clear filters</button><span class="count" id="bankCount" role="status" aria-live="polite"></span></div></section>
+<section class="wrap practice-list"><div class="practice-table"><table class="tbl practice-grouped" id="bank"><thead><tr><th aria-label="Status">Status</th><th>#</th><th>Problem</th><th>Priority</th><th>Difficulty</th></tr></thead>{''.join(rows)}</table><p id="practiceEmpty" hidden>No matching problems. Try changing your filters.</p></div></section>"""
     write("problems/index.html", page("problems/index.html", "Embedded C and C++ Coding Interview Questions", body,
           f"{len(problems)} embedded C and C++ coding interview questions with online tests, solutions, animated dry runs, bit manipulation, arrays, drivers and RTOS.", "problems/", {"@context": "https://schema.org", "@type": "CollectionPage", "name": "Embedded C and C++ Coding Interview Questions", "url": SITE_URL + "/problems/"}))
 
@@ -550,10 +580,10 @@ def build_problems(problems):
         body = f"""
 <div class="ide practice-ide">
 <section class="ide-left">
-<div class="workspace-label"><span>▤ &nbsp; Description</span><span>{i + 1} / {len(problems)}</span></div>
-<div class="crumbs"><a href="../{url('')}">← All problems</a> · {html.escape(p['category'])}</div>
-<h1>{i + 1}. {html.escape(p['title'])}</h1>
-<div class="meta">{badge(p['difficulty'])}<button class="mark" data-id="p/{p['slug']}">Mark as solved</button></div>
+<div class="workspace-label"><span>▤ &nbsp; Description</span><span>Problem {original_numbers[p["slug"]]} / {len(problems)}</span></div>
+<div class="crumbs"><a href="../{url('')}">← All problems</a> · <a href="../{url('')}?topic={slugify(p['category'])}">{html.escape(p['category'])}</a></div>
+<h1>{original_numbers[p["slug"]]}. {html.escape(p['title'])}</h1>
+<div class="meta">{badge(p['difficulty'])}{priority_stars(p)}<span class="problem-priority-label">{PRIORITY_LABEL[int(p["priority"])]}</span><button class="mark" data-id="p/{p['slug']}">Mark as solved</button></div>
 <div class="tabs" role="tablist">
 <button class="tab on" data-tab="t-problem">Problem</button><button class="tab" data-tab="t-hint">Hint</button><button class="tab" data-tab="t-sol">Solution</button><button class="tab" data-tab="t-exp">Explanation</button>
 </div>

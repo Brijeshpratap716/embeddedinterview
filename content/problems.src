@@ -2,6 +2,7 @@
 title: Set a Bit
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 1
 ## Problem
 Set bit `n` of a 32-bit unsigned value `v` to 1 without changing any other bit. Return the updated value.
@@ -61,6 +62,7 @@ Use `1u` for unsigned shifts. A shift by 32 or more is outside the valid range f
 title: Clear a Bit
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 2
 ## Problem
 Clear bit `n` of a 32-bit unsigned value `v` to 0 without changing any other bit. Return the updated value.
@@ -120,6 +122,7 @@ Use `1u` for unsigned shifts. A shift by 32 or more is outside the valid range f
 title: Check if a Bit Is Set
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 3
 ## Problem
 Return `true` if bit `n` of a 32-bit unsigned value `v` is set, or `false` if it is clear. Do not modify the original value.
@@ -179,6 +182,7 @@ Use `1u` for unsigned shifts. A shift by 32 or more is outside the valid range f
 title: Toggle a Bit
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 4
 ## Problem
 Invert bit `n` of a 32-bit unsigned value `v`: change 0 to 1 or 1 to 0. Leave all other bits unchanged and return the updated value.
@@ -238,6 +242,7 @@ Use `1u` for unsigned shifts. A shift by 32 or more is outside the valid range f
 title: Count the Set Bits
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 5
 ## Problem
 Implement `popcount(uint32_t x)` that returns the number of 1 bits in `x`. Your loop should run once per **set** bit, not once per bit.
@@ -315,6 +320,7 @@ For constant time, use the SWAR (parallel bit count) method, or a 16-entry nibbl
 title: Reverse the Bits of a Byte
 difficulty: E
 category: Bit Manipulation
+priority: 1
 order: 6
 ## Problem
 Write `uint8_t reverse8(uint8_t b)` that mirrors the bit order: bit 0 becomes bit 7, bit 1 becomes bit 6, and so on. For example `0x01` becomes `0x80` and `0xB0` becomes `0x0D`.
@@ -389,6 +395,7 @@ Each step uses two masks and two shifts: three steps for 8 bits, five for 32 bit
 title: Swap Byte Order of a 32-bit Value
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 7
 ## Problem
 Write `uint32_t bswap32(uint32_t x)` that reverses the byte order (`0x11223344` becomes `0x44332211`), and `uint32_t load_be32(const uint8_t *p)` that reads a big-endian 32-bit value from a byte buffer, correctly on any host and at any alignment.
@@ -469,6 +476,7 @@ Note the casts to `uint32_t` before shifting: `p[0]` promotes to `int`, and `0xD
 title: Extract and Insert a Register Field
 difficulty: M
 category: Bit Manipulation
+priority: 3
 order: 8
 ## Problem
 Hardware registers pack several fields into one word. Write:
@@ -564,7 +572,8 @@ When applied to a real register this is a read-modify-write. If an ISR or anothe
 @@@ safe-string-copy
 title: Safe String Copy (strlcpy)
 difficulty: E
-category: Pointers & Strings
+category: Strings
+priority: 3
 order: 9
 ## Problem
 Implement `size_t my_strlcpy(char *dst, const char *src, size_t size)`:
@@ -648,7 +657,8 @@ Edge cases interviewers check: `size == 0`, empty source, and exact-fit strings.
 @@@ implement-memmove
 title: Implement memmove
 difficulty: M
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 3
 order: 10
 ## Problem
 Implement `void *my_memmove(void *dst, const void *src, size_t n)` that copies `n` bytes correctly even when the source and destination regions overlap.
@@ -735,7 +745,8 @@ Relational comparison of unrelated pointers is undefined in C, which is why the 
 @@@ atoi-overflow
 title: String to Integer with Error Checking
 difficulty: M
-category: Pointers & Strings
+category: Strings
+priority: 3
 order: 11
 ## Problem
 Write `bool parse_int32(const char *s, int32_t *out)` that converts a decimal string to an `int32_t`.
@@ -837,7 +848,8 @@ Accumulate in a wider or in the negative range. One clean way: accumulate the ma
 @@@ reverse-linked-list
 title: Reverse a Singly Linked List
 difficulty: E
-category: Data Structures
+category: Linked Lists
+priority: 3
 order: 12
 ## Problem
 Given the head of a singly linked list, reverse it in place and return the new head. Use O(1) extra memory and no recursion.
@@ -925,7 +937,8 @@ Return `prev` (node 3).
 @@@ ring-buffer
 title: Lock-Free Ring Buffer (SPSC)
 difficulty: M
-category: Data Structures
+category: Ring Buffers
+priority: 3
 order: 13
 ## Problem
 Implement a byte FIFO for a UART receive path where the ISR is the only producer and the main loop is the only consumer. Use acquire/release atomic operations on indices; assume the target supports lock-free aligned 32-bit atomics. Count is queried by the consumer or when idle, not by an unrelated third observer.
@@ -1126,7 +1139,8 @@ Wrap-around of the 32-bit counters after 4 billion bytes is harmless: unsigned s
 @@@ memory-pool
 title: Fixed-Block Memory Pool
 difficulty: M
-category: Data Structures
+category: Pointers & Memory Management
+priority: 3
 order: 14
 ## Problem
 Many firmware projects forbid `malloc`. Implement a pool of `POOL_BLOCKS` blocks of `BLOCK_SIZE` bytes from a static array:
@@ -1251,6 +1265,7 @@ alloc() → A    (last freed is reused first)
 title: Moving Average Filter
 difficulty: E
 category: Signal Processing
+priority: 2
 order: 15
 ## Problem
 Implement a moving average over the last `N` ADC samples (12-bit values in a `uint16_t`). `ma_add(x)` adds a sample and returns the current average. Until `N` samples have arrived, average over the samples received so far. Each call must be O(1).
@@ -1332,6 +1347,7 @@ Alternatives: an exponential moving average `avg += (x - avg) >> k` uses no buff
 title: Debounce a Push Button
 difficulty: M
 category: Drivers & Peripherals
+priority: 3
 order: 16
 ## Problem
 A button is sampled every 1 ms by a timer ISR that calls `debounce(raw)`, where `raw` is the current pin level (1 = pressed). The function should return:
@@ -1433,6 +1449,7 @@ The counter resets whenever the raw level matches the current stable state, so o
 title: Wrap-Safe Timeout Check
 difficulty: E
 category: Drivers & Peripherals
+priority: 3
 order: 17
 ## Problem
 A 32-bit millisecond tick counter overflows every 49.7 days. Write `bool timeout_expired(uint32_t now, uint32_t start, uint32_t timeout_ms)` that returns `true` once at least `timeout_ms` have passed since `start`, and stays correct across the counter wrapping from `0xFFFFFFFF` to `0`.
@@ -1499,6 +1516,7 @@ Unsigned subtraction is modulo 2³², which is exactly the elapsed time as long 
 title: CRC-16/CCITT-FALSE
 difficulty: M
 category: Protocols & Parsing
+priority: 3
 order: 18
 ## Problem
 Implement `uint16_t crc16_ccitt(const uint8_t *data, size_t len)` using polynomial `0x1021`, initial value `0xFFFF`, no input/output reflection and no final XOR (the "CCITT-FALSE" variant). The standard check value for the ASCII string `"123456789"` is `0x29B1`.
@@ -1578,6 +1596,7 @@ There are dozens of "CRC-16" variants differing in polynomial, initial value, re
 title: UART Packet Parser State Machine
 difficulty: H
 category: Protocols & Parsing
+priority: 3
 order: 19
 ## Problem
 A sensor sends packets over UART in this format:
@@ -1702,6 +1721,7 @@ WAIT_START --0xAA--> GET_LEN --1..16--> GET_PAYLOAD (len bytes) --> GET_CHECKSUM
 title: Validate an NMEA Sentence
 difficulty: M
 category: Protocols & Parsing
+priority: 1
 order: 20
 ## Problem
 GPS modules output NMEA 0183 sentences like:
@@ -1807,6 +1827,7 @@ static int hexval(char c)
 title: Bit-Banged SPI Transfer (Mode 0)
 difficulty: M
 category: Drivers & Peripherals
+priority: 3
 order: 21
 ## Problem
 Implement `uint8_t spi_xfer(uint8_t out)` that sends and receives one byte, MSB first, in **SPI mode 0** (CPOL = 0, CPHA = 0) using three GPIO helper functions: `sck(int level)`, `mosi(int level)` and `miso()`. The clock idles low. The test harness simulates a peripheral that samples MOSI on the rising edge and changes MISO on the falling edge.
@@ -1926,6 +1947,7 @@ Per bit: put the output bit on MOSI while SCK is low, raise SCK (both sides samp
 title: Write the Reset Handler
 difficulty: M
 category: Startup & Boot
+priority: 3
 order: 22
 ## Problem
 Before `main()` runs, start-up code must copy the `.data` section's initial values from flash to RAM and zero `.bss`. Implement `reset_init()` using the linker-provided symbols. In this simulation the "flash" and "RAM" are arrays, and the symbols are pointers into them.
@@ -2017,6 +2039,7 @@ A real reset handler then calls `SystemInit()` (clocks, FPU enable), `__libc_ini
 title: HardFault Handler that Captures the Stack Frame
 difficulty: H
 category: Startup & Boot
+priority: 3
 order: 23
 ## Problem
 When a Cortex-M HardFault occurs, the hardware has pushed `R0, R1, R2, R3, R12, LR, PC, xPSR` (in that order) onto whichever stack was in use. Bit 2 of the `EXC_RETURN` value in `LR` tells you which: 0 means MSP, 1 means PSP.
@@ -2116,7 +2139,8 @@ The frame at the selected stack pointer is `[R0, R1, R2, R3, R12, LR, PC, xPSR]`
 @@@ aligned-malloc
 title: Aligned Allocation
 difficulty: H
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 3
 order: 24
 ## Problem
 DMA engines and caches often need buffers aligned to 32 or 64 bytes. Using only `malloc` and `free`, write:
@@ -2217,6 +2241,7 @@ C11 provides `aligned_alloc(align, size)` (size must be a multiple of align) and
 title: Q15 Fixed-Point Multiply with Saturation
 difficulty: H
 category: Signal Processing
+priority: 1
 order: 25
 ## Problem
 Many MCUs lack an FPU, so DSP code uses **Q15** fixed point: an `int16_t` represents a value in [-1, 1) as `value × 32768`. Write:
@@ -2308,6 +2333,7 @@ The only product that overflows Q15 is −1 × −1 = +1, which cannot be repres
 title: Calibration Table Interpolation
 difficulty: M
 category: Signal Processing
+priority: 1
 order: 26
 ## Problem
 A thermistor is calibrated with a table of (ADC reading, temperature in 0.1 °C) points, sorted by ADC value. Write `int16_t adc_to_temp(uint16_t adc)` that:
@@ -2405,7 +2431,8 @@ Watch for overflow in `dt * (adc - a->adc)` when tables have large ranges, and n
 @@@ run-length-encoding
 title: Run-Length Encoding
 difficulty: M
-category: Algorithms
+category: Strings
+priority: 1
 order: 27
 ## Problem
 Implement `size_t rle_encode(const uint8_t *in, size_t n, uint8_t *out, size_t cap)` that writes pairs of (count, value) bytes. Runs longer than 255 are split. Return the number of bytes written, or 0 if `out` is too small (never write past `cap`).
@@ -2497,7 +2524,8 @@ size_t rle_decode(const uint8_t *in, size_t n, uint8_t *out, size_t cap)
 @@@ two-sum-sorted-array
 title: Two Sum in a Sorted Array (Two Pointers)
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 28
 ## Problem
 Given an array sorted in ascending order and a `target`, find two **different** elements whose sum equals `target`.
@@ -2595,7 +2623,8 @@ Each step moves one pointer, so it is **O(n) time, O(1) memory**, versus O(n²) 
 @@@ remove-duplicates-sorted
 title: Remove Duplicates from a Sorted Array (In Place)
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 29
 ## Problem
 Given an array sorted in ascending order, remove the duplicates **in place** so each value appears once, keeping the original order. Return the new length. Elements beyond the new length don't matter. Use O(1) extra memory.
@@ -2678,7 +2707,8 @@ Return `w + 1 = 5`.
 @@@ remove-duplicates-hash
 title: Remove Duplicates from an Unsorted Array (Hash Table)
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 2
 order: 30
 ## Problem
 Remove duplicates from an **unsorted** array in place, keeping the **first** occurrence of each value and the original order. Return the new length, or `-1` if memory allocation fails.
@@ -2786,7 +2816,8 @@ Design choices worth explaining in the interview:
 @@@ sliding-window-max-sum
 title: Maximum Sum of k Consecutive Elements (Sliding Window)
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 31
 ## Problem
 Implement `bool max_window_sum(const int *a, size_t n, size_t k, long *out)` that finds the largest sum of any `k` **consecutive** elements and writes it to `*out`. Return `false` if `k` is 0 or larger than `n`. Run in O(n) time.
@@ -2870,7 +2901,8 @@ Re-adding all `k` elements for every window costs **O(n·k)**. The sliding windo
 @@@ binary-search
 title: Binary Search in a Sorted Array
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 32
 ## Problem
 Implement `int binary_search(const int *a, int n, int target)` that returns the index of `target` in an array sorted ascending, or `-1` if it is not present. Use O(log n) comparisons and no recursion.
@@ -2949,7 +2981,8 @@ Each comparison halves the search range, so at most ⌈log₂(n+1)⌉ comparison
 @@@ kadane-max-subarray
 title: Maximum Subarray Sum (Kadane's Algorithm)
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 33
 ## Problem
 Implement `long max_subarray_sum(const int *a, size_t n)` that returns the largest sum of any **non-empty contiguous** subarray. Run in O(n) time and O(1) memory. Assume `n >= 1`.
@@ -3031,7 +3064,8 @@ Kadane's algorithm is dynamic programming with one variable of state. If the run
 @@@ dutch-national-flag
 title: Sort 0s, 1s and 2s in One Pass (Dutch National Flag)
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 34
 ## Problem
 An array contains only the values `0`, `1` and `2`. Sort it **in place in a single pass** with O(1) extra memory and without counting.
@@ -3134,6 +3168,7 @@ Each step shrinks the unknown region by one, so it is **one pass, O(n) time, O(1
 title: Find the Element That Appears Once (XOR)
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 35
 ## Problem
 Every element of an array appears **exactly twice**, except one element that appears once. Find that element in O(n) time and O(1) extra memory, without sorting.
@@ -3218,7 +3253,8 @@ Doing the XOR on `unsigned int` keeps every bit pattern well defined, including 
 @@@ implement-memcpy
 title: Implement memcpy
 difficulty: E
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 3
 order: 36
 ## Problem
 Implement `void *my_memcpy(void *dst, const void *src, size_t n)` that copies exactly `n` bytes from `src` to `dst` and returns `dst`. The regions do not overlap. Do not use any library function.
@@ -3305,7 +3341,8 @@ Your version is correct. The casts `(unsigned char *)dst` are optional in C, bec
 @@@ implement-strlen
 title: Implement strlen
 difficulty: E
-category: Pointers & Strings
+category: Strings
+priority: 3
 order: 37
 ## Problem
 Implement `size_t my_strlen(const char *s)` that returns the number of characters before the terminating `'\0'`, without using the standard library.
@@ -3377,7 +3414,8 @@ Your index version (`while (s[len] != '\0') len++;`) is correct. The pointer ver
 @@@ implement-strcpy
 title: Implement strcpy
 difficulty: E
-category: Pointers & Strings
+category: Strings
+priority: 3
 order: 38
 ## Problem
 Implement `char *my_strcpy(char *dst, const char *src)` that copies the string `src`, **including** the terminating `'\0'`, into `dst` and returns `dst`. Assume `dst` is large enough.
@@ -3448,7 +3486,8 @@ Your version is correct: the assignment inside the condition copies the characte
 @@@ implement-strcmp
 title: Implement strcmp
 difficulty: E
-category: Pointers & Strings
+category: Strings
+priority: 3
 order: 39
 ## Problem
 Implement `int my_strcmp(const char *s1, const char *s2)` that returns a negative value if `s1` sorts before `s2`, zero if they are equal, and a positive value if `s1` sorts after `s2`. Characters must be compared as **unsigned char**, like the standard function.
@@ -3522,6 +3561,7 @@ The loop stops at the first difference **or** at the end of `s1`. You don't need
 title: Reverse the Bits of a 32-bit Integer
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 40
 ## Problem
 Implement `uint32_t reverse_bits(uint32_t n)` that mirrors all 32 bits: bit 0 becomes bit 31, bit 1 becomes bit 30, and so on.
@@ -3580,6 +3620,7 @@ The optimized SWAR solution reverses all bits in five fixed swap stages instead 
 title: Position of the First (Lowest) Set Bit
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 41
 ## Problem
 Implement `int first_set_bit(uint32_t n)` that returns the **1-based** position of the lowest set bit, or `0` if no bit is set. This matches the POSIX `ffs()` function.
@@ -3631,7 +3672,8 @@ Count trailing zeros with a guarded compiler intrinsic. Adding one converts the 
 @@@ check-endianness
 title: Detect the CPU's Endianness
 difficulty: E
-category: Bit Manipulation
+category: Pointers & Memory Management
+priority: 3
 order: 42
 ## Problem
 Write `int is_little_endian(void)` that returns `1` if the CPU stores multi-byte values little-endian and `0` if big-endian, by inspecting how a known value is laid out in memory.
@@ -3702,6 +3744,7 @@ Your program is correct. Accessing an object through `unsigned char *` is always
 title: Swap Odd and Even Bits
 difficulty: E
 category: Bit Manipulation
+priority: 2
 order: 43
 ## Problem
 Implement `uint32_t swap_odd_even_bits(uint32_t n)` that swaps every pair of adjacent bits: bit 0 with bit 1, bit 2 with bit 3, and so on.
@@ -3772,7 +3815,8 @@ Your version is correct. Each even bit moves up one position into the odd slot n
 @@@ container-of
 title: Implement container_of
 difficulty: M
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 3
 order: 44
 ## Problem
 Linux and most RTOS kernels embed list nodes **inside** the structures they link. Given a pointer to the embedded member, you need the address of the structure that contains it.
@@ -3879,6 +3923,7 @@ Given `ptr = 0x1010` for `node`, the macro computes `0x1010 − 16 = 0x1000`, th
 title: Check Power-of-Two Buffer Size
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 45
 ## Problem
 Return 1 only when x is a nonzero power of two.
@@ -3932,6 +3977,7 @@ A power of two has exactly one set bit.
 title: Rotate a 32-bit Register Left
 difficulty: E
 category: Bit Manipulation
+priority: 2
 order: 46
 ## Problem
 Rotate x left by n positions, wrapping bits around. Accept any unsigned n.
@@ -3984,6 +4030,7 @@ The two shifts combine wrapped and retained bits without shifting by 32.
 title: Count Changed Register Bits
 difficulty: E
 category: Bit Manipulation
+priority: 2
 order: 47
 ## Problem
 Return how many bit positions differ between two register snapshots.
@@ -4037,6 +4084,7 @@ Each iteration removes one differing bit.
 title: Isolate Lowest Active Interrupt Bit
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 48
 ## Problem
 Return a mask containing only the lowest set bit, or zero.
@@ -4090,6 +4138,7 @@ Unsigned negation and AND preserve only the lowest one.
 title: Clear Lowest Pending Event
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 49
 ## Problem
 Clear the lowest set bit of a pending-event mask.
@@ -4143,6 +4192,7 @@ Subtraction flips the trailing zeros and lowest one.
 title: Sign Extend a 12-bit ADC Sample
 difficulty: M
 category: Bit Manipulation
+priority: 3
 order: 50
 ## Problem
 Interpret the low 12 bits as a signed two's-complement sample; ignore upper bits.
@@ -4195,6 +4245,7 @@ The subtraction produces the signed value without implementation-defined signed 
 title: Round Capacity Up to Power of Two
 difficulty: M
 category: Bit Manipulation
+priority: 3
 order: 51
 ## Problem
 Return the smallest power of two at least x, with minimum 1. Return zero on overflow.
@@ -4246,7 +4297,8 @@ The spread fills lower bits; adding one rounds up.
 @@@ reverse-string
 title: Reverse a Writable String In Place
 difficulty: E
-category: Pointers & Strings
+category: Strings
+priority: 3
 order: 52
 ## Problem
 Reverse a valid NUL-terminated writable string without allocating memory.
@@ -4300,7 +4352,8 @@ Two indices reverse the bytes in linear time and constant space.
 @@@ implement-memset
 title: Fill a Memory Region with a Byte
 difficulty: E
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 3
 order: 53
 ## Problem
 Implement memset semantics without calling libc. Assume n bytes are writable when n is nonzero.
@@ -4353,7 +4406,8 @@ Convert the value to a byte and write exactly n bytes.
 @@@ first-unique-byte
 title: Find First Unique Byte in a String
 difficulty: E
-category: Pointers & Strings
+category: Strings
+priority: 3
 order: 54
 ## Problem
 Return the first byte occurring exactly once in a length-delimited buffer, or -1.
@@ -4406,7 +4460,8 @@ A fixed frequency table avoids dynamic allocation.
 @@@ check-alignment
 title: Check DMA Address Alignment
 difficulty: E
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 3
 order: 55
 ## Problem
 Return 1 if a is a nonzero power of two and addr is aligned to a bytes.
@@ -4458,7 +4513,8 @@ Aligned addresses have all offset bits clear.
 @@@ read-be32
 title: Decode an Unaligned Big-Endian Word
 difficulty: E
-category: Protocols & Parsing
+category: Pointers & Memory Management
+priority: 2
 order: 56
 ## Problem
 Read four available bytes as a big-endian uint32_t without casting the buffer to a word pointer.
@@ -4514,6 +4570,7 @@ Byte access is alignment-independent and works on either CPU byte order.
 title: Validate an Additive Packet Checksum
 difficulty: E
 category: Protocols & Parsing
+priority: 2
 order: 57
 ## Problem
 A valid nonempty packet including its checksum sums to zero modulo 256. Return 1 for valid packets.
@@ -4568,6 +4625,7 @@ An eight-bit accumulator naturally retains the low byte of the sum.
 title: Validate Length-Delimited Sensor Records
 difficulty: M
 category: Protocols & Parsing
+priority: 3
 order: 58
 ## Problem
 Each record has one type byte, one length byte and that many payload bytes. Return 1 if the entire buffer consists of complete records; empty is valid.
@@ -4620,6 +4678,7 @@ Subtracting header size only after checking avoids underflow and out-of-bounds r
 title: Acknowledge Write-One-to-Clear Flags
 difficulty: E
 category: Drivers & Peripherals
+priority: 3
 order: 59
 ## Problem
 Return the value to write to a simulated write-one-to-clear status register, acknowledging only handled pending bits.
@@ -4673,6 +4732,7 @@ Writing one clears that bit; do not use a read-modify-write on a W1C register.
 title: Saturating 16-bit Sensor Addition
 difficulty: E
 category: Signal Processing
+priority: 2
 order: 60
 ## Problem
 Add two signed 16-bit samples and clamp to the representable range.
@@ -4725,7 +4785,8 @@ A wider intermediate avoids overflow before clamping.
 @@@ linked-cycle
 title: Detect a Cycle in a Linked List
 difficulty: M
-category: Data Structures
+category: Linked Lists
+priority: 3
 order: 61
 ## Problem
 Return 1 if a singly linked list contains a loop, otherwise zero. Use constant extra memory.
@@ -4780,7 +4841,8 @@ The pointers meet inside a cycle; otherwise the fast pointer reaches the end.
 @@@ reverse-array
 title: Reverse a Sample Buffer In Place
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 62
 ## Problem
 Reverse n samples in place with no extra array.
@@ -4835,7 +4897,8 @@ Only half the array needs to be visited.
 @@@ rotate-array
 title: Rotate a Sample Buffer Left
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 63
 ## Problem
 Rotate n samples left by k positions in place, accepting k greater than n.
@@ -4902,6 +4965,7 @@ Three reversals achieve O(n) time and O(1) space.
 title: Check Required Task Heartbeats
 difficulty: E
 category: Drivers & Peripherals
+priority: 2
 order: 64
 ## Problem
 A watchdog supervisor may feed the watchdog only when all required task heartbeat bits have been observed in the current window. Return 1 if healthy.
@@ -4955,6 +5019,7 @@ Extra heartbeat bits do not affect the decision. In firmware, synchronize snapsh
 title: Set All Bits in a Given Range
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 65
 ## Problem
 Set every bit from l to r inclusive, using 1-based positions (1 is the least significant bit). Preserve all other bits. For invalid ranges return x unchanged.
@@ -5013,6 +5078,7 @@ OR sets the entire range. Using an all-ones unsigned mask avoids shifting by 32.
 title: Check Whether an Integer Is Even or Odd Using Bits
 difficulty: E
 category: Bit Manipulation
+priority: 1
 order: 66
 ## Problem
 Return 1 if n is even and 0 if it is odd, without division or modulo.
@@ -5068,6 +5134,7 @@ Even values have a zero least significant bit, including negative even values af
 title: Check Whether Two Integers Have Opposite Signs
 difficulty: E
 category: Bit Manipulation
+priority: 1
 order: 67
 ## Problem
 Return 1 when exactly one of x and y is negative. Treat zero as nonnegative. Use bitwise operations.
@@ -5122,7 +5189,8 @@ XOR sets the top bit when the signs differ. Unsigned conversion and shifting avo
 @@@ missing-number
 title: Find the Missing Number from 0 to N
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 68
 ## Problem
 An array of n distinct values from 0 through n has exactly one missing value. Return it in O(n) time and O(1) extra space.
@@ -5178,7 +5246,8 @@ Matching values cancel, leaving the missing value. This avoids overflow possible
 @@@ second-largest
 title: Find the Second Largest Distinct Element
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 69
 ## Problem
 Find the second largest distinct integer in one pass. Return 1 and write it to out if it exists, otherwise return 0. Assume out is valid.
@@ -5240,7 +5309,8 @@ When a new maximum arrives, the old maximum becomes second largest. A flag handl
 @@@ check-sorted-array
 title: Check Whether an Array Is Sorted
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 2
 order: 70
 ## Problem
 Return 1 if the array is sorted in nondecreasing order. Duplicates, empty arrays and single elements are allowed.
@@ -5295,7 +5365,8 @@ A descending adjacent pair proves the array is not sorted. Starting at index 1 a
 @@@ move-zeroes
 title: Move All Zeroes to the End of an Array
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 71
 ## Problem
 Move every zero to the end in place while keeping the relative order of nonzero elements. Use O(1) extra space.
@@ -5352,7 +5423,8 @@ A write index never exceeds the read index, so the forward compaction cannot ove
 @@@ array-leaders
 title: Find Leaders in an Array
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 1
 order: 72
 ## Problem
 A leader is strictly greater than every element to its right; the last element is always a leader. Write leaders in right-to-left discovery order to a separate output array with capacity n. Return the count.
@@ -5410,7 +5482,8 @@ Each new strict maximum is a leader. This matches the right-to-left order of the
 @@@ max-array-difference
 title: Maximum Difference Between Two Ordered Array Elements
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 2
 order: 73
 ## Problem
 Return the maximum a[j]-a[i] for i<j. A decreasing array may produce a negative result; return 0 if n<2.
@@ -5471,7 +5544,8 @@ Compare before updating the minimum to enforce i<j. Widen subtraction to avoid o
 @@@ alternating-parity-subarray
 title: Longest Alternating Even-Odd Subarray
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 1
 order: 74
 ## Problem
 Return the length of the longest contiguous subarray whose adjacent elements alternate between even and odd. Return zero for an empty array.
@@ -5531,7 +5605,8 @@ Extend the current run when parity changes; otherwise reset it to one.
 @@@ sorted-array-frequencies
 title: Count Occurrences of Each Element in a Sorted Array
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 1
 order: 75
 ## Problem
 Given a sorted array, write one value/count record per distinct element to a separate output array of capacity n. Return the number of records.
@@ -5596,7 +5671,8 @@ Scan each run once, recording its value and length. Time O(n), excluding the cal
 @@@ stock-profit-multiple
 title: Stock Buy and Sell for Maximum Profit (Multiple Transactions)
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 1
 order: 76
 ## Problem
 Given nonnegative daily prices, find the maximum profit with unlimited transactions, at most one share held at a time, and no fees. Assume the answer fits int64_t.
@@ -5652,7 +5728,8 @@ Consecutive rises can be combined into a single buy/sell transaction. Declines c
 @@@ trapping-rain-water
 title: Trapping Rain Water
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 1
 order: 77
 ## Problem
 Given nonnegative bar heights of unit width, return the total water trapped after rainfall. Assume the answer fits uint64_t.
@@ -5713,7 +5790,8 @@ The lower side determines a safe water level. Two pointers avoid the two tempora
 @@@ max-consecutive-ones
 title: Maximum Consecutive Ones in a Binary Array
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 1
 order: 78
 ## Problem
 Given an array containing only 0 and 1, return the length of its longest contiguous run of ones.
@@ -5769,7 +5847,8 @@ Keep the largest run observed so far. Time O(n), extra space O(1).
 @@@ string-palindrome
 title: Check Whether a String Is a Palindrome
 difficulty: E
-category: Pointers & Strings
+category: Strings
+priority: 2
 order: 79
 ## Problem
 Return 1 if a NUL-terminated string reads identically forward and backward, otherwise 0. Compare bytes exactly, including case and spaces.
@@ -5826,7 +5905,8 @@ Only half of the string needs comparison. Empty and one-character strings are pa
 @@@ string-subsequence
 title: Check Whether One String Is a Subsequence of Another
 difficulty: E
-category: Pointers & Strings
+category: Strings
+priority: 1
 order: 80
 ## Problem
 Return 1 if sub can be formed by deleting zero or more characters from text without changing the order of remaining characters. Empty sub always matches.
@@ -5882,7 +5962,8 @@ Stop once all subsequence characters have matched. Matching need not be contiguo
 @@@ string-anagram
 title: Check Whether Two Strings Are Anagrams
 difficulty: E
-category: Pointers & Strings
+category: Strings
+priority: 2
 order: 81
 ## Problem
 Return 1 if the strings contain the same multiset of bytes, ignoring order but not case or spaces. Assume 8-bit bytes.
@@ -5941,7 +6022,8 @@ Increment for the first string and decrement for the second, rejecting unmatched
 @@@ reverse-words
 title: Reverse the Order of Words in a String In Place
 difficulty: M
-category: Pointers & Strings
+category: Strings
+priority: 3
 order: 82
 ## Problem
 Reverse the order of words in a writable NUL-terminated string without allocating another string. Words are separated by spaces. Preserve the spaces as produced by reversing the complete string, including repeated spaces.
@@ -6011,7 +6093,8 @@ The first reversal changes word order; the second restores the letters within ea
 @@@ naive-pattern-search
 title: Find All Occurrences of a Pattern in a String
 difficulty: M
-category: Pointers & Strings
+category: Strings
+priority: 1
 order: 83
 ## Problem
 Find every starting index where a nonempty pattern occurs in text, including overlapping matches. Store at most cap indices in out and return the total match count. Empty patterns return zero.
@@ -6074,6 +6157,7 @@ The naive search checks every possible start, so overlapping matches are found. 
 title: Position of the Highest Set Bit
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 84
 ## Problem
 Return the zero-based index of the highest set bit of a 32-bit unsigned integer, or -1 for zero. Example: 0x18 returns 4.
@@ -6129,6 +6213,7 @@ The highest set bit is the width of the promoted unsigned word minus one minus i
 title: Single Number Among Triplicates
 difficulty: M
 category: Bit Manipulation
+priority: 2
 order: 85
 ## Problem
 Every uint32_t appears three times except one that appears once. Return the unique value, for nonempty arrays. Example: [2,2,9,2] gives 9.
@@ -6192,6 +6277,7 @@ Track each bit's count modulo three using two masks. Handle the boundary cases s
 title: Add Without the Plus Operator
 difficulty: M
 category: Bit Manipulation
+priority: 2
 order: 86
 ## Problem
 Add two uint32_t values modulo 2^32 without using + or -. Example: 7 and 5 return 12.
@@ -6254,6 +6340,7 @@ XOR computes the sum without carry; AND followed by a shift computes carry. Hand
 title: Clear or Toggle a Range of Bits
 difficulty: M
 category: Bit Manipulation
+priority: 3
 order: 87
 ## Problem
 Change all bits in the inclusive range lo..hi (0 <= lo <= hi < 32). If toggle is true invert them; otherwise clear them. Example: clearing bits 1..3 of 15 returns 1.
@@ -6311,7 +6398,8 @@ Intersect a low-bit mask and a high-bit mask without shifting by 32. Handle the 
 @@@ recursive-binary-search
 title: Recursive Binary Search
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 2
 order: 88
 ## Problem
 Return any index of target in a sorted array, or -1 if absent. n fits in int. Use recursion with a half-open range.
@@ -6377,7 +6465,8 @@ Recurse into one half and adjust the returned index when searching the right hal
 @@@ two-sum-unsorted
 title: Two Sum in an Unsorted Array
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 89
 ## Problem
 Return true and write two distinct indices i < j whose values sum to target, or false if no pair exists. Do not modify the input. Example: [4,1,8], target 9 gives indices 1,2.
@@ -6505,7 +6594,8 @@ A low-load-factor open-addressing hash table stores indices of values already vi
 @@@ three-sum-zero
 title: Three Sum: Find a Zero-Sum Triplet
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 1
 order: 90
 ## Problem
 Given an unsorted writable integer array, return whether three distinct elements sum to zero. You may reorder it. Example: [-1,0,1,2] returns true.
@@ -6590,7 +6680,8 @@ Sort and use two pointers for each fixed first element. Handle the boundary case
 @@@ merge-sorted-arrays
 title: Merge Two Sorted Arrays In Place
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 91
 ## Problem
 Array a has capacity m+n with its first m values sorted; b contains n sorted values and does not overlap a. Merge into a in ascending order without extra storage.
@@ -6654,7 +6745,8 @@ Fill from the end so that unread elements in a are not overwritten. Handle the b
 @@@ majority-element
 title: Majority Element (Boyer-Moore)
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 2
 order: 92
 ## Problem
 Return true and write the value occurring strictly more than n/2 times, or false if none exists. Example: [2,1,2] gives 2.
@@ -6728,7 +6820,8 @@ Cancel pairs of different values, then verify the candidate in a second pass. Ha
 @@@ product-except-self
 title: Product of Array Except Self
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 2
 order: 93
 ## Problem
 For each element write the product of all other elements into a separate output array, without division. All prefix, suffix and final products fit int64_t. Empty input writes nothing.
@@ -6795,7 +6888,8 @@ Store prefix products in output, then multiply by suffix products in reverse. Ha
 @@@ implement-strcat
 title: Implement strcat
 difficulty: E
-category: Pointers & Strings
+category: Strings
+priority: 2
 order: 94
 ## Problem
 Append src to the NUL-terminated dst and return dst. Destination capacity is sufficient and source does not overlap it. Do not use string library functions.
@@ -6858,7 +6952,8 @@ Find the destination terminator, then copy source including its terminator. Hand
 @@@ implement-strstr
 title: Implement strstr
 difficulty: M
-category: Pointers & Strings
+category: Strings
+priority: 2
 order: 95
 ## Problem
 Return the first matching substring pointer in text, or NULL if not found. An empty needle matches at the beginning. Do not use strstr.
@@ -6925,7 +7020,8 @@ Try each possible starting position and stop comparison on mismatch or NUL. Hand
 @@@ remove-duplicate-characters
 title: Remove Duplicate Characters In Place
 difficulty: M
-category: Pointers & Strings
+category: Strings
+priority: 3
 order: 96
 ## Problem
 Remove duplicate bytes from a writable NUL-terminated string while preserving the first occurrence of each byte. Example: banana becomes ban.
@@ -6992,7 +7088,8 @@ Use a fixed 256-entry seen table and a separate write index. Handle the boundary
 @@@ longest-unique-substring
 title: Longest Substring Without Repeated Characters
 difficulty: M
-category: Pointers & Strings
+category: Strings
+priority: 3
 order: 97
 ## Problem
 Return the length of the longest contiguous substring containing no repeated bytes. Example: abcabcbb returns 3.
@@ -7058,7 +7155,8 @@ Track one-past-last positions and move the left edge only forward. Handle the bo
 @@@ implement-memcmp
 title: Implement memcmp
 difficulty: E
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 3
 order: 98
 ## Problem
 Compare n bytes as unsigned char values. Return negative, zero or positive as the first differing byte dictates. Do not call memcmp in your function.
@@ -7121,7 +7219,8 @@ Compare bytes as unsigned to avoid signed-char ordering errors. Handle the bound
 @@@ align-address
 title: Align an Address Up or Down
 difficulty: E
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 3
 order: 99
 ## Problem
 Given an integer address, power-of-two alignment a > 0, and up flag, write the aligned address and return true. Return false on overflow when rounding up or invalid alignment.
@@ -7190,6 +7289,7 @@ Mask off the lower bits; check overflow before advancing to the next boundary. H
 title: Singly Linked List: Insert, Delete and Traverse
 difficulty: E
 category: Linked Lists
+priority: 3
 order: 100
 ## Problem
 Implement a command-based singly linked list using caller-owned nodes. op=0 inserts item at head; op=1 removes the first node with matching value; op=2 counts nodes. Return the resulting node count. No allocation; item must not already belong to the list on insertion.
@@ -7274,6 +7374,7 @@ Use a pointer to the link being changed; traversal counts the remaining nodes. U
 title: Doubly Linked List Insert and Remove
 difficulty: M
 category: Linked Lists
+priority: 3
 order: 101
 ## Problem
 Given head and tail pointers and a caller-owned node, append when insert is true; otherwise remove that node, which is guaranteed to belong to the list. Clear removed links.
@@ -7360,6 +7461,7 @@ Update both neighboring links and the head or tail when a boundary changes. Use 
 title: Reverse a Linked List Recursively
 difficulty: M
 category: Linked Lists
+priority: 2
 order: 102
 ## Problem
 Reverse an acyclic singly linked list by recursion and return its new head. Empty lists return NULL.
@@ -7433,6 +7535,7 @@ Reverse the suffix, then point its old first node back at the current node. Use 
 title: Find the Start of a Linked List Cycle
 difficulty: M
 category: Linked Lists
+priority: 3
 order: 103
 ## Problem
 Return the node where a cycle begins, or NULL if the list is acyclic. Compare node addresses, not values.
@@ -7514,6 +7617,7 @@ After Floyd's pointers meet, reset one to head and advance both one step at a ti
 title: Detect and Remove a Linked List Cycle
 difficulty: M
 category: Linked Lists
+priority: 3
 order: 104
 ## Problem
 Remove a cycle by setting its last node's next pointer to NULL. Return true if a cycle was removed, false otherwise. Preserve all reachable nodes.
@@ -7598,6 +7702,7 @@ Find the entry with Floyd's algorithm and walk around the cycle to its predecess
 title: Find the Middle of a Linked List
 difficulty: E
 category: Linked Lists
+priority: 3
 order: 105
 ## Problem
 Return the middle node of an acyclic list, selecting the second middle when length is even. Return NULL for empty input.
@@ -7671,6 +7776,7 @@ Advance one pointer one step and another two steps. Use the provided interface a
 title: Nth Node from the End of a Linked List
 difficulty: M
 category: Linked Lists
+priority: 3
 order: 106
 ## Problem
 Return the nth node from the end in one pass, using one-based n. Return NULL if n is zero or exceeds length.
@@ -7751,6 +7857,7 @@ Move the leading pointer n nodes ahead before moving both pointers together. Use
 title: Merge Two Sorted Linked Lists
 difficulty: M
 category: Linked Lists
+priority: 3
 order: 107
 ## Problem
 Merge two disjoint acyclic sorted lists by relinking their nodes, without allocating new nodes. Return the new head.
@@ -7827,6 +7934,7 @@ Keep a tail pointer and append the smaller current node. Use the provided interf
 title: Intersection of Two Linked Lists
 difficulty: M
 category: Linked Lists
+priority: 2
 order: 108
 ## Problem
 Return the first shared node of two acyclic lists, comparing addresses. Return NULL if disjoint. Do not change either list.
@@ -7900,6 +8008,7 @@ Switch each pointer to the opposite head on reaching NULL to equalize path lengt
 title: Reverse Linked List in Groups of K
 difficulty: H
 category: Linked Lists
+priority: 3
 order: 109
 ## Problem
 Reverse each full group of k nodes of an acyclic list in place. Leave an incomplete final group unchanged. k=0 or 1 leaves the list unchanged.
@@ -7987,7 +8096,8 @@ Locate a complete group before reversing its links; reconnect both boundaries. U
 @@@ array-stack
 title: Implement a Fixed-Size Array Stack
 difficulty: E
-category: Stacks, Queues & Ring Buffers
+category: Stacks & Queues
+priority: 3
 order: 110
 ## Problem
 Implement a stack of capacity four. push=true inserts *value; otherwise pop into *value. Return false on overflow or underflow without changing the stack. Initially zero initialized.
@@ -8065,7 +8175,8 @@ Use count as the index of the next free slot. Use the provided interface and han
 @@@ linked-stack
 title: Implement a Stack Using a Linked List
 difficulty: E
-category: Stacks, Queues & Ring Buffers
+category: Stacks & Queues
+priority: 2
 order: 111
 ## Problem
 Use caller-owned nodes. Push item when non-NULL (it is not already on stack); otherwise pop the top and return it. Push returns item; empty pop returns NULL. Clear popped next.
@@ -8143,7 +8254,8 @@ Push and pop at the head of the list. Use the provided interface and handle empt
 @@@ array-queue
 title: Implement a Queue Using an Array
 difficulty: E
-category: Stacks, Queues & Ring Buffers
+category: Stacks & Queues
+priority: 3
 order: 112
 ## Problem
 Implement FIFO queue of capacity four. push=true appends *value; otherwise remove the oldest into *value. Return false on full or empty. Use a simple compact array.
@@ -8224,7 +8336,8 @@ Append at count and shift remaining entries after a dequeue. Use the provided in
 @@@ circular-queue
 title: Implement a Circular Queue
 difficulty: M
-category: Stacks, Queues & Ring Buffers
+category: Stacks & Queues
+priority: 3
 order: 113
 ## Problem
 Implement FIFO operations on a zero-initialized circular queue of capacity four. push=true enqueues *value; otherwise dequeue into *value. Reject full or empty operations.
@@ -8305,7 +8418,8 @@ Use modulo arithmetic and count to distinguish full and empty. Use the provided 
 @@@ ring-buffer-peek
 title: Ring Buffer: Read, Write, Peek, Full and Empty
 difficulty: M
-category: Stacks, Queues & Ring Buffers
+category: Ring Buffers
+priority: 3
 order: 114
 ## Problem
 Implement ring operations: op 0 writes *value; 1 reads and removes oldest into *value; 2 peeks without removal; 3 returns whether full; 4 returns whether empty. Capacity four. Reject invalid operations and failed reads/writes.
@@ -8391,7 +8505,8 @@ Track the oldest index and occupancy; only a read advances the head. Use the pro
 @@@ ring-buffer-overwrite
 title: Ring Buffer with Overwrite on Full
 difficulty: M
-category: Stacks, Queues & Ring Buffers
+category: Ring Buffers
+priority: 3
 order: 115
 ## Problem
 Write always succeeds, dropping the oldest item if full. Read returns false on empty or retrieves oldest into *value. Capacity four, initially zero initialized.
@@ -8475,7 +8590,8 @@ When full, advance the oldest index before writing the new item. Use the provide
 @@@ queue-two-stacks
 title: Implement a Queue Using Two Stacks
 difficulty: M
-category: Stacks, Queues & Ring Buffers
+category: Stacks & Queues
+priority: 2
 order: 116
 ## Problem
 Implement FIFO capacity four with two arrays treated as stacks. push inserts *value, pop retrieves oldest. Reject overflow and underflow.
@@ -8557,7 +8673,8 @@ Move the input stack to the output stack only when the latter is empty. Use the 
 @@@ valid-parentheses
 title: Balanced Parentheses Using a Stack
 difficulty: E
-category: Stacks, Queues & Ring Buffers
+category: Stacks & Queues
+priority: 3
 order: 117
 ## Problem
 Return true when a string containing only (), [] and {} is balanced and correctly nested. Maximum length 256; reject other characters. Empty is valid.
@@ -8631,7 +8748,8 @@ Push opening delimiters and match every closing delimiter against the top. Use t
 @@@ min-stack
 title: Min Stack with Constant-Time Minimum
 difficulty: M
-category: Stacks, Queues & Ring Buffers
+category: Stacks & Queues
+priority: 2
 order: 118
 ## Problem
 op 0 pushes *value; op 1 pops into *value; op 2 writes the current minimum without popping. Capacity four; return false on invalid operations, overflow or empty stack.
@@ -8712,7 +8830,8 @@ Keep the prefix minimum at each stack depth. Use the provided interface and hand
 @@@ bitmap-allocator
 title: Implement a Bitmap Memory Allocator
 difficulty: M
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 3
 order: 119
 ## Problem
 A 32-bit bitmap uses one bit per block, 1 means allocated. op=true allocates the lowest free block and returns index, or -1 if full. Otherwise free index (0..31) and return index, or -1 if invalid or already free.
@@ -8779,7 +8898,8 @@ Complementing the allocation bitmap transforms free blocks into set bits. A guar
 @@@ free-list-allocator
 title: Implement a First-Fit Arena malloc and free
 difficulty: H
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 3
 order: 120
 ## Problem
 Implement an allocator for a 16-word arena (8 bytes per word). size>0 allocates the first contiguous run of ceil(size/8) free words; size=0 frees ptr, which must be an exact live allocation start, returning NULL. Track allocated runs in the supplied metadata; invalid frees are ignored. The arena starts zeroed. This is a bounded first-fit allocator exercise, not libc malloc.
@@ -8875,6 +8995,7 @@ First-fit scans free runs; releasing a run allows neighboring free space to be r
 title: Memory-Mapped Register Read and Write
 difficulty: E
 category: Drivers & Peripherals
+priority: 3
 order: 121
 ## Problem
 Implement an MMIO access helper for a valid aligned volatile uint32_t register pointer. If write is true store value; return the register value after the operation. Tests use simulated RAM registers; real device access needs architecture-specific ordering and mapping APIs.
@@ -8935,6 +9056,7 @@ Access the volatile object directly. Volatile alone does not provide inter-core 
 title: Poll a Status Register with a Timeout
 difficulty: M
 category: Drivers & Peripherals
+priority: 3
 order: 122
 ## Problem
 Given a supplied read-status callback and context, check whether all bits in mask are set within at most max_reads reads. Zero budget performs no reads. Return true on success. This is a read-budget timeout model; production drivers use a monotonic clock.
@@ -9011,6 +9133,7 @@ Check the entire mask on each read, and decrement the budget even when not ready
 title: Interrupt-Driven UART Receive Ring Buffer
 difficulty: H
 category: Drivers & Peripherals
+priority: 3
 order: 123
 ## Problem
 Implement the receive path with a four-byte FIFO. isr=true enqueues the received byte from *value, returning false and incrementing dropped if full. isr=false consumes into *value or returns false if empty. Assume one ISR producer, one consumer; use GCC atomic acquire/release operations for shared indices. Tests simulate IRQ events.
@@ -9098,6 +9221,7 @@ Use free-running indices and release/acquire publication. Real ISR use requires 
 title: Implement a Non-Blocking Device State Machine
 difficulty: M
 category: Drivers & Peripherals
+priority: 3
 order: 124
 ## Problem
 Implement one step of a controller with states IDLE=0, BUSY=1, DONE=2, ERROR=3. Events START=0, COMPLETE=1, TIMEOUT=2, RESET=3. IDLE+START becomes BUSY; BUSY+COMPLETE becomes DONE; BUSY+TIMEOUT becomes ERROR; RESET always returns IDLE. Other events leave the state unchanged. No loops or waits.
@@ -9167,6 +9291,7 @@ Each event causes at most one transition; return immediately to the caller. Appl
 title: Implement a Cooperative Periodic Task Scheduler
 difficulty: H
 category: Concurrency & RTOS
+priority: 3
 order: 125
 ## Problem
 Run each due task at most once per call, in array order; period is nonzero. Set its next deadline to now+period after running. Use unsigned wrap-safe comparison assuming every deadline differs from now by less than 2^31 ticks. Return number of tasks run.
@@ -9254,6 +9379,7 @@ Scan once and compare wrap-safe unsigned time differences; callbacks must return
 title: Implement a DMA Descriptor Ring
 difficulty: H
 category: Drivers & Peripherals
+priority: 3
 order: 126
 ## Problem
 Model a four-entry DMA submission/completion ring. submit=true copies descriptor *d into next free slot (len must be nonzero); otherwise consume the oldest descriptor into *d. Reject full/empty requests. Counters wrap as uint32_t. This host simulation does not perform real DMA or cache maintenance.
@@ -9339,6 +9465,7 @@ Separate producer and consumer counters and index with a mask. On hardware, owne
 title: Producer-Consumer Queue Using Mutex and Semaphores
 difficulty: M
 category: Concurrency & RTOS
+priority: 3
 order: 127
 ## Problem
 Implement a nonblocking bounded queue operation for producers/consumers using the provided mutex and counting semaphores (slots and items). On push acquire a slot with sem_trywait; on pop acquire an item. Return false when unavailable; protect indices/data with the mutex and post the opposite semaphore. Queue initialized by caller.
@@ -9433,6 +9560,7 @@ Reserve capacity before taking the mutex, publish availability after releasing i
 title: Print Odd and Even Numbers Using Two Threads
 difficulty: M
 category: Concurrency & RTOS
+priority: 3
 order: 128
 ## Problem
 Implement the worker for a shared state initialized with next=1 and limit<=32. parity 0 handles even numbers, parity 1 odd numbers. Use a mutex and condition variable; write each number at output[number-1] instead of printing. Return after the limit; wake the peer on termination. The harness also runs both workers concurrently through the complete sequence.
@@ -9543,6 +9671,7 @@ Wait in a loop for the correct parity or completion; broadcast after advancing t
 title: Readers-Writers Synchronization
 difficulty: H
 category: Concurrency & RTOS
+priority: 3
 order: 129
 ## Problem
 Implement nonblocking access to a shared integer using a POSIX read-write lock. write=true attempts exclusive access and stores *v; otherwise acquire a shared read lock and copy to *v. Return false when lock cannot be acquired; release on success.
@@ -9621,6 +9750,7 @@ Use a shared lock for reads and exclusive lock for writes; try operations avoid 
 title: Implement a Spinlock Using Atomic Compare-and-Swap
 difficulty: M
 category: Concurrency & RTOS
+priority: 3
 order: 130
 ## Problem
 Implement spin_trylock for a uint32_t lock (0 unlocked, 1 locked). If release is true, release the lock with release ordering (caller must own it) and return true. Otherwise attempt CAS 0→1 with acquire ordering and return success. A blocking spinlock retries the try operation.
@@ -9684,6 +9814,7 @@ CAS ensures only one claimant changes zero to one. Acquire/release orders the pr
 title: Implement a Thread-Safe Bounded Queue
 difficulty: H
 category: Concurrency & RTOS
+priority: 3
 order: 131
 ## Problem
 Implement a mutex-protected FIFO of capacity four. push=true inserts *v; otherwise remove the oldest into *v. Return false if full/empty. No blocking on capacity; mutex is initialized by caller.
@@ -9769,6 +9900,7 @@ Hold the mutex across both the capacity check and the state change. Apply the bo
 title: Thread-Safe Atomic Reference Counting
 difficulty: H
 category: Concurrency & RTOS
+priority: 3
 order: 132
 ## Problem
 Implement ref_op for a live object's uint32_t reference count. get=true increments only if count is nonzero and not UINT32_MAX; returns true on success. get=false decrements if nonzero and returns true only on the final 1→0 transition. Caller guarantees the counter storage remains alive throughout the operation.
@@ -9834,7 +9966,8 @@ CAS retries when another thread changes the counter; prevent overflow and resurr
 @@@ quick-sort-c
 title: Implement Quick Sort in C
 difficulty: M
-category: Algorithms
+category: Arrays, Sorting & Searching
+priority: 3
 order: 133
 ## Problem
 Sort a writable integer array ascending in place using quicksort, without calling a library sort. n=0 may use NULL.
@@ -9923,7 +10056,8 @@ Three-way partitioning skips equal values, so arrays with many duplicates do not
 @@@ merge-sort-c
 title: Implement Merge Sort in C
 difficulty: M
-category: Algorithms
+category: Arrays, Sorting & Searching
+priority: 3
 order: 134
 ## Problem
 Sort an array ascending using merge sort. The caller provides a scratch array of n integers that does not overlap a. n=0 permits NULL pointers. Do not use a library sort.
@@ -9994,7 +10128,8 @@ Recursively sort each half and merge into caller-owned scratch storage, preservi
 @@@ lru-cache
 title: Implement an LRU Cache with Constant-Time Lookup
 difficulty: H
-category: Algorithms
+category: Trees, Heaps & Caches
+priority: 2
 order: 135
 ## Problem
 Implement a capacity-three LRU cache with integer keys 0..7. Direct indexing serves as a collision-free hash table for this bounded key domain; the supplied doubly linked list helpers maintain recency. put=true inserts or updates *value; get copies value on hit. Return false on miss or invalid key. Evict the least recently used entry when full. Initial head=tail=-1; all nodes unused.
@@ -10146,7 +10281,8 @@ Move hits and updates to the front, and evict the tail before inserting into a f
 @@@ binary-search-tree
 title: Binary Search Tree: Insert, Delete and Inorder Traversal
 difficulty: M
-category: Algorithms
+category: Trees, Heaps & Caches
+priority: 2
 order: 136
 ## Problem
 Implement a BST with unique integer keys, using caller-owned nodes. op=0 inserts item if absent; op=1 removes key (relink nodes, no free); op=2 searches key. Return found, inserted, or removed node, or NULL on duplicate insert/miss. For deletion with two children, transplant the inorder successor. Inorder traversal of the resulting tree must be sorted.
@@ -10247,7 +10383,8 @@ Use a pointer to the current link; on two-child deletion detach the smallest nod
 @@@ binary-heap-priority-queue
 title: Implement a Min-Heap Priority Queue
 difficulty: M
-category: Algorithms
+category: Trees, Heaps & Caches
+priority: 2
 order: 137
 ## Problem
 Implement a capacity-eight min-heap. push=true inserts *v; pop removes the minimum into *v. Return false if full or empty. The heap starts zeroed.
@@ -10348,7 +10485,8 @@ Sift upward on insert and sift the last element downward after removing the root
 @@@ implement-offset-of
 title: Implement an offsetof-Style Macro
 difficulty: M
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 1
 order: 138
 ## Problem
 Implement the member offset for a standard-layout structure using the supplied interface. The portable C solution is the standard offsetof macro (or compiler intrinsic); do not dereference a null pointer or use runtime pointer arithmetic on a nonexistent object. Return the byte offset of field index 0,1,2, or SIZE_MAX for invalid index.
@@ -10426,7 +10564,8 @@ The compiler knows the ABI layout, including padding; offsetof is a compile-time
 @@@ explicit-free-list-allocator
 title: Implement malloc and free Using an Explicit Free List
 difficulty: H
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 3
 order: 139
 ## Problem
 Implement first-fit allocation from 16 eight-byte words. A sorted singly linked list of free spans uses node indices 0..16; len=0 marks an unused metadata slot, next=-1 ends the list. Initial head=0 and nodes[0]={0,16,-1}; live[] stores the length at allocation starts. size>0 allocates ceil(size/8) words and returns a pointer; size=0 frees an exact live start ptr and returns NULL. Reject invalid frees and oversized requests. Split free spans and coalesce adjacent spans on free.
@@ -10560,6 +10699,7 @@ Store free spans in address order; split during allocation and coalesce with adj
 title: Reverse Byte Order of 16-bit and 64-bit Integers
 difficulty: E
 category: Bit Manipulation
+priority: 3
 order: 140
 ## Problem
 Implement byte swaps for unsigned 16- and 64-bit values without library byte-swap functions.
@@ -10640,6 +10780,7 @@ uint64_t swap64(uint64_t x)
 title: Rotate a 32-bit Register Right
 difficulty: E
 category: Bit Manipulation
+priority: 2
 order: 141
 ## Problem
 Rotate x right by n positions, including n=0 and n>=32.
@@ -10706,6 +10847,7 @@ uint32_t rotate_right(uint32_t x, unsigned n)
 title: Sign Extend an N-bit Hardware Value
 difficulty: M
 category: Bit Manipulation
+priority: 3
 order: 142
 ## Problem
 Return the signed value of the low n bits of x (1<=n<=32); return 0 for invalid width.
@@ -10776,7 +10918,8 @@ int32_t sign_extend(uint32_t x, unsigned n)
 @@@ array-min-max
 title: Find Minimum and Maximum in One Traversal
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 143
 ## Problem
 Return false for empty input; otherwise store the minimum and maximum through valid output pointers.
@@ -10853,7 +10996,8 @@ bool min_max(const int *a, size_t n, int *lo, int *hi)
 @@@ find-duplicate-floyd
 title: Find a Duplicate Number Without Modifying the Array
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 3
 order: 144
 ## Problem
 Given n+1 integers in [1,n], exactly one distinct value is repeated (possibly many times). Return that duplicate without modifying input or using extra arrays.
@@ -10929,7 +11073,8 @@ int find_duplicate(const int *a, size_t n)
 @@@ binary-search-first-last
 title: Find First and Last Target Positions
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 2
 order: 145
 ## Problem
 Given a nondecreasing array, return true and inclusive first/last target indices if present, false otherwise.
@@ -11009,7 +11154,8 @@ bool target_range(const int *a, size_t n, int x, size_t *first, size_t *last)
 @@@ search-rotated-array
 title: Search a Rotated Sorted Array
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 2
 order: 146
 ## Problem
 Search an ascending array rotated at an unknown pivot, with distinct values. Return index or -1. n fits int.
@@ -11086,7 +11232,8 @@ int search_rotated(const int *a, int n, int x)
 @@@ sorted-array-intersection
 title: Intersect Two Sorted Arrays
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 2
 order: 147
 ## Problem
 Write multiset intersection to out (capacity at least min(m,n)), preserving sorted order. Return output length.
@@ -11160,7 +11307,8 @@ size_t intersect_sorted(const int *a, size_t m, const int *b, size_t n, int *out
 @@@ merge-memory-intervals
 title: Merge Overlapping Memory Address Ranges
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 2
 order: 148
 ## Problem
 Merge sorted half-open ranges [start,end) in-place, including adjacent ranges. All ranges are nonempty and sorted by start. Return merged count.
@@ -11238,7 +11386,8 @@ size_t merge_ranges(interval_t *a, size_t n)
 @@@ insertion-sort
 title: Insertion Sort for Small Embedded Buffers
 difficulty: E
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 2
 order: 149
 ## Problem
 Sort an integer array ascending, in place, without library sorting.
@@ -11312,7 +11461,8 @@ void insertion_sort(int *a, size_t n)
 @@@ transpose-square-matrix
 title: Transpose a Square Matrix In Place
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 2
 order: 150
 ## Problem
 Transpose an n by n row-major integer matrix, swapping elements across its main diagonal. n*n fits size_t.
@@ -11383,7 +11533,8 @@ void transpose(int *a, size_t n)
 @@@ three-sum-target
 title: Find a Triplet with a Given Sum
 difficulty: M
-category: Arrays & Searching
+category: Arrays, Sorting & Searching
+priority: 1
 order: 151
 ## Problem
 Return whether three distinct elements in writable array sum to target. May reorder input. Use widened arithmetic and sort plus two pointers.
@@ -11466,7 +11617,8 @@ bool three_sum_target(int *a, size_t n, int target)
 @@@ implement-strncpy
 title: Implement strncpy with Exact Padding Semantics
 difficulty: E
-category: Pointers & Strings
+category: Strings
+priority: 3
 order: 152
 ## Problem
 Copy at most n bytes; pad remaining destination bytes with NUL when source ends early. Return dst. Destination has at least n bytes; no overlap.
@@ -11536,7 +11688,8 @@ char *my_strncpy(char *dst, const char *src, size_t n)
 @@@ implement-strchr-strrchr
 title: Implement strchr and strrchr
 difficulty: E
-category: Pointers & Strings
+category: Strings
+priority: 2
 order: 153
 ## Problem
 Return first or last occurrence of byte c in NUL-terminated s, including NUL; return NULL if absent.
@@ -11611,7 +11764,8 @@ const char *find_char(const char *s, int c, bool last)
 @@@ most-frequent-byte
 title: Find Most Frequent Character
 difficulty: E
-category: Pointers & Strings
+category: Strings
+priority: 1
 order: 154
 ## Problem
 Return most frequent unsigned byte of nonempty buffer, breaking ties by smallest byte value. Empty returns -1.
@@ -11685,7 +11839,8 @@ int most_frequent(const unsigned char *s, size_t n)
 @@@ implement-itoa
 title: Implement Integer to Decimal String (itoa)
 difficulty: M
-category: Pointers & Strings
+category: Strings
+priority: 2
 order: 155
 ## Problem
 Convert signed int32 to decimal including INT32_MIN. Return false if cap cannot hold result and NUL; on failure leave dst unchanged.
@@ -11765,7 +11920,8 @@ bool int_to_string(int32_t x, char *dst, size_t cap)
 @@@ parse-hex-integer
 title: Safely Convert Hexadecimal String to uint32_t
 difficulty: M
-category: Pointers & Strings
+category: Strings
+priority: 3
 order: 156
 ## Problem
 Accept optional 0x/0X prefix and at least one hex digit; reject other bytes and overflow. Store output only on success.
@@ -11848,7 +12004,8 @@ bool parse_hex(const char *s, uint32_t *out)
 @@@ decode-nested-string
 title: Decode Nested Repetition Strings
 difficulty: M
-category: Pointers & Strings
+category: Strings
+priority: 1
 order: 157
 ## Problem
 Decode grammar of lowercase letters and positive repeat counts followed by [sequence], e.g. 3[b2[ca]]. Reject invalid input, depth over 16, or insufficient capacity. Output may be partially written on failure.
@@ -11947,7 +12104,8 @@ bool decode_repeat(const char *s, char *out, size_t cap)
 @@@ reentrant-tokenizer
 title: Implement a Reentrant String Tokenizer
 difficulty: M
-category: Pointers & Strings
+category: Strings
+priority: 2
 order: 158
 ## Problem
 Split a writable NUL-terminated string on any delimiter byte, skipping runs of delimiters. Pass NULL to continue via caller-owned save pointer.
@@ -12029,7 +12187,8 @@ char *token_next(char *s, const char *delim, char **save)
 @@@ bounded-csv-parser
 title: Parse Bounded Comma-Separated Fields
 difficulty: M
-category: Pointers & Strings
+category: Strings
+priority: 1
 order: 159
 ## Problem
 Split a byte span of length n into fields including empty fields. No quoting/escaping. Return field count or SIZE_MAX if output capacity is insufficient. Fields point to original input.
@@ -12105,7 +12264,8 @@ size_t parse_csv(const char *s, size_t n, field_t *out, size_t cap)
 @@@ uart-command-parser
 title: UART Command Line Parser with Overflow Recovery
 difficulty: M
-category: Drivers & Peripherals
+category: Protocols & Parsing
+priority: 2
 order: 160
 ## Problem
 Feed one byte at a time to a fixed 8-byte line buffer (7 chars plus NUL). Return 1 on complete newline-terminated line, -1 on overlong line ending, 0 otherwise. Ignore CR. A completed line remains until next data byte.
@@ -12186,7 +12346,8 @@ int cli_feed(cli_t *c, unsigned char byte)
 @@@ text-rle-compression
 title: Compress Character Runs into Text
 difficulty: M
-category: Pointers & Strings
+category: Strings
+priority: 1
 order: 161
 ## Problem
 Encode lowercase-letter runs as character followed by decimal count, e.g. aaabbc -> a3b2c1. Return false if capacity including NUL is insufficient; output may be partial.
@@ -12269,6 +12430,7 @@ bool compress_runs(const char *s, char *out, size_t cap)
 title: Delete the Nth Node from the End
 difficulty: M
 category: Linked Lists
+priority: 2
 order: 162
 ## Problem
 Detach and return the nth node from end (n starts at 1), updating *head. No allocation/free. Return NULL if n invalid; detach next pointer.
@@ -12351,6 +12513,7 @@ node_t *delete_nth(node_t **head, size_t n)
 title: Remove Duplicates from a Sorted Linked List
 difficulty: E
 category: Linked Lists
+priority: 2
 order: 163
 ## Problem
 Remove consecutive duplicate values, keep first occurrence. Caller owns nodes; removed nodes are detached. Return new length.
@@ -12428,6 +12591,7 @@ size_t dedup_sorted(node_t *head)
 title: Remove Duplicates from an Unsorted Linked List
 difficulty: M
 category: Linked Lists
+priority: 1
 order: 164
 ## Problem
 For a list of byte values (0..255), keep the first node of each value in original order; detach duplicates, no allocation. Return length.
@@ -12511,6 +12675,7 @@ size_t dedup_list(node_t **head)
 title: Delete Linked List Node Given Only Its Pointer
 difficulty: M
 category: Linked Lists
+priority: 2
 order: 165
 ## Problem
 Given non-tail node p, copy its successor value into p and bypass successor, returning detached successor. Return NULL for NULL/tail. Caller owns storage.
@@ -12583,6 +12748,7 @@ node_t *delete_given(node_t *p)
 title: Check a Linked List Palindrome and Restore Links
 difficulty: M
 category: Linked Lists
+priority: 2
 order: 166
 ## Problem
 Return whether list values form a palindrome; restore original list links before return. No allocation.
@@ -12677,6 +12843,7 @@ bool list_palindrome(node_t *head)
 title: Rotate a Linked List Right by K
 difficulty: M
 category: Linked Lists
+priority: 2
 order: 167
 ## Problem
 Rotate singly linked list right by k positions in place. Return new head. No allocation.
@@ -12756,6 +12923,7 @@ node_t *rotate_list(node_t *head, size_t k)
 title: Circular Linked List for Round-Robin Tasks
 difficulty: M
 category: Linked Lists
+priority: 1
 order: 168
 ## Problem
 Use caller-owned nodes. append_rr adds a node after tail and advances tail; next_rr returns oldest node and rotates tail. Empty next returns NULL. Nodes appended once.
@@ -12841,6 +13009,7 @@ task_t *next_rr(task_t **tail)
 title: Implement a Linux-Style Intrusive Doubly Linked List
 difficulty: M
 category: Linked Lists
+priority: 3
 order: 169
 ## Problem
 Initialize a circular sentinel list, append detached link to tail and remove a non-sentinel linked item. Removal makes item self-linked. No allocation.
@@ -12941,7 +13110,8 @@ void list_remove(link_t *p)
 @@@ linked-queue
 title: Implement a Queue Using Linked Nodes
 difficulty: E
-category: Stacks, Queues & Ring Buffers
+category: Stacks & Queues
+priority: 2
 order: 170
 ## Problem
 Use caller-owned nodes and a queue with head/tail. Push appends, pop detaches first or returns NULL. Initialize queue to zero.
@@ -13031,7 +13201,8 @@ node_t *queue_pop(queue_t *q)
 @@@ ring-buffer-bulk
 title: Ring Buffer with Multi-Byte Read and Write
 difficulty: M
-category: Stacks, Queues & Ring Buffers
+category: Ring Buffers
+priority: 3
 order: 171
 ## Problem
 Fixed eight-byte non-thread-safe FIFO. Write/read up to requested length, limited by free/occupied space. Return count transferred. Use at most two contiguous copies. Zero-init struct.
@@ -13114,7 +13285,8 @@ size_t ring_transfer(ring_t *r, uint8_t *data, size_t n, bool write)
 @@@ stack-using-queue
 title: Implement a Stack Using a Circular Queue
 difficulty: M
-category: Stacks, Queues & Ring Buffers
+category: Stacks & Queues
+priority: 1
 order: 172
 ## Problem
 Implement fixed-capacity four-element stack using one circular queue. Push rotates old entries behind new entry. Pop removes queue front. Zero-initialize.
@@ -13202,7 +13374,8 @@ bool stack_op(stack_t *s, int *v, bool push)
 @@@ fixed-deque
 title: Implement a Fixed-Size Double-Ended Queue
 difficulty: M
-category: Stacks, Queues & Ring Buffers
+category: Stacks & Queues
+priority: 1
 order: 173
 ## Problem
 Capacity 4. op=0 push front, 1 push back, 2 pop front, 3 pop back. Return false for invalid/full/empty operations; push reads *value, pop writes it. Zero-initialize.
@@ -13284,7 +13457,8 @@ bool deque_op(deque_t *d, int *value, unsigned op)
 @@@ postfix-evaluator
 title: Evaluate Postfix Expressions Using a Stack
 difficulty: M
-category: Stacks, Queues & Ring Buffers
+category: Stacks & Queues
+priority: 1
 order: 174
 ## Problem
 Evaluate tokens as int32 values or +,-,*,/ operators. Tokens are tagged; fixed stack capacity 32. Reject malformed expressions, division by zero and int32 overflow. Store answer on success.
@@ -13376,7 +13550,8 @@ bool eval_postfix(const token_t *tokens, size_t n, int32_t *out)
 @@@ timestamp-event-log
 title: Fixed-Size Timestamped Circular Event Log
 difficulty: M
-category: Stacks, Queues & Ring Buffers
+category: Ring Buffers
+priority: 1
 order: 175
 ## Problem
 Store last four events in chronological insertion order (timestamps may wrap). log_add overwrites oldest when full; log_get reads logical index from oldest, false if out of bounds. Zero-init log.
@@ -13468,7 +13643,8 @@ bool log_get(const log_t *l, unsigned index, event_t *out)
 @@@ blocking-ring-buffer
 title: Blocking Ring Buffer with Timed Wait
 difficulty: H
-category: Stacks, Queues & Ring Buffers
+category: Ring Buffers
+priority: 2
 order: 176
 ## Problem
 Host simulation: initialized mutex and condition variable with CLOCK_REALTIME, capacity 4. Wait for space/item until absolute deadline; return false on timeout. Push reads *v, pop writes. No cancellation or destruction during operation.
@@ -13578,7 +13754,8 @@ bool timed_ring(ring_t *r, int *v, bool push, const struct timespec *deadline)
 @@@ lru-hash-cache
 title: LRU Cache with Hash Table and Doubly Linked List
 difficulty: H
-category: Stacks, Queues & Ring Buffers
+category: Trees, Heaps & Caches
+priority: 3
 order: 177
 ## Problem
 Capacity 3, arbitrary int keys and values. Zero-init cache. Put updates/inserts; get returns value and moves entry to MRU; false on miss. Use a fixed hash table with chaining and doubly linked recency list. Index 0 means null; nodes 1..3.
@@ -13697,7 +13874,8 @@ bool cache_op(cache_t *c, int key, int *value, bool put)
 @@@ word-copy-alignment
 title: Word-at-a-Time Memory Copy with Alignment Handling
 difficulty: M
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 3
 order: 178
 ## Problem
 Copy n nonoverlapping bytes, returning dst. Use byte copies until destination aligned when src and dst have compatible alignment, then copy size_t-sized chunks using fixed-size memcpy to avoid strict-aliasing and unaligned-access UB. Otherwise byte copy. Not for MMIO.
@@ -13780,7 +13958,8 @@ void *word_copy(void *dst, const void *src, size_t n)
 @@@ implement-memchr
 title: Implement memchr for Raw Memory
 difficulty: E
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 2
 order: 179
 ## Problem
 Find first byte equal to unsigned-char conversion of c in n-byte buffer; return pointer or NULL. NUL bytes are ordinary bytes.
@@ -13848,7 +14027,8 @@ const void *my_memchr(const void *mem, int c, size_t n)
 @@@ decode-unaligned-integer
 title: Read Unaligned 16-bit and 32-bit Integers in Either Byte Order
 difficulty: E
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 3
 order: 180
 ## Problem
 Decode width 2 or 4 from a valid byte buffer, little or big endian as indicated. Return zero for invalid width. Do not cast to an integer pointer.
@@ -13918,7 +14098,8 @@ uint32_t read_integer(const uint8_t *p, unsigned width, bool little)
 @@@ array-size-macro
 title: Implement an Array Size Macro with Pointer Misuse Protection
 difficulty: M
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 1
 order: 181
 ## Problem
 Use GCC/Clang C extensions to reject pointers in ARRAY_COUNT at compile time; use an array-reference template in C++17. In C, __typeof__ and __builtin_types_compatible_p are available. Implement supplied array_count for fixed int[7] plus macro. Tests call only actual arrays.
@@ -14000,7 +14181,8 @@ size_t array_count(void)
 @@@ arena-bump-allocator
 title: Implement an Aligned Bump Arena Allocator
 difficulty: M
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 2
 order: 182
 ## Problem
 Arena offsets relative to an already suitably aligned base, capacity 64 bytes. Allocate size>0 with power-of-two alignment up to 64, returning offset or SIZE_MAX. On failure preserve cursor. reset sets cursor to zero (caller may do so).
@@ -14072,7 +14254,8 @@ size_t arena_alloc(arena_t *a, size_t size, size_t align)
 @@@ checked-calloc
 title: Implement calloc with Multiplication Overflow Protection
 difficulty: M
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 3
 order: 183
 ## Problem
 Allocate n elements of size bytes using malloc and zero all bytes. Return NULL on multiplication overflow or zero-size request; caller frees valid result.
@@ -14144,7 +14327,8 @@ void *checked_calloc(size_t n, size_t size)
 @@@ simplified-realloc
 title: Implement realloc Using Allocator-Owned Size Metadata
 difficulty: H
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 2
 order: 184
 ## Problem
 Implement my_realloc for blocks originally returned by this function (or NULL). n=0 frees and returns NULL. On allocation failure leave old allocation valid. Preserve the first min(old_size,n) bytes, with max_align_t alignment. Use malloc/free as underlying primitives, not realloc. This educational implementation always moves when size changes; caller must pass only owned live pointers.
@@ -14248,7 +14432,8 @@ void *my_realloc(void *p, size_t n)
 @@@ double-free-detection
 title: Memory Pool with Double-Free Detection
 difficulty: M
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 2
 order: 185
 ## Problem
 Manage eight fixed blocks by index. Allocate returns lowest free block or -1. Release rejects invalid or already-free index. Bitmap 1 means allocated.
@@ -14327,7 +14512,8 @@ int pool_op(pool_t *p, int index, bool allocate)
 @@@ stack-canary
 title: Detect Stack Boundary Corruption with a Canary
 difficulty: E
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 2
 order: 186
 ## Problem
 Simulate downward-growing stack in 16 words. Initialize first four words to guard 0xA5A5A5A5; stack_canary_ok returns true only if all guard words match. Not a complete hardware stack-overflow detector.
@@ -14408,7 +14594,8 @@ bool stack_canary_ok(const uint32_t *stack)
 @@@ serialize-record
 title: Serialize and Deserialize a Structure Without Padding
 difficulty: M
-category: Pointers & Strings
+category: Pointers & Memory Management
+priority: 2
 order: 187
 ## Problem
 Encode record id:uint16, value:uint32, flags:uint8 as exactly seven big-endian bytes. Decode the same wire format. Return false if len<7; preserve output on failure.
@@ -14487,6 +14674,7 @@ bool record_wire(record_t *r, uint8_t *buf, size_t len, bool encode)
 title: Interrupt-Driven UART Transmit Queue
 difficulty: M
 category: Drivers & Peripherals
+priority: 3
 order: 188
 ## Problem
 Simulate TX interrupt: queue bytes in four-slot FIFO, enable TX IRQ when nonempty. tx_isr writes next byte to *reg if ready and disables IRQ after final byte; returns false when no byte sent. Zero-initialize; serialized caller/ISR simulation.
@@ -14576,6 +14764,7 @@ bool tx_isr(tx_t *t, bool ready, uint8_t *reg)
 title: I2C Register Read with Repeated Start
 difficulty: M
 category: Drivers & Peripherals
+priority: 3
 order: 189
 ## Problem
 Build sequence of I2C bus operations for reading one byte from a 7-bit device register. op kinds: 0 START, 1 WRITE, 2 RESTART, 3 READ_NACK, 4 STOP. Fill exactly seven entries on valid addr<=127. Return false otherwise. Host model, not actual bus signaling.
@@ -14652,6 +14841,7 @@ bool i2c_read_seq(uint8_t addr, uint8_t reg, op_t *out)
 title: Configure GPIO Direction and Output Using Registers
 difficulty: E
 category: Drivers & Peripherals
+priority: 2
 order: 190
 ## Problem
 Simulate 32 GPIO pins: set direction bit for output; update latch to requested level only when output. Input clears direction and preserves latch. Return false for pin>=32. Ordinary modeled registers, not hardware-atomic.
@@ -14726,6 +14916,7 @@ bool gpio_config(gpio_t *g, unsigned pin, bool output, bool level)
 title: Non-Blocking LED Blink with Wrap-Safe Ticks
 difficulty: E
 category: Drivers & Peripherals
+priority: 2
 order: 191
 ## Problem
 Toggle LED when unsigned elapsed ticks >= period (period>0). Preserve phase by advancing last by whole elapsed periods, even if polling is delayed. Assume less than 2^32 ticks since last call. Return current LED state.
@@ -14799,6 +14990,7 @@ bool led_tick(blink_t *b, uint32_t now, uint32_t period)
 title: Implement a Table-Driven Finite State Machine
 difficulty: M
 category: Drivers & Peripherals
+priority: 2
 order: 192
 ## Problem
 State 0 idle,1 active,2 error. Events 0 start,1 complete,2 fault,3 reset. Idle start->active, active complete->idle, fault always->error, reset always->idle, other valid combinations stay. Invalid inputs leave state unchanged.
@@ -14870,6 +15062,7 @@ unsigned fsm_next(unsigned state, unsigned event)
 title: Implement Multiple Software Timers
 difficulty: M
 category: Drivers & Peripherals
+priority: 3
 order: 193
 ## Problem
 Four one-shot timers with start tick, duration and active flag. Poll at now; return bitmap of expired timers and deactivate them. Durations and elapsed time fit uint32; at most one wrap between start and poll.
@@ -14944,7 +15137,8 @@ uint32_t timers_poll(soft_timer_t *t, uint32_t now)
 @@@ crc32-ieee
 title: Implement CRC-32 IEEE (Bitwise and Lookup Table)
 difficulty: M
-category: Drivers & Peripherals
+category: Protocols & Parsing
+priority: 2
 order: 194
 ## Problem
 Compute reflected IEEE CRC-32 using polynomial 0xEDB88320, initial/final XOR 0xFFFFFFFF. table=true uses locally generated 256-entry lookup table; false uses bitwise update. Empty yields 0.
@@ -15026,6 +15220,7 @@ uint32_t crc32_ieee(const uint8_t *data, size_t n, bool table)
 title: Blocking Producer-Consumer with Mutex and Condition Variables
 difficulty: H
 category: Concurrency & RTOS
+priority: 3
 order: 195
 ## Problem
 Capacity 4 FIFO. Initialized pthread mutex and not_empty/not_full condition variables. put=true enqueues, false dequeues. Wait in a predicate loop; no cancellation or shutdown. Valid arguments.
@@ -15138,6 +15333,7 @@ void pc_transfer(queue_t *q, int *v, bool put)
 title: Synchronize Three Threads in Fixed Order
 difficulty: H
 category: Concurrency & RTOS
+priority: 2
 order: 196
 ## Problem
 Host simulation. Three workers with id 0,1,2 each call ordered_worker exactly once; use initialized mutex/condition and shared state next=0. Append ID to output only on its turn; broadcast after increment. No thread cancellation.
@@ -15233,6 +15429,7 @@ void ordered_worker(ordered_t *s, unsigned id)
 title: Atomic Increment with Compare-and-Swap
 difficulty: M
 category: Concurrency & RTOS
+priority: 3
 order: 197
 ## Problem
 Atomically increment uint32 counter modulo 2^32 and return new value. Use GCC/Clang __atomic builtins. Counter accesses concurrent with other threads must also be atomic.
@@ -15319,6 +15516,7 @@ uint32_t cas_inc(uint32_t *counter)
 title: Implement a Counting Semaphore Using Mutex and Condition Variable
 difficulty: M
 category: Concurrency & RTOS
+priority: 2
 order: 198
 ## Problem
 Initialized semaphore with count <= max (max>0). wait=true blocks until count>0 and decrements; false posts unless at max. Return false on post overflow. No cancellation.
@@ -15404,6 +15602,7 @@ bool sem_op(custom_sem_t *s, bool wait)
 title: Implement Thread-Safe One-Time Initialization
 difficulty: M
 category: Concurrency & RTOS
+priority: 2
 order: 199
 ## Problem
 Zero-initialize once_t. GCC atomics. Call supplied init callback exactly once across concurrent callers, all return only after callback completes. Callback must not recurse, fail or throw; callers may spin briefly.
@@ -15509,6 +15708,7 @@ void call_once_custom(once_t *o, init_fn init, void *arg)
 title: Implement RTOS Event Flags with Atomic Bit Updates
 difficulty: M
 category: Concurrency & RTOS
+priority: 2
 order: 200
 ## Problem
 Atomically OR set_bits into flags. Try take requested mask: all=true requires all bits, otherwise any matching; return acquired bits and clear only them. Zero mask returns 0. GCC atomics; nonblocking model.
@@ -15584,6 +15784,7 @@ uint32_t event_update(uint32_t *flags, uint32_t set_bits, uint32_t mask, bool al
 title: Thread-Safe Resource Pool with Timeout
 difficulty: H
 category: Concurrency & RTOS
+priority: 2
 order: 201
 ## Problem
 Four resources, bitmap 1 means used. Initialized mutex/condition with CLOCK_REALTIME. acquire=true waits for a free resource until absolute deadline, returns lowest free ID or -1; release validates ID and wakes waiter. No cancellation.
@@ -15679,6 +15880,7 @@ int resource_op(pool_t *p, bool acquire, int id, const struct timespec *deadline
 title: Fixed-Size Thread Pool Worker with Shared Job Queue
 difficulty: H
 category: Concurrency & RTOS
+priority: 2
 order: 202
 ## Problem
 Implement worker loop for initialized queue of up to 4 jobs, with mutex, condition, stop flag. Producers enqueue under lock and signal. Worker waits while empty and not stopping, pops FIFO job and runs callback outside lock; exits only when stopping and queue empty. No cancellation.
@@ -15787,6 +15989,7 @@ void worker_loop(pool_t *p)
 title: Implement RTOS Ready Queue with Priority Bitmap
 difficulty: M
 category: Concurrency & RTOS
+priority: 3
 order: 203
 ## Problem
 Model 32 distinct priority levels, priority 0 highest. Set or clear ready bit; return highest ready priority or -1 if empty. One ready flag per priority; caller handles same-priority task queues and synchronization.
@@ -15857,7 +16060,8 @@ int ready_update(uint32_t *map, unsigned priority, bool ready)
 @@@ iterative-tree-traversal
 title: Iterative Inorder, Preorder and Postorder Tree Traversal
 difficulty: M
-category: Advanced Systems Programming
+category: Trees, Heaps & Caches
+priority: 2
 order: 204
 ## Problem
 Write traversal values into out with capacity at least number of nodes. mode 0 inorder, 1 preorder, 2 postorder; invalid mode returns 0. Tree has at most 32 nodes. Use explicit stack, no recursion.
@@ -15942,7 +16146,8 @@ size_t traverse(const node_t *root, int *out, unsigned mode)
 @@@ multiword-resource-bitmap
 title: Allocate IRQ or DMA Channel IDs from a Multiword Bitmap
 difficulty: M
-category: Advanced Systems Programming
+category: Drivers & Peripherals
+priority: 3
 order: 205
 ## Problem
 Manage 96 resources with three uint32 bitmap words. Allocation picks lowest free ID or -1. Free validates ID and allocated state. Caller synchronizes access.
@@ -16026,7 +16231,8 @@ int resource_bitmap(uint32_t *words, bool alloc, int id)
 @@@ buddy-allocator
 title: Implement a Simplified Buddy Memory Allocator
 difficulty: H
-category: Advanced Systems Programming
+category: Pointers & Memory Management
+priority: 2
 order: 206
 ## Problem
 Model an arena of 8 unit blocks using binary tree state 0 free,1 split,2 allocated. Allocation of order 0..3 reserves aligned 2^order units, lowest available address; return offset or -1. Release requires exact offset and order of live allocation; reject invalid, coalesce free siblings. Zero-init tree.
@@ -16131,7 +16337,8 @@ int buddy_op(buddy_t *b, unsigned order, int offset, bool alloc)
 @@@ multilevel-page-table
 title: Simulate a Multilevel Page Table Walk
 difficulty: H
-category: Advanced Systems Programming
+category: Virtualization & Systems Programming
+priority: 3
 order: 207
 ## Problem
 Simulate a two-level translation with 4 entries at each level and 256-byte pages. VA is 12 bits; L1 bits 11:10 and L2 bits 9:8. Root entry stores table index (0..3) or -1; leaf stores physical frame or -1. Reject unmapped and invalid VA/frame. PA is uint32.
@@ -16205,7 +16412,8 @@ bool page_walk(const tables_t *t, uint32_t va, uint32_t *pa)
 @@@ virtual-physical-translation
 title: Translate Virtual Addresses with a Simulated Page Table
 difficulty: M
-category: Advanced Systems Programming
+category: Virtualization & Systems Programming
+priority: 3
 order: 208
 ## Problem
 16 virtual pages of size 4096. entries[i] is physical frame number or UINT32_MAX for unmapped. Translate VA and reject invalid virtual page, unmapped entries and physical overflow. Store PA on success.
@@ -16278,7 +16486,8 @@ bool translate_va(const uint32_t *entries, uint32_t va, uint32_t *pa)
 @@@ vm-memory-region-lookup
 title: Guest Physical Address Lookup Across VM Memory Regions
 difficulty: M
-category: Advanced Systems Programming
+category: Virtualization & Systems Programming
+priority: 2
 order: 209
 ## Problem
 Sorted nonoverlapping guest regions with base,length,host_offset, all ranges representable. Translate nonempty requested guest span to host offset if entirely contained in one region. Return false for holes, overflow or crossing boundaries. Binary search by base.
@@ -16361,7 +16570,8 @@ bool gpa_lookup(const region_t *r, size_t n, uint64_t addr, uint64_t len, uint64
 @@@ mmio-callback-device
 title: Simulate MMIO Device Register Callbacks
 difficulty: M
-category: Advanced Systems Programming
+category: Virtualization & Systems Programming
+priority: 2
 order: 210
 ## Problem
 Model a device with control at byte offset 0 (read/write), status at 4 (read only), and W1C status clear at 8 (write only). Only aligned 32-bit accesses supported. Return false for invalid address/direction. Register values stored in struct.
@@ -16446,7 +16656,8 @@ bool mmio_access(sim_dev_t *d, unsigned offset, uint32_t *value, bool write)
 @@@ virtio-split-descriptor-chain
 title: Validate a VirtIO Split Virtqueue Descriptor Chain
 difficulty: H
-category: Advanced Systems Programming
+category: Virtualization & Systems Programming
+priority: 2
 order: 211
 ## Problem
 Host model of split virtqueue direct descriptors only: addr,len,flags,next. flags bit0 NEXT, bit1 WRITE, bit2 INDIRECT unsupported; reject unknown flags, cycles, indices outside table, read after write, or any buffer span outside guest memory [0,mem_size). Reject zero length. Return total length or false; n<=64. Do not access guest memory.
@@ -16534,7 +16745,8 @@ bool validate_chain(const desc_t *d, unsigned n, unsigned head, uint64_t mem_siz
 @@@ dirty-page-bitmap
 title: Track Dirty Guest Pages in a Bitmap
 difficulty: M
-category: Advanced Systems Programming
+category: Virtualization & Systems Programming
+priority: 2
 order: 212
 ## Problem
 64 pages of 4096 bytes. Mark all pages touched by nonempty byte range [addr,addr+len); return false if range outside guest memory or length zero. On failure leave bitmap unchanged. No synchronization in model.
@@ -16605,7 +16817,8 @@ bool mark_dirty(uint64_t *map, uint64_t addr, uint64_t len)
 @@@ framebuffer-pixel-access
 title: Framebuffer Pixel Access with Stride and Format
 difficulty: M
-category: Advanced Systems Programming
+category: Drivers & Peripherals
+priority: 2
 order: 213
 ## Problem
 Access a byte framebuffer of size len, width,height,stride. bpp=2 RGB565 or 4 XRGB8888 in little-endian byte order. Coordinates must be in bounds; validate stride and byte offset without overflow. write stores low bpp bytes of *pixel; read decodes. Return false on invalid.
@@ -16686,7 +16899,8 @@ bool pixel_access(uint8_t *buf, size_t len, size_t w, size_t h, size_t stride, u
 @@@ framebuffer-rotate-90
 title: Rotate a Framebuffer 90 Degrees Clockwise
 difficulty: M
-category: Advanced Systems Programming
+category: Drivers & Peripherals
+priority: 1
 order: 214
 ## Problem
 Rotate a nonoverlapping source w×h uint32 pixel buffer into destination h×w. Both tightly packed, sizes valid, w*h fits size_t. Empty dimensions do nothing. Use explicit coordinate mapping.
@@ -16758,7 +16972,8 @@ void rotate_pixels(const uint32_t *src, uint32_t *dst, size_t w, size_t h)
 @@@ device-dependency-toposort
 title: Topologically Sort Device Initialization Dependencies
 difficulty: M
-category: Advanced Systems Programming
+category: Virtualization & Systems Programming
+priority: 1
 order: 215
 ## Problem
 Up to 32 devices. deps[i] is bitmap of prerequisites for device i. Return true and fill order with a valid initialization sequence (lowest available ID first), false on cycles or out-of-range bits. No dynamic allocation.
@@ -16842,7 +17057,8 @@ bool init_order(const uint32_t *deps, unsigned n, unsigned *order)
 @@@ character-device-operations
 title: Simulate Linux Character Device open, read, write, release and ioctl
 difficulty: H
-category: Advanced Systems Programming
+category: Drivers & Peripherals
+priority: 3
 order: 216
 ## Problem
 User-space simulation of a character driver, not a loadable kernel module. Single open allowed. Commands: 0 open,1 release,2 write from buf,3 read into buf,4 ioctl clear device and reset offset. Buffer capacity 16. Reads/writes advance file offset, transfer at most available bytes. ioctl clears data and length; open resets offset, release does not erase data. Return -1 for invalid commands/state.
@@ -16932,6 +17148,7 @@ int char_device(char_dev_t *d, unsigned op, uint8_t *buf, size_t n)
 title: Build an I2C Register Write Transaction
 difficulty: M
 category: Drivers & Peripherals
+priority: 3
 order: 217
 ## Problem
 Build byte-level I2C write sequence: START, 7-bit address shifted left with write bit 0, register index, up to 8 payload bytes, STOP. op kind 0=start,1=write byte,4=stop. Return total operations or 0 for invalid addr, length or capacity. Host simulation, not actual bus transfer.

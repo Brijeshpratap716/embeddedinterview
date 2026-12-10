@@ -533,3 +533,37 @@ html.dark .qa summary:hover .qt{color:var(--accent)}
 .dr-player [data-dr-action="play"][aria-pressed="true"]{background:var(--dr-done);color:white}
 @media(max-width:600px){.dr-player{padding:9px}.dr-viewport{padding:8px}.dr-cell{padding:4px 6px;min-width:27px}.dr-controls{display:grid;grid-template-columns:1fr 1fr}.dr-player button{min-height:36px}}
 @media(prefers-reduced-motion:reduce){.dr-frame,.dr-cell{animation:none!important;transition:none!important}}
+/* Topic-first interview problem library */
+.problem-stars{color:#b36a05;font-weight:700;letter-spacing:.09em;white-space:nowrap;font-size:17px}
+.dark .problem-stars{color:#fbbf24}
+.problem-stars .star-empty{color:var(--muted);font-weight:400}
+.practice-priority-help{color:var(--muted);font-size:13px;line-height:1.6;margin:8px 0 4px}
+.practice-priority-help .problem-stars{font-size:14px}
+.practice-filters{margin-top:12px}
+.practice-filters input[type="search"]{flex:1 1 200px;min-width:140px}
+.practice-filters select{max-width:100%}
+.practice-filters .count{flex-basis:100%;margin:4px 0 0}
+.practice-grouped tbody[hidden],#continuePractice[hidden]{display:none!important}
+.practice-grouped .practice-group-heading th{padding:17px 14px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg);text-transform:none;letter-spacing:normal}
+.practice-group-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.practice-group-title h2{font-size:17px;margin:0;color:var(--ink);font-weight:700}
+.practice-group-count{font-size:12px;font-weight:500;color:var(--muted)}
+.practice-grouped .practice-group-heading:hover th{background:var(--bg)}
+.practice-grouped .practice-priority,.practice-grouped .practice-difficulty{white-space:nowrap}
+.practice-grouped .practice-problem-name{min-width:0}
+.practice-grouped .n{white-space:nowrap}
+.practice-grouped tbody tr:last-child td{border-bottom:1px solid var(--line)}
+.practice-grouped tbody:last-child tr:last-child td{border-bottom:0}
+.problem-priority-label{font-size:12px;color:var(--muted)}
+#practiceEmpty:not([hidden]){padding:16px;margin:0}
+@media(max-width:640px){
+  .practice-table .practice-grouped{min-width:0}
+  .practice-table .practice-grouped thead th:nth-child(3){display:table-cell}
+  .practice-table .practice-grouped th,.practice-table .practice-grouped td{padding:10px 6px}
+  .practice-table .practice-grouped .st{width:28px}
+  .practice-table .practice-grouped .n{width:29px;font-size:11px}
+  .practice-grouped .problem-stars{font-size:14px;letter-spacing:0}
+  .practice-grouped .practice-problem-name a{font-size:13px;overflow-wrap:anywhere}
+  .practice-grouped .practice-difficulty .badge{font-size:10px;padding:3px 5px}
+  .practice-group-title h2{font-size:15px}
+}
