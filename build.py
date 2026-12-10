@@ -422,11 +422,12 @@ def build_problems(problems):
                     f'<td><a href="{url(p["slug"] + "/")}">{html.escape(p["title"])}</a></td><td class="tt">{html.escape(p["category"])}</td><td>{badge(p["difficulty"])}</td></tr>')
     opts = "".join(f'<option value="{slugify(c)}">{html.escape(c)}</option>' for c in cats)
     body = f"""
-<section class="wrap pagehead"><h1>Embedded C and C++ Coding Interview Questions</h1><p class="lead">{len(problems)} hands-on embedded C and C++ problems: bit manipulation, registers, drivers, buffers, RTOS patterns and parsers. Choose C or C++, write your code in the browser, press Run, and the test harness checks your solution. Each problem has a hint, a reference solution and an explanation.</p>
+<section class="wrap pagehead practice-head"><div class="practice-hero"><div><p class="practice-kicker">EMBEDDED INTERVIEW / PRACTICE</p><h1>Embedded C and C++ Coding Interview Questions</h1><p class="lead">Build real embedded engineering skills, one problem at a time. Practice bit manipulation, memory, drivers, buffers, algorithms and RTOS patterns in an interactive C/C++ workspace.</p><a class="btn" id="continuePractice" href="{url(problems[0]['slug'] + '/')}">Start practicing →</a></div><aside class="practice-progress"><span>Your progress</span><strong id="practiceSolved">0 / {len(problems)}</strong><progress id="practiceProgress" max="{len(problems)}" value="0"></progress><div class="practice-levels"><span class="level-e">Easy · <b id="practiceE">0</b> / {sum(p['difficulty'] == 'E' for p in problems)}</span><span class="level-m">Medium · <b id="practiceM">0</b> / {sum(p['difficulty'] == 'M' for p in problems)}</span><span class="level-h">Hard · <b id="practiceH">0</b> / {sum(p['difficulty'] == 'H' for p in problems)}</span></div><small>Progress is saved on this browser.</small></aside></div>
+<div class="practice-list-title"><h2>Problem set</h2><span>{len(cats)} categories · C &amp; C++</span></div>
 <div class="filters bank"><input id="bankQ" type="search" placeholder="Filter problems…"><select id="bankT"><option value="">All categories</option>{opts}</select>
 <select id="bankD"><option value="">All levels</option><option value="E">Easy</option><option value="M">Medium</option><option value="H">Hard</option></select>
 <label class="chk"><input type="checkbox" id="bankTodo"> Hide solved</label><span class="count" id="bankCount"></span></div></section>
-<section class="wrap"><table class="tbl" id="bank"><thead><tr><th></th><th>#</th><th>Problem</th><th>Category</th><th>Level</th></tr></thead><tbody>{''.join(rows)}</tbody></table></section>"""
+<section class="wrap practice-list"><div class="practice-table"><table class="tbl" id="bank"><thead><tr><th aria-label="Status">Status</th><th>#</th><th>Problem</th><th>Category</th><th>Difficulty</th></tr></thead><tbody>{''.join(rows)}</tbody></table><p id="practiceEmpty" hidden>No matching problems. Try changing your filters.</p></div></section>"""
     write("problems/index.html", page("problems/index.html", "Embedded C and C++ Coding Interview Questions", body,
           "Embedded C and C++ coding practice problems with hints and solutions: bit manipulation, ring buffers, drivers, RTOS.", "problems/"))
 
@@ -443,27 +444,35 @@ def build_problems(problems):
         pn = '<div class="pn">' + (f'<a href="../{url(prv["slug"] + "/")}">← {html.escape(prv["title"])}</a>' if prv else "<span></span>") + \
              (f'<a class="r" href="../{url(nxt["slug"] + "/")}">{html.escape(nxt["title"])} →</a>' if nxt else "<span></span>") + "</div>"
         body = f"""
-<div class="ide">
+<div class="ide practice-ide">
 <section class="ide-left">
+<div class="workspace-label"><span>▤ &nbsp; Description</span><span>{i + 1} / {len(problems)}</span></div>
 <div class="crumbs"><a href="../{url('')}">← All problems</a> · {html.escape(p['category'])}</div>
-<h1>{html.escape(p['title'])}</h1>
+<h1>{i + 1}. {html.escape(p['title'])}</h1>
 <div class="meta">{badge(p['difficulty'])}<button class="mark" data-id="p/{p['slug']}">Mark as solved</button></div>
 <div class="tabs" role="tablist">
 <button class="tab on" data-tab="t-problem">Problem</button><button class="tab" data-tab="t-hint">Hint</button><button class="tab" data-tab="t-sol">Solution</button><button class="tab" data-tab="t-exp">Explanation</button>
 </div>
 <div class="tabpane prose on" id="t-problem">{md(s.get('problem',''))}
-<p class="howto">Choose C or C++ and write your code on the right and press <b>Run</b> (or Ctrl + Enter). Hidden tests check your functions and print the result below the editor.</p></div>
+<p class="howto">Implement the starter functions, then select <b>Run tests</b> (Ctrl / ⌘ + Enter). All test assertions are visible in the Test cases panel. Stateful tests may share setup or run in loops.</p></div>
 <div class="tabpane prose" id="t-hint">{md(s.get('hint','Think about the constraints first.'))}</div>
 <div class="tabpane prose" id="t-sol"><div id="solution-c">{md(s.get('solution',''))}</div><div id="solution-cpp" hidden>{cpp_note}{cpp_solution_html}</div><p><button class="btn" id="loadSol">Load solution into editor</button></p></div>
 <div class="tabpane prose" id="t-exp">{md(s.get('explanation',''))}</div>
 {pn}
 </section>
 <section class="ide-right">
+<div class="workspace-label code-label"><span>&lt;/&gt; &nbsp; Code</span><span id="editorSaved">Saved locally</span></div>
 <div class="edtop"><select id="codeLang" aria-label="Programming language" title="Select programming language"><option value="c">C (GCC)</option><option value="cpp">C++ (G++)</option></select><span class="file" id="codeFile">solution.c</span>
-<span class="sp"></span><button class="ghost sm" id="resetCode" title="Restore the starter code">Reset</button><button class="ghost sm" id="copyCode">Copy</button><button class="btn run" id="runCode">▶ Run</button></div>
-<div class="edwrap"><pre class="gutter" id="gutter" aria-hidden="true">1</pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off">{html.escape(user_code)}</textarea></div>
-<div class="out" id="out"><div class="outhead"><span>Output</span><span class="muted" id="outStatus">Press Run to compile and test your code.</span></div><pre id="outText"></pre></div>
-<details class="tests"><summary>Show the hidden tests</summary><pre id="testPreview">{html.escape(tests)}</pre></details>
+<span class="sp"></span><button class="ghost sm" id="resetCode" title="Restore the starter code">Reset</button><button class="ghost sm" id="copyCode">Copy</button><button class="btn run" id="runCode">▶ Run tests</button></div>
+<div class="edwrap"><pre class="gutter" id="gutter" aria-hidden="true">1</pre><div class="code-layer"><pre id="codeHighlight" aria-hidden="true"></pre><textarea id="code" aria-label="Solution code editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off">{html.escape(user_code)}</textarea></div></div>
+<div class="editor-footer"><span id="editorPosition">Ln 1, Col 1</span><span>Spaces: 4 · Ctrl / ⌘ + Enter to run</span></div>
+<div class="test-panel">
+<div class="workspace-label test-label"><span>✓ &nbsp; Test cases</span><span id="testCount">Public tests</span></div>
+<div class="test-intro">Every check is shown below. The expected condition must be true; open the full harness for variable values, setup and loops.</div>
+<div id="testCases" class="case-list" aria-label="Public test assertions"></div>
+<details class="tests"><summary>View full test harness (inputs, setup &amp; expected conditions)</summary><pre id="testPreview">{html.escape(tests)}</pre></details>
+<div class="out" id="out"><div class="outhead"><span>Test result / Console</span><span class="muted" id="outStatus" role="status" aria-live="polite">Press Run tests to compile and execute.</span></div><pre id="outText"></pre></div>
+</div>
 <textarea id="starter" hidden>{html.escape(user_code)}</textarea><textarea id="tests" hidden>{html.escape(tests)}</textarea><textarea id="solsrc" hidden>{html.escape(sol_user)}</textarea>
 <textarea id="starter-cpp" hidden>{html.escape(cpp_user)}</textarea><textarea id="tests-cpp" hidden>{html.escape(cpp_tests)}</textarea><textarea id="solsrc-cpp" hidden>{html.escape(cpp_sol)}</textarea>
 </section>

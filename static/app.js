@@ -81,6 +81,16 @@
       });
       var dn = rows.filter(function (r) { return isDone(r.dataset.id); }).length;
       $("#bankCount").textContent = n + " shown · " + dn + " / " + rows.length + " done";
+      if ($("#practiceProgress")) {
+        $("#practiceSolved").textContent = dn + " / " + rows.length;
+        $("#practiceProgress").value = dn;
+        ["E","M","H"].forEach(function (level) {
+          $("#practice" + level).textContent = rows.filter(function (r) { return r.dataset.d === level && isDone(r.dataset.id); }).length;
+        });
+        $("#practiceEmpty").hidden = n !== 0;
+        var next = rows.find(function (r) { return !isDone(r.dataset.id); }) || rows[0];
+        if (next) { $("#continuePractice").href = $("a", next).href; $("#continuePractice").textContent = dn ? (dn === rows.length ? "Review problems →" : "Continue practicing →") : "Start practicing →"; }
+      }
     };
     [qi, ti, di, hd].forEach(function (el) { el.addEventListener("input", applyBank); el.addEventListener("change", applyBank); });
   }
@@ -152,16 +162,88 @@
       if ($("#solution-c")) $("#solution-c").hidden = language !== "c";
       if ($("#solution-cpp")) $("#solution-cpp").hidden = language !== "cpp";
       if ($("#testPreview")) $("#testPreview").textContent = source("tests");
+      renderCases();
       lines();
-      show("", "Press Run to compile and test your code.", "");
+      position();
+      show("", "Press Run tests to compile and execute.", "");
     }
 
+    var caseNodes;
+    function renderCases() {
+      var panel = $("#testCases");
+      if (!panel) return;
+      panel.textContent = "";
+      caseNodes = Object.create(null);
+      var count = 0;
+      source("tests").split("\n").forEach(function (line, i) {
+        if (!/\bCHECK\s*\(/.test(line) || /^\s*#/.test(line)) return;
+        var card = document.createElement("div"), heading = document.createElement("div"), title = document.createElement("span"), status = document.createElement("span"), expr = document.createElement("code");
+        card.className = "case-card"; heading.className = "case-heading"; title.textContent = "Case " + (++count) + " · line " + (i + 1);
+        status.className = "case-state"; status.textContent = "Not run";
+        expr.textContent = line.trim(); heading.append(title, status); card.append(heading, expr); panel.append(card);
+        caseNodes[i + 1] = { card: card, status: status };
+      });
+      $("#testCount").textContent = count + " public check" + (count === 1 ? "" : "s");
+      if (!count) panel.textContent = "See the full test harness for this problem.";
+    }
+    function setCaseState(state) {
+      Object.keys(caseNodes || {}).forEach(function (k) {
+        var c = caseNodes[k]; c.card.className = "case-card"; c.status.textContent = state;
+      });
+    }
+    function instrument(harness, cfg) {
+      // Collect counts by source line, including repeated assertions inside loops.
+      var print = language === "cpp" ? "std::printf" : "printf";
+      var n = harness.split("\n").length + 2;
+      var macro = /^#define CHECK\(c\).*$/m;
+      var finish = /^(\s*)((?:std::)?puts\(fails \? "Some tests failed" : "All tests passed"\);)/m;
+      if (!macro.test(harness) || !finish.test(harness)) return harness;
+      return "static unsigned ei_pass_counts[" + n + "], ei_fail_counts[" + n + "];\n#line 1 \"test_harness\"\n" +
+        harness.replace(macro, function () {
+          return "#define CHECK(c) do { if (!(c)) { ++ei_fail_counts[__LINE__]; " + print + "(\"FAIL line %d: %s\\n\", __LINE__, #c); fails++; } else { ++ei_pass_counts[__LINE__]; } } while (0)";
+        }).replace(finish, function (_, ws, end) {
+          return ws + "for (unsigned ei_i=1; ei_i<" + n + "; ++ei_i) if (ei_pass_counts[ei_i] || ei_fail_counts[ei_i]) " + print + "(\"EI_RESULT %u %u %u\\n\", ei_i, ei_pass_counts[ei_i], ei_fail_counts[ei_i]);\n    " + end;
+        });
+    }
+    function readCaseResults(stdout) {
+      var passed = 0, failed = 0, reported = 0;
+      var clean = stdout.replace(/^EI_RESULT (\d+) (\d+) (\d+)\r?$/gm, function (_, line, ok, bad) {
+        var c = caseNodes && caseNodes[line];
+        if (c) {
+          passed += +ok; failed += +bad; reported++;
+          c.card.className = "case-card " + (+bad ? "case-fail" : "case-pass");
+          c.status.textContent = +bad ? "Failed · " + bad + " / " + (+ok + +bad) : "Passed" + (+ok > 1 ? " × " + ok : "");
+        }
+        return "";
+      }).replace(/\n{3,}/g, "\n\n").trim();
+      if (reported) $("#testCount").textContent = passed + " passed · " + failed + " failed (assertions)";
+      return clean;
+    }
+    function position() {
+      var prefix = code.value.slice(0, code.selectionStart).split("\n");
+      if ($("#editorPosition")) $("#editorPosition").textContent = "Ln " + prefix.length + ", Col " + (prefix[prefix.length - 1].length + 1);
+    }
     function lines() {
       var n = code.value.split("\n").length, s = "";
       for (var i = 1; i <= n; i++) s += i + "\n";
       gutter.textContent = s;
+      var h = $("#codeHighlight");
+      if (h) {
+        var lex = /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|^[ \t]*#[^\n]*|\b(?:if|else|for|while|do|switch|case|break|continue|return|sizeof|typedef|struct|union|enum|static|const|volatile|extern|inline|unsigned|signed|void|char|short|int|long|float|double|bool|true|false|class|namespace|template|auto|nullptr|using|new|delete|uint\d+_t|int\d+_t|size_t|NULL)\b|\b(?:0[xX][\da-fA-F]+|\d+(?:\.\d+)?)[uUlLfF]*\b/gm;
+        var output = "", at = 0;
+        code.value.replace(lex, function (token, offset) {
+          output += esc(code.value.slice(at, offset));
+          var kind = /^\/[/*]/.test(token) ? "comment" : /^["']/.test(token) ? "string" : /^\s*#/.test(token) ? "directive" : /^\d/.test(token) ? "number" : "keyword";
+          output += '<span class="syn-' + kind + '">' + esc(token) + "</span>";
+          at = offset + token.length; return token;
+        });
+        h.innerHTML = output + esc(code.value.slice(at)) + "\n";
+        code.classList.add("highlighted");
+        h.scrollTop = code.scrollTop; h.scrollLeft = code.scrollLeft;
+      }
+      gutter.scrollTop = code.scrollTop;
     }
-    function save() { store.set(key(), code.value); lines(); }
+    function save() { store.set(key(), code.value); lines(); position(); if ($("#editorSaved")) $("#editorSaved").textContent = "Saved locally"; if (!running) { setCaseState("Not run"); $("#testCount").textContent = Object.keys(caseNodes || {}).length + " public checks"; show("", "Code changed · run tests again.", ""); } }
     restoreLanguage(store.get("ei-code-language", "c"));
     if (langSelect) langSelect.addEventListener("change", function () {
       if (running) { langSelect.value = language; return; }
@@ -169,7 +251,8 @@
       store.set("ei-code-language", language);
     });
     code.addEventListener("input", save);
-    code.addEventListener("scroll", function () { gutter.scrollTop = code.scrollTop; });
+    code.addEventListener("scroll", function () { gutter.scrollTop = code.scrollTop; var h = $("#codeHighlight"); if (h) { h.scrollTop = code.scrollTop; h.scrollLeft = code.scrollLeft; } });
+    ["click", "keyup", "select"].forEach(function (event) { code.addEventListener(event, position); });
     code.addEventListener("keydown", function (e) {
       var s = code.selectionStart, v = code.value;
       if (e.key === "Tab") {
@@ -189,7 +272,7 @@
 
     $("#resetCode").addEventListener("click", function () {
       if (!confirm("Replace your code with the starter code?")) return;
-      code.value = source("starter"); store.set(key(), null); lines();
+      code.value = source("starter"); store.set(key(), null); restoreLanguage(language);
     });
     $("#copyCode").addEventListener("click", function () {
       var b = this; (navigator.clipboard ? navigator.clipboard.writeText(code.value) : Promise.reject()).then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1200); }, function () { code.select(); });
@@ -221,8 +304,13 @@
       if (running) return;
       running = true;
       var cfg = configs[language];
-      var src = code.value + "\n" + source("tests");
+      var src = code.value + "\n" + instrument(source("tests"), cfg);
+      setCaseState("Running…");
+      $("#testCount").textContent = "Running checks…";
       show("busy", "Compiling and running…", "");
+      code.readOnly = true;
+      $("#resetCode").disabled = true;
+      if ($("#loadSol")) $("#loadSol").disabled = true;
       $("#runCode").disabled = true;
       if (langSelect) langSelect.disabled = true;
       fetch("https://godbolt.org/api/compiler/" + cfg.compiler + "/compile", {
@@ -246,7 +334,7 @@
           show("bad", "Compile error", texts(b.stderr).replace(/<source>/g, cfg.file));
           return;
         }
-        var stdout = texts(r.stdout), stderr = texts(r.stderr);
+        var stdout = readCaseResults(texts(r.stdout)), stderr = texts(r.stderr);
         var txt = stdout + (stderr ? "\n" + stderr : "");
         var warn = texts(b.stderr);
         if (warn) txt += "\n\nCompiler warnings:\n" + warn.replace(/<source>/g, cfg.file);
@@ -261,7 +349,14 @@
         }
       }).catch(function () {
         show("bad", "Could not reach the online compiler.", "Check your internet connection and try again.\nYou can also run your code with the test harness locally: " + cfg.command + " -std=" + cfg.standard + " -Wall " + cfg.file + " && ./a.out");
-      }).then(function () { running = false; $("#runCode").disabled = false; if (langSelect) langSelect.disabled = false; });
+      }).then(function () {
+        running = false; code.readOnly = false;
+        $("#runCode").disabled = false; $("#resetCode").disabled = false;
+        if ($("#loadSol")) $("#loadSol").disabled = false;
+        if (langSelect) langSelect.disabled = false;
+        Object.keys(caseNodes || {}).forEach(function (k) { if (caseNodes[k].status.textContent === "Running…") caseNodes[k].status.textContent = "Not reported"; });
+        if ($("#testCount").textContent === "Running checks…") $("#testCount").textContent = "No individual results reported";
+      });
     }
     $("#runCode").addEventListener("click", run);
   }
