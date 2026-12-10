@@ -9,50 +9,438 @@ desc: Keywords, storage classes, scope, the preprocessor, integer rules, undefin
 Almost every embedded interview opens with C. These questions cover the language itself: types, storage classes, the preprocessor, integer conversion rules, and the corners where C stops protecting you. Each answer gives the one-line answer first, then the explanation, an example, and the traps interviewers look for.
 
 ### What are the storage classes in C? {E}
-Storage classes in C determine the **lifetime, storage duration and linkage** of variables.
+Storage classes in C define the **scope, lifetime, linkage and storage behavior** of variables and functions.
 
-#### **1. Types of storage classes**
+There are four traditional storage classes in C:
 
-| Storage class | Scope | Lifetime | Default value |
-|---|---|---|---|
-| `auto` | Local | Until block exits | Indeterminate |
-| `register` | Local | Until block exits | Indeterminate |
-| `static` | Local or file | Entire program | Zero |
-| `extern` | Depends on declaration | Entire program for ordinary objects | Zero at definition, if not explicitly initialized |
-| `_Thread_local` | Depends on declaration | Thread lifetime | Zero |
+1. `auto`
+2. `register`
+3. `static`
+4. `extern`
 
-#### **2. Example**
+Modern C also provides thread-local storage. Additionally, `typedef` and C23's `constexpr` are formally classified as storage-class specifiers.
+
+#### 1. auto Storage Class
+
+`auto` is the default storage class for local variables declared inside a function or block.
 
 ```c
-int global = 100;
+#include <stdio.h>
 
 void fun(void)
 {
-    auto int a = 10;
-    register int b = 20;
-    static int c = 0;
-    extern int global;
+	auto int a = 10;
+	int b = 20;	/* auto by default */
 
-    printf("%d ", ++c);
+	printf("%d %d\n", a, b);
 }
 ```
 
-Calling `fun()` three times prints `1 2 3`, because `static` retains its value between function calls.
-
-#### **3. Typical memory location**
-
-| Variable | Memory location |
+| Property | Description |
 |---|---|
-| `auto` | Stack |
-| `register` | CPU register or stack |
-| Initialized static/global | `.data` |
-| Zero-initialized static/global | `.bss` |
+| Scope | Within the declared block |
+| Lifetime | Until the block exits |
+| Storage | Typically stack or CPU register |
+| Default value | Indeterminate if not initialized |
+| Linkage | No linkage |
 
-Actual placement depends on the compiler and linker.
+Every time the function is called, a new instance of the local variable is created.
 
-**Interview takeaway:** `auto` is used for ordinary local variables, `register` suggests fast access, `static` preserves lifetime or restricts linkage, and `extern` typically provides access to variables defined elsewhere.
+#### 2. register Storage Class
 
-C11 introduced `_Thread_local`. The `typedef` keyword is also grammatically a storage-class specifier, but it creates a type alias rather than allocating storage.
+The `register` keyword suggests to the compiler that a variable will be frequently accessed and should be stored in a CPU register, if practical.
+
+```c
+#include <stdio.h>
+
+void fun(void)
+{
+	register int i;
+
+	for (i = 0; i < 5; i++)
+		printf("%d\n", i);
+}
+```
+
+| Property | Description |
+|---|---|
+| Scope | Within the declared block |
+| Lifetime | Until the block exits |
+| Storage | CPU register or memory |
+| Default value | Indeterminate |
+| Linkage | No linkage |
+
+**Important points:**
+
+- The compiler is not obligated to store the variable in a CPU register.
+- We cannot use the address-of operator (`&`) on a variable declared with `register`.
+- Modern optimizing compilers automatically decide which variables should use CPU registers.
+
+```c
+register int x = 10;
+int *ptr = &x;	/* Compilation error */
+```
+
+#### 3. static Storage Class
+
+The `static` keyword has different meanings depending on where it is used.
+
+##### A. Static local variable
+
+A static local variable retains its value between multiple function calls.
+
+```c
+#include <stdio.h>
+
+void fun(void)
+{
+	int a = 0;
+	static int b = 0;
+
+	a++;
+	b++;
+
+	printf("a = %d, b = %d\n", a, b);
+}
+
+int main(void)
+{
+	fun();
+	fun();
+	fun();
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+a = 1, b = 1
+a = 1, b = 2
+a = 1, b = 3
+```
+
+<div style="max-width:680px;margin:16px 0">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 255" width="100%" role="img" aria-label="Automatic versus static local variable across three function calls">
+  <text x="170" y="17" font-size="13" font-weight="bold" text-anchor="middle" fill="currentColor">Automatic vs static local variable</text>
+  <text x="85" y="39" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Automatic (a)</text>
+  <text x="255" y="39" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Static (b)</text>
+  <rect x="5" y="47" width="160" height="63" rx="6" fill="#64748b" fill-opacity=".10" stroke="#94a3b8"/>
+  <rect x="175" y="47" width="160" height="63" rx="6" fill="#16a34a" fill-opacity=".08" stroke="#16a34a"/>
+  <text x="85" y="62" font-size="10" text-anchor="middle" fill="currentColor">Function call 1</text>
+  <text x="255" y="62" font-size="10" text-anchor="middle" fill="currentColor">Function call 1</text>
+  <text x="85" y="83" font-size="19" font-weight="bold" text-anchor="middle" fill="currentColor">1</text>
+  <text x="255" y="83" font-size="19" font-weight="bold" text-anchor="middle" fill="#16a34a">1</text>
+  <text x="85" y="100" font-size="10" text-anchor="middle" fill="currentColor">Created again</text>
+  <text x="255" y="100" font-size="10" text-anchor="middle" fill="currentColor">Value retained</text>
+  <rect x="5" y="116" width="160" height="63" rx="6" fill="#64748b" fill-opacity=".10" stroke="#94a3b8"/>
+  <rect x="175" y="116" width="160" height="63" rx="6" fill="#16a34a" fill-opacity=".08" stroke="#16a34a"/>
+  <text x="85" y="131" font-size="10" text-anchor="middle" fill="currentColor">Function call 2</text>
+  <text x="255" y="131" font-size="10" text-anchor="middle" fill="currentColor">Function call 2</text>
+  <text x="85" y="152" font-size="19" font-weight="bold" text-anchor="middle" fill="currentColor">1</text>
+  <text x="255" y="152" font-size="19" font-weight="bold" text-anchor="middle" fill="#16a34a">2</text>
+  <text x="85" y="169" font-size="10" text-anchor="middle" fill="currentColor">Created again</text>
+  <text x="255" y="169" font-size="10" text-anchor="middle" fill="currentColor">Value retained</text>
+  <rect x="5" y="185" width="160" height="63" rx="6" fill="#64748b" fill-opacity=".10" stroke="#94a3b8"/>
+  <rect x="175" y="185" width="160" height="63" rx="6" fill="#16a34a" fill-opacity=".08" stroke="#16a34a"/>
+  <text x="85" y="200" font-size="10" text-anchor="middle" fill="currentColor">Function call 3</text>
+  <text x="255" y="200" font-size="10" text-anchor="middle" fill="currentColor">Function call 3</text>
+  <text x="85" y="221" font-size="19" font-weight="bold" text-anchor="middle" fill="currentColor">1</text>
+  <text x="255" y="221" font-size="19" font-weight="bold" text-anchor="middle" fill="#16a34a">3</text>
+  <text x="85" y="238" font-size="10" text-anchor="middle" fill="currentColor">Created again</text>
+  <text x="255" y="238" font-size="10" text-anchor="middle" fill="currentColor">Value retained</text>
+</svg>
+</div>
+
+| Property | Description |
+|---|---|
+| Scope | Within the declared block |
+| Lifetime | Entire program execution |
+| Storage | Typically .data or .bss |
+| Default value | Zero |
+| Linkage | No linkage |
+
+##### B. Static global variable
+
+A static global variable has internal linkage, meaning it cannot be directly accessed by name from another translation unit (typically another C source file).
+
+**driver.c**
+
+```c
+static int device_status = 1;
+
+void update_status(void)
+{
+	device_status = 0;
+}
+```
+
+**main.c**
+
+```c
+extern int device_status;	/* Cannot access driver.c's static variable */
+```
+
+This is commonly used in embedded systems and Linux device drivers to keep internal driver variables private.
+
+##### C. Static function
+
+A static function has internal linkage and cannot be directly called by name from another translation unit.
+
+```c
+static void hardware_init(void)
+{
+	/* Initialize hardware registers */
+}
+
+void driver_init(void)
+{
+	hardware_init();
+}
+```
+
+This provides encapsulation at the source-file level.
+
+#### 4. extern Storage Class
+
+The `extern` keyword is commonly used to declare a global variable or function that is defined elsewhere.
+
+**file1.c**
+
+```c
+int counter = 100;
+```
+
+**file2.c**
+
+```c
+#include <stdio.h>
+
+extern int counter;
+
+int main(void)
+{
+	printf("%d\n", counter);
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+100
+```
+
+<div style="max-width:680px;margin:16px 0">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 160" width="100%" role="img" aria-label="The declaration and definition of counter refer to the same memory location">
+  <rect x="8" y="8" width="146" height="70" rx="7" fill="#64748b" fill-opacity=".10" stroke="#94a3b8"/>
+  <rect x="186" y="8" width="146" height="70" rx="7" fill="#64748b" fill-opacity=".10" stroke="#94a3b8"/>
+  <text x="81" y="29" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">file1.c</text>
+  <text x="259" y="29" font-size="12" fill="currentColor" text-anchor="middle" font-weight="bold">file2.c</text>
+  <text x="81" y="48" font-size="10.5" fill="currentColor" text-anchor="middle">int counter = 100;</text>
+  <text x="259" y="48" font-size="10.5" fill="currentColor" text-anchor="middle">extern int counter;</text>
+  <text x="81" y="65" font-size="10" fill="currentColor" text-anchor="middle">Definition</text>
+  <text x="259" y="65" font-size="10" fill="currentColor" text-anchor="middle">Declaration</text>
+  <path d="M81 78 V96 H145 V110 M259 78 V96 H195 V110 M140 104 L145 111 L150 104 M190 104 L195 111 L200 104" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <rect x="99" y="112" width="142" height="40" rx="6" fill="#16a34a" fill-opacity=".10" stroke="#16a34a"/>
+  <text x="170" y="129" fill="currentColor" font-size="12" text-anchor="middle" font-weight="bold">counter = 100</text>
+  <text x="170" y="142" fill="currentColor" font-size="10" text-anchor="middle">Same memory location</text>
+</svg>
+</div>
+
+| Property | Description |
+|---|---|
+| Scope | Depends on declaration location |
+| Lifetime | Entire program execution for the referenced global object |
+| Storage | Typically .data or .bss |
+| Default value | Zero for an uninitialized global definition |
+| Linkage | Usually external |
+
+An `extern` declaration without an initializer normally does not allocate memory.
+
+```c
+extern int x;		/* Declaration */
+int x = 10;		/* Definition */
+extern int y = 20;	/* Definition at file scope */
+```
+
+#### 5. _Thread_local Storage Class (C11)
+
+Thread-local storage provides a separate copy of a variable for each thread.
+
+```c
+_Thread_local int counter = 0;
+
+void increment(void)
+{
+	counter++;
+}
+```
+
+If three threads execute this function, each thread modifies its own independent counter.
+
+<div style="max-width:680px;margin:16px 0">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 155" width="100%" role="img" aria-label="Three threads with independent copies of counter">
+  <rect x="7" y="10" width="102" height="105" rx="8" fill="#64748b" fill-opacity=".08" stroke="#94a3b8"/>
+  <text x="58" y="31" font-size="12" font-weight="bold" fill="currentColor" text-anchor="middle">Thread 1</text>
+  <rect x="17" y="45" width="82" height="50" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/>
+  <text x="58" y="63" font-size="11" fill="currentColor" text-anchor="middle">counter</text>
+  <text x="58" y="84" font-size="17" font-weight="bold" fill="#0d9488" text-anchor="middle">5</text>
+  <rect x="119" y="10" width="102" height="105" rx="8" fill="#64748b" fill-opacity=".08" stroke="#94a3b8"/>
+  <text x="170" y="31" font-size="12" font-weight="bold" fill="currentColor" text-anchor="middle">Thread 2</text>
+  <rect x="129" y="45" width="82" height="50" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/>
+  <text x="170" y="63" font-size="11" fill="currentColor" text-anchor="middle">counter</text>
+  <text x="170" y="84" font-size="17" font-weight="bold" fill="#0d9488" text-anchor="middle">2</text>
+  <rect x="231" y="10" width="102" height="105" rx="8" fill="#64748b" fill-opacity=".08" stroke="#94a3b8"/>
+  <text x="282" y="31" font-size="12" font-weight="bold" fill="currentColor" text-anchor="middle">Thread 3</text>
+  <rect x="241" y="45" width="82" height="50" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/>
+  <text x="282" y="63" font-size="11" fill="currentColor" text-anchor="middle">counter</text>
+  <text x="282" y="84" font-size="17" font-weight="bold" fill="#0d9488" text-anchor="middle">8</text>
+  <text x="170" y="139" font-size="11" fill="currentColor" text-anchor="middle">Independent memory for each thread</text>
+</svg>
+</div>
+
+| Property | Description |
+|---|---|
+| Scope | Depends on declaration |
+| Lifetime | Entire lifetime of the thread |
+| Storage | Thread-local storage (TLS) |
+| Default value | Zero |
+| Linkage | Depends on declaration |
+
+In C23, `thread_local` is directly available as a keyword.
+
+#### 6. typedef
+
+`typedef` is formally classified as a storage-class specifier, but it does not allocate memory or determine storage duration. It creates an alias for an existing data type.
+
+```c
+typedef unsigned int uint32;
+
+uint32 counter = 10;
+```
+
+This is particularly useful for structures, function pointers and hardware-specific data types.
+
+#### 7. constexpr (C23)
+
+The `constexpr` specifier declares an object whose value is a compile-time constant.
+
+```c
+constexpr int BUFFER_SIZE = 128;
+
+char buffer[BUFFER_SIZE];
+```
+
+Unlike a normal `const` variable in C, a `constexpr` integer can be used in integer constant expressions.
+
+C23 also extends `auto` to support type inference.
+
+---
+
+#### Comparison of storage classes
+
+| Property | auto | register | static | extern | thread_local |
+|---|---|---|---|---|---|
+| Lifetime | Block | Block | Program | Usually program | Thread |
+| Default value | Indeterminate | Indeterminate | Zero | Zero for definition | Zero |
+| Typical memory | Stack | Register/stack | Data/BSS | Data/BSS | TLS |
+| Retains value across calls | No | No | Yes | Yes | Yes |
+| Address accessible using `&` | Yes | No | Yes | Yes | Yes |
+| Linkage | None | None | Internal or none | Usually external | Depends |
+
+#### Where are these variables stored in memory?
+
+<div style="max-width:680px;margin:16px 0">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 370" width="100%" role="img" aria-label="Typical process memory layout showing stack, heap, BSS, data, text and rodata">
+  <text x="81" y="16" font-size="11" fill="currentColor" text-anchor="middle">High address</text>
+  <rect x="10" y="28" width="143" height="52" rx="4" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/>
+  <text x="81.5" y="47" font-size="13" fill="currentColor" font-weight="bold" text-anchor="middle">Stack</text>
+  <text x="81.5" y="62" font-size="10" fill="currentColor" text-anchor="middle">Local variables</text>
+  <rect x="10" y="159" width="143" height="45" rx="4" fill="#8b5cf6" fill-opacity=".13" stroke="#8b5cf6"/>
+  <text x="81.5" y="178" font-size="13" fill="currentColor" font-weight="bold" text-anchor="middle">Heap</text>
+  <text x="81.5" y="193" font-size="10" fill="currentColor" text-anchor="middle">Dynamic allocation</text>
+  <rect x="10" y="208" width="143" height="45" rx="4" fill="#d97706" fill-opacity=".13" stroke="#d97706"/>
+  <text x="81.5" y="227" font-size="13" fill="currentColor" font-weight="bold" text-anchor="middle">.bss</text>
+  <text x="81.5" y="242" font-size="10" fill="currentColor" text-anchor="middle">Zero-initialized</text>
+  <rect x="10" y="257" width="143" height="45" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/>
+  <text x="81.5" y="276" font-size="13" fill="currentColor" font-weight="bold" text-anchor="middle">.data</text>
+  <text x="81.5" y="291" font-size="10" fill="currentColor" text-anchor="middle">Initialized data</text>
+  <rect x="10" y="306" width="143" height="45" rx="4" fill="#64748b" fill-opacity=".13" stroke="#64748b"/>
+  <text x="81.5" y="325" font-size="13" fill="currentColor" font-weight="bold" text-anchor="middle">.text / .rodata</text>
+  <text x="81.5" y="340" font-size="10" fill="currentColor" text-anchor="middle">Code / read-only data</text>
+  <path d="M81 86 V125 M75 118 L81 126 L87 118 M81 153 V135 M75 142 L81 134 L87 142" stroke="currentColor" stroke-width="1.5" fill="none"/>
+  <path d="M155 53 H171" stroke="#94a3b8"/>
+  <text x="180" y="52" font-size="11.5" font-family="monospace" fill="currentColor">int a = 10;</text>
+  <text x="180" y="67" font-size="10" fill="currentColor">Local variable</text>
+  <path d="M155 180 H171" stroke="#94a3b8"/>
+  <text x="180" y="179" font-size="11.5" font-family="monospace" fill="currentColor">malloc(100);</text>
+  <text x="180" y="194" font-size="10" fill="currentColor">Allocated memory</text>
+  <path d="M155 229 H171" stroke="#94a3b8"/>
+  <text x="180" y="228" font-size="11.5" font-family="monospace" fill="currentColor">static int x;</text>
+  <text x="180" y="243" font-size="10" fill="currentColor">Zero-initialized static</text>
+  <path d="M155 278 H171" stroke="#94a3b8"/>
+  <text x="180" y="277" font-size="11.5" font-family="monospace" fill="currentColor">static int y = 10;</text>
+  <text x="180" y="292" font-size="10" fill="currentColor">Initialized static</text>
+  <path d="M155 327 H171" stroke="#94a3b8"/>
+  <text x="180" y="326" font-size="11.5" font-family="monospace" fill="currentColor">void fun(void);</text>
+  <text x="180" y="341" font-size="10" fill="currentColor">Function code</text>
+  <text x="81" y="366" font-size="11" fill="currentColor" text-anchor="middle">Low address</text>
+</svg>
+</div>
+
+*Typical process memory layout. Actual placement depends on the compiler, architecture, optimization and linker script.*
+
+```c
+int a;				/* .bss */
+int b = 10;			/* .data */
+
+static int c;			/* .bss */
+static int d = 20;		/* .data */
+
+void fun(void)
+{
+	int e = 10;		/* Typically stack */
+	register int f = 20;	/* Register or stack */
+	static int g;		/* .bss */
+	static int h = 30;	/* .data */
+	extern int b;		/* Refers to existing b */
+}
+```
+
+In embedded systems, the startup code typically copies the `.data` section from Flash to RAM and initializes the `.bss` section to zero before calling `main()`.
+
+#### Storage class vs storage duration
+
+These are two different concepts. C defines four storage durations:
+
+| Storage duration | Example | Lifetime |
+|---|---|---|
+| Automatic | `int x;` inside function | Block execution |
+| Static | `static int x;` | Entire program |
+| Thread | `_Thread_local int x;` | Thread lifetime |
+| Allocated | `malloc(100)` | Allocation until deallocation |
+
+`malloc()` is not a storage class; it provides dynamically allocated memory.
+
+#### Important interview follow-up questions
+
+| Importance | Question | Answer |
+|---|---|---|
+| ★★★ | Can a static variable be accessed outside its function? | Not directly by name, but it can be accessed through a valid pointer. |
+| ★★★ | Can a static function be called from another file? | Not directly by name, but through a function pointer. |
+| ★★★ | Why are static variables initialized to zero? | C guarantees zero initialization for uninitialized objects with static storage duration. |
+| ★★★ | Are static variables thread-safe? | No, concurrent modifications may require synchronization. |
+| ★★★ | What is the difference between static and extern? | At file scope, static provides internal linkage, while extern normally provides external linkage. |
+| ★★★ | Does extern allocate memory? | A declaration without an initializer does not define a new object. |
+| ★★★ | What happens to static variables during recursion? | All recursive calls share the same static variable. |
+| ★★ | Can a register variable be stored in RAM? | Yes, the compiler decides. |
+| ★★ | Can static and volatile be used together? | Yes, they serve different purposes. |
+| ★★ | Can a static variable be initialized with a runtime function call? | No, standard C requires a suitable constant initializer for static storage duration. |
+
+**Interview takeaway:** `auto` provides temporary local storage, `register` suggests fast access, `static` provides persistent storage or internal linkage, `extern` enables sharing across translation units, and `thread_local` provides independent storage for each thread.
 
 ### What does the static keyword do in different contexts? {E}
 The `static` keyword in C controls the **lifetime and linkage** of variables and functions. Its behaviour depends on where it is used.
