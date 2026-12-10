@@ -36,6 +36,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Validate C and C++ starter code
         run: python3 scripts/check_problem_starters.py
+      - name: Validate all C and C++ reference solutions (visible and hidden tests)
+        run: python3 scripts/check_problem_solutions.py
       - run: python3 build.py
       - uses: actions/upload-pages-artifact@v3
         with:
