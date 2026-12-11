@@ -1,0 +1,43 @@
+<section class="wrap narrow single">
+  <h1>AI Mock Interview</h1>
+  <p class="lead">Practice an embedded systems interview in ChatGPT. Get follow-up questions based on your answers and feedback at the end.</p>
+  <form id="interview-setup" class="fform" aria-label="Interview setup">
+    <label>Interview focus
+      <select id="interview-focus">
+        <option>Resume and projects</option>
+        <option>Embedded C and firmware</option>
+        <option>Linux kernel and device drivers</option>
+        <option>Android display and DRM/KMS</option>
+        <option>RTOS and concurrency</option>
+        <option>ARM architecture and board bring-up</option>
+        <option>QEMU/KVM and virtualization</option>
+        <option>Embedded system design and debugging</option>
+      </select>
+    </label>
+    <label>Experience level
+      <select id="interview-level">
+        <option>Entry-level</option>
+        <option selected>Mid-level</option>
+        <option>Senior</option>
+      </select>
+    </label>
+    <label>Interview prompt
+      <textarea id="interview-prompt" rows="9" spellcheck="false" readonly>Act as an embedded systems mock interviewer. Use my resume and target role if provided. Ask one technical question at a time and follow up based on my answers. Focus on practical debugging and design trade-offs. When I say “End interview,” summarize my strengths, technical gaps, and what I should practice next.</textarea>
+    </label>
+    <div class="home-actions">
+      <button type="button" class="btn" id="interview-copy" hidden>Copy interview prompt</button>
+      <a class="home-secondary" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
+    </div>
+    <div id="interview-status" role="status"></div>
+  </form>
+  <div class="prose">
+    <h2>Start your interview</h2>
+    <ol>
+      <li>Copy the prompt and paste it into a new ChatGPT conversation. Before sending, optionally attach your resume or paste a short summary of your projects and the job description.</li>
+      <li>Send the prompt, then turn on ChatGPT Voice in the same conversation if available. If Voice is unavailable, answer in text.</li>
+      <li>Say or type “End interview” to get feedback in the same chat.</li>
+    </ol>
+    <p>Use your own ChatGPT account. Share your resume directly in ChatGPT. EmbeddedInterview.com does not receive your resume, audio or transcript through this page.</p>
+  </div>
+</section>
+<script src="../static/mock-interview.js" defer></script>
