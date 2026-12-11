@@ -12,7 +12,8 @@
 <label><span id="ai-iv-file-label">Resume (required)</span> · PDF, DOCX or TXT up to 2 MB<input id="ai-iv-resume" type="file" accept=".pdf,.docx,.txt" required></label>
 <label>Target role (optional)<input id="ai-iv-role" maxlength="120" placeholder="Senior Embedded Linux Engineer"></label>
 <label>Job description (optional)<textarea id="ai-iv-jd" maxlength="4000" rows="3"></textarea></label>
-<label>Duration<select id="ai-iv-duration"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></label>
+<label>Duration<select id="ai-iv-duration"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60">60 minutes</option></select></label>
+<p class="ai-muted">Sessions end when time runs out or you reach the question cap. Up to 10 questions for 5–15 minutes, 20 for 30 minutes and 40 for 60 minutes.</p>
 <label>Beta invite code<input type="password" id="ai-iv-invite" maxlength="200" autocomplete="off" required></label>
 <label class="ai-consent"><input type="checkbox" id="ai-iv-consent" required> I agree to send my selected domain, role, job description, answers and any uploaded resume text to the AI provider. Browser speech recognition may send audio to the browser's speech service. This is a practice assessment, not a hiring decision. Do not upload confidential information. <a href="../privacy/">Privacy policy</a>.</label>
 <button type="submit" class="btn" id="ai-iv-start" disabled>Start interview</button>
