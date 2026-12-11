@@ -1,0 +1,51 @@
+name: AI practice checks
+on:
+  pull_request:
+    paths:
+      - 'ai_practice_api/**'
+      - 'static/ai-*'
+      - 'static/app.js'
+      - 'content/ai-practice-config.json'
+      - 'content/pages/ai-mock-interview.html'
+      - 'build.py'
+      - '.github/workflows/ai-practice-check.yml'
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install markdown pygments -r ai_practice_api/requirements.txt
+      - run: python -m py_compile build.py ai_practice_api/main.py
+      - run: node --check static/app.js && node --check static/ai-code.js && node --check static/ai-interview.js
+      - run: python build.py
+      - run: test -f site/mock-interview/index.html && grep -q 'AI Code Evaluation' site/problems/missing-number/index.html
+      - name: Offline API smoke checks
+        working-directory: ai_practice_api
+        run: |
+          python - <<'PY'
+          import base64
+          from unittest.mock import patch
+          from fastapi.testclient import TestClient
+          import main
+          review = dict(correctness=95, complexity=100, edge_cases=90, code_quality=75, time_complexity='O(n)', space_complexity='O(1)', strengths='Good', issues='Overflow', improvements='Use wider type')
+          assert main.review_score(review) == 91
+          assert main.extract_resume('resume.txt', base64.b64encode(b'Embedded C').decode()) == 'Embedded C'
+          with patch.dict('os.environ', {}, clear=True):
+              with TestClient(main.app) as c:
+                  assert c.get('/health').json()['ready'] is False
+                  assert c.post('/code/evaluate', json={}).status_code == 503
+                  assert c.post('/interview/finish', json={}).status_code == 401
+          with patch.dict('os.environ', {'OPENAI_API_KEY': 'fake-key', 'AI_INVITE_CODE': 'test-invite-1234567890'}):
+              with TestClient(main.app) as c:
+                  assert c.post('/code/evaluate', json={'invite':'invalid'}).status_code == 403
+                  assert c.post('/code/evaluate', json={'invite':'test-invite-1234567890'}).status_code == 400
+                  assert c.post('/interview/start', json={'invite':'test-invite-1234567890'}).status_code == 400
+          PY
