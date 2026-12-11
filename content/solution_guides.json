@@ -3091,5 +3091,297 @@
       "Finish transaction. Bus: STOP; Operation count: 6."
     ],
     "complexity": "O(n) time, O(1) auxiliary space"
+  },
+  "xor-swap": {
+    "steps": [
+      "Return immediately if both pointers alias the same object",
+      "a ^= b stores the XOR of both values in a",
+      "b ^= a recovers the original a in b",
+      "a ^= b recovers the original b in a"
+    ],
+    "example": "*a = 5 (0101), *b = 9 (1001)",
+    "dryrun": [
+      "a ^= b: a = 0101 ^ 1001 = 1100 (12).",
+      "b ^= a: b = 1001 ^ 1100 = 0101 (5).",
+      "a ^= b: a = 1100 ^ 0101 = 1001 (9). Values swapped."
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "swap-nibbles-byte": {
+    "steps": [
+      "Shift x left by 4 to move the low nibble up",
+      "Shift x right by 4 to move the high nibble down",
+      "OR the two parts and truncate to 8 bits"
+    ],
+    "example": "x = 0x12 (0001 0010)",
+    "dryrun": [
+      "x << 4 = 0010 0000 after truncation to 8 bits.",
+      "x >> 4 = 0000 0001.",
+      "OR gives 0010 0001 = 0x21."
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "two-single-numbers": {
+    "steps": [
+      "XOR all elements to get diff = p ^ q",
+      "Isolate the lowest set bit of diff",
+      "XOR elements with that bit set into p and the rest into q",
+      "Return the smaller value first"
+    ],
+    "example": "{2, 4, 7, 9, 2, 4}",
+    "dryrun": [
+      "XOR of all = 7 ^ 9 = 0111 ^ 1001 = 1110.",
+      "Lowest set bit = 0010.",
+      "Group with bit set: 2, 7, 2 gives 7. Other group: 4, 9, 4 gives 9."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "shift-arithmetic": {
+    "steps": [
+      "mul7: shift left by 3 to get 8x, then subtract x",
+      "div_pow2: shift right by k",
+      "mod_pow2: AND with a mask of k low ones"
+    ],
+    "example": "x = 13, k = 3",
+    "dryrun": [
+      "13 << 3 = 104; 104 - 13 = 91.",
+      "13 >> 3 = 1 (and 100 >> 3 = 12).",
+      "Mask = 0111; 1101 & 0111 = 0101 = 5."
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "word-parity": {
+    "steps": [
+      "XOR the upper 16 bits onto the lower 16",
+      "Repeat with shifts of 8, 4, 2 and 1",
+      "Return bit 0"
+    ],
+    "example": "x = 0x0B (1011)",
+    "dryrun": [
+      "Shifts by 16 and 8 add zeros; low nibble stays 1011.",
+      "x ^= x >> 4 leaves 1011; x ^= x >> 2: 1011 ^ 0010 = 1001.",
+      "x ^= x >> 1: 1001 ^ 0100 = 1101; bit 0 = 1 (odd parity)."
+    ],
+    "complexity": "O(log w) time, O(1) space"
+  },
+  "branchless-abs-min-max": {
+    "steps": [
+      "abs: build a sign mask with x >> 31",
+      "abs: (x ^ mask) - mask negates only negative values",
+      "min/max: turn the comparison into a 0 or all-ones mask",
+      "Select a or b with XOR and the mask"
+    ],
+    "example": "x = -5; min/max of a = 3, b = -4",
+    "dryrun": [
+      "m = -5 >> 31 = -1 (all ones).",
+      "x ^ m = 4; 4 - (-1) = 5.",
+      "a < b is 0, mask = 0, so min = b = -4 and max = a = 3."
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "gray-code": {
+    "steps": [
+      "Encode: XOR the value with itself shifted right by one",
+      "Decode: XOR in progressively shifted copies (16, 8, 4, 2, 1)",
+      "Each binary bit becomes the XOR of all Gray bits above it"
+    ],
+    "example": "b = 6 (0110)",
+    "dryrun": [
+      "b >> 1 = 0011.",
+      "Gray = 0110 ^ 0011 = 0101 (5).",
+      "Decode 0101: 0101 ^ 0010 ^ 0001 = 0110 (6)."
+    ],
+    "complexity": "O(1) encode, O(log w) decode, O(1) space"
+  },
+  "sizeof-without-sizeof": {
+    "steps": [
+      "Take the address of the object",
+      "Add one to step past one whole object",
+      "Cast both addresses to char * and subtract to count bytes"
+    ],
+    "example": "int x stored at address 0x1000",
+    "dryrun": [
+      "&x = 0x1000 (type int *).",
+      "&x + 1 = 0x1004 because pointer arithmetic scales by sizeof(int).",
+      "(char *)0x1004 - (char *)0x1000 = 4 bytes."
+    ],
+    "complexity": "O(1) time, O(1) space"
+  },
+  "alloc-2d-array": {
+    "steps": [
+      "Reject zero dimensions and any size overflow",
+      "Allocate the pointer table and the data in one block",
+      "Point each row pointer into the contiguous data area",
+      "Return the table; one free() releases everything"
+    ],
+    "example": "alloc_2d(3, 4)",
+    "dryrun": [
+      "Table = 3 pointers; data = 12 ints in the same block.",
+      "base = (int *)(m + 3).",
+      "m[0] = base, m[1] = base + 4, m[2] = base + 8."
+    ],
+    "complexity": "O(rows) time, O(rows x cols) space"
+  },
+  "struct-padding-size": {
+    "steps": [
+      "Round the running offset up to each member's alignment",
+      "Record the offset, then add the member size",
+      "Round the total up to the largest alignment for tail padding",
+      "For the best order, sort by decreasing alignment and recompute"
+    ],
+    "example": "struct { char a; int b; char c; }",
+    "dryrun": [
+      "a at offset 0; 3 padding bytes so b starts at 4.",
+      "b fills 4-7; c at offset 8; end = 9.",
+      "Round 9 up to alignment 4: size 12. Order int, char, char gives 8."
+    ],
+    "complexity": "O(n) layout, O(n^2) reorder for small n, O(1) space"
+  },
+  "spiral-matrix": {
+    "steps": [
+      "Track top, bottom, left and right boundaries",
+      "Output the top row, then the right column",
+      "If more than one row and column remain, output the bottom row and left column",
+      "Shrink all boundaries and repeat"
+    ],
+    "example": "3 x 3 matrix 1..9",
+    "dryrun": [
+      "Top row 1 2 3; right column 6 9.",
+      "Bottom row 8 7; left column 4.",
+      "Inner ring is the single element 5."
+    ],
+    "complexity": "O(rows x cols) time, O(1) extra space"
+  },
+  "remove-spaces": {
+    "steps": [
+      "Start read and write indices at 0",
+      "Copy each non-space character to the write index",
+      "Terminate at the write index and return it"
+    ],
+    "example": "\"a b  c\"",
+    "dryrun": [
+      "r=0 'a' written at 0.",
+      "r=2 'b' written at 1; r=3 and r=4 are spaces and skipped.",
+      "r=5 'c' written at 2; s[3] = NUL, return 3."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "toggle-case-bits": {
+    "steps": [
+      "Fold each character to lowercase with OR 0x20",
+      "If the folded value is between 'a' and 'z', it is a letter",
+      "Flip bit 5 with XOR 0x20 to toggle the case"
+    ],
+    "example": "'H' then '@'",
+    "dryrun": [
+      "'H' = 0100 1000; folded 'h' is a letter.",
+      "'H' ^ 0x20 = 0110 1000 = 'h'.",
+      "'@' folds to '`', not a letter, so it is unchanged."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "sorted-insert-list": {
+    "steps": [
+      "Start pp at the address of the head pointer",
+      "Advance pp while the next node's value is <= the new value",
+      "Link the new node to *pp, then store the node in *pp"
+    ],
+    "example": "1 → 3 → 5, insert 4",
+    "dryrun": [
+      "pp = &head; 1 <= 4, move to &node1.next.",
+      "3 <= 4, move to &node3.next; 5 > 4, stop.",
+      "n->next = node5; node3.next = n. List is 1 → 3 → 4 → 5."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "swap-pairs-list": {
+    "steps": [
+      "Point pp at the head pointer",
+      "For each pair a, b: a->next = b->next, b->next = a",
+      "Store b in *pp, then move pp to &a->next",
+      "Stop when fewer than two nodes remain"
+    ],
+    "example": "1 → 2 → 3 → 4 → 5",
+    "dryrun": [
+      "Pair (1,2): head = 2, 2 → 1 → 3.",
+      "Pair (3,4): 1.next = 4, 4 → 3 → 5.",
+      "Only 5 remains; result 2 → 1 → 4 → 3 → 5."
+    ],
+    "complexity": "O(n) time, O(1) space"
+  },
+  "add-two-number-lists": {
+    "steps": [
+      "Walk both lists together with a carry",
+      "Add the two digits and the carry; store sum % 10",
+      "Append the new node via the tail pointer; carry = sum / 10",
+      "Continue while either list or the carry remains"
+    ],
+    "example": "342 + 465 stored as 2→4→3 and 5→6→4",
+    "dryrun": [
+      "2 + 5 = 7, carry 0.",
+      "4 + 6 = 10: digit 0, carry 1.",
+      "3 + 4 + 1 = 8: result 7 → 0 → 8 (807)."
+    ],
+    "complexity": "O(max(m, n)) time and result space"
+  },
+  "hash-table-chaining": {
+    "steps": [
+      "Init: clear buckets and chain all pool entries onto the spare list",
+      "Hash the key to pick a bucket",
+      "put: update if found, else take a spare entry and push it on the chain",
+      "remove: unlink via a pointer-to-pointer and return the entry to the spare list"
+    ],
+    "example": "8 buckets; put(5, 50), put(13, 130), get(13)",
+    "dryrun": [
+      "hash(5) selects a bucket; a spare entry is linked there.",
+      "If 13 hashes to the same bucket, it is pushed at the head of that chain.",
+      "get(13) walks the chain, compares keys and returns 130."
+    ],
+    "complexity": "O(1) average, O(n) worst case, fixed O(buckets + pool) memory"
+  },
+  "tree-height-level-order": {
+    "steps": [
+      "Height: return 0 for NULL, else 1 + max(height(left), height(right))",
+      "Level order: enqueue the root",
+      "Dequeue a node, output its value, enqueue left then right child",
+      "Stop when the queue is empty or cap values are written"
+    ],
+    "example": "1 → (2 → 4, 5), (3 → right 6)",
+    "dryrun": [
+      "Dequeue 1, enqueue 2, 3.",
+      "Dequeue 2 (enqueue 4, 5), then 3 (enqueue 6).",
+      "Dequeue 4, 5, 6. Output 1 2 3 4 5 6; height 3."
+    ],
+    "complexity": "O(n) time; O(h) stack for height, O(w) queue for level order"
+  },
+  "mini-snprintf": {
+    "steps": [
+      "Copy ordinary characters through put(), which writes only while room remains",
+      "On '%', read the next specifier and fetch the matching va_arg",
+      "Convert numbers with put_uint (reverse digit buffer); handle INT_MIN via unsigned negation",
+      "NUL-terminate within the buffer and return the full length"
+    ],
+    "example": "mini_snprintf(buf, 32, \"x=%d h=%x\", -42, 255)",
+    "dryrun": [
+      "Copy 'x='; %d: v = -42, emit '-', then digits 4 2.",
+      "Copy ' h='; %x: 255 → digits f f.",
+      "Terminate: buf = \"x=-42 h=ff\", return 10."
+    ],
+    "complexity": "O(output length) time, O(1) extra space"
+  },
+  "crc8-smbus": {
+    "steps": [
+      "Start with crc = 0x00",
+      "XOR the next data byte into crc",
+      "Shift left 8 times, XOR 0x07 whenever bit 7 was set",
+      "Return the final 8-bit remainder"
+    ],
+    "example": "data = {0x01}",
+    "dryrun": [
+      "crc = 0x00 ^ 0x01 = 0000 0001.",
+      "Seven shifts move the 1 up to bit 7: 1000 0000.",
+      "Eighth shift: bit 7 set, so (crc << 1) ^ 0x07 = 0x07."
+    ],
+    "complexity": "O(8n) time bitwise (O(n) with a 256-byte table), O(1) space"
   }
 }

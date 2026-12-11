@@ -17221,3 +17221,2100 @@ size_t i2c_write_seq(uint8_t addr, uint8_t reg, const uint8_t *data, size_t n, b
 
 **Complexity:** O(n) time, O(1) auxiliary space.
 
+@@@ xor-swap
+title: Swap Two Variables Without a Temporary (XOR Swap)
+difficulty: E
+category: Bit Manipulation
+priority: 2
+order: 218
+## Problem
+Swap the values of two `uint32_t` objects through pointers **without using a temporary variable**. Use the XOR swap.
+
+The function must also work when both pointers refer to the **same** object (the value must stay unchanged).
+
+**Example:** Input: `*a = 5, *b = 9` → Output: `*a = 9, *b = 5`.
+
+**Constraints:** `a` and `b` are valid, non-NULL pointers; they may be equal.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void xor_swap(uint32_t *a, uint32_t *b)
+{
+	// Write your code here
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	uint32_t x = 5, y = 9;
+	xor_swap(&x, &y);
+	CHECK(x == 9 && y == 5);
+	uint32_t z = 7;
+	xor_swap(&z, &z);
+	CHECK(z == 7);
+	uint32_t p = 0, q = 0xFFFFFFFFu;
+	xor_swap(&p, &q);
+	CHECK(p == 0xFFFFFFFFu && q == 0);
+	uint32_t s = 42, t = 42;
+	xor_swap(&s, &t);
+	CHECK(s == 42 && t == 42);
+	xor_swap(&x, &y);
+	CHECK(x == 5 && y == 9);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+XOR is its own inverse: `(a ^ b) ^ b == a`. What happens if `a` and `b` are the same memory location?
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void xor_swap(uint32_t *a, uint32_t *b)
+{
+	if (a == b)		/* x ^ x == 0 would wipe the value */
+		return;
+	*a ^= *b;
+	*b ^= *a;
+	*a ^= *b;
+}
+```
+## Explanation
+Three XORs move the bits without extra storage:
+
+1. `a = a ^ b` — `a` now holds the difference mask.
+2. `b = b ^ a` = `b ^ a ^ b` = original `a`.
+3. `a = a ^ b` = `(a ^ b) ^ a` = original `b`.
+
+**The aliasing trap:** if both pointers point to the same object, step 1 computes `x ^ x = 0` and the value is lost. The `a == b` check is what interviewers look for.
+
+**In real code** prefer a plain temporary: compilers turn it into register moves, while the XOR version creates a dependency chain and is harder to read. Know XOR swap for interviews, not for production.
+
+**Time complexity:** O(1).
+
+**Space complexity:** O(1).
+
+@@@ swap-nibbles-byte
+title: Swap the Two Nibbles of a Byte
+difficulty: E
+category: Bit Manipulation
+priority: 3
+order: 219
+## Problem
+Swap the upper 4 bits and the lower 4 bits of an 8-bit value.
+
+**Example:** Input: `0x12` → Output: `0x21`. Input: `0xAB` → Output: `0xBA`.
+
+**Constraints:** input is a `uint8_t`.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint8_t swap_nibbles(uint8_t x)
+{
+	// Write your code here
+	return x;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(swap_nibbles(0x12) == 0x21);
+	CHECK(swap_nibbles(0xAB) == 0xBA);
+	CHECK(swap_nibbles(0x0F) == 0xF0);
+	CHECK(swap_nibbles(0x00) == 0x00);
+	CHECK(swap_nibbles(0x99) == 0x99);
+	CHECK(swap_nibbles(0xF0) == 0x0F);
+	CHECK(swap_nibbles(swap_nibbles(0x5C)) == 0x5C);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Shift the low nibble up by 4 and the high nibble down by 4, then combine with OR. Watch out for integer promotion.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint8_t swap_nibbles(uint8_t x)
+{
+	return (uint8_t)((x << 4) | (x >> 4));
+}
+```
+## Explanation
+`x << 4` moves the low nibble into the high position and `x >> 4` moves the high nibble down. OR combines them.
+
+**Integer promotion:** `x` is promoted to `int` before shifting, so `x << 4` can produce bits 8–11 (for `0xAB` it is `0xAB0`). The cast back to `uint8_t` discards them. Without the cast (or a `& 0xFF` mask) the result would be wrong if stored in a wider type.
+
+An equivalent mask form is `((x & 0x0F) << 4) | ((x & 0xF0) >> 4)`.
+
+**Time complexity:** O(1).
+
+**Space complexity:** O(1).
+
+@@@ two-single-numbers
+title: Find the Two Elements That Appear Once (XOR)
+difficulty: M
+category: Bit Manipulation
+priority: 2
+order: 220
+## Problem
+Every value in the array appears exactly twice, except two distinct values that appear once. Find those two values in O(n) time and O(1) extra space.
+
+Store the smaller one in `*x` and the larger one in `*y`.
+
+**Example:** Input: `{2, 4, 7, 9, 2, 4}` → Output: `x = 7, y = 9`.
+
+**Constraints:** `n >= 2`; exactly two values appear once.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void two_singles(const int *a, size_t n, int *x, int *y)
+{
+	// Write your code here
+	*x = 0;
+	*y = 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int x, y;
+	int a1[] = {2, 4, 7, 9, 2, 4};
+	two_singles(a1, 6, &x, &y);
+	CHECK(x == 7 && y == 9);
+	int a2[] = {1, 2};
+	two_singles(a2, 2, &x, &y);
+	CHECK(x == 1 && y == 2);
+	int a3[] = {-3, 5, 5, 8};
+	two_singles(a3, 4, &x, &y);
+	CHECK(x == -3 && y == 8);
+	int a4[] = {0, 6, 6, 1};
+	two_singles(a4, 4, &x, &y);
+	CHECK(x == 0 && y == 1);
+	int a5[] = {INT_MAX, 3, INT_MIN, 3};
+	two_singles(a5, 4, &x, &y);
+	CHECK(x == INT_MIN && y == INT_MAX);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+XOR of everything gives `p ^ q`. Any set bit in that result splits the array into two groups, each containing exactly one of the unique values.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void two_singles(const int *a, size_t n, int *x, int *y)
+{
+	unsigned diff = 0;
+	for (size_t i = 0; i < n; i++)
+		diff ^= (unsigned)a[i];		/* = p ^ q, nonzero */
+
+	unsigned low = diff & (0u - diff);	/* a bit where p and q differ */
+	unsigned p = 0, q = 0;
+	for (size_t i = 0; i < n; i++) {
+		if ((unsigned)a[i] & low)
+			p ^= (unsigned)a[i];
+		else
+			q ^= (unsigned)a[i];
+	}
+	int u = (int)p, v = (int)q;
+	*x = u < v ? u : v;
+	*y = u < v ? v : u;
+}
+```
+## Explanation
+Pairs cancel under XOR, so XOR-ing the whole array leaves `diff = p ^ q`. Because `p != q`, `diff` has at least one set bit, and at that bit position `p` and `q` differ.
+
+`diff & -diff` isolates the lowest such bit. Partition the array by that bit: each duplicate pair lands in the same group (both copies have the same bit), while `p` and `q` land in different groups. XOR-ing each group cancels the pairs and leaves one unique value per group.
+
+The arithmetic is done on `unsigned` so negating the mask is well defined.
+
+**Time complexity:** O(n), two passes.
+
+**Space complexity:** O(1).
+
+@@@ shift-arithmetic
+title: Multiply by 7 and Take Modulo a Power of Two Using Shifts
+difficulty: E
+category: Bit Manipulation
+priority: 1
+order: 221
+## Problem
+Implement three helpers **without** using `*`, `/` or `%`:
+
+- `mul7(x)` returns `x * 7`.
+- `div_pow2(x, k)` returns `x / 2^k`.
+- `mod_pow2(x, k)` returns `x % 2^k`.
+
+All arithmetic is on `uint32_t` and wraps modulo 2^32 like normal unsigned arithmetic.
+
+**Example:** `mul7(13) = 91`, `div_pow2(100, 3) = 12`, `mod_pow2(13, 3) = 5`.
+
+**Constraints:** `0 <= k <= 31`.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint32_t mul7(uint32_t x)
+{
+	// Write your code here
+	return 0;
+}
+
+uint32_t div_pow2(uint32_t x, unsigned k)
+{
+	// Write your code here
+	return 0;
+}
+
+uint32_t mod_pow2(uint32_t x, unsigned k)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(mul7(13) == 91);
+	CHECK(div_pow2(100, 3) == 12);
+	CHECK(mod_pow2(13, 3) == 5);
+	CHECK(mul7(0) == 0);
+	CHECK(mul7(0x40000000u) == 0xC0000000u);
+	CHECK(mul7(0xFFFFFFFFu) == 0xFFFFFFF9u);
+	CHECK(div_pow2(0xFFFFFFFFu, 31) == 1);
+	CHECK(div_pow2(7, 0) == 7);
+	CHECK(mod_pow2(0xFFFFFFFFu, 31) == 0x7FFFFFFFu);
+	CHECK(mod_pow2(1234, 0) == 0);
+	CHECK(mod_pow2(1024, 10) == 0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+`7x = 8x - x`, and `8x` is a left shift by 3. For a power of two `2^k`, the remainder is just the low `k` bits.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint32_t mul7(uint32_t x)
+{
+	return (x << 3) - x;		/* 8x - x */
+}
+
+uint32_t div_pow2(uint32_t x, unsigned k)
+{
+	return x >> k;
+}
+
+uint32_t mod_pow2(uint32_t x, unsigned k)
+{
+	return x & ((1u << k) - 1u);	/* keep the low k bits */
+}
+```
+## Explanation
+- **Multiply by 7:** `x << 3` is `8x`; subtracting `x` leaves `7x`. Unsigned wraparound gives exactly the same result as `x * 7` modulo 2^32. The same trick works for other constants, for example `10x = (x << 3) + (x << 1)`.
+- **Divide by 2^k:** a logical right shift drops the low `k` bits.
+- **Modulo 2^k:** the mask `(1u << k) - 1` has the low `k` bits set, so AND keeps exactly the remainder. This is why ring buffer sizes are powers of two.
+
+**Signed values:** for negative `int`, `x >> k` rounds toward minus infinity while `/` rounds toward zero, and `x & mask` differs from `%`. That is why the problem uses `uint32_t`.
+
+Modern compilers already do these rewrites for constants; the interview point is understanding why they are equivalent.
+
+**Time complexity:** O(1).
+
+**Space complexity:** O(1).
+
+@@@ word-parity
+title: Compute the Parity of a 32-bit Word
+difficulty: E
+category: Bit Manipulation
+priority: 2
+order: 222
+## Problem
+Return `1` if a 32-bit value has an odd number of set bits (odd parity), otherwise `0`.
+
+Aim for O(log n) operations rather than looping over all 32 bits.
+
+**Example:** Input: `0x0B` (`1011`, three ones) → Output: `1`. Input: `0xFF` → Output: `0`.
+
+**Constraints:** input is a `uint32_t`.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+unsigned parity32(uint32_t x)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(parity32(0x0Bu) == 1);
+	CHECK(parity32(0xFFu) == 0);
+	CHECK(parity32(0) == 0);
+	CHECK(parity32(1) == 1);
+	CHECK(parity32(0x80000001u) == 0);
+	CHECK(parity32(0xFFFFFFFFu) == 0);
+	CHECK(parity32(0x7FFFFFFFu) == 1);
+	CHECK(parity32(0x80000000u) == 1);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+XOR-ing two bits gives their parity. Fold the word in half repeatedly with XOR until one bit remains.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+unsigned parity32(uint32_t x)
+{
+	x ^= x >> 16;
+	x ^= x >> 8;
+	x ^= x >> 4;
+	x ^= x >> 2;
+	x ^= x >> 1;
+	return x & 1u;
+}
+```
+## Explanation
+Parity is the XOR of all bits. `x ^= x >> 16` XORs the upper half onto the lower half, so the low 16 bits now carry the parity of the whole word. Each further fold halves the width: 16 → 8 → 4 → 2 → 1. After five steps, bit 0 is the parity.
+
+Alternatives worth mentioning:
+- Kernighan loop toggling a flag once per set bit: O(number of set bits).
+- A 256-entry lookup table applied to each byte.
+- `__builtin_parity(x)` on GCC/Clang, which may map to a hardware instruction.
+
+Parity is used in UART frames, memory ECC and simple error detection.
+
+**Time complexity:** O(log w) for a w-bit word (5 steps for 32 bits).
+
+**Space complexity:** O(1).
+
+@@@ branchless-abs-min-max
+title: Branchless abs, min and max
+difficulty: M
+category: Bit Manipulation
+priority: 1
+order: 223
+## Problem
+Implement `abs_nb`, `min_nb` and `max_nb` for `int32_t` **without** `if`, `?:` or library calls.
+
+Assume a two's complement target where `>>` on a negative value is an arithmetic shift (true for GCC, Clang and ARM compilers).
+
+**Example:** `abs_nb(-5) = 5`, `min_nb(3, -4) = -4`, `max_nb(3, -4) = 3`.
+
+**Constraints:** `abs_nb` is never called with `INT32_MIN`.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+int32_t abs_nb(int32_t x)
+{
+	// Write your code here
+	return 0;
+}
+
+int32_t min_nb(int32_t a, int32_t b)
+{
+	// Write your code here
+	return 0;
+}
+
+int32_t max_nb(int32_t a, int32_t b)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(abs_nb(-5) == 5);
+	CHECK(min_nb(3, -4) == -4);
+	CHECK(max_nb(3, -4) == 3);
+	CHECK(abs_nb(7) == 7);
+	CHECK(abs_nb(0) == 0);
+	CHECK(abs_nb(-INT32_MAX) == INT32_MAX);
+	CHECK(min_nb(9, 9) == 9);
+	CHECK(max_nb(INT32_MAX, INT32_MIN) == INT32_MAX);
+	CHECK(min_nb(INT32_MAX, INT32_MIN) == INT32_MIN);
+	CHECK(max_nb(-1, 0) == 0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+An arithmetic shift by 31 turns the sign into a mask of all zeros or all ones. A comparison gives 0 or 1, and negating that gives a mask too.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+int32_t abs_nb(int32_t x)
+{
+	int32_t m = x >> 31;		/* 0 if x >= 0, -1 (all ones) if x < 0 */
+	return (x ^ m) - m;
+}
+
+int32_t min_nb(int32_t a, int32_t b)
+{
+	return b ^ ((a ^ b) & -(int32_t)(a < b));
+}
+
+int32_t max_nb(int32_t a, int32_t b)
+{
+	return a ^ ((a ^ b) & -(int32_t)(a < b));
+}
+```
+## Explanation
+**abs:** `m = x >> 31` is `0` for non-negative `x` and `-1` (all ones) for negative `x`. For `m = 0` the expression is `x`. For `m = -1`, `x ^ -1` is `~x`, and `~x + 1` is `-x` in two's complement.
+
+**min/max:** `-(a < b)` is `0` or all ones. When the mask is all ones, `b ^ (a ^ b)` gives `a`; when it is zero, the result is `b`. The `max` version starts from `a` instead.
+
+**Why branchless?** It avoids branch mispredictions in hot DSP loops and gives constant execution time, which matters for timing-sensitive or cryptographic code. In practice compilers already emit conditional moves (`CMOV`, ARM `CSEL`) for simple `?:` expressions.
+
+**Portability:** right-shifting a negative value is implementation-defined in C before C23, and `abs(INT32_MIN)` overflows.
+
+**Time complexity:** O(1).
+
+**Space complexity:** O(1).
+
+@@@ gray-code
+title: Convert Binary to Gray Code and Back
+difficulty: E
+category: Bit Manipulation
+priority: 1
+order: 224
+## Problem
+Implement:
+
+- `to_gray(b)`: convert a binary value to reflected Gray code.
+- `from_gray(g)`: convert a Gray code value back to binary.
+
+In Gray code, consecutive values differ in exactly one bit. Rotary encoders and asynchronous FIFO pointers use it for that reason.
+
+**Example:** `to_gray(6) = 5` (`0110` → `0101`), `from_gray(5) = 6`.
+
+**Constraints:** 32-bit unsigned values.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint32_t to_gray(uint32_t b)
+{
+	// Write your code here
+	return 0;
+}
+
+uint32_t from_gray(uint32_t g)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	CHECK(to_gray(6) == 5);
+	CHECK(from_gray(5) == 6);
+	CHECK(to_gray(0) == 0 && to_gray(1) == 1 && to_gray(2) == 3 && to_gray(3) == 2);
+	CHECK(to_gray(7) == 4);
+	CHECK(to_gray(0xFFFFFFFFu) == 0x80000000u);
+	CHECK(from_gray(0x80000000u) == 0xFFFFFFFFu);
+	bool round_trip = true, one_bit = true;
+	for (uint32_t i = 0; i < 4096; i++) {
+		if (from_gray(to_gray(i)) != i) round_trip = false;
+		uint32_t d = to_gray(i) ^ to_gray(i + 1);
+		if (d == 0 || (d & (d - 1))) one_bit = false;
+	}
+	CHECK(round_trip);
+	CHECK(one_bit);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Each Gray bit is the XOR of a binary bit and the bit above it. Going back, each binary bit is the XOR of all Gray bits at or above it.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint32_t to_gray(uint32_t b)
+{
+	return b ^ (b >> 1);
+}
+
+uint32_t from_gray(uint32_t g)
+{
+	g ^= g >> 16;		/* prefix XOR from the MSB down */
+	g ^= g >> 8;
+	g ^= g >> 4;
+	g ^= g >> 2;
+	g ^= g >> 1;
+	return g;
+}
+```
+## Explanation
+**Binary → Gray:** `g = b ^ (b >> 1)`. Bit `i` of `g` is `b[i] ^ b[i+1]`, so it changes only where neighbouring binary bits differ.
+
+**Gray → Binary:** `b[i]` is the XOR of `g[i]` and every higher Gray bit (a prefix XOR from the MSB). The simple loop `for (s = g >> 1; s; s >>= 1) g ^= s;` does this in up to 31 iterations. The doubling shifts (16, 8, 4, 2, 1) compute the same prefix XOR in 5 steps.
+
+**Why embedded engineers care:** a counter crossing clock domains (asynchronous FIFO pointers) or a mechanical encoder changes only one bit per step, so a sample taken mid-transition is off by at most one count.
+
+**Time complexity:** O(1) for encode, O(log w) for decode.
+
+**Space complexity:** O(1).
+
+@@@ sizeof-without-sizeof
+title: Find the Size of a Variable Without sizeof
+difficulty: E
+category: Pointers & Memory Management
+priority: 2
+order: 225
+## Problem
+Write a macro `MY_SIZEOF(obj)` that evaluates to the size in bytes of an object (variable, array or struct) **without using the `sizeof` operator**. The result must have type `size_t`.
+
+**Example:** for `int x;`, `MY_SIZEOF(x) == 4` on a typical 32/64-bit target. For `int arr[10];`, `MY_SIZEOF(arr) == 40`.
+
+**Constraints:** `obj` is an lvalue whose address can be taken (not a bit-field or `register` variable).
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#define MY_SIZEOF(obj) ((size_t)0)	/* Write your macro here */
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int i = 0;
+	double d = 0;
+	char c = 0;
+	CHECK(MY_SIZEOF(i) == sizeof i);
+	CHECK(MY_SIZEOF(d) == sizeof d);
+	CHECK(MY_SIZEOF(c) == 1);
+	int arr[10];
+	CHECK(MY_SIZEOF(arr) == sizeof arr);
+	struct { char a; int b; char c; } s;
+	CHECK(MY_SIZEOF(s) == sizeof s);
+	uint64_t big[3][5];
+	CHECK(MY_SIZEOF(big) == 120);
+	CHECK(MY_SIZEOF(big[1]) == 40);
+	(void)i; (void)d; (void)c; (void)arr; (void)s; (void)big;
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Pointer arithmetic scales by the size of the pointed-to type. What is the distance in bytes between `&x` and `&x + 1`?
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+/* (&obj + 1) points one whole object past obj; the byte distance is its size. */
+#define MY_SIZEOF(obj) ((size_t)((char *)(&(obj) + 1) - (char *)&(obj)))
+```
+## Explanation
+`&obj` has type "pointer to the type of obj", so `&obj + 1` advances by exactly one whole object. Casting both pointers to `char *` makes the subtraction count bytes. For an array, `&arr` is a pointer to the entire array (`int (*)[10]`), so the macro returns the full array size, not the size of one element.
+
+Pointing one past an object is explicitly allowed by the C standard, so no undefined behaviour is involved.
+
+**Follow-ups interviewers ask:**
+- The type version `((char *)((T *)0 + 1) - (char *)0)` does arithmetic on a null pointer, which is undefined behaviour even though it often works.
+- `sizeof` is evaluated at compile time; this macro may compile to a constant too, but it needs an addressable object.
+- Struct results include padding, so `MY_SIZEOF(s)` above is usually 12, not 6.
+
+**Time complexity:** O(1).
+
+**Space complexity:** O(1).
+
+@@@ alloc-2d-array
+title: Allocate a 2D Array with a Single malloc
+difficulty: M
+category: Pointers & Memory Management
+priority: 2
+order: 226
+## Problem
+Allocate a `rows x cols` matrix of `int` using **one** call to `malloc`, so that the caller can index it as `m[r][c]` and release everything with a single `free(m)`.
+
+Place the row-pointer table at the start of the block, followed by the contiguous element data.
+
+Return `NULL` if `rows` or `cols` is zero, if the size calculation would overflow, or if `malloc` fails.
+
+**Example:** `int **m = alloc_2d(3, 4); m[2][3] = 7; free(m);`
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+int **alloc_2d(size_t rows, size_t cols)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int **m = alloc_2d(3, 4);
+	CHECK(m != NULL);
+	CHECK(m && m[1] == m[0] + 4 && m[2] == m[0] + 8);
+	CHECK(m && (char *)m[0] == (char *)(m + 3));
+	bool ok = m != NULL;
+	if (m) {
+		for (int r = 0; r < 3; r++)
+			for (int c = 0; c < 4; c++)
+				m[r][c] = r * 10 + c;
+		for (int r = 0; r < 3; r++)
+			for (int c = 0; c < 4; c++)
+				if (m[r][c] != r * 10 + c) ok = false;
+	}
+	CHECK(ok);
+	free(m);
+	CHECK(alloc_2d(0, 5) == NULL);
+	CHECK(alloc_2d(5, 0) == NULL);
+	CHECK(alloc_2d(SIZE_MAX / 2, 4) == NULL);
+	int **one = alloc_2d(1, 1);
+	CHECK(one && (one[0][0] = 9, one[0][0] == 9));
+	free(one);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Compute the bytes for `rows` pointers plus `rows * cols` ints, allocate once, then point each `m[r]` into the data area. Check every multiplication for overflow first.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+int **alloc_2d(size_t rows, size_t cols)
+{
+	if (!rows || !cols)
+		return NULL;
+	if (rows > SIZE_MAX / sizeof(int *) || cols > SIZE_MAX / sizeof(int) / rows)
+		return NULL;
+	size_t table = rows * sizeof(int *);
+	size_t data = rows * cols * sizeof(int);
+	if (table > SIZE_MAX - data)
+		return NULL;
+
+	int **m = (int **)malloc(table + data);
+	if (!m)
+		return NULL;
+	int *base = (int *)(m + rows);		/* data starts after the table */
+	for (size_t r = 0; r < rows; r++)
+		m[r] = base + r * cols;
+	return m;
+}
+```
+## Explanation
+Layout of the single block:
+
+`[ m[0] | m[1] | ... | m[rows-1] | row 0 data | row 1 data | ... ]`
+
+`m + rows` is the first byte after the pointer table; casting it to `int *` gives the base of the element data. Row `r` starts at `base + r * cols`, so the rows are contiguous and `m[r][c]` works with normal double indexing.
+
+**Why one allocation?** One `free`, no partial-failure cleanup loop, fewer allocator headers, less fragmentation and better cache locality than `rows + 1` separate allocations.
+
+**Alignment:** the data follows an array of pointers. On common ABIs `int` needs no more alignment than a pointer, so the data is correctly aligned. For a larger element type (for example `double` on a 32-bit target), round the table size up to that type's alignment.
+
+**Overflow checks:** `rows * sizeof(int *)`, `rows * cols * sizeof(int)` and their sum must all be checked before calling `malloc`.
+
+**Alternative:** if the column count is a compile-time constant, `int (*m)[COLS] = malloc(rows * sizeof *m);` needs no pointer table at all.
+
+**Time complexity:** O(rows) to fill the pointer table.
+
+**Space complexity:** O(rows * cols) for the block.
+
+@@@ struct-padding-size
+title: Compute Structure Size with Padding and Find the Best Member Order
+difficulty: M
+category: Pointers & Memory Management
+priority: 3
+order: 227
+## Problem
+Model how a C compiler lays out a structure.
+
+Members are given in declaration order as arrays `size[i]` and `align[i]` (alignments are powers of two).
+
+1. `struct_size()` returns the total size including padding and writes each member's offset to `offsets[i]` (if `offsets` is not NULL). Each member starts at the next multiple of its alignment, and the total size is rounded up to the largest member alignment.
+2. `best_order_size()` returns the smallest size achievable by reordering the members (at most 16).
+
+**Example:** `struct { char a; int b; char c; }` → offsets `0, 4, 8`, size `12`. Reordered as `int, char, char`, the size is `8`.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+size_t struct_size(const size_t *size, const size_t *align, size_t n, size_t *offsets)
+{
+	// Write your code here
+	return 0;
+}
+
+size_t best_order_size(const size_t *size, const size_t *align, size_t n)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	size_t s1[] = {1, 4, 1}, a1[] = {1, 4, 1}, o[3] = {0};
+	CHECK(struct_size(s1, a1, 3, o) == 12);
+	CHECK(o[0] == 0 && o[1] == 4 && o[2] == 8);
+	CHECK(best_order_size(s1, a1, 3) == 8);
+	struct t1 { char a; int b; char c; };
+	CHECK(struct_size(s1, a1, 3, NULL) == sizeof(struct t1));
+	size_t s2[] = {1, 8, 2}, a2[] = {1, 8, 2};
+	CHECK(struct_size(s2, a2, 3, o) == 24 && o[1] == 8 && o[2] == 16);
+	CHECK(best_order_size(s2, a2, 3) == 16);
+	struct t2 { char a; double b; short c; };
+	CHECK(struct_size(s2, a2, 3, NULL) == sizeof(struct t2));
+	size_t s3[] = {2, 1}, a3[] = {2, 1};
+	CHECK(struct_size(s3, a3, 2, NULL) == 4);
+	size_t s4[] = {1, 1, 1}, a4[] = {1, 1, 1};
+	CHECK(struct_size(s4, a4, 3, NULL) == 3);
+	CHECK(struct_size(s1, a1, 0, NULL) == 0);
+	size_t s5[] = {3, 4}, a5[] = {1, 4};
+	CHECK(struct_size(s5, a5, 2, o) == 8 && o[1] == 4);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Round the running offset up to each member's alignment before placing it, then round the final size up to the largest alignment. Sorting by decreasing alignment minimises padding.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+static size_t align_up(size_t x, size_t a)
+{
+	return (x + a - 1) & ~(a - 1);		/* a is a power of two */
+}
+
+size_t struct_size(const size_t *size, const size_t *align, size_t n, size_t *offsets)
+{
+	size_t off = 0, max_align = 1;
+	for (size_t i = 0; i < n; i++) {
+		off = align_up(off, align[i]);	/* padding before member i */
+		if (offsets)
+			offsets[i] = off;
+		off += size[i];
+		if (align[i] > max_align)
+			max_align = align[i];
+	}
+	return align_up(off, max_align);	/* tail padding for arrays */
+}
+
+size_t best_order_size(const size_t *size, const size_t *align, size_t n)
+{
+	size_t s[16], a[16];
+	if (n > 16)
+		return 0;
+	for (size_t i = 0; i < n; i++) {
+		s[i] = size[i];
+		a[i] = align[i];
+	}
+	/* insertion sort: largest alignment first */
+	for (size_t i = 1; i < n; i++) {
+		size_t ks = s[i], ka = a[i], j = i;
+		while (j > 0 && a[j - 1] < ka) {
+			s[j] = s[j - 1];
+			a[j] = a[j - 1];
+			j--;
+		}
+		s[j] = ks;
+		a[j] = ka;
+	}
+	return struct_size(s, a, n, NULL);
+}
+```
+## Explanation
+**Placement rule:** a member with alignment `A` must start at an offset that is a multiple of `A`. `align_up(off, A) = (off + A - 1) & ~(A - 1)` gives the next valid offset; the gap is padding.
+
+**Tail padding:** the total size is rounded up to the largest alignment so that every element of an array of this struct is also aligned. That is why `{char, double, short}` is 24 and not 18.
+
+**Reordering:** placing members in decreasing alignment order means each member already starts aligned, so only tail padding remains. With power-of-two alignments and sizes that are multiples of their alignment (true for C scalar types), this order gives the minimum size.
+
+**Interview follow-ups:**
+- `__attribute__((packed))` / `#pragma pack(1)` removes padding but causes unaligned (slower or faulting) accesses on some CPUs, so use it only for wire formats.
+- `offsetof(type, member)` returns the real offsets; `_Static_assert(sizeof(struct x) == N, "...")` catches layout changes.
+- Never `memcpy` a padded struct onto a network or flash format; serialise field by field.
+
+**Time complexity:** O(n) for `struct_size`, O(n^2) for the small insertion sort.
+
+**Space complexity:** O(1) (fixed 16-entry scratch arrays).
+
+@@@ spiral-matrix
+title: Traverse a Matrix in Spiral Order
+difficulty: M
+category: Arrays, Sorting & Searching
+priority: 1
+order: 228
+## Problem
+Given a `rows x cols` matrix stored in row-major order in a flat array `m`, write its elements to `out` in clockwise spiral order, starting at the top-left. Return the number of elements written.
+
+**Example:** `{1,2,3, 4,5,6, 7,8,9}` (3 x 3) → `1 2 3 6 9 8 7 4 5`.
+
+**Constraints:** `out` has room for `rows * cols` elements; either dimension may be 0.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+size_t spiral_order(const int *m, size_t rows, size_t cols, int *out)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	int out[32];
+	int m1[] = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+	int e1[] = {1, 2, 3, 6, 9, 8, 7, 4, 5};
+	CHECK(spiral_order(m1, 3, 3, out) == 9 && memcmp(out, e1, sizeof e1) == 0);
+	int m2[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+	int e2[] = {1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7};
+	CHECK(spiral_order(m2, 3, 4, out) == 12 && memcmp(out, e2, sizeof e2) == 0);
+	int e3[] = {1, 2, 3};
+	CHECK(spiral_order(m1, 1, 3, out) == 3 && memcmp(out, e3, sizeof e3) == 0);
+	CHECK(spiral_order(m1, 3, 1, out) == 3 && memcmp(out, e3, sizeof e3) == 0);
+	int e5[] = {1, 2, 4, 6, 8, 7, 5, 3};
+	CHECK(spiral_order(m2, 4, 2, out) == 8 && memcmp(out, e5, sizeof e5) == 0);
+	CHECK(spiral_order(m1, 0, 3, out) == 0);
+	CHECK(spiral_order(m1, 1, 1, out) == 1 && out[0] == 1);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Keep four boundaries: top, bottom, left and right. Walk one side, then shrink that boundary. Be careful with single rows or columns and with unsigned underflow.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+size_t spiral_order(const int *m, size_t rows, size_t cols, int *out)
+{
+	size_t k = 0;
+	if (!rows || !cols)
+		return 0;
+	size_t top = 0, bottom = rows - 1, left = 0, right = cols - 1;
+	while (top <= bottom && left <= right) {
+		for (size_t c = left; c <= right; c++)		/* top row */
+			out[k++] = m[top * cols + c];
+		for (size_t r = top + 1; r <= bottom; r++)	/* right column */
+			out[k++] = m[r * cols + right];
+		if (top < bottom && left < right) {
+			for (size_t c = right; c-- > left; )	/* bottom row */
+				out[k++] = m[bottom * cols + c];
+			for (size_t r = bottom; --r > top; )	/* left column */
+				out[k++] = m[r * cols + left];
+		}
+		top++;
+		left++;
+		if (right == 0 || bottom == 0)		/* avoid unsigned wrap */
+			break;
+		right--;
+		bottom--;
+	}
+	return k;
+}
+```
+## Explanation
+Each loop iteration peels one ring: the top row left to right, the right column top to bottom, the bottom row right to left and the left column bottom to top. Then every boundary moves one step inward.
+
+**Edge cases:** when only one row (`top == bottom`) or one column (`left == right`) remains, the bottom row and left column would revisit elements already output, so they are skipped.
+
+**Unsigned bounds:** with `size_t`, decrementing `right` or `bottom` from 0 would wrap to a huge value. The `break` before the decrement handles that; at that point nothing remains anyway. The reverse loops use `c-- > left` and `--r > top` so they never go below zero either.
+
+**Time complexity:** O(rows x cols); each element is visited once.
+
+**Space complexity:** O(1) besides the output.
+
+@@@ remove-spaces
+title: Remove All Spaces from a String In Place
+difficulty: E
+category: Strings
+priority: 1
+order: 229
+## Problem
+Remove every space character (`' '`) from a writable, NUL-terminated string in place. Keep the order of the remaining characters and return the new length.
+
+**Example:** Input: `"a b  c"` → Output: `"abc"`, return `3`.
+
+**Constraints:** O(n) time, O(1) extra space.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+size_t remove_spaces(char *s)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	char a[] = "a b  c";
+	CHECK(remove_spaces(a) == 3 && strcmp(a, "abc") == 0);
+	char b[] = "   ";
+	CHECK(remove_spaces(b) == 0 && b[0] == '\0');
+	char c[] = "";
+	CHECK(remove_spaces(c) == 0);
+	char d[] = "nospace";
+	CHECK(remove_spaces(d) == 7 && strcmp(d, "nospace") == 0);
+	char e[] = " lead and trail ";
+	CHECK(remove_spaces(e) == 12 && strcmp(e, "leadandtrail") == 0);
+	char f[] = "tab\tkept";
+	CHECK(remove_spaces(f) == 8 && strcmp(f, "tab\tkept") == 0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Use a read index and a write index. Copy a character only when it is not a space, then terminate the string at the write index.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+size_t remove_spaces(char *s)
+{
+	size_t w = 0;
+	for (size_t r = 0; s[r]; r++)
+		if (s[r] != ' ')
+			s[w++] = s[r];
+	s[w] = '\0';
+	return w;
+}
+```
+## Explanation
+The read index scans every character; the write index only advances for characters that are kept. Because `w <= r` at all times, the writes never overwrite a character that has not been read yet. Finally the string is terminated at `w`.
+
+A naive solution that shifts the rest of the string left for every space is O(n^2). The two-index pattern is the same one used for "remove duplicates in place" and "move zeroes".
+
+**Time complexity:** O(n).
+
+**Space complexity:** O(1).
+
+@@@ toggle-case-bits
+title: Toggle Letter Case Using Bit Operations
+difficulty: E
+category: Strings
+priority: 2
+order: 230
+## Problem
+Toggle the case of every ASCII letter in a writable string in place: uppercase becomes lowercase and lowercase becomes uppercase. Leave every other character unchanged. Do not use `<ctype.h>`.
+
+**Example:** Input: `"Hello, World 42!"` → Output: `"hELLO, wORLD 42!"`.
+
+**Constraints:** ASCII input.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void toggle_case(char *s)
+{
+	// Write your code here
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	char a[] = "Hello, World 42!";
+	toggle_case(a);
+	CHECK(strcmp(a, "hELLO, wORLD 42!") == 0);
+	char b[] = "";
+	toggle_case(b);
+	CHECK(b[0] == '\0');
+	char c[] = "@[`{";
+	toggle_case(c);
+	CHECK(strcmp(c, "@[`{") == 0);
+	char d[] = "AzZa";
+	toggle_case(d);
+	CHECK(strcmp(d, "aZzA") == 0);
+	toggle_case(d);
+	CHECK(strcmp(d, "AzZa") == 0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Compare the binary codes of `'A'` (0x41) and `'a'` (0x61). Only one bit differs.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+void toggle_case(char *s)
+{
+	for (; *s; s++) {
+		char lower = (char)(*s | 0x20);		/* fold to lowercase */
+		if (lower >= 'a' && lower <= 'z')
+			*s ^= 0x20;			/* bit 5 selects case */
+	}
+}
+```
+## Explanation
+In ASCII, upper- and lowercase letters differ only in bit 5 (`0x20`): `'A' = 0100 0001`, `'a' = 0110 0001`. XOR with `0x20` flips the case; OR with `0x20` forces lowercase and AND with `~0x20` forces uppercase.
+
+**The letter check matters:** blindly XOR-ing would corrupt characters such as `'@'` (0x40) into `` '`' `` (0x60) and `'['` into `'{'`. Folding with `| 0x20` and checking the range `'a'..'z'` accepts exactly the 52 letters.
+
+This only works for ASCII; it is not correct for other character encodings.
+
+**Time complexity:** O(n).
+
+**Space complexity:** O(1).
+
+@@@ sorted-insert-list
+title: Insert a Node into a Sorted Linked List
+difficulty: E
+category: Linked Lists
+priority: 2
+order: 231
+## Problem
+Insert node `n` into a singly linked list that is sorted in ascending order, keeping it sorted. If equal values exist, insert the new node **after** them (stable insertion). The head may change, so it is passed as `node **`.
+
+Do not allocate memory; link the given node.
+
+**Example:** list `1 → 3 → 5`, insert `4` → `1 → 3 → 4 → 5`.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+void sorted_insert(node **head, node *n)
+{
+	// Write your code here
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+static bool list_eq(const node *h, const int *v, size_t n)
+{
+	for (size_t i = 0; i < n; i++, h = h->next)
+		if (!h || h->value != v[i])
+			return false;
+	return h == NULL;
+}
+
+int main(void)
+{
+	node *head = NULL;
+	node n3 = {3, NULL}, n1 = {1, NULL}, n5 = {5, NULL}, n4 = {4, NULL}, n0 = {0, NULL}, n9 = {9, NULL}, d3 = {3, NULL};
+	sorted_insert(&head, &n3);
+	CHECK(head == &n3 && n3.next == NULL);
+	sorted_insert(&head, &n1);
+	CHECK(head == &n1 && n1.next == &n3);
+	sorted_insert(&head, &n5);
+	sorted_insert(&head, &n4);
+	int e1[] = {1, 3, 4, 5};
+	CHECK(list_eq(head, e1, 4));
+	sorted_insert(&head, &n0);
+	sorted_insert(&head, &n9);
+	sorted_insert(&head, &d3);
+	int e2[] = {0, 1, 3, 3, 4, 5, 9};
+	CHECK(list_eq(head, e2, 7));
+	CHECK(n3.next == &d3 && d3.next == &n4);
+	CHECK(head == &n0 && n9.next == NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Walk a pointer to the `next` field (`node **`) instead of a pointer to the node. Then inserting at the head, middle and tail is the same code.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+void sorted_insert(node **head, node *n)
+{
+	node **pp = head;			/* address of the link to update */
+	while (*pp && (*pp)->value <= n->value)
+		pp = &(*pp)->next;
+	n->next = *pp;
+	*pp = n;
+}
+```
+## Explanation
+`pp` always holds the address of the link that would point to the new node: initially the head pointer itself, then each node's `next` field. The loop stops at the first node with a larger value (or the end), and the insertion is two assignments.
+
+Using `node **` removes the usual special case for inserting before the head. Linus Torvalds calls this "good taste" in linked-list code, and interviewers at kernel-focused teams like seeing it.
+
+Using `<=` in the comparison skips over equal values, which keeps insertion stable.
+
+**Time complexity:** O(n).
+
+**Space complexity:** O(1).
+
+@@@ swap-pairs-list
+title: Swap Linked List Nodes in Pairs
+difficulty: M
+category: Linked Lists
+priority: 1
+order: 232
+## Problem
+Swap every two adjacent nodes of a singly linked list and return the new head. Swap the **nodes** by relinking them, not by exchanging their values (nodes may carry large payloads in real code).
+
+**Example:** `1 → 2 → 3 → 4 → 5` → `2 → 1 → 4 → 3 → 5`.
+
+**Constraints:** O(n) time, O(1) extra space.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *swap_pairs(node *head)
+{
+	// Write your code here
+	return head;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+static bool list_eq(const node *h, const int *v, size_t n)
+{
+	for (size_t i = 0; i < n; i++, h = h->next)
+		if (!h || h->value != v[i])
+			return false;
+	return h == NULL;
+}
+
+int main(void)
+{
+	node n5 = {5, NULL}, n4 = {4, &n5}, n3 = {3, &n4}, n2 = {2, &n3}, n1 = {1, &n2};
+	node *h = swap_pairs(&n1);
+	int e1[] = {2, 1, 4, 3, 5};
+	CHECK(list_eq(h, e1, 5));
+	CHECK(h == &n2 && n2.next == &n1 && n1.next == &n4);
+	CHECK(swap_pairs(NULL) == NULL);
+	node s = {7, NULL};
+	CHECK(swap_pairs(&s) == &s && s.next == NULL);
+	node b2 = {2, NULL}, b1 = {1, &b2};
+	h = swap_pairs(&b1);
+	CHECK(h == &b2 && b2.next == &b1 && b1.next == NULL);
+	node c4 = {4, NULL}, c3 = {3, &c4}, c2 = {2, &c3}, c1 = {1, &c2};
+	int e2[] = {2, 1, 4, 3};
+	CHECK(list_eq(swap_pairs(&c1), e2, 4));
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Keep a pointer to the link that points at the current pair. For a pair `a → b`, relink `a → b->next`, `b → a`, and make the previous link point to `b`.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *swap_pairs(node *head)
+{
+	node **pp = &head;
+	while (*pp && (*pp)->next) {
+		node *a = *pp, *b = a->next;
+		a->next = b->next;
+		b->next = a;
+		*pp = b;			/* previous link now points to b */
+		pp = &a->next;			/* a is the tail of this pair */
+	}
+	return head;
+}
+```
+## Explanation
+For each pair `a → b → rest`, three link updates produce `b → a → rest`:
+
+1. `a->next = b->next` (a now points to the rest)
+2. `b->next = a`
+3. `*pp = b` (the previous node, or `head`, now points to b)
+
+Then `pp` moves to `&a->next`, because `a` is the last node of the swapped pair. Using `node **` means the first pair needs no special handling, so no dummy node is required.
+
+An odd final node is left in place because the loop requires both `*pp` and `(*pp)->next`.
+
+**Time complexity:** O(n).
+
+**Space complexity:** O(1).
+
+@@@ add-two-number-lists
+title: Add Two Numbers Stored as Linked Lists
+difficulty: M
+category: Linked Lists
+priority: 1
+order: 233
+## Problem
+Two non-negative integers are stored as linked lists of decimal digits, **least significant digit first**. Return a newly allocated list (using `malloc`) holding their sum in the same format. Do not modify the inputs.
+
+If either input is NULL, treat it as an empty number. If both are NULL, return NULL. If `malloc` fails, free any nodes already allocated and return NULL.
+
+**Example:** `2 → 4 → 3` (342) + `5 → 6 → 4` (465) = `7 → 0 → 8` (807).
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *add_lists(const node *a, const node *b)
+{
+	// Write your code here
+	return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+static bool list_eq(const node *h, const int *v, size_t n)
+{
+	for (size_t i = 0; i < n; i++, h = h->next)
+		if (!h || h->value != v[i])
+			return false;
+	return h == NULL;
+}
+
+static void free_list(node *h)
+{
+	while (h) {
+		node *next = h->next;
+		free(h);
+		h = next;
+	}
+}
+
+int main(void)
+{
+	node a3 = {3, NULL}, a2 = {4, &a3}, a1 = {2, &a2};
+	node b3 = {4, NULL}, b2 = {6, &b3}, b1 = {5, &b2};
+	node *r = add_lists(&a1, &b1);
+	int e1[] = {7, 0, 8};
+	CHECK(list_eq(r, e1, 3));
+	free_list(r);
+	node c2 = {9, NULL}, c1 = {9, &c2}, d1 = {1, NULL};
+	r = add_lists(&c1, &d1);
+	int e2[] = {0, 0, 1};
+	CHECK(list_eq(r, e2, 3));
+	free_list(r);
+	CHECK(add_lists(NULL, NULL) == NULL);
+	node z = {0, NULL};
+	r = add_lists(&z, &z);
+	int e3[] = {0};
+	CHECK(list_eq(r, e3, 1));
+	free_list(r);
+	r = add_lists(NULL, &b1);
+	int e4[] = {5, 6, 4};
+	CHECK(list_eq(r, e4, 3) && r != &b1);
+	free_list(r);
+	CHECK(a1.value == 2 && a1.next == &a2 && b3.next == NULL);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Walk both lists together like column addition. Keep a carry, continue while either list has digits or the carry is nonzero, and append to the tail with a `node **`.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct node {
+	int value;
+	struct node *next;
+} node;
+
+node *add_lists(const node *a, const node *b)
+{
+	node *head = NULL, **tail = &head;
+	int carry = 0;
+	while (a || b || carry) {
+		int sum = carry + (a ? a->value : 0) + (b ? b->value : 0);
+		node *n = (node *)malloc(sizeof *n);
+		if (!n) {				/* undo partial result */
+			while (head) {
+				node *next = head->next;
+				free(head);
+				head = next;
+			}
+			return NULL;
+		}
+		n->value = sum % 10;
+		n->next = NULL;
+		*tail = n;
+		tail = &n->next;
+		carry = sum / 10;
+		if (a)
+			a = a->next;
+		if (b)
+			b = b->next;
+	}
+	return head;
+}
+```
+## Explanation
+This is school column addition. Because the least significant digit comes first, the lists are walked in the same order as the addition, with a carry flowing forward. The loop continues while either list has digits **or** a carry remains, which handles `99 + 1 = 100`.
+
+Appending through `node **tail` avoids a special case for the first node and keeps insertion O(1).
+
+**Embedded angle:** always check `malloc` and release a partial result on failure, so the function either returns a complete list or leaks nothing. On a system without a heap, take nodes from a fixed pool instead.
+
+**Follow-up:** if digits are stored most significant first, reverse both lists (or use a stack) first, add, then reverse the result.
+
+**Time complexity:** O(max(m, n)).
+
+**Space complexity:** O(max(m, n)) for the result list.
+
+@@@ hash-table-chaining
+title: Implement a Fixed-Size Hash Table with Separate Chaining
+difficulty: M
+category: Trees, Heaps & Caches
+priority: 2
+order: 234
+## Problem
+Implement a hash table mapping `uint32_t` keys to `int` values, with **no dynamic allocation**. Entries come from a fixed pool of `HT_POOL` entries; collisions are resolved by chaining entries in each bucket.
+
+- `ht_init(t)`: empty table; all pool entries available.
+- `ht_put(t, key, value)`: insert, or update if the key exists. Return `false` only if a new entry is needed and the pool is exhausted.
+- `ht_get(t, key, &value)`: return `true` and the value if found.
+- `ht_remove(t, key)`: unlink the entry, return it to the pool; return `false` if absent.
+
+**Example:** `put(5, 50)`, `get(5) → 50`, `remove(5)`, `get(5) → not found`.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#define HT_BUCKETS 8		/* power of two */
+#define HT_POOL 16
+
+typedef struct entry {
+	uint32_t key;
+	int value;
+	struct entry *next;
+} entry;
+
+typedef struct {
+	entry *bucket[HT_BUCKETS];
+	entry pool[HT_POOL];	/* static storage, no malloc */
+	entry *spare;		/* list of unused entries */
+} hash_table;
+
+void ht_init(hash_table *t)
+{
+	// Write your code here
+}
+
+bool ht_put(hash_table *t, uint32_t key, int value)
+{
+	// Write your code here
+	return false;
+}
+
+bool ht_get(const hash_table *t, uint32_t key, int *value)
+{
+	// Write your code here
+	return false;
+}
+
+bool ht_remove(hash_table *t, uint32_t key)
+{
+	// Write your code here
+	return false;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	static hash_table t;
+	int v = 0;
+	ht_init(&t);
+	CHECK(ht_put(&t, 5, 50) && ht_get(&t, 5, &v) && v == 50);
+	CHECK(!ht_get(&t, 6, &v));
+	CHECK(ht_remove(&t, 5) && !ht_get(&t, 5, &v));
+	ht_init(&t);
+	bool all = true;
+	for (uint32_t k = 0; k < HT_POOL; k++)
+		if (!ht_put(&t, k * 8u, (int)k * 10)) all = false;
+	CHECK(all);
+	CHECK(!ht_put(&t, 999, 1));
+	CHECK(ht_put(&t, 40, 555) && ht_get(&t, 40, &v) && v == 555);
+	bool found = true;
+	for (uint32_t k = 0; k < HT_POOL; k++)
+		if (!ht_get(&t, k * 8u, &v) || v != (k == 5 ? 555 : (int)k * 10)) found = false;
+	CHECK(found);
+	CHECK(ht_remove(&t, 0) && !ht_remove(&t, 0));
+	CHECK(ht_put(&t, 999, 7) && ht_get(&t, 999, &v) && v == 7);
+	CHECK(ht_get(&t, 120, &v) && v == 150);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Hash the key to choose a bucket, then walk that bucket's chain. Keep the unused entries in their own singly linked list so allocation and release are O(1).
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#define HT_BUCKETS 8		/* power of two */
+#define HT_POOL 16
+
+typedef struct entry {
+	uint32_t key;
+	int value;
+	struct entry *next;
+} entry;
+
+typedef struct {
+	entry *bucket[HT_BUCKETS];
+	entry pool[HT_POOL];	/* static storage, no malloc */
+	entry *spare;		/* list of unused entries */
+} hash_table;
+
+static unsigned ht_hash(uint32_t key)
+{
+	return (unsigned)((key * 2654435761u) >> 29);	/* Knuth multiplicative, top 3 bits */
+}
+
+void ht_init(hash_table *t)
+{
+	for (unsigned i = 0; i < HT_BUCKETS; i++)
+		t->bucket[i] = NULL;
+	t->spare = NULL;
+	for (unsigned i = 0; i < HT_POOL; i++) {
+		t->pool[i].next = t->spare;
+		t->spare = &t->pool[i];
+	}
+}
+
+bool ht_put(hash_table *t, uint32_t key, int value)
+{
+	entry **head = &t->bucket[ht_hash(key)];
+	for (entry *e = *head; e; e = e->next)
+		if (e->key == key) {
+			e->value = value;		/* update in place */
+			return true;
+		}
+	entry *e = t->spare;
+	if (!e)
+		return false;			/* pool exhausted */
+	t->spare = e->next;
+	e->key = key;
+	e->value = value;
+	e->next = *head;			/* push at bucket head */
+	*head = e;
+	return true;
+}
+
+bool ht_get(const hash_table *t, uint32_t key, int *value)
+{
+	for (const entry *e = t->bucket[ht_hash(key)]; e; e = e->next)
+		if (e->key == key) {
+			*value = e->value;
+			return true;
+		}
+	return false;
+}
+
+bool ht_remove(hash_table *t, uint32_t key)
+{
+	for (entry **pp = &t->bucket[ht_hash(key)]; *pp; pp = &(*pp)->next)
+		if ((*pp)->key == key) {
+			entry *e = *pp;
+			*pp = e->next;			/* unlink */
+			e->next = t->spare;		/* return to pool */
+			t->spare = e;
+			return true;
+		}
+	return false;
+}
+```
+## Explanation
+**Structure:** `bucket[i]` heads a singly linked chain of entries whose keys hash to `i`. All entries live in the static `pool`; unused ones are chained on `spare`, which works as an O(1) free list.
+
+**Hash:** multiplying by 2654435761 (about 2^32 divided by the golden ratio) spreads keys across all bits; the top 3 bits select one of 8 buckets. A plain `key % 8` would put every multiple of 8 into one bucket, as the test keys deliberately do.
+
+**put** first searches the chain so an existing key is updated instead of duplicated. **remove** uses a `entry **` walk so unlinking the first node needs no special case.
+
+**Embedded points to mention:** bounded memory and no `malloc` (deterministic and MISRA-friendly), worst-case O(n) when keys collide, and the load factor (entries / buckets) controls the average chain length. Add a lock or a critical section if an ISR and a task both access the table.
+
+**Time complexity:** O(1) average, O(n) worst case per operation.
+
+**Space complexity:** O(HT_BUCKETS + HT_POOL), fixed.
+
+@@@ tree-height-level-order
+title: Binary Tree Height and Level-Order Traversal
+difficulty: M
+category: Trees, Heaps & Caches
+priority: 2
+order: 235
+## Problem
+Implement two functions for a binary tree:
+
+- `tree_height(root)`: number of nodes on the longest root-to-leaf path (empty tree = 0).
+- `level_order(root, out, cap)`: write node values in breadth-first order (level by level, left to right) to `out`, writing at most `cap` values. Return the number written. Use a fixed-size queue; trees have at most 64 nodes.
+
+**Example:** tree `1` with children `2, 3`; `2` has `4, 5`; `3` has right child `6` → height `3`, level order `1 2 3 4 5 6`.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct tnode {
+	int value;
+	struct tnode *left, *right;
+} tnode;
+
+int tree_height(const tnode *root)
+{
+	// Write your code here
+	return 0;
+}
+
+size_t level_order(const tnode *root, int *out, size_t cap)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	tnode n6 = {6, NULL, NULL}, n5 = {5, NULL, NULL}, n4 = {4, NULL, NULL};
+	tnode n3 = {3, NULL, &n6}, n2 = {2, &n4, &n5}, n1 = {1, &n2, &n3};
+	int out[16];
+	int e1[] = {1, 2, 3, 4, 5, 6};
+	CHECK(tree_height(&n1) == 3);
+	CHECK(level_order(&n1, out, 16) == 6 && memcmp(out, e1, sizeof e1) == 0);
+	CHECK(tree_height(NULL) == 0 && level_order(NULL, out, 16) == 0);
+	CHECK(tree_height(&n6) == 1 && level_order(&n6, out, 16) == 1 && out[0] == 6);
+	CHECK(level_order(&n1, out, 3) == 3 && out[0] == 1 && out[1] == 2 && out[2] == 3);
+	tnode c4 = {4, NULL, NULL}, c3 = {3, &c4, NULL}, c2 = {2, NULL, &c3}, c1 = {1, &c2, NULL};
+	int e2[] = {1, 2, 3, 4};
+	CHECK(tree_height(&c1) == 4 && level_order(&c1, out, 16) == 4 && memcmp(out, e2, sizeof e2) == 0);
+	CHECK(tree_height(&n2) == 2);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Height: 1 plus the larger child height. Level order: a FIFO queue; dequeue a node, output it, enqueue its left then right child.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+typedef struct tnode {
+	int value;
+	struct tnode *left, *right;
+} tnode;
+
+int tree_height(const tnode *root)
+{
+	if (!root)
+		return 0;
+	int l = tree_height(root->left);
+	int r = tree_height(root->right);
+	return 1 + (l > r ? l : r);
+}
+
+size_t level_order(const tnode *root, int *out, size_t cap)
+{
+	const tnode *q[64];			/* array-backed FIFO */
+	size_t head = 0, tail = 0, k = 0;
+	if (root)
+		q[tail++] = root;
+	while (head < tail && k < cap) {
+		const tnode *n = q[head++];
+		out[k++] = n->value;
+		if (n->left && tail < 64)
+			q[tail++] = n->left;
+		if (n->right && tail < 64)
+			q[tail++] = n->right;
+	}
+	return k;
+}
+```
+## Explanation
+**Height** follows directly from the definition: an empty tree has height 0, otherwise it is one more than the taller subtree. Recursion depth equals the height, so a degenerate (list-like) tree uses O(n) stack; mention this for small embedded stacks and offer the iterative level-count version (count how many levels the BFS processes).
+
+**Level order** is breadth-first search. The queue holds nodes discovered but not yet output. Because children are enqueued left then right, and FIFO order processes all nodes of one level before the next, the output goes level by level, left to right.
+
+A fixed array works as the queue because each node is enqueued once; with at most 64 nodes, `tail` never exceeds 64, so no wraparound is needed.
+
+**Time complexity:** O(n) for both.
+
+**Space complexity:** O(h) recursion for height; O(w) queue entries for level order, where w is the maximum width (bounded here by a fixed 64-entry array).
+
+@@@ mini-snprintf
+title: Implement a Minimal snprintf for Embedded Logging
+difficulty: M
+category: Strings
+priority: 2
+order: 236
+## Problem
+Implement `mini_snprintf(buf, size, fmt, ...)` supporting `%d`, `%u`, `%x` (lowercase hex), `%s`, `%c` and `%%`. Embedded projects often write their own because the full `printf` family is large.
+
+Behave like `snprintf`:
+- Write at most `size - 1` characters and always NUL-terminate when `size > 0`.
+- Return the number of characters that **would** have been written with unlimited space.
+- `%s` with a NULL pointer prints `(null)`. An unknown specifier such as `%q` is printed literally.
+
+**Example:** `mini_snprintf(buf, 32, "x=%d h=%x", -42, 255)` writes `"x=-42 h=ff"` and returns `10`.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <stdarg.h>
+
+int mini_snprintf(char *buf, size_t size, const char *fmt, ...)
+{
+	// Write your code here
+	if (size)
+		buf[0] = '\0';
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	char b[32];
+	CHECK(mini_snprintf(b, sizeof b, "x=%d h=%x", -42, 255u) == 10 && strcmp(b, "x=-42 h=ff") == 0);
+	CHECK(mini_snprintf(b, sizeof b, "%s%c %u%%", "ok", '!', 7u) == 6 && strcmp(b, "ok! 7%") == 0);
+	CHECK(mini_snprintf(b, 5, "hello world") == 11 && strcmp(b, "hell") == 0);
+	CHECK(mini_snprintf(b, sizeof b, "%d", INT_MIN) == 11 && strcmp(b, "-2147483648") == 0);
+	CHECK(mini_snprintf(b, sizeof b, "%u %x", 4294967295u, 0xDEADBEEFu) == 19 && strcmp(b, "4294967295 deadbeef") == 0);
+	CHECK(mini_snprintf(b, sizeof b, "[%s]", (const char *)NULL) == 8 && strcmp(b, "[(null)]") == 0);
+	CHECK(mini_snprintf(NULL, 0, "abc %d", 12) == 6);
+	CHECK(mini_snprintf(b, 1, "abc") == 3 && b[0] == '\0');
+	CHECK(mini_snprintf(b, sizeof b, "%q 0 %") == 5 && strcmp(b, "%q 0 ") == 0);
+	CHECK(mini_snprintf(b, sizeof b, "%d %d", 0, 7) == 3 && strcmp(b, "0 7") == 0);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+Funnel every output character through one helper that writes only while space remains but always increments the length. Convert numbers by collecting digits in reverse in a small buffer.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+#include <stdarg.h>
+
+static void put(char *buf, size_t size, size_t *len, char c)
+{
+	if (*len + 1 < size)		/* leave room for the NUL */
+		buf[*len] = c;
+	(*len)++;			/* count even when truncated */
+}
+
+static void put_uint(char *buf, size_t size, size_t *len, unsigned long v, unsigned base)
+{
+	char tmp[24];
+	int n = 0;
+	do {
+		tmp[n++] = "0123456789abcdef"[v % base];
+		v /= base;
+	} while (v);
+	while (n)
+		put(buf, size, len, tmp[--n]);
+}
+
+int mini_snprintf(char *buf, size_t size, const char *fmt, ...)
+{
+	va_list ap;
+	size_t len = 0;
+	va_start(ap, fmt);
+	for (; *fmt; fmt++) {
+		if (*fmt != '%') {
+			put(buf, size, &len, *fmt);
+			continue;
+		}
+		switch (*++fmt) {
+		case 'd': {
+			int v = va_arg(ap, int);
+			/* negate in unsigned arithmetic so INT_MIN works */
+			unsigned long mag = v < 0 ? 0ul - (unsigned long)v : (unsigned long)v;
+			if (v < 0)
+				put(buf, size, &len, '-');
+			put_uint(buf, size, &len, mag, 10);
+			break;
+		}
+		case 'u':
+			put_uint(buf, size, &len, va_arg(ap, unsigned), 10);
+			break;
+		case 'x':
+			put_uint(buf, size, &len, va_arg(ap, unsigned), 16);
+			break;
+		case 'c':
+			put(buf, size, &len, (char)va_arg(ap, int));	/* char is promoted */
+			break;
+		case 's': {
+			const char *s = va_arg(ap, const char *);
+			if (!s)
+				s = "(null)";
+			while (*s)
+				put(buf, size, &len, *s++);
+			break;
+		}
+		case '%':
+			put(buf, size, &len, '%');
+			break;
+		case '\0':			/* lone '%' at the end */
+			fmt--;
+			break;
+		default:
+			put(buf, size, &len, '%');
+			put(buf, size, &len, *fmt);
+			break;
+		}
+	}
+	va_end(ap);
+	if (size)
+		buf[len < size ? len : size - 1] = '\0';
+	return (int)len;
+}
+```
+## Explanation
+**One output helper.** `put()` stores a character only if there is still room for the terminating NUL, but always increments `len`. That single rule gives the `snprintf` contract: truncated output, guaranteed termination and a return value equal to the untruncated length. A caller can detect truncation with `ret >= size`.
+
+**Number conversion.** `put_uint()` produces digits least significant first into a 24-byte buffer, then emits them in reverse. The `do/while` makes 0 print as `"0"`.
+
+**`INT_MIN`.** `-v` overflows for `INT_MIN`. Converting to `unsigned long` first and computing `0ul - x` produces the magnitude without undefined behaviour.
+
+**Varargs.** Arguments of type `char` and `short` are promoted to `int` when passed through `...`, so `%c` reads an `int`. Each `va_start` needs a matching `va_end`.
+
+**Embedded follow-ups:** add `%08x`-style width and padding, route `put()` to a UART for a tiny `printf`, avoid floating point to save code size, and never call it from an ISR unless it is reentrant (this version is).
+
+**Time complexity:** O(n) in the length of the produced output.
+
+**Space complexity:** O(1) extra (24-byte digit buffer).
+
+@@@ crc8-smbus
+title: Implement CRC-8 (SMBus PEC, Polynomial 0x07)
+difficulty: E
+category: Protocols & Parsing
+priority: 2
+order: 237
+## Problem
+Compute the CRC-8 used for the SMBus Packet Error Code: polynomial `x^8 + x^2 + x + 1` (`0x07`), initial value `0x00`, no reflection, no final XOR. Process bits MSB first.
+
+**Example:** CRC of the ASCII bytes `"123456789"` is `0xF4` (the standard check value). CRC of `{0x01}` is `0x07`.
+
+**Constraints:** `len` may be 0 (return `0x00`).
+## Starter code
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint8_t crc8(const uint8_t *data, size_t len)
+{
+	// Write your code here
+	return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+	const uint8_t check[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
+	CHECK(crc8(check, 9) == 0xF4);
+	const uint8_t one[] = {0x01};
+	CHECK(crc8(one, 1) == 0x07);
+	CHECK(crc8(check, 0) == 0x00);
+	const uint8_t zero[] = {0x00, 0x00};
+	CHECK(crc8(zero, 2) == 0x00);
+	const uint8_t ff[] = {0xFF};
+	CHECK(crc8(ff, 1) == 0xF3);
+	uint8_t frame[5] = {0x10, 0x22, 0x5A, 0xC3, 0};
+	frame[4] = crc8(frame, 4);
+	CHECK(crc8(frame, 5) == 0x00);
+	frame[1] ^= 0x04;
+	CHECK(crc8(frame, 5) != 0x00);
+	puts(fails ? "Some tests failed" : "All tests passed");
+	return fails != 0;
+}
+```
+## Hint
+XOR each byte into the CRC register, then shift left 8 times. When the bit shifted out (bit 7) was 1, XOR the polynomial 0x07 in.
+## Solution
+```c
+#include <stdio.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#include <stdlib.h>
+#include <limits.h>
+uint8_t crc8(const uint8_t *data, size_t len)
+{
+	uint8_t crc = 0x00;
+	while (len--) {
+		crc ^= *data++;				/* bring in the next byte */
+		for (int i = 0; i < 8; i++)
+			crc = (uint8_t)((crc & 0x80) ? (crc << 1) ^ 0x07 : crc << 1);
+	}
+	return crc;
+}
+```
+## Explanation
+A CRC is the remainder of polynomial division over GF(2), where subtraction is XOR. The register holds the running remainder:
+
+1. XOR the next data byte into the register.
+2. For each of 8 bits: if the top bit is 1, shift left and XOR the polynomial (the implied `x^8` term is the bit shifted out); otherwise just shift.
+
+**Self-check property:** appending the CRC byte to the message makes the CRC of the whole frame `0x00`, which is how a receiver can verify a packet. Any single-bit error changes the result.
+
+**Faster version:** precompute a 256-entry table where `table[i]` is the CRC of the single byte `i`; then each byte costs one lookup: `crc = table[crc ^ byte]`. That trades 256 bytes of flash for about 8x speed.
+
+**Know the parameters:** a CRC is defined by width, polynomial, initial value, reflection and final XOR. CRC-8/MAXIM (1-Wire) uses polynomial 0x31 with reflection, so the same code gives different values.
+
+**Time complexity:** O(8n) bitwise; O(n) with the lookup table.
+
+**Space complexity:** O(1) (or 256 bytes for the table).
