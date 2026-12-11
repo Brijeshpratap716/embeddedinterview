@@ -1,0 +1,566 @@
+{
+  "Semiconductors": {
+    "NVIDIA": {
+      "topics": [
+        "interrupt delivery from device to user space",
+        "mmap and page faults",
+        "process memory access and page tables",
+        "GPU driver scheduling",
+        "IOMMU and accelerator DMA",
+        "CUDA host/device synchronization"
+      ],
+      "records": "GPU completion records"
+    },
+    "Qualcomm": {
+      "topics": [
+        "Linux interrupt and deferred work",
+        "Android display drivers",
+        "linked-list queue operations",
+        "array algorithms and complexity",
+        "DSP shared memory",
+        "modem power management"
+      ],
+      "records": "display completion records"
+    },
+    "Intel": {
+      "topics": [
+        "x86 reset and UEFI boot",
+        "virtual memory fundamentals",
+        "process and thread scheduling",
+        "x86 exceptions and interrupts",
+        "cache fundamentals",
+        "graphics and VM exits"
+      ],
+      "records": "firmware event records"
+    },
+    "AMD": {
+      "topics": [
+        "GPU command submission",
+        "ROCm queue synchronization",
+        "VRAM and system memory",
+        "Linux GPU interrupts",
+        "firmware loading",
+        "CPU cache topology"
+      ],
+      "records": "GPU queue notifications"
+    },
+    "Arm": {
+      "topics": [
+        "CPU pipelines and barriers",
+        "cache coherency",
+        "ARM exception levels",
+        "reset to kernel boot",
+        "stage-1 and stage-2 translation",
+        "trusted firmware handoff"
+      ],
+      "records": "exception trace records"
+    },
+    "Broadcom": {
+      "topics": [
+        "switch forwarding tables",
+        "packet DMA rings",
+        "PCIe enumeration",
+        "storage queue completions",
+        "interrupt moderation",
+        "firmware recovery"
+      ],
+      "records": "switch descriptor completions"
+    },
+    "Texas Instruments": {
+      "topics": [
+        "MCU interrupt priorities",
+        "DSP fixed-point arithmetic",
+        "ADC sampling",
+        "RTOS scheduling",
+        "embedded Linux boot",
+        "DMA ping-pong buffers"
+      ],
+      "records": "ADC sample events"
+    },
+    "NXP Semiconductors": {
+      "topics": [
+        "i.MX boot flow",
+        "device tree bring-up",
+        "automotive CAN",
+        "pin mux configuration",
+        "multicore messaging",
+        "BSP clock control"
+      ],
+      "records": "CAN receive events"
+    },
+    "STMicroelectronics": {
+      "topics": [
+        "STM32 clocks",
+        "Cortex-M exception entry",
+        "timer capture",
+        "HAL versus register access",
+        "DMA circular mode",
+        "RTOS task notification"
+      ],
+      "records": "timer capture events"
+    },
+    "Infineon Technologies": {
+      "topics": [
+        "automotive watchdogs",
+        "multicore MCU startup",
+        "flash integrity",
+        "secure firmware updates",
+        "PWM timing",
+        "fault diagnostics"
+      ],
+      "records": "MCU diagnostic records"
+    },
+    "Renesas Electronics": {
+      "topics": [
+        "automotive SoC boot",
+        "RTOS scheduling jitter",
+        "BSP pin configuration",
+        "shared memory messaging",
+        "CAN gateways",
+        "peripheral clock domains"
+      ],
+      "records": "gateway reception records"
+    },
+    "MediaTek": {
+      "topics": [
+        "Android multimedia pipelines",
+        "codec buffer ownership",
+        "modem IPC",
+        "kernel power states",
+        "DMA fences",
+        "camera frame timing"
+      ],
+      "records": "codec buffer completions"
+    },
+    "Samsung Semiconductor": {
+      "topics": [
+        "flash translation layers",
+        "UFS commands",
+        "storage queue depth",
+        "NAND wear leveling",
+        "SoC suspend paths",
+        "Linux block drivers"
+      ],
+      "records": "storage command completions"
+    },
+    "Microchip Technology": {
+      "topics": [
+        "bare-metal startup",
+        "MCU memory maps",
+        "SPI peripheral state machines",
+        "watchdog recovery",
+        "RTOS queues",
+        "EEPROM write endurance"
+      ],
+      "records": "SPI transaction records"
+    },
+    "Marvell Technology": {
+      "topics": [
+        "Ethernet datapaths",
+        "storage controller queues",
+        "PCIe DMA descriptors",
+        "SoC firmware boot",
+        "checksum offload",
+        "packet buffer ownership"
+      ],
+      "records": "network DMA completions"
+    }
+  },
+  "Aerospace and avionics": {
+    "Boeing": {
+      "topics": [
+        "ARINC 653 time partitions",
+        "RTOS deadlines",
+        "virtual device isolation",
+        "avionics bus timing",
+        "requirements traceability",
+        "hardware-in-loop testing"
+      ],
+      "records": "partition scheduling events"
+    },
+    "Airbus": {
+      "topics": [
+        "redundant computation",
+        "deadline monitoring",
+        "avionics data freshness",
+        "embedded Linux integration",
+        "partition communication",
+        "integration testing"
+      ],
+      "records": "avionics bus messages"
+    },
+    "Honeywell Aerospace": {
+      "topics": [
+        "navigation sensor timestamps",
+        "redundant input comparison",
+        "avionics RTOS jitter",
+        "sensor fusion interfaces",
+        "fault containment",
+        "verification coverage"
+      ],
+      "records": "navigation sample records"
+    },
+    "Collins Aerospace": {
+      "topics": [
+        "cockpit display refresh",
+        "avionics communication buffers",
+        "RTOS display tasks",
+        "frame deadlines",
+        "bus redundancy",
+        "stale-data detection"
+      ],
+      "records": "display refresh events"
+    },
+    "GE Aerospace": {
+      "topics": [
+        "periodic control tasks",
+        "engine sensor acquisition",
+        "timing supervision",
+        "redundant input validation",
+        "deterministic scheduling",
+        "control-loop verification"
+      ],
+      "records": "control-loop samples"
+    },
+    "Safran": {
+      "topics": [
+        "inertial sensor sampling",
+        "navigation time alignment",
+        "aircraft electronics diagnostics",
+        "real-time control timing",
+        "redundant sensor voting",
+        "calibration storage"
+      ],
+      "records": "inertial sensor records"
+    },
+    "Thales": {
+      "topics": [
+        "avionics partition isolation",
+        "timestamped signal acquisition",
+        "trusted startup",
+        "communication integrity",
+        "real-time scheduling",
+        "fault reporting"
+      ],
+      "records": "receiver status records"
+    }
+  },
+  "Automotive": {
+    "Bosch": {
+      "topics": [
+        "AUTOSAR runnable scheduling",
+        "CAN diagnostics",
+        "ECU startup",
+        "ADAS data freshness",
+        "flash updates",
+        "watchdog supervision"
+      ],
+      "records": "ECU diagnostic events"
+    },
+    "AUMOVIO (formerly Continental Automotive)": {
+      "topics": [
+        "cockpit graphics timing",
+        "ADAS sensor synchronization",
+        "vehicle Ethernet",
+        "ECU sleep and wake",
+        "infotainment IPC",
+        "camera buffer lifetime"
+      ],
+      "records": "cockpit camera events"
+    },
+    "Aptiv": {
+      "topics": [
+        "zonal gateway architecture",
+        "sensor message routing",
+        "automotive Ethernet",
+        "service discovery",
+        "ADAS execution deadlines",
+        "gateway fault isolation"
+      ],
+      "records": "zonal gateway frames"
+    },
+    "ZF Group": {
+      "topics": [
+        "brake sensor validation",
+        "transmission control timing",
+        "RTOS task priorities",
+        "fault-tolerant sampling",
+        "CAN latency",
+        "actuator diagnostics"
+      ],
+      "records": "wheel sensor records"
+    },
+    "Valeo": {
+      "topics": [
+        "ultrasonic sensor timing",
+        "camera frame acquisition",
+        "sensor calibration",
+        "ECU diagnostics",
+        "ADAS data pipelines",
+        "low-latency interrupts"
+      ],
+      "records": "parking sensor messages"
+    },
+    "Denso": {
+      "topics": [
+        "powertrain ECU scheduling",
+        "ADC trigger timing",
+        "diagnostic trouble codes",
+        "calibration maps",
+        "CAN transport",
+        "periodic task overruns"
+      ],
+      "records": "powertrain sample events"
+    },
+    "Tesla": {
+      "topics": [
+        "battery telemetry",
+        "embedded Linux services",
+        "vehicle firmware updates",
+        "ECU communication",
+        "fault recovery",
+        "EV power-state transitions"
+      ],
+      "records": "battery telemetry events"
+    },
+    "Mercedes-Benz": {
+      "topics": [
+        "vehicle OS isolation",
+        "infotainment startup",
+        "adaptive AUTOSAR services",
+        "gateway routing",
+        "ADAS IPC",
+        "over-the-air rollback"
+      ],
+      "records": "vehicle service notifications"
+    },
+    "BMW": {
+      "topics": [
+        "digital cockpit composition",
+        "automotive Linux startup",
+        "vehicle platform IPC",
+        "infotainment audio latency",
+        "display pipelines",
+        "CAN signal integration"
+      ],
+      "records": "cockpit display notifications"
+    }
+  },
+  "Industrial automation and robotics": {
+    "Siemens": {
+      "topics": [
+        "PLC scan cycles",
+        "PROFINET timing",
+        "industrial Linux scheduling",
+        "I/O image consistency",
+        "controller redundancy",
+        "fieldbus diagnostics"
+      ],
+      "records": "PLC input events"
+    },
+    "ABB": {
+      "topics": [
+        "robot control-loop jitter",
+        "encoder sampling",
+        "motor drive interrupts",
+        "real-time scheduling",
+        "fieldbus timing",
+        "actuator feedback"
+      ],
+      "records": "encoder capture events"
+    },
+    "Schneider Electric": {
+      "topics": [
+        "energy meter sampling",
+        "Modbus register maps",
+        "industrial IoT telemetry",
+        "persistent configuration",
+        "firmware update recovery",
+        "power monitoring"
+      ],
+      "records": "power meter samples"
+    },
+    "Rockwell Automation": {
+      "topics": [
+        "PLC task scheduling",
+        "EtherNet/IP cyclic traffic",
+        "distributed I/O latency",
+        "RTOS timers",
+        "controller watchdogs",
+        "industrial network diagnostics"
+      ],
+      "records": "cyclic I/O messages"
+    },
+    "Emerson": {
+      "topics": [
+        "instrument calibration",
+        "sensor linearization",
+        "field transmitter power budgets",
+        "industrial communication",
+        "sampled control loops",
+        "configuration persistence"
+      ],
+      "records": "transmitter sample records"
+    }
+  },
+  "Medical devices and healthcare": {
+    "Medtronic": {
+      "topics": [
+        "low-power device scheduling",
+        "bounded interrupt latency",
+        "sensor data integrity",
+        "traceable firmware requirements",
+        "device logging",
+        "watchdog recovery"
+      ],
+      "records": "device telemetry records"
+    },
+    "GE HealthCare": {
+      "topics": [
+        "imaging DMA pipelines",
+        "ultrasound acquisition timing",
+        "device driver buffers",
+        "frame throughput",
+        "synchronization",
+        "hardware-in-loop testing"
+      ],
+      "records": "imaging frame completions"
+    },
+    "Philips": {
+      "topics": [
+        "patient monitor sampling",
+        "display update latency",
+        "alarm event delivery",
+        "data freshness",
+        "imaging buffer ownership",
+        "sensor disconnect handling"
+      ],
+      "records": "monitor sample events"
+    },
+    "Siemens Healthineers": {
+      "topics": [
+        "diagnostic instrument sequencing",
+        "detector acquisition",
+        "imaging synchronization",
+        "motion controller interfaces",
+        "calibration data integrity",
+        "deterministic data transfer"
+      ],
+      "records": "detector sample records"
+    },
+    "Abbott": {
+      "topics": [
+        "low-power glucose sensor sampling",
+        "diagnostic signal filtering",
+        "persistent measurement logs",
+        "wireless telemetry",
+        "sensor calibration",
+        "battery-aware scheduling"
+      ],
+      "records": "measurement log records"
+    }
+  },
+  "Big tech and consumer electronics": {
+    "Apple": {
+      "topics": [
+        "display scanout timing",
+        "kernel driver lifecycle",
+        "GPU buffer sharing",
+        "silicon firmware startup",
+        "interrupt latency",
+        "power state transitions"
+      ],
+      "records": "display fence completions"
+    },
+    "Google": {
+      "topics": [
+        "Android HAL interfaces",
+        "Pixel power management",
+        "Tensor SoC drivers",
+        "Linux scheduling",
+        "camera DMA buffers",
+        "verified boot"
+      ],
+      "records": "camera HAL events"
+    },
+    "Microsoft": {
+      "topics": [
+        "Windows interrupt service routines and DPCs",
+        "driver memory mapping",
+        "WDDM scheduling",
+        "Hyper-V isolation",
+        "Surface device power states",
+        "kernel synchronization"
+      ],
+      "records": "driver completion events"
+    },
+    "Amazon": {
+      "topics": [
+        "Firecracker microVM boot",
+        "KVM exits",
+        "virtio queues",
+        "Nitro I/O isolation",
+        "embedded device power",
+        "hardware virtualization"
+      ],
+      "records": "virtqueue completions"
+    },
+    "Meta": {
+      "topics": [
+        "XR motion-to-photon latency",
+        "Quest display scanout",
+        "sensor timestamp synchronization",
+        "embedded Linux scheduling",
+        "frame pacing",
+        "thermal budgets"
+      ],
+      "records": "headset sensor records"
+    }
+  },
+  "Networking and wireless IoT": {
+    "Cisco": {
+      "topics": [
+        "packet flow from NIC interrupt through NAPI",
+        "Ethernet switching and VLANs",
+        "routing and longest-prefix match",
+        "receive ring ownership",
+        "packet buffer lifetime",
+        "queue congestion"
+      ],
+      "records": "router receive descriptors"
+    },
+    "Ericsson": {
+      "topics": [
+        "5G baseband scheduling",
+        "radio frame deadlines",
+        "DSP buffer exchange",
+        "modem firmware IPC",
+        "synchronization clocks",
+        "packet processing latency"
+      ],
+      "records": "baseband slot events"
+    },
+    "Nokia": {
+      "topics": [
+        "radio unit timing",
+        "fronthaul packet handling",
+        "network scheduling",
+        "clock synchronization",
+        "real-time firmware",
+        "telecom fault recovery"
+      ],
+      "records": "fronthaul frame records"
+    },
+    "Nordic Semiconductor": {
+      "topics": [
+        "BLE connection intervals",
+        "Zephyr workqueues",
+        "low-power sleep states",
+        "radio event scheduling",
+        "MCU wake sources",
+        "GATT notification flow"
+      ],
+      "records": "BLE notification records"
+    }
+  }
+}

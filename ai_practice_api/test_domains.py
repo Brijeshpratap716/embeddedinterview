@@ -110,3 +110,25 @@ class DomainTests(unittest.TestCase):
         self.assertTrue(history[1]["probe"])
         self.assertFalse(history[2]["probe"])
         self.assertEqual(history[2]["kind"],"scenario")
+
+    def test_target_company_catalog_and_session(self):
+        self.assertEqual(len(main.plan.COMPANIES), 50)
+        for company, profile in main.plan.COMPANIES.items():
+            with self.subTest(company=company):
+                response = self.client.post("/interview/start", json=dict(self.data, domain="rtos", company=company))
+                self.assertEqual(response.status_code, 200)
+                session = main.sessions[response.json()["token"]]
+                self.assertEqual(session["context"]["company"], company)
+                self.assertIn(session["history"][0]["topic"], profile["topics"])
+                self.assertIn(company, self.model.await_args.args[0])
+                self.assertIn(profile["records"], session["tasks"][0])
+                self.assertTrue(any(topic in session["order"]["scenario"][0] for topic in profile["topics"]))
+        for company in ("", "Unknown", ["Arm", "Cisco"]):
+            result = self.client.post("/interview/start", json=dict(self.data, domain="rtos", company=company))
+            self.assertEqual(result.status_code, 400)
+        for extra in ({}, {"company": "all"}):
+            response = self.client.post("/interview/start", json=dict(self.data, domain="rtos", **extra))
+            session = main.sessions[response.json()["token"]]
+            self.assertEqual(set(session["order"]["common"]), set(main.plan.FUNDAMENTALS))
+            self.assertEqual(session["tasks"], main.plan.TASKS)
+        self.assertIn("contiguous",main.plan.coding_tasks("Qualcomm")[1])
