@@ -5,6 +5,7 @@ import datetime
 import hmac
 import io
 import json
+import logging
 import os
 import secrets
 import time
@@ -256,6 +257,11 @@ async def discard(request: Request):
 
 @app.on_event("startup")
 async def start_cleanup():
+    logger = logging.getLogger("uvicorn.error")
+    if not os.getenv("OPENAI_API_KEY"):
+        logger.warning("AI practice disabled: OPENAI_API_KEY is missing or empty.")
+    if len(os.getenv("AI_INVITE_CODE", "")) < 16:
+        logger.warning("AI practice disabled: AI_INVITE_CODE must contain at least 16 characters.")
     async def cleanup():
         while True:
             await asyncio.sleep(60)
