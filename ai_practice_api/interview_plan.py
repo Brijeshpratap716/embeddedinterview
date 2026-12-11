@@ -1,5 +1,10 @@
 """Theory rotation, coding tasks and report contract for mock interviews."""
+import json
+from pathlib import Path
 import secrets
+
+with Path(__file__).with_name("companies.json").open(encoding="utf-8") as source:
+    COMPANIES = {name: profile for group in json.load(source).values() for name, profile in group.items()}
 
 FUNDAMENTALS = (
     "volatile in C", "DMA transfers", "interrupt flow", "static storage and linkage",
@@ -22,9 +27,29 @@ TASKS = (
 CATEGORIES = ("Technical knowledge", "Problem-solving", "Resume and project knowledge", "Communication", "Depth of understanding")
 
 
-def rotation():
-    return {"common": secrets.SystemRandom().sample(FUNDAMENTALS, len(FUNDAMENTALS)),
-            "scenario": secrets.SystemRandom().sample(SCENARIOS, len(SCENARIOS))}
+def rotation(company="all"):
+    rng = secrets.SystemRandom()
+    scenarios = rng.sample(SCENARIOS, len(SCENARIOS))
+    common = rng.sample(FUNDAMENTALS, len(FUNDAMENTALS))
+    if company != "all":
+        topics = COMPANIES[company]["topics"]
+        core = rng.sample(topics, len(topics))
+        angles = rng.sample(topics, len(topics))
+        scenarios = [f"{angle} in the context of {angles[i % len(angles)]}" for i, angle in enumerate(scenarios)]
+        common = core + common
+    return {"common": common, "scenario": scenarios}
+
+
+def coding_tasks(company):
+    if company == "all":
+        return TASKS
+    records = COMPANIES[company]["records"]
+    first = f"A driver produces {records}. In C, return the index of the lowest set bit in its uint32_t pending mask, or -1 if empty."
+    second = f"An array holds integer IDs from {records}. In C, compact consecutive duplicate IDs in place, preserving order. Return the new length; handle empty input."
+    third = f"A singly linked queue holds {records}. In C, reverse its nodes in groups of k using constant extra space. Leave incomplete groups unchanged and handle k <= 1."
+    if company == "Qualcomm":
+        second = "In C, find the length of the shortest contiguous run of display DMA transfers whose total bytes reach a given positive target. Sizes are positive uint32_t values. Handle no match and avoid overflow. Aim for O(n) time."
+    return first, second, third
 
 
 def theory_slot(order, index):

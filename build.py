@@ -1118,8 +1118,19 @@ def main():
         for key, (name, hint) in choices.items():
             options.append(f'<option value="{html.escape(key)}" data-hint="{html.escape(hint)}">{html.escape(name)}</option>')
         options.append('</optgroup>')
+    with open(os.path.join(BASE, "ai_practice_api", "companies.json"), encoding="utf-8") as f:
+        company_groups = json.load(f)
+    company_options = []
+    for group, profiles in company_groups.items():
+        company_options.append(f'<optgroup label="{html.escape(group)}">')
+        for name, profile in profiles.items():
+            hint = html.escape(", ".join(profile["topics"]))
+            label = html.escape(name)
+            company_options.append(f'<option value="{label}" data-hint="{hint}">{label}</option>')
+        company_options.append("</optgroup>")
     with open(os.path.join(CONTENT, "pages", "ai-mock-interview.html"), encoding="utf-8") as f:
         interview_body = f.read().replace("__AI_API__", ai_practice_origin())
+    interview_body = interview_body.replace("__COMPANY_OPTIONS__", "".join(company_options))
     interview_body = interview_body.replace("__DOMAIN_OPTIONS__", "".join(options)).replace("__ASSET_V__", ASSET_V)
     write("mock-interview/index.html", page("mock-interview/index.html", "AI Mock Interview", interview_body,
           "Practice embedded systems interviews by domain or resume with browser voice and adaptive AI questions.", "mock-interview/"))

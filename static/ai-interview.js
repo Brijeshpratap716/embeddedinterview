@@ -56,6 +56,11 @@
     finally{busy=false;controls();if(ended)finish();}
   });
   const domain = $("domain");
+  const company = $("company");
+  function showCompany(){ $("company-hint").textContent=company.selectedOptions[0].dataset.hint; }
+  company.addEventListener("change",showCompany);
+  window.addEventListener("pageshow",showCompany);
+  showCompany();
   let topic = "";
   function updateDomain() {
     const needsResume = domain.value === "resume";
@@ -71,12 +76,12 @@
     const f=$("resume").files[0];if((!f && domain.value==="resume") || (f && (!f.size || f.size>2*1024*1024))){sayStatus("Choose a resume up to 2 MB.");return;}
     busy=true;$("start").disabled=true;
     const selected = domain.value;
-    topic = domain.selectedOptions[0].textContent;
-    domain.disabled = true;
+    topic = [domain.selectedOptions[0].textContent,company.selectedOptions[0].textContent].join(" · ");
+    domain.disabled = company.disabled = true;
     sayStatus(f ? "Reading your resume and preparing questions…" : "Preparing your first question…");
     try{
       const encoded=f ? await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(f);}) : "";
-      const result=await post("/interview/start",{domain:selected,resume:encoded,filename:f ? f.name : "",role:$("role").value,jd:$("jd").value,duration:Number($("duration").value),invite:$("invite").value,consent:$("consent").checked});
+      const result=await post("/interview/start",{domain:selected,company:company.value,resume:encoded,filename:f ? f.name : "",role:$("role").value,jd:$("jd").value,duration:Number($("duration").value),invite:$("invite").value,consent:$("consent").checked});
       $("active-domain").textContent=[$("role").value,topic].filter(Boolean).join(" · ");
       $("report-domain").textContent=topic;
       total=result.seconds;token=result.token;deadline=Date.now()+result.seconds*1000;transcript=[];ended=false;
@@ -85,7 +90,7 @@
       sayStatus(Speech?"Speak or type your answer. Submit when you are done.":"Voice recognition unavailable in this browser. Type your answers.");
       timer=setInterval(tick,500);tick();
     }catch(err){sayStatus(err.message||"Could not start.");$("start").disabled=false;}
-    finally{domain.disabled=false;busy=false;controls();}
+    finally{domain.disabled=company.disabled=false;busy=false;controls();}
   });
   $("mic").addEventListener("click",()=>{
     if(!Speech||busy||ended||recognition)return;window.speechSynthesis?.cancel();
