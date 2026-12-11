@@ -25,7 +25,7 @@ TODAY = datetime.date.today().isoformat()
 import hashlib
 # version tag for static files, so browsers fetch fresh copies after every change
 ASSET_V = hashlib.sha1(b"".join(open(os.path.join(BASE, "static", f), "rb").read()
-                                for f in ("app.js", "style.css"))).hexdigest()[:10]
+                                for f in ("app.js", "style.css", "account.js", "account.css", "ai-code.js"))).hexdigest()[:10]
 DIFF = {"E": "Easy", "M": "Medium", "H": "Hard"}
 
 
@@ -149,6 +149,7 @@ def page(path, title, body, desc="", active="", schema=None):
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="{root}static/style.css?v={ASSET_V}">
 <link rel="stylesheet" href="{root}static/code.css?v={ASSET_V}">
+<link rel="stylesheet" href="{root}static/account.css?v={ASSET_V}">
 <script>try{{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')}}catch(e){{}}</script>
 {ld}
 </head>
@@ -161,6 +162,7 @@ def page(path, title, body, desc="", active="", schema=None):
       <button class="icon" id="searchBtn" aria-label="Search" title="Search (press /)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
       <button class="icon" id="themeBtn" aria-label="Toggle dark mode" title="Dark mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
       <button class="icon menu" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <button id="accountBtn" type="button" aria-haspopup="dialog" data-api="{ai_practice_origin()}">Sign in</button>
     </div>
   </div>
 </header>
@@ -183,6 +185,7 @@ def page(path, title, body, desc="", active="", schema=None):
   </div>
   <div class="wrap copy">© {datetime.date.today().year} EmbeddedInterview.com. All rights reserved.<p>Unauthorized reproduction, redistribution, commercial reuse, or bulk scraping of original website content and source code is prohibited, except as permitted by law.</p></div>
 </footer>
+<script src="{root}static/account.js?v={ASSET_V}"></script>
 <script src="{root}static/app.js?v={ASSET_V}"></script>
 <script data-goatcounter="https://embeddedinterview.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
@@ -550,7 +553,7 @@ def build_problems(problems):
     opts = "".join(f'<option value="{slugify(c)}">{html.escape(c)} ({sum(p["category"] == c for p in problems)})</option>' for c in cats)
     priority_opts = "".join(f'<option value="{rank}">{"★" * rank} — {PRIORITY_LABEL[rank]} ({sum(int(p["priority"]) == rank for p in problems)})</option>' for rank in (3, 2, 1))
     body = f"""
-<section class="wrap pagehead practice-head"><div class="practice-hero"><div><p class="practice-kicker">EMBEDDED INTERVIEW / PRACTICE</p><h1>Embedded C and C++ Coding Interview Questions</h1><p class="lead">Build real embedded engineering skills, one problem at a time. Practice bit manipulation, memory, drivers, buffers, algorithms and RTOS patterns in an interactive C/C++ workspace.</p><a class="btn" id="continuePractice" href="{url(problems[0]['slug'] + '/')}">Start practicing →</a></div><aside class="practice-progress"><span>Your progress</span><strong id="practiceSolved">0 / {len(problems)}</strong><progress id="practiceProgress" max="{len(problems)}" value="0"></progress><div class="practice-levels"><span class="level-e">Easy · <b id="practiceE">0</b> / {sum(p['difficulty'] == 'E' for p in problems)}</span><span class="level-m">Medium · <b id="practiceM">0</b> / {sum(p['difficulty'] == 'M' for p in problems)}</span><span class="level-h">Hard · <b id="practiceH">0</b> / {sum(p['difficulty'] == 'H' for p in problems)}</span></div><small>Progress is saved on this browser.</small></aside></div>
+<section class="wrap pagehead practice-head"><div class="practice-hero"><div><p class="practice-kicker">EMBEDDED INTERVIEW / PRACTICE</p><h1>Embedded C and C++ Coding Interview Questions</h1><p class="lead">Build real embedded engineering skills, one problem at a time. Practice bit manipulation, memory, drivers, buffers, algorithms and RTOS patterns in an interactive C/C++ workspace.</p><a class="btn" id="continuePractice" href="{url(problems[0]['slug'] + '/')}">Start practicing →</a></div><aside class="practice-progress"><span>Your progress</span><strong id="practiceSolved">0 / {len(problems)}</strong><progress id="practiceProgress" max="{len(problems)}" value="0"></progress><div class="practice-levels"><span class="level-e">Easy · <b id="practiceE">0</b> / {sum(p['difficulty'] == 'E' for p in problems)}</span><span class="level-m">Medium · <b id="practiceM">0</b> / {sum(p['difficulty'] == 'M' for p in problems)}</span><span class="level-h">Hard · <b id="practiceH">0</b> / {sum(p['difficulty'] == 'H' for p in problems)}</span></div><small>Sign in to sync progress across devices.</small></aside></div>
 <p>Practise embedded C interview coding questions with tested C and C++ solutions, step-by-step explanations and interactive animated dry runs. For theory rounds, use the <a href="../{url('topics/embedded-c/')}">Embedded C interview questions and answers</a> or the <a href="../{url('questions/')}">embedded systems interview question bank</a>.</p>
 <div class="practice-list-title"><h2>Problems by topic</h2><span>{len(cats)} topics · {len(problems)} questions · C &amp; C++</span></div>
 <p class="practice-priority-help"><span class="problem-stars" aria-hidden="true">★★★</span> Most important · <span class="problem-stars" aria-hidden="true">★★</span> Important · <span class="problem-stars" aria-hidden="true">★</span> Lower priority. Ratings are recommended interview preparation priorities, not measured company question frequency. Difficulty is separate.</p>
@@ -613,7 +616,7 @@ def build_problems(problems):
 <p>Run tests, then check your solution for memory safety, undefined behavior, stack use and interrupt safety. AI feedback is advisory.</p>
 <div id="ai-run"><strong>Compiler and tests</strong><pre id="ai-current">Run tests to see results for this code.</pre><button class="ghost sm" id="ai-run-btn" type="button">Run tests</button></div>
 <div id="ai-access">
-<div id="ai-google"></div>
+<button type="button" class="btn" id="ai-site-login">Sign in or create account</button><p>Three free reviews daily per account. Or use a beta invite below.</p>
 <form id="ai-login"><label>Beta invite code<input id="ai-code-invite" type="password" maxlength="200" autocomplete="off" required></label>
 <button class="btn" id="ai-unlock" disabled>Use invite code</button></form>
 </div>
@@ -636,7 +639,7 @@ def build_problems(problems):
 <h3>Issues and edge cases</h3><div id="ai-code-issues" class="ai-feedback"></div>
 <h3>How to improve</h3><div id="ai-code-improvements" class="ai-feedback"></div>
 </div></div></div>
-<script src="../../static/ai-code.js?v=2" defer></script>
+<script src="../../static/ai-code.js?v={ASSET_V}" defer></script>
 {pn}
 </section>
 <section class="ide-right">
@@ -785,7 +788,7 @@ def build_home(topics, problems, articles, nquiz):
 <section class="wrap how"><h2>How to use this site</h2><div class="grid three">
 <div><b>1. Read</b><p>Work through a topic. Each answer is written the way you would say it in an interview: the short version first, then the detail.</p></div>
 <div><b>2. Code</b><p>Solve the practice problems in the built-in editor. Press Run and hidden tests check your code instantly; then compare with the reference solution.</p></div>
-<div><b>3. Track</b><p>Mark questions done. Your progress is saved in your browser, so you can see what is left before the interview.</p></div></div></section>"""
+<div><b>3. Track</b><p>Mark questions done. Sign in to sync completed questions, solved problems and your best quiz score across devices.</p></div></div></section>"""
     schema = {"@context": "https://schema.org", "@graph": [
         {"@type": "WebSite", "name": SITE_NAME, "alternateName": "Embedded Interview", "url": SITE_URL, "inLanguage": "en"},
         {"@type": "Organization", "name": SITE_NAME, "url": SITE_URL, "logo": SITE_URL + "/static/og.png", "founder": AUTHOR}]}

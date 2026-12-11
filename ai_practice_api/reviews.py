@@ -68,9 +68,15 @@ def reserve_global(limit):
             raise HTTPException(429, "The site has reached its daily AI limit. Try again after 00:00 UTC.")
 
 
+def client_ip(request):
+    if os.getenv("RAILWAY_ENVIRONMENT_ID") and request.headers.get("x-real-ip"):
+        return request.headers["x-real-ip"]
+    return request.client.host if request.client else "unknown"
+
+
 def throttle(request):
     now = time.monotonic()
-    ip = request.client.host if request.client else "unknown"
+    ip = client_ip(request)
     for key in list(attempts):
         if now - attempts[key][0] > 60:
             del attempts[key]
