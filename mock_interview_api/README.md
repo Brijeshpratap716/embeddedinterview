@@ -19,3 +19,9 @@ Limits: 5/10/15-minute sessions, 5 MB resumes, ten paid starts per day per runni
 Manual checks: disabled page without config; invalid invite; missing consent; PDF/DOCX/TXT; microphone deny; natural pauses; cross-questions; mute/unmute; timer and end; report; reload/disconnect; expired session; mobile Safari/Chrome. Verify provider account model access and actual costs. No live API credentials are included.
 
 API docs: https://developers.openai.com/api/docs/guides/voice-webrtc?voice-api=realtime and https://developers.openai.com/api/docs/guides/file-inputs
+
+## Personal ChatGPT subscription mode
+
+The website also offers a no-API-key personal practice entry point. It generates a role-specific interview prompt entirely in the browser, lets the user copy it, and opens ChatGPT in a separate tab. The user attaches the resume and starts Voice in ChatGPT, if available. This is a manual handoff, not embedded OAuth or an API integration. No subscription credentials are collected and no paid API calls are made by this entry point. It does not guarantee unlimited usage, exact duration, or voice availability.
+
+For direct hosted integration, request approval at https://openai.com/form/sign-in-with-chatgpt-interest/ for sign-in and ChatGPT plan use. See https://developers.openai.com/siwc/quickstart and https://openai.com/policies/sign-in-with-chatgpt-terms/. Do not reuse ChatGPT browser cookies, credentials, or another app's client ID. Each user must authorize their own eligible plan; requests must originate in a user-controlled runtime. Do not persist plan tokens on a managed server, share the owner's plan with visitors or require payment to use plan usage. Confirm the approved hosted architecture and supported inference endpoints before implementing OAuth. Realtime audio entitlement is not confirmed; the handoff mode does not use the Realtime API.
