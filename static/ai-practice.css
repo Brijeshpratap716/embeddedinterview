@@ -21,7 +21,20 @@
 .ai-orb i:nth-child(even){height:27px}.ai-orb i:nth-child(3){height:38px}
 .iv-question-box,.iv-choice{background:#202d40;border-radius:.75rem;text-align:left;padding:1rem;margin:1rem 0}
 .iv-question-box small{color:#bdc9da}.ai-stage .ai-actions{justify-content:center}.iv-question-box .ai-question{margin:.35rem 0}
-#ai-iv-live .ghost,#ai-iv-result .ghost{color:#e2e8f0;border-color:#64748b}
+/* The site-wide ghost button sets its text color with !important. */
+:is(#ai-iv-live,#ai-iv-result) .ghost{
+  color:#f8fafc!important;
+  background:#253246;
+  border-color:#94a3b8;
+}
+:is(#ai-iv-live,#ai-iv-result) .ghost:enabled:hover{
+  background:#374861;
+  border-color:#cbd5e1;
+}
+:is(#ai-iv-live,#ai-iv-result) .ghost:focus-visible{
+  outline:3px solid #93c5fd;
+  outline-offset:3px;
+}
 #ai-iv-progress,.iv-metric progress{width:100%;display:block;accent-color:#8278ff}
 #ai-iv-voice{color:#a5cfff;min-height:1.5em}
 .iv-summary{display:flex;align-items:center;gap:1rem;margin:1rem 0}.iv-ring{flex:none;width:6.5rem;aspect-ratio:1;display:grid;place-content:center;text-align:center;border-radius:50%;background:radial-gradient(closest-side,#191b20 82%,transparent 84%),conic-gradient(#37c875 var(--score),#38404a 0)}
