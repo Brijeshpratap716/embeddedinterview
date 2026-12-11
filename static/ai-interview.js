@@ -5,6 +5,7 @@
   const $=id=>document.getElementById("ai-iv-"+id);
   const api=root.dataset.api.replace(/\/$/,""), Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
   let token="", deadline=0, timer, recognition, busy=false, ended=false, question="", report="", transcript=[];
+  let total=0, chosen=false, awaitingMode=false;
   const sayStatus=s=>{$("status").textContent=s;};
   async function post(path,data,auth=false){
     const headers={"Content-Type":"application/json"};
@@ -15,14 +16,45 @@
     return j;
   }
   function stopSpeech(){if(recognition){recognition.abort();recognition=null;}window.speechSynthesis?.cancel();$("stop").disabled=true;}
-  function speak(){
+  function speak(text=question){
     stopSpeech();
     if(!window.speechSynthesis||!question)return;
-    const u=new SpeechSynthesisUtterance(question);u.lang="en-US";u.rate=.95;window.speechSynthesis.speak(u);
+    const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=.95;u.onstart=()=>{$("voice").textContent="Speaking…";};u.onend=()=>{$("voice").textContent="Your turn";};window.speechSynthesis.speak(u);
   }
-  function controls(){ $("next").disabled=busy||ended;$("end").disabled=busy;$("discard").disabled=busy;$("mic").disabled=busy||ended||!Speech;$("repeat").disabled=busy||ended; }
-  function renderQuestion(q){question=q; $("question").textContent=q;transcript.push("Interviewer: "+q);$("transcript").textContent=transcript.join("\n\n");speak();}
-  function tick(){const s=Math.max(0,Math.ceil((deadline-Date.now())/1000));$("clock").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");if(!s){ended=true;controls();clearInterval(timer);stopSpeech();sayStatus("Time is up. Get your interview report.");if(!busy)finish();}}
+  function controls(){ $("next").disabled=busy||ended||awaitingMode;$("explain").disabled=busy||ended||awaitingMode;$("theory").disabled=$("coding").disabled=busy||ended;$("end").disabled=busy;$("discard").disabled=busy;$("mic").disabled=busy||ended||!Speech;$("repeat").disabled=busy||ended; }
+  function renderQuestion(q){$("voice").textContent="Your turn";$("clarification").hidden=true;$("clarification").textContent="";question=q; $("question").textContent=q;transcript.push("Interviewer: "+q);$("transcript").textContent=transcript.join("\n\n");speak();}
+  function clock(seconds){return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,"0")).join(":");}
+  function tick(){
+    const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000)), elapsed=total-remaining;
+    $("clock").textContent=clock(elapsed)+" / "+clock(total);
+    $("progress").value=100*elapsed/total;
+    $("choice").hidden=ended||chosen||total!==3600||elapsed<1800;
+    if(!remaining){ended=true;clearInterval(timer);controls();stopSpeech();if(!busy)finish();}
+  }
+  for(const mode of ["theory","coding"]) $(mode).addEventListener("click",async()=>{
+    if(busy||ended)return;
+    busy=true;stopSpeech();controls();
+    const answer=$("answer").value.trim();
+    try{
+      const result=await post("/interview/mode",{mode,answer},true);
+      chosen=true;$("choice").hidden=true;
+      if(mode==="coding"||awaitingMode){
+        if(mode==="coding"&&answer)transcript.push("Candidate: "+answer);
+        $("answer").value="";renderQuestion(result.question);
+      }
+      awaitingMode=false;$("answer").classList.toggle("coding",mode==="coding");
+      sayStatus(mode==="coding"?"Coding round. Type your C solution and explain your reasoning.":"Continuing with theory.");
+    }catch(err){sayStatus(err.message);}
+    finally{busy=false;controls();if(ended)finish();}
+  });
+  $("explain").addEventListener("click",async()=>{
+    if(busy||ended||awaitingMode)return;busy=true;controls();stopSpeech();
+    try{const box=$("clarification");
+      if(!box.textContent)box.textContent=(await post("/interview/explain",{},true)).explanation;
+      box.hidden=false;speak(box.textContent);
+    }catch(err){sayStatus(err.message);}
+    finally{busy=false;controls();if(ended)finish();}
+  });
   const domain = $("domain");
   let topic = "";
   function updateDomain() {
@@ -45,9 +77,9 @@
     try{
       const encoded=f ? await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(f);}) : "";
       const result=await post("/interview/start",{domain:selected,resume:encoded,filename:f ? f.name : "",role:$("role").value,jd:$("jd").value,duration:Number($("duration").value),invite:$("invite").value,consent:$("consent").checked});
-      $("active-domain").textContent=topic;
+      $("active-domain").textContent=[$("role").value,topic].filter(Boolean).join(" · ");
       $("report-domain").textContent=topic;
-      token=result.token;deadline=Date.now()+result.seconds*1000;transcript=[];ended=false;
+      total=result.seconds;token=result.token;deadline=Date.now()+result.seconds*1000;transcript=[];ended=false;
       $("setup").hidden=true;$("live").hidden=false;$("resume").value=$("invite").value="";
       $("answer").value="";renderQuestion(result.question);
       sayStatus(Speech?"Speak or type your answer. Submit when you are done.":"Voice recognition unavailable in this browser. Type your answers.");
@@ -64,20 +96,37 @@
     try{r.start();$("stop").disabled=false;sayStatus("Listening. Stop when finished, then submit.");}catch{recognition=null;sayStatus("Microphone unavailable. Type your answer instead.");}
   });
   $("stop").addEventListener("click",()=>recognition?.stop());
-  $("repeat").addEventListener("click",speak);
+  $("repeat").addEventListener("click",()=>speak());
   $("answer-form").addEventListener("submit",async e=>{
-    e.preventDefault();if(busy||ended)return;const answer=$("answer").value.trim();if(!answer)return;
-    stopSpeech();busy=true;controls();sayStatus("Preparing follow-up question…");
+    e.preventDefault();if(busy||ended||awaitingMode)return;const answer=$("answer").value.trim();if(!answer)return;
+    stopSpeech();busy=true;controls();sayStatus("Reviewing your answer…");
     try{const result=await post("/interview/answer",{answer},true);
       transcript.push("Candidate: "+answer);$("transcript").textContent=transcript.join("\n\n");$("answer").value="";
       if(result.done||Date.now()>=deadline){ended=true;sayStatus("Interview complete. Generate your report.");}
+      else if(result.await_mode){awaitingMode=true;sayStatus("Theory answers saved. Choose your next round at the 30-minute mark.");tick();}
       else{renderQuestion(result.question);sayStatus("Speak or type your next answer.");}
     }catch(err){sayStatus(err.message);}
     finally{busy=false;controls();if(ended)finish();}
   });
+  function renderReport(card){
+    const box=$("report");
+    function add(parent,tag,value,style){const el=document.createElement(tag);el.textContent=value;if(style)el.className=style;parent.append(el);return el;}
+    box.replaceChildren();
+    add(box,"h3",card.role);
+    add(box,"p",clock(card.seconds)+" · "+card.questions+" questions answered · "+card.followups+" follow-ups answered");
+    const summary=add(box,"div","","iv-summary"), ring=add(summary,"div","","iv-ring");
+    ring.style.setProperty("--score",(card.score??0)+"%");add(ring,"strong",card.score??"—");add(ring,"small","out of 100");add(summary,"p",card.summary);
+    for(const [name,value] of Object.entries(card.scores)){
+      const row=add(box,"div",name,"iv-metric");add(row,"span",value===null?"Unassessed":value+"/100");
+      if(value!==null){const bar=add(row,"progress","");bar.max=100;bar.value=value;bar.setAttribute("aria-label",name);}
+    }
+    for(const [key,title,style] of [["strengths","What you did well","iv-good"],["gaps","Areas for improvement","iv-gaps"],["coding_review","Coding review",""],["study_plan","Recommended study plan",""]]){
+      if(!card[key].length)continue;add(box,"h3",title,style);const list=add(box,"ul","");for(const item of card[key])add(list,"li",item);
+    }
+  }
   async function finish(){
     if(!token||busy)return;busy=true;ended=true;clearInterval(timer);stopSpeech();controls();sayStatus("Generating your interview report…");
-    try{const result=await post("/interview/finish",{},true);token="";report=result.report;$("report").textContent=report;$("live").hidden=true;$("result").hidden=false;sayStatus("Your practice feedback is ready.");}
+    try{const result=await post("/interview/finish",{},true);token="";report=result.report;if(result.scorecard)renderReport(result.scorecard);else $("report").textContent=report;$("live").hidden=true;$("result").hidden=false;sayStatus("Your practice feedback is ready.");}
     catch(err){sayStatus(err.message+" You can retry or discard.");}
     finally{busy=false;controls();}
   }
