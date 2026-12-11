@@ -2,7 +2,7 @@
 title: Privacy Policy
 desc: Privacy policy for EmbeddedInterview.com.
 ---
-*Last updated: 21 November 2026*
+*Last updated: 11 December 2026*
 
 **No accounts, no tracking cookies.** EmbeddedInterview.com does not require registration and does not set advertising or tracking cookies.
 
@@ -13,6 +13,8 @@ desc: Privacy policy for EmbeddedInterview.com.
 **Data stored in your browser.** Your progress (questions marked done, quiz best score, code you type in the practice editor) and your theme choice are saved in your browser's local storage. This data never leaves your device, and you can delete it at any time by clearing your browser's site data.
 
 **Third-party services.** Pages load fonts from Google Fonts, which receives your IP address as part of the request. The "Run in Compiler Explorer" button sends the code in the editor to godbolt.org only when you click it; their privacy policy applies there. The hosting provider may keep standard server logs (IP address, page requested, time) for security and operations.
+
+**Optional AI practice (private beta).** When you explicitly request AI code evaluation, your submitted code, problem text, reference and browser-reported test observations are sent to our AI practice backend and OpenAI. When you start an AI mock interview, the backend extracts resume text, generates a technical profile and sends the necessary text and your answers to OpenAI for questions and feedback. Do not upload confidential or unnecessary personal information. Browser speech recognition may transmit audio to the browser vendor's speech service; availability and data handling depend on the browser. The app does not store raw audio or resume files in a database. Temporary interview state is kept in server memory and expires after the interview plus a short grace period; discard removes it when the backend confirms. Provider processing and retention follow their own terms, including [OpenAI API data policies](https://developers.openai.com/api/docs/guides/your-data). Feedback is for practice only. Contact us for privacy questions.
 
 **Email.** If you email us, we use your address only to reply.
 

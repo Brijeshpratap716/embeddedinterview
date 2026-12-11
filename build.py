@@ -87,7 +87,7 @@ def write(path, content):
 
 # ---------------------------------------------------------------- layout
 NAV = [("Topics", "topics/"), ("Questions", "questions/"), ("Coding Practice", "problems/"),
-       ("Quiz", "quiz/"), ("Articles", "articles/"), ("Companies", "companies/"), ("Forum", "forum/"), ("Roadmap", "roadmap/")]
+       ("Quiz", "quiz/"), ("Articles", "articles/"), ("Companies", "companies/"), ("Forum", "forum/"), ("Roadmap", "roadmap/"), ("AI Mock Interview", "mock-interview/")]
 
 
 AUTHOR = {"@type": "Person", "name": "Brijesh Pratap Singh", "url": "https://embeddedinterview.com/about/",
@@ -514,7 +514,13 @@ def priority_stars(p):
             f'<span aria-hidden="true">{"★" * rank}<span class="star-empty">{"☆" * (3-rank)}</span></span></span>')
 
 
+def ai_practice_origin():
+    with open(os.path.join(CONTENT, "ai-practice-config.json"), encoding="utf-8") as f:
+        return html.escape(json.load(f).get("api", ""), quote=True)
+
+
 def build_problems(problems):
+    ai_api = ai_practice_origin()
     with open(os.path.join(CONTENT, "solution_guides.json"), encoding="utf-8") as guide_file:
         guides = json.load(guide_file)
     expected = {p["slug"] for p in problems}
@@ -585,7 +591,7 @@ def build_problems(problems):
 <h1>{display_numbers[p["slug"]]}. {html.escape(p['title'])}</h1>
 <div class="meta">{badge(p['difficulty'])}{priority_stars(p)}<span class="problem-priority-label">{PRIORITY_LABEL[int(p["priority"])]}</span><button class="mark" data-id="p/{p['slug']}">Mark as solved</button></div>
 <div class="tabs" role="tablist">
-<button class="tab on" data-tab="t-problem">Problem</button><button class="tab" data-tab="t-hint">Hint</button><button class="tab" data-tab="t-sol">Solution</button><button class="tab" data-tab="t-exp">Explanation</button>
+<button class="tab on" data-tab="t-problem">Problem</button><button class="tab" data-tab="t-hint">Hint</button><button class="tab" data-tab="t-sol">Solution</button><button class="tab" data-tab="t-exp">Explanation</button><button class="tab" data-tab="t-ai">AI Evaluation</button>
 </div>
 <div class="tabpane prose on" id="t-problem">{md(s.get('problem',''))}</div>
 <div class="tabpane prose" id="t-hint">{md(s.get('hint','Think about the constraints first.'))}</div>
@@ -600,12 +606,34 @@ def build_problems(problems):
 {md(s.get('explanation',''))}
 </div>
 <div class="tabpane prose" id="t-exp">{guide_html}<h2>Explanation and trade-offs</h2>{md(s.get('explanation',''))}</div>
+<div class="tabpane prose" id="t-ai">
+<link rel="stylesheet" href="../../static/ai-practice.css">
+<div class="ai-panel" id="ai-code-panel" data-api="{ai_api}">
+<h2>AI Code Evaluation</h2>
+<p>Get feedback on correctness, time and space complexity, edge cases and embedded C/C++ code quality. Run your tests separately; the AI score is an advisory review, not a test verdict.</p>
+<form id="ai-code-form"><label>Beta invite code<input id="ai-code-invite" type="password" maxlength="200" autocomplete="off" required></label>
+<label class="ai-consent"><input id="ai-code-consent" type="checkbox" required> I agree to send my code, problem and test observations to the AI provider for evaluation. Do not submit confidential code. <a href="../../privacy/">Privacy policy</a>.</label>
+<button class="btn" id="ai-code-submit" type="submit" disabled>Evaluate current code</button></form>
+<p id="ai-code-status" role="status" aria-live="polite">Checking AI availability…</p>
+<div id="ai-code-result" hidden>
+<p class="ai-muted">AI PRACTICE SCORE</p><div class="ai-score" id="ai-code-total"></div>
+<div class="ai-scores"><div class="ai-score-row"><span>Correctness (40%)</span><progress id="ai-bar-correctness" max="100" value="0" aria-label="Correctness"></progress><strong id="ai-val-correctness">—</strong></div>
+<div class="ai-score-row"><span>Complexity (20%)</span><progress id="ai-bar-complexity" max="100" value="0" aria-label="Complexity"></progress><strong id="ai-val-complexity">—</strong></div>
+<div class="ai-score-row"><span>Edge cases (20%)</span><progress id="ai-bar-edge_cases" max="100" value="0" aria-label="Edge cases"></progress><strong id="ai-val-edge_cases">—</strong></div>
+<div class="ai-score-row"><span>Code quality (20%)</span><progress id="ai-bar-code_quality" max="100" value="0" aria-label="Code quality"></progress><strong id="ai-val-code_quality">—</strong></div></div>
+<p><b>Estimated time:</b> <span id="ai-code-time"></span> · <b>Estimated space:</b> <span id="ai-code-space"></span></p>
+<p><b>Browser test observation:</b> <span id="ai-code-test"></span></p>
+<h3>What you did well</h3><div id="ai-code-strengths" class="ai-feedback"></div>
+<h3>Issues and edge cases</h3><div id="ai-code-issues" class="ai-feedback"></div>
+<h3>How to improve</h3><div id="ai-code-improvements" class="ai-feedback"></div>
+</div></div></div>
+<script src="../../static/ai-code.js" defer></script>
 {pn}
 </section>
 <section class="ide-right">
 <div class="workspace-label code-label"><span>&lt;/&gt; &nbsp; Code</span><span id="editorSaved">Saved locally</span></div>
 <div class="edtop"><select id="codeLang" aria-label="Programming language" title="Select programming language"><option value="c">C (GCC)</option><option value="cpp">C++ (G++)</option></select><span class="file" id="codeFile">solution.c</span>
-<span class="sp"></span><button class="ghost sm" id="resetCode" title="Restore the starter code">Reset</button><button class="ghost sm" id="copyCode">Copy</button><button class="btn run" id="runCode">▶ Run tests</button></div>
+<span class="sp"></span><button class="ghost sm" id="resetCode" title="Restore the starter code">Reset</button><button class="ghost sm" id="copyCode">Copy</button><button class="btn run" id="runCode">▶ Run tests</button><button class="ghost sm" id="ai-code-open" type="button">AI review</button></div>
 <div class="edwrap"><pre class="gutter" id="gutter" aria-hidden="true">1</pre><div class="code-layer"><pre id="codeHighlight" aria-hidden="true"></pre><textarea id="code" aria-label="Solution code editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off">{html.escape(user_code)}</textarea></div></div>
 <div class="editor-footer"><span id="editorPosition">Ln 1, Col 1</span><span>Tabs: 8 · Ctrl / ⌘ + Enter to run</span></div>
 <div class="test-panel">
@@ -1070,6 +1098,10 @@ def main():
     nquiz = build_quiz()
     build_home(topics, problems, articles, nquiz)
     build_forum()
+    with open(os.path.join(CONTENT, "pages", "ai-mock-interview.html"), encoding="utf-8") as f:
+        interview_body = f.read().replace("__AI_API__", ai_practice_origin())
+    write("mock-interview/index.html", page("mock-interview/index.html", "AI Mock Interview", interview_body,
+          "Practice resume-based embedded systems interviews with browser voice and adaptive AI questions.", "mock-interview/"))
     companies = build_companies()
     for name in ["roadmap", "about", "contact", "privacy", "terms"]:
         meta, body = front_matter(open(os.path.join(CONTENT, "pages", name + ".md"), encoding="utf-8").read())
