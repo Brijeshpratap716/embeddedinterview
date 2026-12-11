@@ -5,7 +5,7 @@ on:
       - 'mock_interview_api/**'
       - 'content/mock-interview-config.json'
       - 'content/pages/mock-interview.html'
-      - 'static/mock-interview.*'
+      - 'static/mock-interview*'
       - 'build.py'
       - '.github/workflows/mock-interview-check.yml'
 permissions:
@@ -23,7 +23,7 @@ jobs:
           node-version: '22'
       - run: pip install markdown pygments -r mock_interview_api/requirements.txt
       - run: python -m py_compile build.py mock_interview_api/main.py
-      - run: node --check static/mock-interview.js
+      - run: node --check static/mock-interview.js && node --check static/mock-interview-personal.js
       - run: python build.py
       - run: test -f site/mock-interview/index.html && test -f site/static/mock-interview.js && grep -q 'AI Mock Interview' site/index.html
       - name: Test disabled API and validation
