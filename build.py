@@ -684,7 +684,6 @@ def build_home(topics, problems, articles, nquiz):
       <div class="home-actions">
         <a class="home-primary" href="{url('questions/')}">Embedded interview questions <span aria-hidden="true">→</span></a>
         <a class="home-secondary" href="{url('problems/')}"><span aria-hidden="true">&lt;/&gt;</span> Practice C/C++</a>
-        <a class="home-secondary" href="{url('mock-interview/')}">AI Mock Interview</a>
       </div>
       <div class="home-metrics" aria-label="Learning resources">
         <div><strong>{total:,}</strong><span>Interview questions</span></div>
@@ -1070,10 +1069,6 @@ def main():
     build_articles(articles)
     nquiz = build_quiz()
     build_home(topics, problems, articles, nquiz)
-    interview = os.path.join(CONTENT, "pages", "mock-interview.html")
-    with open(interview, encoding="utf-8") as source:
-        write("mock-interview/index.html", page("mock-interview/index.html", "AI Mock Interview",
-              source.read(), "Practice embedded systems interviews in ChatGPT with resume-based questions, voice follow-ups and feedback."))
     build_forum()
     companies = build_companies()
     for name in ["roadmap", "about", "contact", "privacy", "terms"]:

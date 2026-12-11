@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mock Interview | EmbeddedInterview</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/interview.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap bar"><strong class="brand">EmbeddedInterview</strong> <span class="chip">Private test</span></div></header>
+<main class="wrap narrow single">
+<h1>Embedded systems mock interview</h1>
+<div id="login">
+<p>Connect your ChatGPT plan to practice with questions based on your projects. Only this local session can use the connection.</p>
+<button class="btn" id="connect">Continue with ChatGPT</button>
+</div>
+<div id="connected" hidden>
+<p>Using ChatGPT plan · <a href="https://chatgpt.com/#settings/Usage" target="_blank" rel="noreferrer">Manage usage</a> · <button id="logout">Sign out</button></p>
+<div id="setup">
+<div class="fform">
+<label>Interview focus<select id="focus">
+<option>Resume and projects</option><option>Embedded C and firmware</option><option>Linux kernel and device drivers</option>
+<option>Android display and DRM/KMS</option><option>RTOS and concurrency</option><option>ARM architecture and board bring-up</option>
+<option>QEMU/KVM and virtualization</option><option>Embedded system design and debugging</option>
+</select></label>
+<label>Experience<select id="level"><option>Entry-level</option><option selected>Mid-level</option><option>Senior</option></select></label>
+<label>Resume (optional, text-based PDF up to 2 MB, first six pages)<input type="file" id="pdf" accept=".pdf"></label>
+<label>Project summary or job description (optional)<textarea rows="4" id="resume" maxlength="12000"></textarea></label>
+<p>Starting sends the extracted resume text, setup and subsequent answers to OpenAI using your ChatGPT allowance. Your browser may use its speech provider for dictation.</p>
+<button class="btn" id="start">Start interview</button>
+</div>
+</div>
+<div id="interview" hidden>
+<p id="progress"></p>
+<h2 id="question"></h2>
+<div class="fform">
+<label class="chk"><input type="checkbox" id="voice" checked> Read questions aloud</label>
+<label>Your answer<textarea rows="5" id="answer" maxlength="5000"></textarea></label>
+<div class="home-actions">
+<button class="btn" id="mic">Dictate answer</button>
+<button class="btn" id="answerButton">Submit answer</button>
+<button id="finish">End interview &amp; get feedback</button>
+</div>
+</div>
+</div>
+<div id="report" hidden>
+<h2>Interview feedback</h2>
+<div id="feedback"></div>
+<button class="btn" id="restart">New interview</button>
+</div>
+</div>
+<p role="status" id="status"></p>
+</main>
+</body></html>
