@@ -608,12 +608,21 @@ def build_problems(problems):
 <div class="tabpane prose" id="t-exp">{guide_html}<h2>Explanation and trade-offs</h2>{md(s.get('explanation',''))}</div>
 <div class="tabpane prose" id="t-ai">
 <link rel="stylesheet" href="../../static/ai-practice.css">
-<div class="ai-panel" id="ai-code-panel" data-api="{ai_api}">
+<div class="ai-panel" id="ai-code-panel" data-api="{ai_api}" data-title="{html.escape(p["title"])}">
 <h2>AI Code Evaluation</h2>
-<p>Get feedback on correctness, time and space complexity, edge cases and embedded C/C++ code quality. Run your tests separately; the AI score is an advisory review, not a test verdict.</p>
-<form id="ai-code-form"><label>Beta invite code<input id="ai-code-invite" type="password" maxlength="200" autocomplete="off" required></label>
-<label class="ai-consent"><input id="ai-code-consent" type="checkbox" required> I agree to send my code, problem and test observations to the AI provider for evaluation. Do not submit confidential code. <a href="../../privacy/">Privacy policy</a>.</label>
-<button class="btn" id="ai-code-submit" type="submit" disabled>Evaluate current code</button></form>
+<p>Run tests, then check your solution for memory safety, undefined behavior, stack use and interrupt safety. AI feedback is advisory.</p>
+<div id="ai-run"><strong>Compiler and tests</strong><pre id="ai-current">Run tests to see results for this code.</pre><button class="ghost sm" id="ai-run-btn" type="button">Run tests</button></div>
+<div id="ai-access">
+<div id="ai-google"></div>
+<form id="ai-login"><label>Beta invite code<input id="ai-code-invite" type="password" maxlength="200" autocomplete="off" required></label>
+<button class="btn" id="ai-unlock" disabled>Use invite code</button></form>
+</div>
+<div id="ai-account" hidden><div class="ai-actions"><b id="ai-user"></b><button id="ai-logout" class="ghost sm">Sign out</button></div>
+<p class="ai-muted" id="ai-quota"></p>
+<details id="ai-history"><summary>Review history <span id="ai-count"></span></summary><div id="ai-list"></div><button class="ghost sm" id="ai-clear">Delete review history</button></details>
+<form id="ai-code-form">
+<label class="ai-consent"><input id="ai-code-consent" type="checkbox" required> I agree to send my code, problem and test observations to the AI provider for evaluation. Save my submission, test results and feedback for up to 30 days. Do not submit confidential code. <a href="../../privacy/">Privacy policy</a>.</label>
+<button class="btn" id="ai-code-submit" type="submit" disabled>Evaluate current code</button></form></div>
 <p id="ai-code-status" role="status" aria-live="polite">Checking AI availability…</p>
 <div id="ai-code-result" hidden>
 <p class="ai-muted">AI PRACTICE SCORE</p><div class="ai-score" id="ai-code-total"></div>
@@ -622,12 +631,12 @@ def build_problems(problems):
 <div class="ai-score-row"><span>Edge cases (20%)</span><progress id="ai-bar-edge_cases" max="100" value="0" aria-label="Edge cases"></progress><strong id="ai-val-edge_cases">—</strong></div>
 <div class="ai-score-row"><span>Code quality (20%)</span><progress id="ai-bar-code_quality" max="100" value="0" aria-label="Code quality"></progress><strong id="ai-val-code_quality">—</strong></div></div>
 <p><b>Estimated time:</b> <span id="ai-code-time"></span> · <b>Estimated space:</b> <span id="ai-code-space"></span></p>
-<p><b>Browser test observation:</b> <span id="ai-code-test"></span></p>
+<h3 id="ai-reviewed-title">Reviewed submission</h3><details><summary>Submitted code</summary><pre id="ai-snapshot"></pre></details><h3>Compiler and tests at submission</h3><pre id="ai-code-test"></pre>
 <h3>What you did well</h3><div id="ai-code-strengths" class="ai-feedback"></div>
 <h3>Issues and edge cases</h3><div id="ai-code-issues" class="ai-feedback"></div>
 <h3>How to improve</h3><div id="ai-code-improvements" class="ai-feedback"></div>
 </div></div></div>
-<script src="../../static/ai-code.js" defer></script>
+<script src="../../static/ai-code.js?v=2" defer></script>
 {pn}
 </section>
 <section class="ide-right">
