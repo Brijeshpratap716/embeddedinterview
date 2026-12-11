@@ -49,3 +49,6 @@ jobs:
                   assert c.post('/code/evaluate', json={'invite':'test-invite-1234567890'}).status_code == 400
                   assert c.post('/interview/start', json={'invite':'test-invite-1234567890'}).status_code == 400
           PY
+      - name: Test quotas, authentication and private review history
+        working-directory: ai_practice_api
+        run: python -m unittest test_reviews
