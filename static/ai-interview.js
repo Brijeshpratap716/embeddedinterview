@@ -23,21 +23,37 @@
   function controls(){ $("next").disabled=busy||ended;$("end").disabled=busy;$("discard").disabled=busy;$("mic").disabled=busy||ended||!Speech;$("repeat").disabled=busy||ended; }
   function renderQuestion(q){question=q; $("question").textContent=q;transcript.push("Interviewer: "+q);$("transcript").textContent=transcript.join("\n\n");speak();}
   function tick(){const s=Math.max(0,Math.ceil((deadline-Date.now())/1000));$("clock").textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");if(!s){ended=true;controls();clearInterval(timer);stopSpeech();sayStatus("Time is up. Get your interview report.");if(!busy)finish();}}
+  const domain = $("domain");
+  let topic = "";
+  function updateDomain() {
+    const needsResume = domain.value === "resume";
+    $("resume").required = needsResume;
+    $("file-label").textContent = needsResume ? "Resume (required)" : "Resume (optional)";
+    $("hint").textContent = domain.selectedOptions[0].dataset.hint;
+  }
+  domain.addEventListener("change", updateDomain);
+  window.addEventListener("pageshow", updateDomain);
+  updateDomain();
   $("setup").addEventListener("submit",async e=>{
     e.preventDefault();if(busy||$("start").disabled)return;
-    const f=$("resume").files[0];if(!f||f.size>2*1024*1024){sayStatus("Choose a resume up to 2 MB.");return;}
+    const f=$("resume").files[0];if((!f && domain.value==="resume") || (f && (!f.size || f.size>2*1024*1024))){sayStatus("Choose a resume up to 2 MB.");return;}
     busy=true;$("start").disabled=true;
-    sayStatus("Reading your resume and preparing questions…");
+    const selected = domain.value;
+    topic = domain.selectedOptions[0].textContent;
+    domain.disabled = true;
+    sayStatus(f ? "Reading your resume and preparing questions…" : "Preparing your first question…");
     try{
-      const encoded=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(f);});
-      const result=await post("/interview/start",{resume:encoded,filename:f.name,role:$("role").value,jd:$("jd").value,duration:Number($("duration").value),invite:$("invite").value,consent:$("consent").checked});
+      const encoded=f ? await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(f);}) : "";
+      const result=await post("/interview/start",{domain:selected,resume:encoded,filename:f ? f.name : "",role:$("role").value,jd:$("jd").value,duration:Number($("duration").value),invite:$("invite").value,consent:$("consent").checked});
+      $("active-domain").textContent=topic;
+      $("report-domain").textContent=topic;
       token=result.token;deadline=Date.now()+result.seconds*1000;transcript=[];ended=false;
       $("setup").hidden=true;$("live").hidden=false;$("resume").value=$("invite").value="";
       $("answer").value="";renderQuestion(result.question);
       sayStatus(Speech?"Speak or type your answer. Submit when you are done.":"Voice recognition unavailable in this browser. Type your answers.");
       timer=setInterval(tick,500);tick();
     }catch(err){sayStatus(err.message||"Could not start.");$("start").disabled=false;}
-    finally{busy=false;controls();}
+    finally{domain.disabled=false;busy=false;controls();}
   });
   $("mic").addEventListener("click",()=>{
     if(!Speech||busy||ended||recognition)return;window.speechSynthesis?.cancel();
@@ -68,7 +84,7 @@
   $("end").addEventListener("click",finish);
   $("discard").addEventListener("click",async()=>{if(busy)return;busy=true;controls();stopSpeech();clearInterval(timer);try{await post("/interview/discard",{},true);token="";location.reload();}catch(err){sayStatus(err.message);ended=true;busy=false;controls();}});
   $("reset").addEventListener("click",()=>location.reload());
-  $("download").addEventListener("click",()=>{const url=URL.createObjectURL(new Blob([report],{type:"text/plain"}));const a=document.createElement("a");a.href=url;a.download="embeddedinterview-report.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+  $("download").addEventListener("click",()=>{const url=URL.createObjectURL(new Blob([topic+"\n\n"+report],{type:"text/plain"}));const a=document.createElement("a");a.href=url;a.download="embeddedinterview-report.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
   window.addEventListener("pagehide",()=>{stopSpeech();if(token)fetch(api+"/interview/discard",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:"{}",keepalive:true}).catch(()=>{});});
   if(!/^https:\/\//.test(api)){sayStatus("Private beta: AI service is not connected yet.");return;}
   fetch(api+"/health",{cache:"no-store"}).then(r=>r.ok?r.json():{}).then(j=>{if(j.ready){$("start").disabled=false;sayStatus("Private beta ready. Enter your invite code.");}else sayStatus("AI service not configured.");}).catch(()=>sayStatus("AI service unavailable."));

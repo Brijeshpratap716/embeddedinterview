@@ -1,25 +1,30 @@
 <section class="wrap ai-interview" id="ai-interview" data-api="__AI_API__">
-<link rel="stylesheet" href="../static/ai-practice.css">
-<header><p class="ai-muted">EMBEDDEDINTERVIEW AI · PRIVATE BETA</p><h1>Practice like it's a real interview.</h1><p class="lead">Resume-based technical questions, spoken answers, adaptive follow-ups and a personalized improvement report.</p></header>
+<link rel="stylesheet" href="../static/ai-practice.css?v=__ASSET_V__">
+<header><p class="ai-muted">EMBEDDEDINTERVIEW AI · PRIVATE BETA</p><h1>Practice like it's a real interview.</h1><p class="lead">Choose an embedded domain or use your resume. Answer by voice or text and get follow-up questions and a personalized report.</p></header>
 <p id="ai-iv-status" role="status" aria-live="polite">Checking availability…</p>
 <form id="ai-iv-setup" class="ai-panel">
 <h2>Interview setup</h2>
-<label>Resume (text PDF, DOCX or TXT; max 2 MB)<input id="ai-iv-resume" type="file" accept=".pdf,.docx,.txt" required></label>
-<label>Target role<input id="ai-iv-role" maxlength="120" placeholder="Senior Embedded Linux Engineer" required></label>
+<div class="iv-focus">
+<label for="ai-iv-domain">Interview domain</label>
+<select id="ai-iv-domain" aria-describedby="ai-iv-hint" required>__DOMAIN_OPTIONS__</select>
+<p id="ai-iv-hint" aria-live="polite"></p>
+</div>
+<label><span id="ai-iv-file-label">Resume (required)</span> · PDF, DOCX or TXT up to 2 MB<input id="ai-iv-resume" type="file" accept=".pdf,.docx,.txt" required></label>
+<label>Target role (optional)<input id="ai-iv-role" maxlength="120" placeholder="Senior Embedded Linux Engineer"></label>
 <label>Job description (optional)<textarea id="ai-iv-jd" maxlength="4000" rows="3"></textarea></label>
 <label>Duration<select id="ai-iv-duration"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></label>
 <label>Beta invite code<input type="password" id="ai-iv-invite" maxlength="200" autocomplete="off" required></label>
-<label class="ai-consent"><input type="checkbox" id="ai-iv-consent" required> I agree to send resume text and my answers to the AI provider. Browser speech recognition may send audio to the browser's speech service. This is a practice assessment, not a hiring decision. Do not upload confidential information. <a href="../privacy/">Privacy policy</a>.</label>
+<label class="ai-consent"><input type="checkbox" id="ai-iv-consent" required> I agree to send my selected domain, role, job description, answers and any uploaded resume text to the AI provider. Browser speech recognition may send audio to the browser's speech service. This is a practice assessment, not a hiring decision. Do not upload confidential information. <a href="../privacy/">Privacy policy</a>.</label>
 <button type="submit" class="btn" id="ai-iv-start" disabled>Start interview</button>
 <p class="ai-muted">Use Chrome or Edge with microphone permission for voice recognition, where supported. You can also type your answers. The interview uses turn-based browser speech, not a realtime speech-to-speech model.</p>
 </form>
 <section id="ai-iv-live" class="ai-panel" hidden>
-<div class="ai-actions"><strong>LIVE INTERVIEW</strong><span class="ai-clock" id="ai-iv-clock">00:00</span></div>
+<div class="ai-actions"><strong id="ai-iv-active-domain"></strong><span class="ai-clock" id="ai-iv-clock">00:00</span></div>
 <div class="ai-stage"><div class="ai-orb" aria-hidden="true">AI</div><h2>Technical Interviewer</h2><p id="ai-iv-question" class="ai-question" aria-live="polite"></p></div>
 <div class="ai-actions"><button type="button" id="ai-iv-repeat" class="ghost sm">Repeat question</button><button type="button" id="ai-iv-mic" class="btn">Speak answer</button><button type="button" id="ai-iv-stop" class="ghost sm" disabled>Stop listening</button></div>
 <form id="ai-iv-answer-form"><label>Your answer (edit speech transcript if needed)<textarea rows="5" maxlength="6000" required id="ai-iv-answer"></textarea></label><button type="submit" class="btn" id="ai-iv-next">Submit answer &amp; continue</button></form>
 <div class="ai-actions"><button type="button" class="ghost" id="ai-iv-end">End &amp; get report</button><button type="button" class="ghost" id="ai-iv-discard">Discard</button></div>
 <details><summary>Interview transcript</summary><div class="ai-feedback" id="ai-iv-transcript"></div></details>
 </section>
-<section id="ai-iv-result" class="ai-panel" hidden><h2>Interview report</h2><p class="ai-muted">AI-generated practice feedback; speech recognition may be inaccurate.</p><div id="ai-iv-report" class="ai-feedback"></div><div class="ai-actions"><button id="ai-iv-download" class="btn">Download feedback</button><button id="ai-iv-reset" class="ghost">New interview</button></div></section>
-</section><script src="../static/ai-interview.js" defer></script>
+<section id="ai-iv-result" class="ai-panel" hidden><h2>Interview report</h2><p id="ai-iv-report-domain" class="ai-muted"></p><p class="ai-muted">AI-generated practice feedback; speech recognition may be inaccurate.</p><div id="ai-iv-report" class="ai-feedback"></div><div class="ai-actions"><button id="ai-iv-download" class="btn">Download feedback</button><button id="ai-iv-reset" class="ghost">New interview</button></div></section>
+</section><script src="../static/ai-interview.js?v=__ASSET_V__" defer></script>

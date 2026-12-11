@@ -52,4 +52,4 @@ jobs:
           PY
       - name: Test quotas, authentication and private review history
         working-directory: ai_practice_api
-        run: python -m unittest test_reviews test_accounts
+        run: python -m unittest test_reviews test_accounts test_domains
