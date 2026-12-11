@@ -509,6 +509,7 @@
       }).catch(function () {
         show("bad", "Could not reach the online compiler.", "Check your internet connection and try again.\nYou can also run your code with the test harness locally: " + cfg.command + " -std=" + cfg.standard + " -pthread -Wall " + cfg.file + " && ./a.out");
       }).then(function () {
+        document.dispatchEvent(new CustomEvent("ei:tests-complete", {detail: {code: code.value, language: language, status: outStatus.textContent, output: outText.textContent}}));
         running = false; code.readOnly = false;
         $("#runCode").disabled = false; $("#resetCode").disabled = false;
         if ($("#loadSol")) $("#loadSol").disabled = false;
