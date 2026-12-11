@@ -1,0 +1,40 @@
+.top .bar{max-width:1420px;gap:16px}
+.top .tools{align-items:center;margin-left:auto}
+.top .nav a{white-space:nowrap;padding:8px;font-size:14px}
+#accountBtn{background:#f5a623;color:#111c2c;border:none;border-radius:8px;padding:9px 14px;font:700 14px var(--sans);cursor:pointer;white-space:nowrap}
+#accountBtn:hover{background:#ffc35c}
+#accountBtn[data-pending=true]::before{content:"• ";color:#842b10}
+@media(max-width:1330px){
+ .top .menu{display:grid}
+ .top .nav{display:none;position:absolute;top:60px;left:0;right:0;background:var(--navy);flex-direction:column;padding:10px 20px 16px;max-height:80vh;overflow:auto}
+ .top .nav.open{display:flex}
+}
+@media(max-width:520px){
+ .top .bar{padding:0 9px;gap:4px}
+ .top .brand{font-size:14px;gap:2px}
+ .top .brand .chip{display:none}
+ .top .tools{gap:2px}
+ .top .icon{width:30px;height:34px}
+ #accountBtn{font-size:13px;padding:9px}
+}
+@media(max-width:359px){.top .brand{font-size:12px}.top .icon{width:26px}#accountBtn{padding:8px 5px}}
+#eiAccount{border:1px solid var(--line);border-radius:18px;padding:24px;background:var(--surface);color:var(--ink);width:min(430px,94vw);max-height:90dvh;overflow:auto;box-shadow:0 24px 100px #07122252;font-size:14px}
+#eiAccount::backdrop{background:#051224a6}
+#eiAccount [hidden]{display:none!important}
+#eiAccount h2{font-size:1.45rem;margin:.3rem 0}
+#eiAccount p{margin:.6rem 0;color:var(--muted)}
+#eiAccount button{font:600 14px var(--sans);cursor:pointer}
+#eiAccount button:disabled{opacity:.6;cursor:wait}
+#eiAccount label{font-weight:600;display:block;margin:12px 0}
+#eiAccount input:not([type=checkbox]){display:block;margin:4px 0;width:100%;font:inherit;font-size:16px;font-weight:400;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#eiAccount .action{background:#067553;color:white;width:100%;border:0;padding:12px;border-radius:9px}
+#eiAccount .link{border:0;background:none;color:var(--accent-ink);padding:8px 0}
+#eiAccount .caps{color:var(--accent-ink);font-weight:800;letter-spacing:.08em;font-size:11px}
+#eiAccount .close{float:right;font-size:22px;padding:0 6px;color:var(--muted)}
+#eiAccount .strip{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#eiAccount .stats,#eiAccount .notice{background:var(--accent-soft);padding:14px;border-radius:10px;margin:12px 0;overflow-wrap:anywhere}
+#eiAccount .stats b{display:block;font-size:22px}
+#eiAccount .stats span{font-size:12px}
+#eiAccount .notice code{display:block;user-select:all;margin:8px 0;font-size:15px;white-space:pre-wrap}
+#eiAccount [role=alert]{color:var(--ink);font-weight:600}
+#accountGoogle:not(:empty){margin:16px 0;padding-bottom:12px;border-bottom:1px solid var(--line)}

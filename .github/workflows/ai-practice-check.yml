@@ -5,6 +5,7 @@ on:
       - 'ai_practice_api/**'
       - 'static/ai-*'
       - 'static/app.js'
+      - 'static/account.*'
       - 'content/ai-practice-config.json'
       - 'content/pages/ai-mock-interview.html'
       - 'build.py'
@@ -24,7 +25,7 @@ jobs:
           node-version: '22'
       - run: pip install markdown pygments -r ai_practice_api/requirements.txt
       - run: python -m py_compile build.py ai_practice_api/main.py
-      - run: node --check static/app.js && node --check static/ai-code.js && node --check static/ai-interview.js
+      - run: node --check static/account.js && node --check static/app.js && node --check static/ai-code.js && node --check static/ai-interview.js
       - run: python build.py
       - run: test -f site/mock-interview/index.html && grep -q 'AI Code Evaluation' site/problems/missing-number/index.html
       - name: Offline API smoke checks
@@ -51,4 +52,4 @@ jobs:
           PY
       - name: Test quotas, authentication and private review history
         working-directory: ai_practice_api
-        run: python -m unittest test_reviews
+        run: python -m unittest test_reviews test_accounts

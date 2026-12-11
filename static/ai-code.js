@@ -6,7 +6,7 @@
   const api = panel.dataset.api.replace(/\/$/, "");
   const status = $("ai-code-status"), output = $("ai-code-result");
   const submit = $("ai-code-submit"), unlock = $("ai-unlock");
-  let token = "", test = null, googleClient = "", busy = false;
+  let token = "", test = null, busy = false;
   const say = message => { status.textContent = message; };
   const languageName = lang => lang === "cpp" ? "C++" : "C";
   function matches(snapshot) {
@@ -43,16 +43,18 @@
     $("ai-account").hidden = output.hidden = true;
     for (const id of ["snapshot","code-test","code-strengths","code-issues","code-improvements"])
       $("ai-" + id).textContent = "";
-    window.google?.accounts.id.disableAutoSelect();
+
     say("Signed out.");
   }
   async function request(path, data) {
+    const active = token;
     const headers = {};
     if (token) headers.Authorization = "Bearer " + token;
     if (data) headers["Content-Type"] = "application/json";
     const r = await fetch(api + path, {headers, cache:"no-store", method:data ? "POST" : "GET",
       body:data ? JSON.stringify(data) : undefined});
-    if (r.status === 401) signOut();
+    if (active !== token) throw Error("Account changed. Try again.");
+    if (r.status === 401) { if (token && token === window.eiAccount.token()) window.eiAccount.expire(); signOut(); }
     const value = await r.json();
     if (!r.ok) throw Error(value.detail || "Request failed. Try again.");
     return value;
@@ -84,7 +86,7 @@
   function account(info) {
     $("ai-access").hidden = true;
     $("ai-account").hidden = false;
-    $("ai-user").textContent = info.kind === "google" ? "Signed in with Google" : "Private beta · shared invite allowance";
+    $("ai-user").textContent = info.kind === "google" ? "Signed in with Google" : info.kind === "email" ? "Signed in with email" : "Private beta · shared invite allowance";
     $("ai-quota").textContent = info.remaining + " of 3 free reviews left today. Resets at 00:00 UTC. Saved matches are free.";
     $("ai-count").textContent = "(" + info.items.length + ")";
     $("ai-list").replaceChildren();
@@ -124,6 +126,7 @@
     } catch { say("Enable browser storage to use invite history."); }
   };
   $("ai-logout").onclick = () => perform(async () => {
+    if (window.eiAccount.token()) return window.eiAccount.logout();
     try { await request("/code/logout", {}); } finally { signOut(); }
   });
   $("ai-clear").onclick = () => {
@@ -153,29 +156,27 @@
       account(await request("/code/history"));
     });
   };
-  function showGoogle() {
-    if (!googleClient || $("ai-google").dataset.loading) return;
-    $("ai-google").dataset.loading = "1";
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.onload = () => {
-      google.accounts.id.initialize({client_id:googleClient, callback:r => login({credential:r.credential})});
-      google.accounts.id.renderButton($("ai-google"), {theme:"outline",size:"large"});
-    };
-    script.onerror = () => say("Google sign-in could not load. Check your browser settings.");
-    document.head.append(script);
-  }
-  tab?.addEventListener("click", showGoogle);
+  $("ai-site-login").onclick = () => window.eiAccount.open();
   async function start() {
     if (!api.startsWith("https://")) return say("AI evaluation unavailable.");
     const info = await request("/health");
     if (!info.ready || info.reviews_version !== 2) return say("Review service unavailable. Please try later.");
-    googleClient = info.google_client_id;
-    if (panel.offsetWidth) showGoogle();
     unlock.disabled = false;
-    say(googleClient ? "Sign in for three free reviews daily." : "Enter your private beta invite to review code.");
-    try { token = sessionStorage.getItem("ei-review-session") || ""; } catch {}
-    if (token) await perform(async () => { account(await request("/code/history")); say("Ready to review your code."); });
+    say("Sign in for three free reviews daily.");
+    token = window.eiAccount.token();
+    if (!token) {
+      try { token = sessionStorage.getItem("ei-review-session") || ""; } catch {}
+    }
+    if (token) await perform(async () => {
+      const active = token;
+      const info = await request("/code/history");
+      if (active === token) { account(info); say("Ready to review your code."); }
+    });
   }
+  function reloadAccount() {
+    signOut();
+    start().catch(() => say("Review service unavailable. You can still run tests."));
+  }
+  document.addEventListener("ei:account", reloadAccount);
   start().catch(() => say("Review service unavailable. You can still run tests."));
 })();

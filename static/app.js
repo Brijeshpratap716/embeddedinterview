@@ -9,9 +9,18 @@
     get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   };
-  var done = store.get("ei-done", {});
+  var accountSync = window.eiAccount;
+  var done = accountSync ? accountSync.read().done : store.get("ei-done", {});
+  document.addEventListener("ei:progress", function () {
+    var state = accountSync.read();
+    done = state.done;
+    if (qd) { best = state.best; $("#quizBest").textContent = best !== null ? "Best score: " + best + " / 10" : ""; }
+    refresh();
+    var todo = $(".filters[data-target] .f.on[data-f=todo]");
+    if (todo) todo.click();
+  });
   function isDone(id) { return !!done[id]; }
-  function toggle(id) { if (done[id]) delete done[id]; else done[id] = 1; store.set("ei-done", done); refresh(); }
+  function toggle(id) { if (done[id]) delete done[id]; else done[id] = 1; if (accountSync) accountSync.mark(id, !!done[id]); else store.set("ei-done", done); refresh(); }
 
   /* ---------- theme & menu ---------- */
   $("#themeBtn").addEventListener("click", function () {
@@ -525,7 +534,7 @@
   var qd = $("#quizData");
   if (qd) {
     var all = JSON.parse(qd.textContent), box = $("#quiz"), set = [], cur = 0, score = 0;
-    var best = store.get("ei-quiz-best", null);
+    var best = accountSync ? accountSync.read().best : store.get("ei-quiz-best", null);
     function showBest() { $("#quizBest").textContent = best !== null ? "Best score: " + best + " / 10" : ""; }
     showBest();
     function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -536,7 +545,7 @@
     function render() {
       if (cur >= set.length) {
         var pct = Math.round(100 * score / set.length);
-        if (set.length === 10 && (best === null || score > best)) { best = score; store.set("ei-quiz-best", best); showBest(); }
+        if (set.length === 10 && (best === null || score > best)) { best = score; if (accountSync) accountSync.score(best); else store.set("ei-quiz-best", best); showBest(); }
         box.innerHTML = '<div class="qcard score"><b>' + score + " / " + set.length + "</b><p>" + (pct >= 80 ? "Interview ready on this set. 🎯" : pct >= 50 ? "Good. Review the explanations you missed." : "Keep going. Read the topic pages, then retry.") + '</p><button class="btn" id="again">Try another set</button></div>';
         $("#again").onclick = start; return;
       }

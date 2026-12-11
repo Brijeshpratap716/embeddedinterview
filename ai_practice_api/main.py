@@ -1,5 +1,6 @@
 """Single-worker AI practice API."""
 import reviews
+import accounts
 import asyncio
 import base64
 import datetime
@@ -56,7 +57,7 @@ def field(data, name, limit, required=False):
 async def gate(request, data):
     if not ready():
         raise HTTPException(503, "AI practice is not configured.")
-    ip = request.client.host if request.client else "unknown"
+    ip = reviews.client_ip(request)
     supplied = field(data, "invite", 200)
     async with lock:
         now = time.monotonic()
@@ -117,6 +118,19 @@ def review_score(review):
             raise ValueError()
     return (sum(review[k] * weight for k, weight in WEIGHTS.items()) + 50) // 100
 
+@app.post("/account/password")
+async def password_login(request: Request):
+    owner, recovery = await accounts.authenticate(request, await body(request, 4096))
+    return {"token": reviews.issue(owner), "account": reviews.digest(owner), "recovery": recovery, "kind": "email"}
+
+
+@app.post("/account/progress")
+async def progress(request: Request):
+    owner = reviews.user(request)
+    accounts.limit("progress:" + owner, 180, 60)
+    return accounts.progress(owner, await body(request, 750000))
+
+
 @app.post("/code/login")
 async def login(request: Request):
     reviews.throttle(request)
@@ -129,7 +143,7 @@ async def login(request: Request):
         if len(device) < 32:
             raise HTTPException(400, "Invalid browser identifier.")
         owner = "invite:" + reviews.digest(os.environ["AI_INVITE_CODE"] + ":" + device)
-    return {"token": reviews.issue(owner), **reviews.history(owner)}
+    return {"token": reviews.issue(owner), "account": reviews.digest(owner), **reviews.history(owner)}
 
 
 @app.post("/code/logout")
@@ -309,6 +323,7 @@ async def discard(request: Request):
 @app.on_event("startup")
 async def start_cleanup():
     reviews.init()
+    accounts.init()
     logger = logging.getLogger("uvicorn.error")
     if not os.getenv("OPENAI_API_KEY"):
         logger.warning("AI practice disabled: OPENAI_API_KEY is missing or empty.")
