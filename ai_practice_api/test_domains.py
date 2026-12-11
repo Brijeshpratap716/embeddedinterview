@@ -45,3 +45,18 @@ class DomainTests(unittest.TestCase):
             self.assertEqual(start.status_code,200)
             self.assertEqual(self.model.await_args.args[1]["profile"], "Mock response")
             self.assertEqual(self.model.await_args.args[1]["domain"],extra.get("domain","resume"))
+
+    def test_durations_and_caps(self):
+        for minutes, cap in [(5,10),(10,10),(15,10),(30,20),(60,40)]:
+            with self.subTest(minutes=minutes):
+                data = dict(self.data, domain="rtos", duration=minutes)
+                response = self.client.post("/interview/start", json=data).json()
+                self.assertEqual(response["seconds"], minutes*60)
+                auth = {"Authorization": "Bearer "+response["token"]}
+                for n in range(1, cap+1):
+                    turn = self.client.post("/interview/answer", headers=auth, json={"answer":"test"})
+                    self.assertEqual(turn.json()["done"], n == cap)
+                self.assertEqual(self.client.post("/interview/finish", headers=auth, json={}).status_code, 200)
+        for invalid in [0, 20, 61, "60", True]:
+            data = dict(self.data, domain="rtos", duration=invalid)
+            self.assertEqual(self.client.post("/interview/start", json=data).status_code,400)

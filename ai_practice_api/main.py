@@ -263,6 +263,9 @@ def get_session(request, allow_expired=False):
         raise HTTPException(409, "Interview time is over. Request your report.")
     return token, s
 
+QUESTION_CAPS = {5: 10, 10: 10, 15: 10, 30: 20, 60: 40}
+
+
 @app.post("/interview/start")
 async def start(request: Request):
     data = await body(request, 3000000)
@@ -275,7 +278,7 @@ async def start(request: Request):
     role = field(data, "role", 120) or "Embedded software engineer"
     jd = field(data, "jd", 4000)
     duration = data.get("duration")
-    if type(duration) is not int or duration not in (5, 10, 15):
+    if type(duration) is not int or duration not in QUESTION_CAPS:
         raise HTTPException(400, "Invalid duration.")
     encoded = field(data, "resume", 2800000)
     filename = field(data, "filename", 200)
@@ -297,7 +300,7 @@ async def start(request: Request):
             sessions.pop(k, None)
     if len(sessions) >= 100:
         raise HTTPException(429, "Too many active sessions.")
-    sessions[token] = {"context": context, "history": [{"question": question}], "deadline": now + duration * 60, "busy": False, "attempts": 0, "report_attempts": 0}
+    sessions[token] = {"context": context, "question_cap": QUESTION_CAPS[duration], "history": [{"question": question}], "deadline": now + duration * 60, "busy": False, "attempts": 0, "report_attempts": 0}
     return {"token": token, "question": question, "seconds": duration*60}
 
 @app.post("/interview/answer")
@@ -307,13 +310,13 @@ async def answer(request: Request):
     spoken = field(data, "answer", 6000, True)
     if s["busy"] or "answer" in s["history"][-1]:
         raise HTTPException(409, "Finish the current turn first.")
-    if s["attempts"] >= 12:
+    if s["attempts"] >= s["question_cap"] + 2:
         raise HTTPException(409, "Question limit reached. Request your report.")
     s["busy"] = True
     s["attempts"] += 1
     try:
         s["history"][-1]["answer"] = spoken
-        if len(s["history"]) >= 10 or time.monotonic() >= s["deadline"]:
+        if len(s["history"]) >= s["question_cap"] or time.monotonic() >= s["deadline"]:
             return {"done": True}
         try:
             question = await next_question(s["context"], s["history"])
