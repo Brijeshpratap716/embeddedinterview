@@ -1,0 +1,44 @@
+name: AI mock interview checks
+on:
+  pull_request:
+    paths:
+      - 'mock_interview_api/**'
+      - 'content/mock-interview-config.json'
+      - 'content/pages/mock-interview.html'
+      - 'static/mock-interview*'
+      - 'build.py'
+      - '.github/workflows/mock-interview-check.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install markdown pygments -r mock_interview_api/requirements.txt
+      - run: python -m py_compile build.py mock_interview_api/main.py
+      - run: node --check static/mock-interview.js && node --check static/mock-interview-personal.js
+      - run: python build.py
+      - run: test -f site/mock-interview/index.html && test -f site/static/mock-interview.js && grep -q 'AI Mock Interview' site/index.html
+      - name: Test disabled API and validation
+        working-directory: mock_interview_api
+        run: |
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from unittest.mock import patch
+          import main
+          with patch.dict('os.environ', {}, clear=True):
+              c = TestClient(main.app)
+              assert c.get('/health').json() == {'ready': False}
+              assert c.post('/start', json={}).status_code == 503
+              assert c.post('/finish', json={}).status_code == 401
+          with patch.dict('os.environ', {'OPENAI_API_KEY': 'fake-key', 'INTERVIEW_INVITE_CODE': 'test-invite-1234567890'}):
+              assert c.post('/start', json={'invite':'invalid'}).status_code == 403
+              assert c.post('/start', json={'invite':'test-invite-1234567890'}).status_code == 400
+          PY
