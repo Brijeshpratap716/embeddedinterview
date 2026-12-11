@@ -1,0 +1,38 @@
+{
+  "Personalized practice": {
+    "resume": ["Resume & projects", "Discuss your own projects, design decisions, debugging work and results."],
+    "mixed": ["Mixed embedded interview", "Practice a mix of C, hardware, operating systems and debugging questions."]
+  },
+  "Programming & firmware": {
+    "embedded-c": ["Embedded C", "Work through pointers, volatile, bit manipulation, undefined behavior and register access."],
+    "cpp": ["Embedded C++", "Explore object lifetime, RAII, templates, allocation and predictable execution time."],
+    "coding": ["Embedded coding & data structures", "Explain algorithms for ring buffers, linked lists, bitmaps and fixed-size allocators."],
+    "firmware": ["Firmware & bare metal", "Reason through startup code, linker scripts, interrupt handlers and watchdogs."],
+    "mcu": ["Microcontrollers", "Configure GPIO, timers, PWM, ADC and interrupts on a Cortex-M or similar MCU."],
+    "interfaces": ["Peripheral interfaces", "Diagnose UART, SPI, I²C and CAN timing, framing and bus errors."]
+  },
+  "Operating systems & drivers": {
+    "linux": ["Linux & embedded Linux", "Explore processes, system calls, scheduling, virtual memory and embedded userspace."],
+    "kernel": ["Linux kernel & device drivers", "Trace probe, device trees, MMIO, interrupt handling and driver lifetime."],
+    "rtos": ["RTOS · FreeRTOS & Zephyr", "Analyze scheduling, priority inversion, queues, ISR handoffs and missed deadlines."],
+    "concurrency": ["Concurrency & synchronization", "Reason about races, deadlocks, atomics, memory ordering and multicore synchronization."],
+    "bsp": ["BSP, bootloaders & board bring-up", "Trace boot ROM, U-Boot, Yocto builds, device trees and early boot failures."],
+    "android": ["Android platform & HAL", "Trace Binder calls, HAL interfaces, Android services and kernel integration."],
+    "display": ["Display drivers & graphics", "Follow a frame through DRM/KMS, atomic commits, fences, scanout and display timing."]
+  },
+  "Hardware & architecture": {
+    "architecture": ["Computer architecture · ARM & RISC-V", "Reason through privilege levels, pipelines, exceptions, caches, MMUs and TLBs."],
+    "memory": ["Memory, DMA & IOMMU", "Trace buffer ownership, address translation, cache coherency and DMA completion."],
+    "pcie": ["PCIe & high-speed I/O", "Explore enumeration, BARs, MSI-X, descriptor queues and throughput bottlenecks."],
+    "power": ["Power management", "Investigate low-power modes, DVFS, clock gating, wake events and suspend failures."],
+    "virtualization": ["Virtualization · QEMU & KVM", "Trace VM exits, device emulation, interrupt injection and guest memory mapping."]
+  },
+  "Design & problem solving": {
+    "design": ["Embedded system design", "Design a system under timing, memory and power constraints. Explain trade-offs and failure handling."],
+    "debugging": ["Debugging & performance", "Diagnose crashes, memory corruption, latency spikes and intermittent hardware failures."],
+    "networking": ["Networking & IoT", "Discuss TCP/IP, Ethernet, MQTT, connectivity failures and resource-constrained devices."],
+    "automotive": ["Automotive embedded systems", "Explore CAN, LIN, AUTOSAR, diagnostics and real-time ECU communication."],
+    "testing": ["Testing & validation", "Plan unit tests, hardware-in-the-loop testing, fault injection and regression coverage."],
+    "behavioral": ["Behavioral & engineering leadership", "Describe technical ownership, collaboration, difficult trade-offs and lessons learned."]
+  }
+}

@@ -6,3 +6,9 @@
 #ai-list button{display:block;text-align:left;overflow-wrap:anywhere;width:100%;border:0;border-bottom:1px solid #94a3b855;background:transparent;color:inherit;padding:.75rem .4rem;cursor:pointer;line-height:1.5}
 #ai-list button:hover,#ai-list button:focus-visible{background:#0d94881a}
 #ai-google:not(:empty){margin:1rem 0}
+.iv-focus{background:var(--accent-soft);padding:1rem;border-radius:10px;border:1px solid var(--line)}
+#ai-iv-setup .iv-focus label{margin:0;color:var(--accent-ink)}
+#ai-iv-setup .iv-focus select{background:var(--surface);color:var(--ink);font-weight:600}
+#ai-iv-domain optgroup,#ai-iv-domain option{background:var(--surface);color:var(--ink)}
+#ai-iv-hint{margin:.55rem 0 0;font-size:.92rem;line-height:1.5}
+#ai-iv-active-domain,#ai-iv-report-domain{color:var(--accent-ink);font-weight:700}

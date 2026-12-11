@@ -25,7 +25,7 @@ TODAY = datetime.date.today().isoformat()
 import hashlib
 # version tag for static files, so browsers fetch fresh copies after every change
 ASSET_V = hashlib.sha1(b"".join(open(os.path.join(BASE, "static", f), "rb").read()
-                                for f in ("app.js", "style.css", "account.js", "account.css", "ai-code.js"))).hexdigest()[:10]
+                                for f in ("app.js", "style.css", "account.js", "account.css", "ai-code.js", "ai-interview.js", "ai-practice.css"))).hexdigest()[:10]
 DIFF = {"E": "Easy", "M": "Medium", "H": "Hard"}
 
 
@@ -1110,10 +1110,19 @@ def main():
     nquiz = build_quiz()
     build_home(topics, problems, articles, nquiz)
     build_forum()
+    with open(os.path.join(BASE, "ai_practice_api", "domains.json"), encoding="utf-8") as f:
+        domains = json.load(f)
+    options = []
+    for group, choices in domains.items():
+        options.append(f'<optgroup label="{html.escape(group)}">')
+        for key, (name, hint) in choices.items():
+            options.append(f'<option value="{html.escape(key)}" data-hint="{html.escape(hint)}">{html.escape(name)}</option>')
+        options.append('</optgroup>')
     with open(os.path.join(CONTENT, "pages", "ai-mock-interview.html"), encoding="utf-8") as f:
         interview_body = f.read().replace("__AI_API__", ai_practice_origin())
+    interview_body = interview_body.replace("__DOMAIN_OPTIONS__", "".join(options)).replace("__ASSET_V__", ASSET_V)
     write("mock-interview/index.html", page("mock-interview/index.html", "AI Mock Interview", interview_body,
-          "Practice resume-based embedded systems interviews with browser voice and adaptive AI questions.", "mock-interview/"))
+          "Practice embedded systems interviews by domain or resume with browser voice and adaptive AI questions.", "mock-interview/"))
     companies = build_companies()
     for name in ["roadmap", "about", "contact", "privacy", "terms"]:
         meta, body = front_matter(open(os.path.join(CONTENT, "pages", name + ".md"), encoding="utf-8").read())
