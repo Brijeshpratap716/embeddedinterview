@@ -1,4 +1,5 @@
 import base64
+import json
 import os
 import unittest
 from unittest.mock import patch
@@ -11,6 +12,14 @@ class DomainTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ, OPENAI_API_KEY="mock", AI_INVITE_CODE="x"*18))
         self.model = self.enterContext(patch.object(main, "ai", return_value="Mock response"))
+        def simulate(prompt, data, maximum, schema=None):
+            if schema == main.plan.TURN:
+                return json.dumps({"follow_up": False, "question": "Next question?"})
+            if schema == main.plan.REPORT:
+                return json.dumps({"scores": dict.fromkeys(main.plan.CATEGORIES, 80), "summary":"Practice",
+                                   "strengths": [], "gaps": [], "study_plan": [], "coding_review": []})
+            return "Mock response"
+        self.model.side_effect = simulate
         self.client = self.enterContext(TestClient(main.app))
         self.data = dict(invite="x"*18, consent=True, duration=10)
         self.file = dict(filename="resume.txt", resume=base64.b64encode(b"Firmware engineer").decode())
@@ -53,6 +62,10 @@ class DomainTests(unittest.TestCase):
                 response = self.client.post("/interview/start", json=data).json()
                 self.assertEqual(response["seconds"], minutes*60)
                 auth = {"Authorization": "Bearer "+response["token"]}
+                if minutes == 60:
+                    session = main.sessions[response["token"]]
+                    session["started"] -= 1800
+                    self.assertEqual(self.client.post("/interview/mode", headers=auth, json={"mode":"theory"}).status_code,200)
                 for n in range(1, cap+1):
                     turn = self.client.post("/interview/answer", headers=auth, json={"answer":"test"})
                     self.assertEqual(turn.json()["done"], n == cap)
@@ -60,3 +73,40 @@ class DomainTests(unittest.TestCase):
         for invalid in [0, 20, 61, "60", True]:
             data = dict(self.data, domain="rtos", duration=invalid)
             self.assertEqual(self.client.post("/interview/start", json=data).status_code,400)
+
+    def test_plan_and_midpoint(self):
+        order = main.plan.rotation()
+        slots = [main.plan.theory_slot(order,i) for i in range(10)]
+        self.assertEqual([sum(s["difficulty"] == level for s in slots) for level in ("easy","medium","hard")],[5,3,2])
+        self.assertEqual(sum(s["kind"] == "common" for s in slots),5)
+        self.assertEqual(len({s["topic"] for s in slots}),10)
+        started = self.client.post("/interview/start",json=dict(self.data,domain="rtos",duration=60)).json()
+        auth = {"Authorization":"Bearer "+started["token"]}
+        def post(path, **data):
+            return self.client.post("/interview/"+path,headers=auth,json=data)
+        self.assertEqual(post("mode",mode="coding").status_code,400)
+        post("explain")
+        calls = self.model.await_count
+        self.assertIn("explanation",post("explain").json())
+        self.assertEqual(self.model.await_count,calls)
+        session = main.sessions[started["token"]]
+        session["started"] -= 1800
+        self.assertTrue(post("answer",answer="My theory answer").json()["await_mode"])
+        self.assertEqual(post("mode",mode="coding").json()["question"],main.plan.TASKS[0])
+        for task in main.plan.TASKS[1:]:
+            self.assertEqual(post("answer",answer="C solution").json()["question"],task)
+        self.assertTrue(post("answer",answer="C solution").json()["done"])
+        card=post("finish").json()["scorecard"]
+        self.assertEqual((card["score"],card["questions"],card["followups"]),(80,4,0))
+
+    def test_probe_once_then_rotate(self):
+        token=self.client.post("/interview/start",json=dict(self.data,domain="rtos")).json()["token"]
+        auth={"Authorization":"Bearer "+token}
+        self.model.side_effect=None
+        self.model.return_value=json.dumps({"question":"Which step?","follow_up":True})
+        for i in range(2):
+            self.assertEqual(self.client.post("/interview/answer",headers=auth,json={"answer":"I check it"}).status_code,200)
+        history=main.sessions[token]["history"]
+        self.assertTrue(history[1]["probe"])
+        self.assertFalse(history[2]["probe"])
+        self.assertEqual(history[2]["kind"],"scenario")
