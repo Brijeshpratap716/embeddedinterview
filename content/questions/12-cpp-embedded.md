@@ -3649,6 +3649,38 @@ Allocation/release bookkeeping is O(1); initialization is O(N); storage is O(N).
 
 **Interview takeaway:** Pools improve predictability by making allocation capacity and bookkeeping bounded. Correct alignment, object lifetime, concurrency and exhaustion handling remain essential.
 
+### What are memory alignment, alignas and alignof? Why are they important for DMA buffers, cache lines and hardware registers? {M}
+
+Alignment specifies the address boundary required for an object. For example, an object with 4-byte alignment must be placed at an address satisfying that alignment. alignof(T) returns the alignment requirement of a type; alignas specifies a suitable stronger alignment for an object or type.
+
+```cpp
+#include <cstdint>
+#include <cstddef>
+
+struct Descriptor {
+    std::uint32_t address;
+    std::uint32_t length;
+};
+
+static_assert(alignof(Descriptor) >= alignof(std::uint32_t));
+
+// Example only: assume this target requires 64-byte DMA alignment.
+alignas(64) std::byte dma_buffer[256];
+```
+
+| Area | Why alignment matters |
+|---|---|
+| CPU loads/stores | Misaligned accesses may be slower or fault |
+| DMA | Controllers can require aligned addresses, lengths and descriptors |
+| Cache | Cache maintenance is often performed at cache-line granularity |
+| MMIO | Hardware may require naturally aligned, exact-width accesses |
+
+For noncoherent DMA, use appropriately isolated buffers, round cache-maintenance ranges according to the platform, and follow the DMA ownership and cache synchronization API. Alignment alone does not ensure physical contiguity, DMA addressability, coherency or correct memory attributes. Cache-line sizes and DMA requirements are hardware-specific. Linux drivers should use the DMA mapping API instead of assuming a virtual pointer is a DMA address.
+
+Check size and alignment using static_assert, verify linker placement for special sections, and do not force packed layouts unless the protocol and target require them.
+
+**Interview takeaway:** Alignment is a correctness requirement as well as a performance consideration. Use target-specific DMA and MMIO rules rather than assuming alignas solves all hardware constraints.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
