@@ -3730,6 +3730,41 @@ Compilers may combine stages internally. The linker script defines flash/RAM reg
 
 **Interview takeaway:** Understand each build stage to distinguish syntax/type errors, missing symbols, relocation problems and incorrect firmware memory placement.
 
+### What is the One Definition Rule (ODR)? What causes multiple-definition and undefined-reference linker errors? {M}
+
+The One Definition Rule constrains how C++ entities are defined within and across translation units. Ordinary non-inline functions and variables that are odr-used generally require one program-wide definition. Classes, templates and eligible inline entities may have equivalent definitions in multiple translation units under specific ODR conditions.
+
+Incorrect header:
+
+```cpp
+// driver.h
+int counter = 0; // Multiple definitions if included by several .cpp files
+```
+
+Correct alternatives:
+
+```cpp
+// driver.h
+extern int counter;
+void start_driver();
+
+// driver.cpp
+int counter = 0;
+void start_driver() {}
+```
+
+A C++17 inline variable defined in a header is another option: inline int counter = 0;.
+
+| Error | Typical causes |
+|---|---|
+| Multiple definition | Non-inline definition in a shared header; duplicate object/library symbols |
+| Undefined reference | Declaration without linked definition; missing library/object; signature or linkage mismatch; template definition unavailable |
+| Silent ODR violation | Non-equivalent class/inline/template definitions across translation units, possibly due to inconsistent macros |
+
+Include guards prevent repeated inclusion within one translation unit, not duplicate external definitions across translation units. GNU-style static archive ordering can also affect symbol resolution. Use nm -C, linker map files, readelf and the actual link command to investigate. Some ODR violations require no diagnostic.
+
+**Interview takeaway:** Keep declarations and definitions appropriately separated, use inline and templates correctly in headers, and ensure compatible build flags and C/C++ linkage across modules.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
