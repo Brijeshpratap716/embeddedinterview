@@ -3022,6 +3022,50 @@ In an ISR-to-task design, prefer the RTOS's documented ISR-safe notification or 
 
 **Interview takeaway:** volatile is not a substitute for atomic operations, locks, memory barriers or cache coherency. Select synchronization according to execution context and shared invariant.
 
+### How do C++ threads, mutexes, condition variables and lock guards work? What challenges arise when using them in real-time systems? {M}
+
+std::thread represents a thread of execution, std::mutex protects shared state, std::condition_variable allows a thread to wait for a condition, and std::lock_guard / std::unique_lock manage lock ownership using RAII.
+
+| Facility | Purpose |
+|---|---|
+| std::thread | Start and manage a thread; join before destruction unless detached |
+| std::mutex | Exclusive access to a shared resource |
+| std::lock_guard | Scope-based mutex ownership |
+| std::unique_lock | Movable lock with explicit lock/unlock, suitable for condition-variable waits |
+| std::condition_variable | Sleep until notified or a timed wait expires, then recheck a predicate |
+
+```cpp
+#include <mutex>
+#include <condition_variable>
+
+std::mutex m;
+std::condition_variable cv;
+bool ready = false;
+
+void producer()
+{
+    {
+        std::lock_guard<std::mutex> lock(m);
+        ready = true;
+    }
+    cv.notify_one();
+}
+
+void consumer()
+{
+    std::unique_lock<std::mutex> lock(m);
+    cv.wait(lock, [] { return ready; });
+    // Process the event while holding the lock.
+    ready = false;
+}
+```
+
+The wait atomically releases the mutex and blocks, then reacquires it before returning. The predicate handles spurious wakeups and notifications occurring before the wait. A boolean event can coalesce multiple signals; use a bounded queue or counter if every event must be processed.
+
+Real-time challenges include priority inversion, deadlock, unbounded blocking, scheduler jitter, thread stack consumption and possible allocation during thread creation. C++ standard thread APIs do not guarantee real-time scheduling or priority inheritance. Use the target OS/RTOS's supported scheduling and ISR-safe APIs, bounded queues, short critical sections and a consistent lock order. Prefer creating threads during startup. On C++20 targets, std::jthread offers automatic joining and cooperative stop support, but joining can still block.
+
+**Interview takeaway:** Standard concurrency primitives improve correctness, but deterministic scheduling and bounded latency depend on the OS, implementation and system design.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
