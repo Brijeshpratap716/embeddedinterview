@@ -2564,6 +2564,52 @@ A fixed Cortex-M firmware can instantiate send() for a known SPI or I2C type, en
 
 **Interview takeaway:** Choose compile-time polymorphism when hardware is known at build time and runtime polymorphism when substitution at runtime is required. Measure the actual footprint and timing.
 
+### What are virtual functions? Explain how vtables and vptrs typically work internally and their memory and performance overhead. {M}
+
+A virtual function allows a call through a base pointer or reference to select an override according to the dynamic type of the object.
+
+```cpp
+struct Device {
+    virtual void start() = 0;
+    virtual ~Device() = default;
+};
+
+struct Uart : Device {
+    void start() override { /* Enable UART */ }
+};
+
+void enable(Device& d)
+{
+    d.start(); // Calls Uart::start if d refers to a Uart.
+}
+```
+
+Typical ABI implementation:
+
+```text
+Device* / reference
+        |
+        v
+Object [vptr | data members]
+        |
+        v
+Vtable [start function | destructor entries | ...]
+        |
+        v
+Indirect call to selected override
+```
+
+The compiler usually initializes the vptr during construction. A virtual call loads the vptr, accesses the function entry at a known slot and branches indirectly, possibly adjusting the this pointer.
+
+- **RAM:** Often one pointer-sized vptr per polymorphic base subobject, plus possible padding (commonly 4 bytes on 32-bit or 8 bytes on 64-bit targets).
+- **Flash/read-only storage:** Vtables typically hold function entries and ABI metadata.
+- **Performance:** Additional loads and indirect branch may inhibit inlining and affect cache/branch prediction and worst-case timing.
+- **Optimization:** Compilers can devirtualize when they prove the dynamic type, especially with final or link-time optimization.
+
+C++ does not require vtables or a particular object layout; multiple inheritance and ABI details can change the cost. Virtual dispatch in constructors/destructors is limited to the class currently being constructed/destructed.
+
+**Interview takeaway:** Virtual functions enable runtime substitution. Vptr/vtable costs are implementation-specific and should be measured using sizeof, map files and disassembly.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
