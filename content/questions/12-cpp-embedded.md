@@ -3561,6 +3561,38 @@ Use base references or pointers for polymorphic APIs. Use a container of owning 
 
 **Interview takeaway:** Pass polymorphic objects by reference or pointer, not by base-class value, unless intentionally copying only the base state.
 
+### In what order are constructors and destructors called in multilevel and multiple inheritance? {M}
+
+Construction proceeds from base subobjects to members and then the derived constructor body. Destruction reverses successful construction order.
+
+For a most-derived object, the order is:
+
+1. Virtual bases (depth-first, left-to-right traversal of the inheritance graph).
+2. Direct nonvirtual bases in base-specifier declaration order.
+3. Nonstatic data members in class declaration order.
+4. Constructor body.
+
+```cpp
+struct A {};
+struct B : A {};
+struct C {};
+struct Resource {};
+
+struct Driver : B, C {
+    Resource clock;
+    Resource dma;
+    Driver() : B{}, C{}, clock{}, dma{} {}
+};
+```
+
+The construction order is A, B, C, clock, dma, Driver constructor body. Destruction begins with Driver destructor body, then dma, clock, C, B and A.
+
+The initializer-list spelling order does not change base or member initialization order. The most-derived constructor initializes virtual bases. If construction fails by throwing, already constructed subobjects are destroyed in reverse order.
+
+In firmware, declare prerequisite resources before dependent resources: for instance, a clock guard before a DMA channel guard so DMA shuts down before the clock is disabled. Avoid calling overridable functions expecting most-derived behavior during base construction/destruction.
+
+**Interview takeaway:** Base and member declaration order controls initialization, and reverse destruction supports safe resource dependency management.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
