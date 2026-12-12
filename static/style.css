@@ -590,9 +590,6 @@ html.dark .qa summary:hover .qt{color:var(--accent)}
 #analytics-settings{display:block;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline}
 body.iv-meeting-open .ei-analytics-notice{display:none}
 
-/* Homepage: equally prominent AI interview and code-review entry points. */
-.home-actions .home-ai-review{background:#2447a0;border:1px solid #5279d6;color:#fff!important}
-.home-actions .home-ai-review:hover{background:#315ac0;border-color:#91b7ff;text-decoration:none}
+/* Homepage: AI feature descriptions. */
 .home-ai-details{margin:-10px 0 22px;display:grid;gap:5px;font-size:13px;line-height:1.5}
 .home-ai-details p{margin:0}
-@media(min-width:961px){.home-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}

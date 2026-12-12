@@ -726,7 +726,6 @@ def build_home(topics, problems, articles, nquiz):
         <a class="home-primary" href="{url('questions/')}">Embedded interview questions <span aria-hidden="true">→</span></a>
         <a class="home-secondary" href="{url('problems/')}"><span aria-hidden="true">&lt;/&gt;</span> Practice C/C++</a>
         <a class="home-ai-primary" href="{url('mock-interview/')}">Free AI Mock Interview <span aria-hidden="true">→</span></a>
-        <a class="home-ai-review" href="{url('problems/count-set-bits/')}#t-ai">AI Code Review <span aria-hidden="true">→</span></a>
       </div>
       <div class="home-ai-details"><p><strong>AI Mock Interview:</strong> Free 5- or 10-minute guest demos, voice answers and personalized feedback. No registration needed.</p><p><strong>AI Code Review:</strong> Check correctness, complexity, edge cases, memory safety and code quality. Three free reviews per day with an account.</p>
       </div>
