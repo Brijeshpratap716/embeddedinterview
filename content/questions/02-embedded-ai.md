@@ -1360,3 +1360,762 @@ The most important concept is that **AI training can happen on a powerful comput
 A basic machine learning model is sufficient to understand this process. After mastering these fundamentals, engineers can move towards neural networks, TinyML, TensorFlow Lite Micro, model quantization, GPU/NPU acceleration and AI system software development.
 
 The implementation above uses documented sensor and machine learning APIs, but it has not been physically tested on an ESP32 in this demonstration.
+
+### How do you deploy a trained AI model on an embedded device? Explain TensorFlow Lite Micro, ONNX Runtime and TensorRT. {M}
+
+Deploying a trained AI model on an embedded device involves converting, optimizing and integrating the model into embedded software so that the device can perform **AI inference locally using its CPU, GPU, DSP or NPU**.
+
+AI models are typically trained on powerful computers using frameworks such as PyTorch or TensorFlow. The trained model is then optimized according to the embedded device's memory, computational capability, power consumption and latency requirements.
+
+## 1. Complete AI model deployment architecture
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 478" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Complete AI model deployment architecture"><rect x="5" y="5" width="330" height="216" rx="8" fill="#3b82f6" fill-opacity=".04" stroke="#3b82f6"/><text x="170" y="24" text-anchor="middle" font-size="11" font-weight="700" fill="#3b82f6">HOST COMPUTER — MODEL DEVELOPMENT</text><rect x="30" y="36" width="280" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="52" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">Train AI Model</text><text x="170" y="66" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">TensorFlow / PyTorch</text><path d="M170 80 v16 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="30" y="96" width="280" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="112" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">Convert Model</text><text x="170" y="126" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">TFLite / ONNX</text><path d="M170 140 v16 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="30" y="156" width="280" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="172" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">Optimize Model</text><text x="170" y="186" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Quantization, pruning, operator fusion</text><path d="M170 201 V239 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" /><rect x="67" y="240" width="206" height="28" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="170" y="258" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Transfer optimized model</text><path d="M170 268 V291" stroke="currentColor" fill="none" /><rect x="5" y="286" width="330" height="186" rx="8" fill="#0d9488" fill-opacity=".04" stroke="#0d9488"/><text x="170" y="304" text-anchor="middle" font-size="11" font-weight="700" fill="#0d9488">TARGET DEVICE — AI INFERENCE</text><rect x="25" y="315" width="290" height="33" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="328" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Embedded Application</text><text x="170" y="341" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">C / C++ / Python</text><path d="M170 348 v9" stroke="currentColor" fill="none" /><rect x="25" y="357" width="290" height="33" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="370" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Inference Runtime</text><text x="170" y="383" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">TFLite Micro / ONNX Runtime / TensorRT</text><path d="M170 390 v9" stroke="currentColor" fill="none" /><rect x="25" y="399" width="290" height="33" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="412" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Hardware Abstraction / Drivers</text><text x="170" y="425" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Memory, scheduling and acceleration</text><path d="M170 432 v9" stroke="currentColor" fill="none" /><path d="M170 441 H47 V444 M129 441 V444 M211 441 V444 M293 441 V444" stroke="currentColor" fill="none" /><rect x="10" y="444" width="74" height="22" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="47" y="459" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">CPU</text><rect x="92" y="444" width="74" height="22" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="129" y="459" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">GPU</text><rect x="174" y="444" width="74" height="22" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="211" y="459" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">DSP</text><rect x="256" y="444" width="74" height="22" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="293" y="459" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">NPU</text></svg>
+
+The inference runtime acts as a bridge between the trained AI model, the embedded application and the supported processing hardware.
+
+## 2. Step-by-step process of deploying an AI model
+
+| Step | Operation | Description |
+|---:|---|---|
+| 1 | Model training | Train the model using TensorFlow or PyTorch |
+| 2 | Model evaluation | Validate accuracy using independent testing data |
+| 3 | Model conversion | Convert into TFLite, ONNX or another supported format |
+| 4 | Model optimization | Apply quantization, compression or graph optimization |
+| 5 | Runtime selection | Select an inference runtime compatible with target hardware |
+| 6 | Cross-compilation | Build the runtime and application for the target architecture, if required |
+| 7 | Model integration | Load the model into the embedded application |
+| 8 | Memory allocation | Allocate input, output and intermediate tensor buffers |
+| 9 | Preprocessing | Convert sensor, image or audio data into model inputs |
+| 10 | Inference | Execute the model on the selected processor |
+| 11 | Postprocessing | Interpret model output and perform an action |
+| 12 | Performance validation | Measure accuracy, latency, memory usage and power consumption |
+
+## 3. TensorFlow Lite Micro (TFLM)
+
+**TensorFlow Lite Micro** is a lightweight machine learning inference framework designed specifically for microcontrollers and resource-constrained embedded devices.
+
+Unlike full TensorFlow, TFLM does not require a full operating system and is designed to operate with limited RAM, flash memory and computational resources. [TFLite Micro documentation](https://github.com/tensorflow/tflite-micro)
+
+#### Supported hardware
+
+- ARM Cortex-M processors.
+- STM32 microcontrollers.
+- ESP32 microcontrollers.
+- Nordic nRF52 series.
+- Supported RISC-V microcontrollers.
+- Arduino-compatible boards.
+
+#### TensorFlow Lite Micro architecture
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 330" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="TensorFlow Lite Micro architecture"><rect x="60" y="5" width="220" height="34" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="26" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Embedded Application (C++)</text><path d="M170 39 V55" stroke="currentColor" fill="none" /><rect x="60" y="55" width="220" height="34" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="170" y="76" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">TFLite Micro Interpreter</text><path d="M170 89 V105 M58 105 H282 M58 105 V116 M170 105 V116 M282 105 V116" stroke="currentColor" fill="none" /><rect x="5" y="116" width="106" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="58" y="133" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">Model Loader</text><text x="58" y="147" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">FlatBuffer</text><rect x="117" y="116" width="106" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="133" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">Op Resolver</text><text x="170" y="147" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">AI operators</text><rect x="229" y="116" width="106" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="282" y="133" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">Memory Planner</text><text x="282" y="147" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Tensor arena</text><path d="M58 159 V171 H282 V159 M170 159 V185" stroke="currentColor" fill="none" /><rect x="20" y="185" width="300" height="38" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="208" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Neural Network Operators</text><path d="M170 223 V237" stroke="currentColor" fill="none" /><rect x="20" y="237" width="300" height="38" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="170" y="252" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Reference / Optimized Kernels</text><text x="170" y="265" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">CMSIS-NN / Vendor-specific kernels</text><path d="M170 275 V289" stroke="currentColor" fill="none" /><rect x="60" y="289" width="220" height="34" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="310" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Microcontroller Hardware</text></svg>
+
+#### Important components of TFLite Micro
+
+| Component | Purpose |
+|---|---|
+| FlatBuffer model | Stores neural network architecture and trained parameters |
+| MicroInterpreter | Controls model execution |
+| MicroMutableOpResolver | Registers the operators required by the model |
+| Tensor Arena | Preallocated memory for inference |
+| Memory Planner | Plans and reuses tensor memory |
+| Operator Kernels | Implements convolution, pooling, activation and other operations |
+| CMSIS-NN | Provides optimized neural network kernels for supported ARM Cortex-M processors |
+
+#### Step 1: Convert the trained model to TFLite
+
+Suppose a neural network has already been trained and saved as `model.keras`.
+
+```python
+import tensorflow as tf
+
+# Load trained model
+model = tf.keras.models.load_model("model.keras")
+
+# Create TFLite converter
+converter = tf.lite.TFLiteConverter.from_keras_model(model)
+
+# Enable model optimization
+converter.optimizations = [tf.lite.Optimize.DEFAULT]
+
+# Convert the model
+tflite_model = converter.convert()
+
+# Save converted model
+with open("model.tflite", "wb") as file:
+    file.write(tflite_model)
+```
+
+This generates:
+
+```text
+model.keras
+     |
+     v
+TFLite Converter
+     |
+     v
+model.tflite
+```
+
+For microcontrollers, full integer INT8 quantization is often preferred. It requires a representative calibration dataset and appropriate converter configuration. The default optimization setting alone does not guarantee a fully INT8 model.
+
+#### Step 2: Convert the TFLite model into a C array
+
+Microcontrollers often store the model directly in firmware flash memory.
+
+```bash
+xxd -i model.tflite > model_data.h
+```
+
+The generated array looks similar to:
+
+```c
+unsigned char model_tflite[] = {
+    0x20, 0x00, 0x00, 0x00,
+    0x54, 0x46, 0x4c, 0x33,
+    /* Remaining model data */
+};
+
+unsigned int model_tflite_len = 10240;
+```
+
+For production firmware, the model array is normally declared `const` and appropriately aligned so that it can remain in flash memory, depending on the target platform and linker configuration.
+
+#### Step 3: Allocate tensor memory
+
+```cpp
+constexpr int kTensorArenaSize = 32 * 1024;
+
+alignas(16) static uint8_t tensor_arena[kTensorArenaSize];
+```
+
+The tensor arena is a preallocated memory region used to store input, output and intermediate tensors, scratch buffers and runtime metadata.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 227" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Microcontroller memory layout"><text x="170" y="16" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Microcontroller Memory Layout</text><rect x="8" y="30" width="150" height="175" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><rect x="182" y="30" width="150" height="175" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="83" y="48" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Flash Memory</text><text x="257" y="48" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">RAM</text><rect x="18" y="58" width="130" height="58" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="83" y="91" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">Firmware Code</text><rect x="18" y="121" width="130" height="74" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="83" y="162" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">AI Model / Weights</text><rect x="192" y="58" width="130" height="25" rx="5" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="257" y="74.5" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">Stack / Globals</text><rect x="192" y="88" width="130" height="107" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="257" y="102" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">Tensor Arena</text><rect x="199" y="108" width="116" height="17" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="257" y="120" text-anchor="middle" font-size="8.7" font-weight="400" fill="currentColor">Input / Output Tensors</text><rect x="199" y="128" width="116" height="17" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="257" y="140" text-anchor="middle" font-size="8.7" font-weight="400" fill="currentColor">Intermediate Tensors</text><rect x="199" y="148" width="116" height="17" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="257" y="160" text-anchor="middle" font-size="8.7" font-weight="400" fill="currentColor">Scratch Buffers</text><rect x="199" y="168" width="116" height="17" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="257" y="180" text-anchor="middle" font-size="8.7" font-weight="400" fill="currentColor">Runtime Metadata</text><text x="170" y="220" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Model storage and runtime memory are different.</text></svg>
+
+The tensor arena size depends on the model architecture, tensor dimensions, operator implementations and memory planning.
+
+**Important:** A model size of 20 KB does not necessarily mean that only 20 KB of RAM is required for inference.
+
+#### Step 4: Execute inference on the microcontroller
+
+The following example assumes a floating-point model containing a fully connected operator, two input features and one scalar output.
+
+```cpp
+#include <stdint.h>
+
+#include "tensorflow/lite/micro/micro_interpreter.h"
+#include "tensorflow/lite/micro/micro_mutable_op_resolver.h"
+#include "tensorflow/lite/schema/schema_generated.h"
+
+#include "model_data.h"
+
+constexpr int kTensorArenaSize = 32 * 1024;
+
+alignas(16) static uint8_t tensor_arena[kTensorArenaSize];
+
+int run_inference(float feature1, float feature2,
+                  float *result)
+{
+    // Load model from firmware memory
+    const tflite::Model *model =
+        tflite::GetModel(model_tflite);
+
+    // Validate model schema
+    if (model->version() != TFLITE_SCHEMA_VERSION)
+        return -1;
+
+    // Register required neural network operators
+    tflite::MicroMutableOpResolver<1> resolver;
+
+    if (resolver.AddFullyConnected() != kTfLiteOk)
+        return -1;
+
+    // Create interpreter
+    tflite::MicroInterpreter interpreter(
+        model,
+        resolver,
+        tensor_arena,
+        kTensorArenaSize
+    );
+
+    // Allocate tensor buffers
+    if (interpreter.AllocateTensors() != kTfLiteOk)
+        return -1;
+
+    TfLiteTensor *input = interpreter.input(0);
+    TfLiteTensor *output = interpreter.output(0);
+
+    // Validate expected tensor types and sizes
+    if (input->type != kTfLiteFloat32 ||
+        output->type != kTfLiteFloat32 ||
+        input->bytes != 2 * sizeof(float) ||
+        output->bytes != sizeof(float))
+        return -1;
+
+    // Populate input tensor
+    input->data.f[0] = feature1;
+    input->data.f[1] = feature2;
+
+    // Execute neural network
+    if (interpreter.Invoke() != kTfLiteOk)
+        return -1;
+
+    // Read inference result
+    *result = output->data.f[0];
+
+    return 0;
+}
+```
+
+In a production implementation, the interpreter and tensor allocation should normally be initialized once and reused for subsequent inferences. All operators required by the actual model must be registered.
+
+#### How does TFLite Micro inference work internally?
+
+```text
+Application
+     |
+     v
+MicroInterpreter::Invoke()
+     |
+     v
+Execute Neural Network Operators
+     |
+     +----> Fully Connected
+     |
+     +----> Convolution
+     |
+     +----> ReLU
+     |
+     +----> Softmax
+     |
+     v
+Reference / Optimized Kernels
+     |
+     v
+Microcontroller CPU / Accelerator
+     |
+     v
+Output Tensor
+```
+
+#### Advantages and limitations
+
+| Advantages | Limitations |
+|---|---|
+| Small runtime footprint | Limited operator support |
+| Does not require a full OS | Limited by microcontroller memory |
+| Predictable memory allocation | Not suitable for most large AI models |
+| Low power consumption | Hardware acceleration is platform-dependent |
+| Suitable for bare-metal and RTOS | Requires careful memory optimization |
+
+**Applications:** Keyword detection, sensor classification, human activity recognition, predictive maintenance and intelligent IoT devices.
+
+---
+
+## 4. ONNX Runtime (ORT)
+
+**ONNX Runtime** is a cross-platform machine learning inference engine originally developed by Microsoft. It allows trained models to execute on different hardware platforms without requiring the original training framework.
+
+ONNX stands for **Open Neural Network Exchange**.
+
+ONNX is a model representation format, whereas ONNX Runtime is software that executes the model.
+
+#### ONNX Runtime architecture
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 333" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="ONNX Runtime architecture"><rect x="20" y="5" width="300" height="42" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="21" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">PyTorch / TensorFlow / Scikit-learn</text><text x="170" y="35" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Model development</text><path d="M170 47 v14 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="20" y="61" width="300" height="42" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="77" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">ONNX Model (.onnx)</text><text x="170" y="91" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Portable computation graph</text><path d="M170 103 v14 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="20" y="117" width="300" height="42" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="170" y="133" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">ONNX Runtime</text><text x="170" y="147" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Model loading and graph optimization</text><path d="M170 159 v14 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="20" y="173" width="300" height="42" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="189" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">Graph Partitioning</text><text x="170" y="203" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Assign operators to execution providers</text><path d="M170 215 V228 H43 V240 M128 228 V240 M212 228 V240 M297 228 V240" stroke="currentColor" fill="none" /><rect x="3" y="240" width="79" height="34" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="42.5" y="261" text-anchor="middle" font-size="9.5" font-weight="600" fill="currentColor">CPU EP</text><path d="M42.5 274 V288" stroke="currentColor" fill="none" /><rect x="3" y="288" width="79" height="33" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="42.5" y="308" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">CPU</text><rect x="88" y="240" width="79" height="34" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="127.5" y="261" text-anchor="middle" font-size="9.5" font-weight="600" fill="currentColor">CUDA EP</text><path d="M127.5 274 V288" stroke="currentColor" fill="none" /><rect x="88" y="288" width="79" height="33" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="127.5" y="308" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">GPU</text><rect x="173" y="240" width="79" height="34" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="212.5" y="261" text-anchor="middle" font-size="9.5" font-weight="600" fill="currentColor">QNN EP</text><path d="M212.5 274 V288" stroke="currentColor" fill="none" /><rect x="173" y="288" width="79" height="33" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="212.5" y="308" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">NPU / DSP</text><rect x="258" y="240" width="79" height="34" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="297.5" y="261" text-anchor="middle" font-size="9.5" font-weight="600" fill="currentColor">TensorRT EP</text><path d="M297.5 274 V288" stroke="currentColor" fill="none" /><rect x="258" y="288" width="79" height="33" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="297.5" y="308" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">NVIDIA GPU</text></svg>
+
+#### What are Execution Providers?
+
+Execution Providers (EPs) are hardware-specific backends that allow ONNX Runtime to execute supported portions of a model on specialized hardware.
+
+| Execution Provider | Target hardware |
+|---|---|
+| CPU EP | General-purpose CPUs |
+| CUDA EP | NVIDIA GPUs |
+| TensorRT EP | NVIDIA AI acceleration |
+| QNN EP | Supported Qualcomm hardware |
+| OpenVINO EP | Supported Intel hardware |
+| XNNPACK EP | Optimized CPU inference |
+| CoreML EP | Apple hardware |
+| NNAPI EP | Supported Android hardware |
+
+ONNX Runtime partitions the computation graph according to the capabilities of available execution providers. Unsupported operations may fall back to another registered provider, such as the CPU. [Execution Providers documentation](https://onnxruntime.ai/docs/execution-providers/)
+
+#### Supported embedded platforms
+
+- Raspberry Pi.
+- NVIDIA Jetson.
+- ARM-based Embedded Linux devices.
+- x86 industrial computers.
+- Android devices.
+- Qualcomm-based platforms.
+- Supported automotive and robotics platforms.
+
+Availability of individual execution providers depends on the platform, installed runtime build and hardware SDK.
+
+#### Step 1: Export a PyTorch model to ONNX
+
+```python
+import torch
+
+# Assume model is an already trained PyTorch model
+model.eval()
+
+# Example input: RGB image of 224 x 224 pixels
+dummy_input = torch.randn(1, 3, 224, 224)
+
+# Export model to ONNX format
+torch.onnx.export(
+    model,
+    dummy_input,
+    "model.onnx",
+    input_names=["input"],
+    output_names=["output"],
+    opset_version=17
+)
+```
+
+The generated `model.onnx` contains the model graph and trained parameters.
+
+#### Step 2: Install ONNX Runtime
+
+On a supported Embedded Linux platform:
+
+```bash
+pip install onnxruntime numpy
+```
+
+Hardware-specific builds or cross-compilation may be required for some embedded processors.
+
+#### Step 3: Execute inference
+
+```python
+import onnxruntime as ort
+import numpy as np
+
+# Load ONNX model
+session = ort.InferenceSession(
+    "model.onnx",
+    providers=["CPUExecutionProvider"]
+)
+
+# Get input tensor name
+input_name = session.get_inputs()[0].name
+
+# Create example input
+input_data = np.random.rand(
+    1, 3, 224, 224
+).astype(np.float32)
+
+# Execute inference
+outputs = session.run(
+    None,
+    {input_name: input_data}
+)
+
+# Display results
+print(outputs)
+```
+
+This example uses randomly generated input for demonstration. An actual application must perform image preprocessing according to the model's training requirements. [ONNX Runtime documentation](https://onnxruntime.ai/docs/)
+
+#### Step 4: Enable hardware acceleration
+
+On an NVIDIA platform with a compatible ONNX Runtime build:
+
+```python
+session = ort.InferenceSession(
+    "model.onnx",
+    providers=[
+        "TensorrtExecutionProvider",
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+    ]
+)
+```
+
+The priority is:
+
+```text
+TensorRT Execution Provider
+            |
+      Unsupported operators
+            |
+            v
+CUDA Execution Provider
+            |
+      Unsupported operators
+            |
+            v
+CPU Execution Provider
+```
+
+This requires the appropriate TensorRT and CUDA dependencies. [TensorRT Execution Provider documentation](https://onnxruntime.ai/docs/execution-providers/TensorRT-ExecutionProvider.html)
+
+#### Advantages and limitations
+
+| Advantages | Limitations |
+|---|---|
+| Cross-platform model deployment | Generally larger footprint than TFLite Micro |
+| Supports multiple hardware backends | Not intended for typical low-memory MCUs |
+| Graph optimization | Hardware-specific dependencies |
+| Supports C, C++ and Python APIs | Unsupported operators may require fallback |
+| Independent of training framework | Data transfers between providers can introduce overhead |
+
+**Applications:** Computer vision, industrial automation, robotics, smart cameras, automotive systems and Embedded Linux AI applications.
+
+---
+
+## 5. NVIDIA TensorRT
+
+**TensorRT** is NVIDIA's high-performance deep learning inference SDK designed to optimize and execute trained neural networks on supported NVIDIA hardware.
+
+TensorRT focuses on reducing inference latency and increasing throughput through hardware-specific optimizations.
+
+It is commonly used on NVIDIA Jetson platforms, autonomous systems, robotics and GPU-based AI systems.
+
+#### TensorRT architecture
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 434" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="TensorRT architecture"><rect x="20" y="5" width="300" height="32" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="25" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Trained Model (ONNX)</text><path d="M170 37 V53" stroke="currentColor" fill="none" /><rect x="20" y="53" width="300" height="187" rx="7" fill="#16a34a" fill-opacity=".04" stroke="#16a34a"/><text x="170" y="73" text-anchor="middle" font-size="12" font-weight="700" fill="#16a34a">TensorRT Builder</text><rect x="35" y="84" width="270" height="24" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="100" text-anchor="middle" font-size="10.5" font-weight="400" fill="currentColor">ONNX Parser</text><rect x="35" y="113" width="270" height="24" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="129" text-anchor="middle" font-size="10.5" font-weight="400" fill="currentColor">Graph and Layer Fusion</text><rect x="35" y="142" width="270" height="24" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="158" text-anchor="middle" font-size="10.5" font-weight="400" fill="currentColor">Precision Optimization</text><rect x="35" y="171" width="270" height="24" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="187" text-anchor="middle" font-size="10.5" font-weight="400" fill="currentColor">Kernel / Tactic Selection</text><rect x="35" y="200" width="270" height="24" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="216" text-anchor="middle" font-size="10.5" font-weight="400" fill="currentColor">Memory Optimization</text><path d="M170 240 V255" stroke="currentColor" fill="none" /><rect x="30" y="255" width="280" height="35" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="170" y="269" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Optimized TensorRT Engine</text><text x="170" y="282" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">.engine / .plan</text><path d="M170 290 V305" stroke="currentColor" fill="none" /><rect x="30" y="305" width="280" height="35" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="326" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Runtime / Execution Context</text><path d="M170 340 V355" stroke="currentColor" fill="none" /><rect x="30" y="355" width="280" height="27" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="372" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">CUDA / GPU Driver</text><path d="M170 382 V397" stroke="currentColor" fill="none" /><rect x="30" y="397" width="280" height="31" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="417" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">NVIDIA GPU / Tensor Cores</text></svg>
+
+#### Important components of TensorRT
+
+| Component | Purpose |
+|---|---|
+| ONNX Parser | Imports the ONNX computation graph |
+| Builder | Creates an optimized inference engine |
+| Builder Configuration | Controls optimization and build settings |
+| Engine | Contains optimized model execution information |
+| Runtime | Deserializes the engine |
+| Execution Context | Maintains inference execution state |
+| CUDA Stream | Enables asynchronous GPU execution |
+| Tensor Cores | Accelerate supported matrix operations |
+
+#### How does TensorRT optimize AI models?
+
+**1. Layer fusion**
+
+Multiple neural network operations can be combined to reduce intermediate memory accesses and execution overhead.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 194" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Layer fusion before and after optimization"><text x="80" y="15" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Before Optimization</text><text x="260" y="15" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">After Optimization</text><rect x="5" y="29" width="150" height="35" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="80" y="51" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Convolution</text><path d="M80 64 V84" stroke="currentColor" fill="none" /><rect x="5" y="84" width="150" height="35" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="80" y="106" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Batch Normalization</text><path d="M80 119 V139" stroke="currentColor" fill="none" /><rect x="5" y="139" width="150" height="35" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="80" y="161" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">ReLU</text><path d="M164 101 H183 m-5 -5 l5 5 l-5 5" stroke="currentColor" fill="none" /><rect x="191" y="60" width="144" height="82" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="263" y="82" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Fused Operation</text><text x="263" y="101" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Conv + BN + ReLU</text><text x="263" y="122" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Reduced memory traffic</text></svg>
+
+**2. Reduced-precision execution**
+
+TensorRT supports various numerical formats depending on the GPU, model and TensorRT version.
+
+| Precision | Bits per value | Typical purpose |
+|---|---:|---|
+| FP32 | 32 | Standard floating-point computation |
+| FP16 | 16 | Reduced memory and faster supported computation |
+| BF16 | 16 | Reduced precision with a wider exponent range |
+| INT8 | 8 | Quantized inference |
+| FP8 | 8 | Accelerated computation on supported hardware |
+| INT4 | 4 | Supported low-precision weight representations |
+
+**3. Kernel selection**
+
+TensorRT evaluates available implementation strategies, known as tactics, and selects suitable ones for the target hardware.
+
+**4. Memory optimization**
+
+TensorRT optimizes intermediate tensor storage, memory reuse and data movement.
+
+#### Step 1: Export the trained model to ONNX
+
+```text
+PyTorch / TensorFlow Model
+            |
+            v
+        model.onnx
+```
+
+#### Step 2: Build the TensorRT engine
+
+TensorRT provides a command-line utility named `trtexec`.
+
+```bash
+trtexec --onnx=model.onnx \
+        --saveEngine=model.engine
+```
+
+For TensorRT 10.x, FP16 optimization can be enabled on supported hardware using:
+
+```bash
+trtexec --onnx=model.onnx \
+        --fp16 \
+        --saveEngine=model_fp16.engine
+```
+
+**Version note:** TensorRT 11.x removed these global precision flags in favor of strongly typed networks. Reduced-precision configuration must follow the installed TensorRT version's requirements. [NVIDIA TensorRT documentation](https://docs.nvidia.com/deeplearning/tensorrt/latest/)
+
+#### Step 3: Execute and benchmark the engine
+
+```bash
+trtexec --loadEngine=model.engine
+```
+
+The tool reports performance information such as:
+
+- Inference latency.
+- Throughput.
+- GPU compute time.
+- Host-to-device transfer time.
+- Device-to-host transfer time.
+
+#### Step 4: Execute inference from a C++ application
+
+A simplified TensorRT execution sequence is:
+
+```cpp
+// Load serialized TensorRT engine
+// Create TensorRT runtime
+// Deserialize engine
+
+// Create execution context
+auto *context = engine->createExecutionContext();
+
+// Set device memory addresses
+context->setTensorAddress("input", d_input);
+context->setTensorAddress("output", d_output);
+
+// Copy input data to GPU memory
+cudaMemcpyAsync(
+    d_input,
+    h_input,
+    input_bytes,
+    cudaMemcpyHostToDevice,
+    stream
+);
+
+// Execute inference asynchronously
+context->enqueueV3(stream);
+
+// Copy output data back to CPU
+cudaMemcpyAsync(
+    h_output,
+    d_output,
+    output_bytes,
+    cudaMemcpyDeviceToHost,
+    stream
+);
+
+// Wait for inference to complete
+cudaStreamSynchronize(stream);
+```
+
+This is a conceptual code snippet assuming the engine, buffers, tensor names and CUDA stream have already been initialized. Dynamic input shapes, error handling and resource cleanup must also be handled in a complete implementation. [NVIDIA TensorRT documentation](https://docs.nvidia.com/deeplearning/tensorrt/latest/)
+
+#### TensorRT inference execution flow
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 330" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="TensorRT inference execution flow"><rect x="30" y="5" width="280" height="41" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="21" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">Embedded Application</text><text x="170" y="35" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">CPU</text><path d="M170 46 v13 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="30" y="59" width="280" height="41" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="75" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">Prepare Input Tensor</text><text x="170" y="89" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Host memory</text><path d="M170 100 v13 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="30" y="113" width="280" height="41" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="129" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">Transfer Input / Bind GPU Buffer</text><text x="170" y="143" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">CUDA</text><path d="M170 154 v13 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="30" y="167" width="280" height="41" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="183" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">TensorRT Engine Execution</text><text x="170" y="197" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">GPU / Tensor Cores</text><path d="M170 208 v13 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="30" y="221" width="280" height="41" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="237" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">Retrieve Output Tensor</text><text x="170" y="251" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">GPU or host memory</text><path d="M170 262 v13 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="30" y="275" width="280" height="41" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="291" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">Postprocessing</text><text x="170" y="305" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">CPU or GPU</text></svg>
+
+Unnecessary CPU-to-GPU memory transfers can reduce overall application performance. Therefore, keeping data in accelerator-accessible buffers and using asynchronous execution where appropriate are important optimization techniques.
+
+#### Advantages and limitations
+
+| Advantages | Limitations |
+|---|---|
+| High inference throughput | Requires supported NVIDIA hardware |
+| Low inference latency | CUDA and TensorRT dependencies |
+| Hardware-specific optimization | Engine compatibility restrictions |
+| Reduced-precision support | Engine generation may take significant time |
+| Efficient GPU utilization | Unsupported operators may require plugins or model changes |
+
+**Important:** Serialized TensorRT engines are not universally portable across GPU architectures, operating systems and TensorRT versions. Building the engine on the target platform is often the simplest approach.
+
+**Applications:** Autonomous vehicles, object detection, robotics, video analytics, computer vision and generative AI.
+
+---
+
+## 6. TensorFlow Lite Micro vs ONNX Runtime vs TensorRT
+
+| Feature | TensorFlow Lite Micro | ONNX Runtime | TensorRT |
+|---|---|---|---|
+| Primary purpose | Microcontroller inference | Cross-platform inference | NVIDIA-optimized inference |
+| Target hardware | MCU | CPU, GPU, DSP, NPU | NVIDIA GPU and supported accelerators |
+| Operating system | Bare-metal / RTOS | Linux, Android, Windows and others | Supported Linux / Windows platforms |
+| Model format | `.tflite` | `.onnx` / `.ort` | `.engine` / `.plan` |
+| Memory requirement | Very low | Model-dependent, generally higher | Model and engine-dependent |
+| Programming language | C++ | C, C++, Python and others | C++, Python |
+| Hardware portability | Across supported MCUs | High | Hardware-specific |
+| Memory allocation | Preallocated tensor arena | Runtime memory management | Engine and execution-context buffers |
+| Hardware acceleration | CMSIS-NN / vendor kernels | Execution Providers | CUDA / Tensor Cores |
+| Typical model size | Small | Small to large | Small to large |
+| Example hardware | STM32, ESP32 | Raspberry Pi, Qualcomm platforms | NVIDIA Jetson |
+| Best suited for | TinyML | Embedded Linux and cross-platform AI | High-performance GPU inference |
+
+## 7. Memory requirements during AI deployment
+
+The total memory requirement of an AI application is not just the model file size.
+
+<p style="text-align:center"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><msub><mi>M</mi><mtext>total</mtext></msub><mo>=</mo><msub><mi>M</mi><mtext>model</mtext></msub><mo>+</mo><msub><mi>M</mi><mtext>activations</mtext></msub><mo>+</mo><msub><mi>M</mi><mtext>runtime</mtext></msub><mo>+</mo><msub><mi>M</mi><mtext>buffers</mtext></msub><mo>+</mo><msub><mi>M</mi><mtext>application</mtext></msub></math></p>
+
+For example, consider a neural network with 1 million parameters.
+
+**Model parameter memory comparison**
+
+*1 million parameters, excluding runtime overhead and intermediate tensors.*
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 152" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Model parameter memory comparison for one million parameters"><text x="27" y="23" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">FP32</text><rect x="54" y="8" width="225" height="24" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><rect x="54" y="8" width="225" height="24" rx="5" fill="#3b82f6" fill-opacity=".65" stroke="#3b82f6"/><text x="310" y="23" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">4 MB</text><text x="27" y="58" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">FP16</text><rect x="54" y="43" width="225" height="24" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><rect x="54" y="43" width="112.5" height="24" rx="5" fill="#3b82f6" fill-opacity=".65" stroke="#3b82f6"/><text x="310" y="58" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">2 MB</text><text x="27" y="93" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">INT8</text><rect x="54" y="78" width="225" height="24" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><rect x="54" y="78" width="56.25" height="24" rx="5" fill="#0d9488" fill-opacity=".65" stroke="#0d9488"/><text x="310" y="93" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">1 MB</text><text x="27" y="128" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">INT4</text><rect x="54" y="113" width="225" height="24" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><rect x="54" y="113" width="28.125" height="24" rx="5" fill="#0d9488" fill-opacity=".65" stroke="#0d9488"/><text x="310" y="128" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">0.5 MB</text></svg>
+
+INT8 reduces theoretical parameter storage by 75% compared with FP32. However, the actual model file size depends on quantization metadata, padding and whether all parameters are quantized.
+
+## 8. What is model quantization?
+
+Quantization is the process of representing model weights and/or activations using lower-precision numerical formats.
+
+For example, converting FP32 values into INT8 values.
+
+<p style="text-align:center"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>q</mi><mo>=</mo><mi>clamp</mi><mo>(</mo><mi>round</mi><mo>(</mo><mfrac><mi>x</mi><mi>S</mi></mfrac><mo>)</mo><mo>+</mo><mi>Z</mi><mo>)</mo></math></p>
+
+Where:
+
+- x = Original floating-point value.
+- q = Quantized integer value.
+- S = Scale factor.
+- Z = Zero point.
+
+During dequantization:
+
+<p style="text-align:center"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>x</mi><mo>≈</mo><mi>S</mi><mo>(</mo><mi>q</mi><mo>−</mo><mi>Z</mi><mo>)</mo></math></p>
+
+<section data-ai-deploy-memory style="border:1px solid #94a3b8;border-radius:12px;padding:1em;margin:1em 0">
+<h4>AI model memory calculator</h4>
+<p>Calculate theoretical parameter storage after precision reduction.</p>
+<p><label>Number of model parameters <input data-mem-params type="number" min="0" step="1" value="1000000" style="width:100%"></label></p>
+<p>Target numerical precision</p>
+<label style="display:block"><input type="radio" name="ai-deploy-precision" data-mem-precision value="32" > FP32 — 32 bits</label>
+<label style="display:block"><input type="radio" name="ai-deploy-precision" data-mem-precision value="16" > FP16 — 16 bits</label>
+<label style="display:block"><input type="radio" name="ai-deploy-precision" data-mem-precision value="8" checked> INT8 — 8 bits</label>
+<label style="display:block"><input type="radio" name="ai-deploy-precision" data-mem-precision value="4" > INT4 — 4 bits</label>
+<p>Original FP32 size: <strong data-mem-original>4.000 MB</strong></p>
+<p>Optimized size: <strong data-mem-optimized>1.000 MB</strong></p>
+<p>Original model</p><progress value="100" max="100" style="width:100%"></progress>
+<p>Optimized model</p><progress data-mem-bar value="25" max="100" style="width:100%"></progress>
+<p>Theoretical storage reduction: <strong data-mem-reduction>75%</strong></p>
+<p>Excludes activation memory, quantization metadata, runtime overhead and alignment.</p>
+</section>
+
+#### Benefits of quantization
+
+- Reduced model storage.
+- Reduced memory bandwidth requirements.
+- Lower power consumption.
+- Faster inference on supported hardware.
+- Ability to deploy models on resource-constrained devices.
+
+The model must be evaluated after quantization because reduced numerical precision can affect accuracy.
+
+## 9. How does an AI runtime communicate with hardware accelerators?
+
+For a typical accelerator-based Embedded Linux system, the inference runtime communicates with the accelerator through user-space libraries, kernel device drivers and hardware command interfaces.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 425" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="AI runtime and hardware accelerator communication"><rect x="5" y="5" width="330" height="155" rx="7" fill="#3b82f6" fill-opacity=".04" stroke="#3b82f6"/><text x="57" y="22" text-anchor="middle" font-size="10" font-weight="700" fill="#3b82f6">USER SPACE</text><rect x="35" y="30" width="270" height="30" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="49" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">AI Application</text><path d="M170 60 v12" stroke="currentColor" fill="none" /><rect x="35" y="72" width="270" height="30" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="91" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Inference Runtime</text><path d="M170 102 v12" stroke="currentColor" fill="none" /><rect x="35" y="114" width="270" height="30" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="133" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Vendor SDK / User-Space Driver</text><path d="M170 144 v12" stroke="currentColor" fill="none" /><rect x="75" y="169" width="190" height="27" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="170" y="186" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">System Calls / IOCTL</text><path d="M170 196 V218" stroke="currentColor" fill="none" /><rect x="5" y="207" width="330" height="113" rx="7" fill="#8b5cf6" fill-opacity=".04" stroke="#8b5cf6"/><text x="64" y="222" text-anchor="middle" font-size="10" font-weight="700" fill="#8b5cf6">KERNEL SPACE</text><rect x="30" y="232" width="280" height="31" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="170" y="252" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">AI Accelerator Device Driver</text><path d="M170 263 V277" stroke="currentColor" fill="none" /><rect x="15" y="277" width="70" height="30" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="50" y="296" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">DMA</text><rect x="95" y="277" width="70" height="30" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="130" y="296" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">IOMMU</text><rect x="175" y="277" width="70" height="30" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="210" y="296" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">MMIO</text><rect x="255" y="277" width="70" height="30" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="290" y="296" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Interrupts</text><path d="M170 320 V342" stroke="currentColor" fill="none" /><rect x="5" y="335" width="330" height="85" rx="7" fill="#0d9488" fill-opacity=".04" stroke="#0d9488"/><text x="53" y="351" text-anchor="middle" font-size="10" font-weight="700" fill="#0d9488">HARDWARE</text><rect x="20" y="360" width="145" height="43" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="92" y="378" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">GPU / NPU / DSP</text><text x="92" y="391" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Compute engine</text><path d="M165 381 H185 m-4 -4 l4 4 l-4 4" stroke="currentColor" fill="none" /><rect x="185" y="360" width="135" height="43" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="252" y="378" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">System Memory</text><text x="252" y="391" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Weights and tensors</text></svg>
+
+A typical hardware-accelerated inference flow is:
+
+1. The application provides an input tensor to the inference runtime.
+2. The runtime prepares hardware-specific commands.
+3. User-space software communicates with the kernel driver.
+4. The driver prepares and maps input, output and command buffers.
+5. The accelerator accesses data using DMA and appropriate address translation.
+6. The hardware executes neural network operations.
+7. Completion is communicated using interrupts, synchronization objects or polling.
+8. The runtime returns the result to the application.
+
+The exact implementation varies across GPU, DSP and NPU architectures.
+
+## 10. Which inference framework should be selected?
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 322" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Selecting an inference framework"><rect x="65" y="5" width="210" height="32" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="25" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Select Target Hardware</text><path d="M170 37 V53" stroke="currentColor" fill="none" /><path d="M170 53 L270 92 L170 131 L70 92 Z" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="89" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Microcontroller?</text><text x="170" y="103" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Limited RAM / Flash</text><path d="M70 92 H42 V153" stroke="currentColor" fill="none" /><text x="48" y="84" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Yes</text><rect x="3" y="153" width="107" height="48" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="56" y="173" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">TFLite Micro</text><text x="56" y="187" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">STM32 / ESP32</text><path d="M170 131 V150" stroke="currentColor" fill="none" /><text x="181" y="145" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">No</text><path d="M225 150 L328 189 L225 228 L122 189 Z" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="225" y="185" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">NVIDIA GPU?</text><text x="225" y="199" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Performance priority</text><path d="M328 189 V244 H274 V260 M122 189 V244 H105 V260" stroke="currentColor" fill="none" /><text x="310" y="239" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Yes</text><text x="128" y="239" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">No</text><rect x="28" y="260" width="154" height="50" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="105" y="280" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">ONNX Runtime</text><text x="105" y="294" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Cross-platform inference</text><rect x="208" y="260" width="129" height="50" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="272" y="280" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">TensorRT</text><text x="272" y="294" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">NVIDIA acceleration</text></svg>
+
+| Use case | Recommended framework |
+|---|---|
+| Keyword detection on STM32 | TensorFlow Lite Micro |
+| Motion detection on ESP32 | TensorFlow Lite Micro |
+| Object detection on Raspberry Pi | ONNX Runtime |
+| Industrial AI on Embedded Linux | ONNX Runtime |
+| Cross-platform AI application | ONNX Runtime |
+| Qualcomm NPU acceleration | ONNX Runtime with QNN or vendor SDK |
+| Object detection on NVIDIA Jetson | TensorRT |
+| GPU-accelerated robotics | TensorRT |
+| Autonomous driving with NVIDIA hardware | TensorRT |
+| Cross-platform application with NVIDIA acceleration | ONNX Runtime with TensorRT EP |
+
+These are typical selections, not exclusive requirements. Other runtimes may be more appropriate depending on model compatibility, available memory and hardware support.
+
+## 11. Important performance metrics after deployment
+
+| Metric | Description |
+|---|---|
+| Inference latency | Time required to execute one inference |
+| End-to-end latency | Total time including preprocessing and postprocessing |
+| Throughput | Number of inferences completed per second |
+| Peak RAM usage | Maximum memory consumed during execution |
+| Model size | Storage required for model parameters and metadata |
+| Power consumption | Energy requirements during inference |
+| Hardware utilization | Percentage of available compute resources being used |
+| Accuracy | Quality of model predictions |
+| Thermal performance | Performance under sustained operation |
+| Startup time | Time required to initialize the runtime and model |
+
+<section data-ai-deploy-latency style="border:1px solid #94a3b8;border-radius:12px;padding:1em;margin:1em 0">
+<h4>Embedded AI latency calculator</h4>
+<p><label>Preprocessing: <strong data-lat-pre-value>3 ms</strong><input data-lat-pre type="range" min="0" max="50" step="1" value="3" style="display:block;width:100%"></label></p>
+<p><label>Inference: <strong data-lat-infer-value>10 ms</strong><input data-lat-infer type="range" min="1" max="100" step="1" value="10" style="display:block;width:100%"></label></p>
+<p><label>Postprocessing: <strong data-lat-post-value>2 ms</strong><input data-lat-post type="range" min="0" max="50" step="1" value="2" style="display:block;width:100%"></label></p>
+<div style="display:flex;height:28px;border-radius:6px;overflow:hidden"><div data-lat-pre-bar style="background:#3b82f6;width:20%"></div><div data-lat-infer-bar style="background:#0d9488;width:66.6667%"></div><div data-lat-post-bar style="background:#d97706;width:13.3333%"></div></div>
+<p><span style="color:#3b82f6">■</span> Preprocessing &nbsp; <span style="color:#0d9488">■</span> Inference &nbsp; <span style="color:#d97706">■</span> Postprocessing</p>
+<p>End-to-end latency: <strong data-lat-total>15 ms</strong></p>
+<p>Theoretical sequential throughput: <strong data-lat-fps>66.7 FPS</strong></p>
+<p>Assumes sequential execution with no additional overhead, batching or pipeline overlap.</p>
+</section>
+<script src="/static/embedded-ai-deployment.js?v=1" defer></script>
+
+## 12. Common deployment problems and debugging
+
+| Problem | Possible cause | Solution |
+|---|---|---|
+| Model conversion fails | Unsupported operator | Modify model or use compatible operators |
+| Tensor allocation fails | Insufficient RAM | Reduce tensor arena requirements or model size |
+| Incorrect predictions | Different preprocessing | Match training-time preprocessing |
+| Low accuracy after quantization | Precision loss | Improve calibration or use quantization-aware training |
+| Slow inference | CPU fallback | Check hardware execution provider support |
+| TensorRT engine fails to load | Hardware or version incompatibility | Rebuild engine for target hardware |
+| High CPU utilization | Excessive preprocessing or memory copies | Optimize processing and buffer management |
+| Accelerator timeout | Driver, firmware or command execution issue | Inspect kernel logs and accelerator status |
+| GPU out of memory | Large tensors or workspace requirements | Reduce batch size or optimize memory usage |
+| Performance decreases over time | Thermal throttling | Improve thermal and power management |
+| Random inference crashes | Buffer corruption or synchronization issue | Validate buffer sizes, lifetimes and synchronization |
+
+## 13. Complete practical deployment examples
+
+| Stage | Microcontroller project | Embedded Linux project | GPU-based project |
+|---|---|---|---|
+| Application | Keyword detection | Object detection | Real-time video analytics |
+| Hardware | STM32 | Raspberry Pi | NVIDIA Jetson |
+| Training framework | TensorFlow | PyTorch | PyTorch |
+| Model conversion | TFLite | ONNX | ONNX |
+| Optimization | INT8 quantization | Graph optimization | TensorRT engine optimization |
+| Runtime | TFLite Micro | ONNX Runtime | TensorRT |
+| Application language | C++ | C++ / Python | C++ / Python |
+| Execution hardware | Cortex-M CPU | ARM CPU | NVIDIA GPU |
+
+## Conclusion
+
+Deploying an AI model on an embedded device requires understanding the complete software and hardware stack, from model conversion to memory management and hardware acceleration.
+
+- **TensorFlow Lite Micro:** Designed for resource-constrained microcontrollers, bare-metal and RTOS environments.
+- **ONNX Runtime:** Designed for portable, cross-platform AI inference using multiple hardware execution providers.
+- **TensorRT:** Designed for hardware-specific, high-performance inference on NVIDIA platforms.
+
+The main objective of Embedded AI deployment is to achieve the best balance between **model accuracy, inference latency, memory consumption, power efficiency and hardware utilization.**
+
+#### Official learning resources
+
+- [TensorFlow Lite Micro — Source code and documentation](https://github.com/tensorflow/tflite-micro)
+- [ONNX Runtime — Official documentation](https://onnxruntime.ai/docs/)
+- [NVIDIA TensorRT — Official documentation](https://docs.nvidia.com/deeplearning/tensorrt/latest/)
+
+The code examples demonstrate the deployment concepts and documented APIs; they have not been compiled or executed on physical target hardware for this explanation.
