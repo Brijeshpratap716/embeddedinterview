@@ -4022,6 +4022,37 @@ Real-time systems require bounded response times. Lock-free algorithms avoid cer
 
 **Interview takeaway:** Lock-free guarantees system progress, wait-free guarantees per-operation step bounds, and neither alone proves a real-time deadline. Analyze WCET, contention and scheduling on the target.
 
+### What are race conditions, data races, deadlocks, livelocks and starvation? How can they be prevented? {M}
+
+These are distinct concurrency failures. A program can have no C++ data races and still have a race condition or a progress problem.
+
+| Problem | Meaning | Prevention |
+|---|---|---|
+| Race condition | Correctness depends on uncontrolled timing or interleaving | Protect complete operations and invariants |
+| Data race | Conflicting potentially concurrent accesses, at least one non-atomic, without required happens-before ordering | Atomics, locks, ownership or synchronization |
+| Deadlock | Participants wait indefinitely for resources held by each other | Consistent lock order, avoid circular waits |
+| Livelock | Participants keep acting but fail to make useful progress | Bounded retry and suitable arbitration/backoff |
+| Starvation | A participant repeatedly fails to obtain resources or execution time | Fair scheduling, bounded contention and appropriate priorities |
+
+```cpp
+#include <mutex>
+
+std::mutex bus_mutex;
+std::mutex state_mutex;
+
+void update()
+{
+    std::scoped_lock lock(bus_mutex, state_mutex); // C++17
+    // Update shared state and bus while both are locked.
+}
+```
+
+std::scoped_lock uses a deadlock-avoidance strategy for the specified mutexes. It does not prevent every system-wide deadlock or guarantee bounded waiting. For hard real-time designs, analyze critical-section duration and scheduling; use RTOS priority-inheritance or priority-ceiling mechanisms where appropriate. Do not acquire a blocking task mutex inside an ISR.
+
+Debug using scheduler traces, lock ownership/wait graphs, watchdog snapshots, thread backtraces and ThreadSanitizer on supported host builds. Reproduce under realistic interrupt and load patterns.
+
+**Interview takeaway:** Protect both data correctness and progress. Atomic access alone does not make a multi-step operation safe, and deadlock freedom does not guarantee fairness or deadlines.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
