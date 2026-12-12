@@ -2119,3 +2119,684 @@ The main objective of Embedded AI deployment is to achieve the best balance betw
 - [NVIDIA TensorRT — Official documentation](https://docs.nvidia.com/deeplearning/tensorrt/latest/)
 
 The code examples demonstrate the deployment concepts and documented APIs; they have not been compiled or executed on physical target hardware for this explanation.
+
+### How are DMA, cache coherency, shared memory and memory bandwidth important in Embedded AI systems? {H}
+
+Embedded AI systems process large amounts of data, including images, audio, sensor readings, model weights and intermediate tensors. Efficiently moving this data between the CPU, GPU, DSP, NPU and system memory is as important as performing the AI computations themselves.
+
+Even a powerful AI accelerator can deliver poor performance if it spends most of its time waiting for data.
+
+The four fundamental concepts are:
+
+- **DMA:** Transfers data without continuous CPU involvement.
+- **Cache coherency:** Ensures processors and accelerators access consistent data.
+- **Shared memory:** Allows multiple processing units to access common buffers.
+- **Memory bandwidth:** Determines how quickly data can be transferred between memory and processing units.
+
+## 1. Memory architecture of an Embedded AI system
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 350" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Simplified heterogeneous Embedded AI SoC memory architecture"><rect x="5" y="5" width="79" height="53" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="44.5" y="25" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">CPU</text><text x="44.5" y="43" text-anchor="middle" font-size="8.5" font-weight="400" fill="currentColor">Application</text><rect x="5" y="75" width="79" height="31" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="44.5" y="88" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Cache /</text><text x="44.5" y="100" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Local memory</text><path d="M44.5 58 V75 M44.5 106 V124" stroke="currentColor" fill="none" /><rect x="92" y="5" width="79" height="53" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="131.5" y="25" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">GPU</text><text x="131.5" y="43" text-anchor="middle" font-size="8.5" font-weight="400" fill="currentColor">Parallel compute</text><rect x="92" y="75" width="79" height="31" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="131.5" y="88" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Cache /</text><text x="131.5" y="100" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Local memory</text><path d="M131.5 58 V75 M131.5 106 V124" stroke="currentColor" fill="none" /><rect x="179" y="5" width="79" height="53" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="218.5" y="25" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">DSP</text><text x="218.5" y="43" text-anchor="middle" font-size="8.5" font-weight="400" fill="currentColor">Signal processing</text><rect x="179" y="75" width="79" height="31" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="218.5" y="88" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Cache /</text><text x="218.5" y="100" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Local memory</text><path d="M218.5 58 V75 M218.5 106 V124" stroke="currentColor" fill="none" /><rect x="266" y="5" width="79" height="53" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="305.5" y="25" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">NPU</text><text x="305.5" y="43" text-anchor="middle" font-size="8.5" font-weight="400" fill="currentColor">AI inference</text><rect x="266" y="75" width="79" height="31" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="305.5" y="88" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Cache /</text><text x="305.5" y="100" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Local memory</text><path d="M305.5 58 V75 M305.5 106 V124" stroke="currentColor" fill="none" /><rect x="5" y="124" width="340" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="175" y="142" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">SoC Interconnect / Network-on-Chip</text><text x="175" y="157" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Data transfer and coherency mechanisms</text><path d="M65 168 V188 M175 168 V188 M285 168 V188" stroke="currentColor" fill="none" /><rect x="5" y="188" width="110" height="33" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="60" y="208" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">Camera / ISP</text><rect x="120" y="188" width="110" height="33" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="175" y="208" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">Memory Controller</text><rect x="235" y="188" width="110" height="33" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="290" y="208" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">DMA Engine</text><path d="M175 221 V243 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" /><rect x="5" y="243" width="340" height="101" rx="6" fill="#0d9488" fill-opacity=".04" stroke="#0d9488"/><text x="175" y="262" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">Shared System Memory — DDR / LPDDR</text><rect x="15" y="274" width="155" height="26" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="92.5" y="291" text-anchor="middle" font-size="10.5" font-weight="400" fill="currentColor">Input Tensors</text><rect x="180" y="274" width="155" height="26" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="257.5" y="291" text-anchor="middle" font-size="10.5" font-weight="400" fill="currentColor">Model Weights</text><rect x="15" y="306" width="155" height="26" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="92.5" y="323" text-anchor="middle" font-size="10.5" font-weight="400" fill="currentColor">Intermediate Tensors</text><rect x="180" y="306" width="155" height="26" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="257.5" y="323" text-anchor="middle" font-size="10.5" font-weight="400" fill="currentColor">Output Tensors</text></svg>
+
+*Simplified heterogeneous Embedded AI SoC memory architecture*
+
+Modern AI SoCs often contain multiple processing units connected through a high-speed interconnect. These processors may share external DRAM while maintaining their own caches or local SRAM.
+
+The exact architecture and coherency capabilities depend on the SoC.
+
+## 2. Why is DMA important in Embedded AI?
+
+**DMA (Direct Memory Access)** allows hardware to transfer data between memory and peripherals or accelerators without requiring the CPU to copy every byte.
+
+#### Without DMA vs with DMA
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1em;margin:1em 0">
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:.75em"><strong>Without DMA</strong><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 220" width="100%" style="max-width:250px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Without DMA"><rect x="10" y="5" width="140" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="80" y="31" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">Camera / Sensor</text><rect x="10" y="78" width="140" height="43" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="80" y="104" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">CPU</text><rect x="10" y="151" width="140" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="80" y="177" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">System Memory</text><path d="M80 48 V78 m-4 -4 l4 4 l4 -4 M80 121 V151 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" /><text x="105" y="65" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Read</text><text x="105" y="139" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Write</text><text x="80" y="213" text-anchor="middle" font-size="10" font-weight="400" fill="#d97706">CPU copies data</text></svg><p>Higher CPU involvement and instruction overhead.</p></div>
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:.75em"><strong>With DMA</strong><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 220" width="100%" style="max-width:250px;display:block;margin:1em auto;color:inherit" role="img" aria-label="With DMA"><rect x="10" y="5" width="140" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="80" y="31" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">Camera / Sensor</text><rect x="10" y="78" width="88" height="43" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="54" y="104" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">DMA</text><rect x="110" y="78" width="40" height="43" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="130" y="104" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">CPU</text><rect x="10" y="151" width="140" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="80" y="177" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">System Memory</text><path d="M54 48 V78 m-4 -4 l4 4 l4 -4 M54 121 V151 m-4 -4 l4 4 l4 -4" stroke="#0d9488" fill="none" stroke-width="2"/><path d="M110 99 H98" stroke="#3b82f6" fill="none" stroke-dasharray="3 2"/><text x="80" y="213" text-anchor="middle" font-size="10" font-weight="400" fill="#0d9488">Hardware copies data</text></svg><p>CPU configures the transfer and handles completion.</p></div>
+</div>
+
+#### Applications of DMA in Embedded AI
+
+| Operation | Role of DMA |
+|---|---|
+| Camera capture | Transfer image frames into system memory |
+| Audio processing | Transfer microphone samples into audio buffers |
+| AI inference | Transfer input tensors to accelerator-accessible memory |
+| Model loading | Move model weights into accelerator local memory |
+| Intermediate computation | Transfer feature maps between memory and compute engines |
+| Inference completion | Write output tensors back to system memory |
+
+#### DMA transfer flow in an AI accelerator
+
+1. The CPU or driver allocates an input buffer.
+2. The application prepares the input tensor.
+3. The driver maps the buffer for DMA access.
+4. The driver configures hardware commands or DMA descriptors.
+5. The accelerator's DMA engine reads the input tensor and model weights.
+6. The accelerator performs neural network computations.
+7. Results are written into the output buffer.
+8. The hardware signals completion using an interrupt or another synchronization mechanism.
+9. The CPU or another accelerator consumes the results.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 305" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="DMA transfer flow in an AI accelerator"><rect x="55" y="5" width="230" height="36" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="27" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">CPU / AI Accelerator Driver</text><path d="M170 41 V68" stroke="currentColor" fill="none" stroke-dasharray="4 3"/><text x="225" y="56" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Configure commands</text><rect x="15" y="68" width="310" height="60" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="84" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">System Memory</text><rect x="24" y="92" width="140" height="27" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="94" y="109" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Input / Model Weights</text><rect x="176" y="92" width="140" height="27" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="246" y="109" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Output Tensor</text><path d="M94 128 V166 m-4 -4 l4 4 l4 -4 M246 166 V128 m-4 4 l4 -4 l4 4" stroke="#0d9488" fill="none" stroke-width="2"/><text x="63" y="148" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Read</text><text x="272" y="148" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Write</text><rect x="15" y="166" width="310" height="133" rx="6" fill="#8b5cf6" fill-opacity=".04" stroke="#8b5cf6"/><text x="170" y="182" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">AI Accelerator</text><rect x="28" y="192" width="284" height="26" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="170" y="209" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">DMA Engine / Memory Interface</text><path d="M170 218 V232" stroke="currentColor" fill="none" /><rect x="28" y="232" width="130" height="53" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="93" y="254" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Local SRAM</text><text x="93" y="270" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Tensors and weights</text><rect x="181" y="232" width="131" height="53" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="246" y="254" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Compute Engine</text><text x="246" y="270" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC / Tensor units</text><path d="M158 258 H181 m-4 -4 l4 4 l-4 4 M181 266 H158 m4 -4 l-4 4 l4 4" stroke="currentColor" fill="none" /></svg>
+
+#### Advantages of DMA
+
+- Reduces CPU utilization.
+- Enables computation and data transfer to overlap.
+- Improves data transfer efficiency.
+- Reduces software copying overhead.
+- Enables continuous camera and audio processing.
+- Helps meet real-time inference requirements.
+
+DMA does not eliminate memory traffic. DMA transfers still consume memory bandwidth and can compete with other processors accessing the same DRAM.
+
+## 3. Why is cache coherency important in Embedded AI?
+
+**Cache coherency** ensures that multiple processors or hardware devices accessing the same memory location observe consistent data.
+
+Modern processors use caches to reduce memory access latency. However, when a CPU and an AI accelerator access the same buffer, one processor may have an outdated copy of the data.
+
+#### Cache coherency problem: CPU writes, NPU reads
+
+Suppose the CPU prepares an input tensor for an NPU.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 235" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Non-coherent DMA reads stale CPU data"><rect x="10" y="5" width="135" height="34" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="77" y="26" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">CPU</text><rect x="195" y="5" width="135" height="34" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="262" y="26" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">NPU</text><path d="M77 39 V59" stroke="currentColor" fill="none" /><rect x="10" y="59" width="135" height="62" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="77" y="76" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">CPU Cache</text><text x="77" y="97" text-anchor="middle" font-size="16" font-weight="700" fill="#3b82f6">Data = 100</text><text x="77" y="112" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Modified / Dirty</text><path d="M77 121 V164" stroke="#ef4444" fill="none" stroke-dasharray="4 3"/><path d="M71 139 l12 12 m0 -12 l-12 12" stroke="#ef4444" fill="none" stroke-width="2"/><path d="M262 164 V39 m-4 5 l4 -5 l4 5" stroke="#d97706" fill="none" stroke-width="1.8"/><text x="227" y="93" text-anchor="middle" font-size="10" font-weight="400" fill="#d97706">Reads 20</text><rect x="10" y="164" width="320" height="50" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="181" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">System Memory</text><text x="170" y="202" text-anchor="middle" font-size="15" font-weight="700" fill="#ef4444">Data = 20 (Old value)</text><text x="170" y="230" text-anchor="middle" font-size="10" font-weight="400" fill="#ef4444">NPU receives incorrect input data</text></svg>
+
+The following sequence occurs on a non-coherent system:
+
+1. System memory initially contains the value 20.
+2. CPU updates the value to 100 in its write-back cache.
+3. The modified cache line has not yet been written back to memory.
+4. NPU reads the buffer through DMA.
+5. NPU receives the old value, 20.
+6. AI inference produces an incorrect result.
+
+#### Cache coherency problem: NPU writes, CPU reads
+
+The reverse problem can also occur.
+
+- CPU has an old output tensor cached.
+- NPU completes inference and writes new results into system memory.
+- CPU reads its cached copy instead of the updated data.
+- Application receives an outdated inference result.
+
+#### Cache maintenance operations
+
+| Operation | Purpose |
+|---|---|
+| Cache Clean | Write modified cache data back to the appropriate coherency point |
+| Cache Invalidate | Discard cached data so subsequent reads obtain updated data |
+| Clean and Invalidate | Write back modified data and invalidate cached copies |
+| Memory Barrier | Enforce required ordering of memory operations |
+
+For non-coherent DMA, appropriate cache maintenance must be performed when transferring buffer ownership between the CPU and the device.
+
+Memory barriers alone do not clean or invalidate caches.
+
+#### Coherent DMA vs non-coherent DMA
+
+| Feature | Coherent DMA | Non-coherent DMA |
+|---|---|---|
+| Data visibility | Maintained through coherent mappings | Requires appropriate cache maintenance |
+| Hardware snooping | Often supported | Generally absent for the relevant path |
+| Software cache management | Not required for coherent DMA buffers | Required where necessary |
+| Software complexity | Lower | Higher |
+| Memory barriers | Still required where appropriate | Still required where appropriate |
+| Typical usage | Command queues and descriptors | Streaming image and tensor buffers |
+
+Linux abstracts these platform-specific differences through its DMA mapping API. [Linux DMA Mapping Guide](https://www.kernel.org/doc/html/latest/core-api/dma-api-howto.html)
+
+## 4. DMA and cache coherency in Linux device drivers
+
+Linux provides several APIs for managing DMA buffers.
+
+| Linux API | Purpose |
+|---|---|
+| `dma_alloc_coherent()` | Allocate coherent DMA memory |
+| `dma_free_coherent()` | Release coherent DMA memory |
+| `dma_map_single()` | Map a buffer for streaming DMA |
+| `dma_unmap_single()` | Release a streaming DMA mapping |
+| `dma_sync_single_for_device()` | Prepare a mapped buffer for device access |
+| `dma_sync_single_for_cpu()` | Prepare a mapped buffer for CPU access |
+| `dma_map_sg()` | Map a scatter-gather list |
+| `dma_mapping_error()` | Check whether DMA mapping failed |
+| `dma_wmb()` | Enforce ordering of writes to DMA-accessible memory |
+| `dma_rmb()` | Enforce ordering of reads from DMA-accessible memory |
+
+#### Example 1: Allocating coherent DMA memory
+
+```c
+void *cpu_addr;
+dma_addr_t dma_addr;
+size_t size = 4096;
+
+/* Allocate DMA-accessible memory */
+cpu_addr = dma_alloc_coherent(dev, size,
+                              &dma_addr, GFP_KERNEL);
+
+if (!cpu_addr)
+	return -ENOMEM;
+
+/* CPU accesses memory using cpu_addr */
+memset(cpu_addr, 0, size);
+
+/*
+ * Device accesses the same buffer using dma_addr.
+ * Configure hardware and perform DMA here.
+ */
+
+/* Release only after hardware completes access */
+dma_free_coherent(dev, size, cpu_addr, dma_addr);
+```
+
+Here:
+
+- `cpu_addr` is the CPU virtual address.
+- `dma_addr` is the device-visible DMA address.
+- Both refer to the same allocated buffer.
+
+The DMA address must not be assumed to be identical to the physical address.
+
+#### Example 2: Streaming DMA for AI input and output tensors
+
+```c
+dma_addr_t input_dma;
+dma_addr_t output_dma;
+
+/* CPU has already prepared the input tensor */
+input_dma = dma_map_single(dev, input_buf,
+                           input_size, DMA_TO_DEVICE);
+
+if (dma_mapping_error(dev, input_dma))
+	return -EIO;
+
+/* Map output buffer for accelerator writes */
+output_dma = dma_map_single(dev, output_buf,
+                            output_size, DMA_FROM_DEVICE);
+
+if (dma_mapping_error(dev, output_dma)) {
+	dma_unmap_single(dev, input_dma,
+	                 input_size, DMA_TO_DEVICE);
+
+	return -EIO;
+}
+
+/*
+ * Submit input_dma and output_dma to the accelerator.
+ *
+ * Wait until hardware has completed accessing
+ * both buffers before unmapping them.
+ */
+
+/* Release DMA mappings */
+dma_unmap_single(dev, input_dma,
+                 input_size, DMA_TO_DEVICE);
+
+dma_unmap_single(dev, output_dma,
+                 output_size, DMA_FROM_DEVICE);
+
+/* CPU can now consume the output tensor */
+```
+
+For a persistent streaming mapping that is reused across multiple transfers, synchronization APIs are used when ownership changes between the CPU and the device.
+
+The following example shows an output buffer that remains mapped:
+
+```c
+/* Wait for accelerator completion first */
+
+/* Transfer ownership to CPU */
+dma_sync_single_for_cpu(dev, output_dma,
+                        output_size, DMA_FROM_DEVICE);
+
+/* CPU reads inference results */
+process_output(output_buf);
+
+/* Return ownership to accelerator */
+dma_sync_single_for_device(dev, output_dma,
+                           output_size, DMA_FROM_DEVICE);
+
+/* Buffer is ready for another DMA operation */
+```
+
+The Linux DMA API handles the appropriate cache maintenance and device address mapping for the platform. [Linux DMA API](https://docs.kernel.org/core-api/dma-api.html)
+
+These examples assume DMA-compatible allocated buffers, a properly configured device DMA mask and hardware-specific submission and completion handling.
+
+#### Important interview point
+
+**Cache coherency, memory ordering and synchronization are three different concepts.**
+
+| Concept | Responsibility |
+|---|---|
+| Cache coherency | Whether participants observe consistent data |
+| Memory ordering | Whether memory operations become visible in the required order |
+| Synchronization | Whether a producer has finished before a consumer accesses the data |
+
+A coherent buffer does not automatically prevent race conditions.
+
+---
+
+## 5. Why is shared memory important in Embedded AI?
+
+Shared memory allows multiple processors and hardware accelerators to access common memory buffers without necessarily creating separate copies of the data.
+
+For example, a camera frame may be processed by an ISP, GPU, NPU and display controller.
+
+#### Without shared memory
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 225" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Without shared memory"><rect x="12" y="5" width="136" height="39" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="80" y="29" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Camera / ISP</text><rect x="192" y="5" width="136" height="39" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="260" y="29" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Buffer A</text><path d="M148 24 H192" stroke="currentColor" fill="none" /><path d="M260 44 V60" stroke="#d97706" fill="none" stroke-width="2"/><text x="235" y="55" text-anchor="middle" font-size="9" font-weight="400" fill="#d97706">Copy</text><rect x="12" y="60" width="136" height="39" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="80" y="84" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">CPU / GPU</text><rect x="192" y="60" width="136" height="39" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="260" y="84" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Buffer B</text><path d="M148 79 H192" stroke="currentColor" fill="none" /><path d="M260 99 V115" stroke="#d97706" fill="none" stroke-width="2"/><text x="235" y="110" text-anchor="middle" font-size="9" font-weight="400" fill="#d97706">Copy</text><rect x="12" y="115" width="136" height="39" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="80" y="139" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">NPU</text><rect x="192" y="115" width="136" height="39" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="260" y="139" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Buffer C</text><path d="M148 134 H192" stroke="currentColor" fill="none" /><path d="M260 154 V170" stroke="#d97706" fill="none" stroke-width="2"/><text x="235" y="165" text-anchor="middle" font-size="9" font-weight="400" fill="#d97706">Copy</text><rect x="12" y="170" width="136" height="39" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="80" y="194" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Display</text><rect x="192" y="170" width="136" height="39" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="260" y="194" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Buffer D</text><path d="M148 189 H192" stroke="currentColor" fill="none" /></svg>
+
+Each processing stage uses a separate buffer, potentially requiring multiple full-frame copies.
+
+This increases:
+
+- Memory consumption.
+- Memory bandwidth usage.
+- Processing latency.
+- CPU overhead when software copying is used.
+- Power consumption.
+
+#### With shared memory
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 235" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="With shared memory"><rect x="5" y="5" width="160" height="40" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="85" y="29" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Camera / ISP</text><rect x="175" y="5" width="160" height="40" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="255" y="29" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">CPU / GPU</text><rect x="5" y="185" width="160" height="40" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="85" y="209" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">NPU</text><rect x="175" y="185" width="160" height="40" rx="5" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="255" y="209" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Display</text><rect x="45" y="83" width="250" height="70" rx="7" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="170" y="105" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Shared Image Buffer</text><text x="170" y="123" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">System DRAM</text><text x="170" y="140" text-anchor="middle" font-size="10" font-weight="400" fill="#0d9488">No unnecessary full-frame copies</text><path d="M85 45 V83 M255 45 V83 M85 153 V185 M255 153 V185" stroke="currentColor" fill="none" stroke-width="1.6"/></svg>
+
+Compatible devices access the same underlying buffer, using their respective memory mappings.
+
+Separate output buffers may still be required when operations change the data format, dimensions or contents.
+
+#### Advantages of shared memory
+
+- Reduced redundant data copies.
+- Lower memory bandwidth consumption.
+- Reduced memory allocation overhead.
+- Faster communication between processing units.
+- Improved real-time performance.
+- Efficient heterogeneous computing.
+
+## 6. What is DMA-BUF in Embedded Linux?
+
+**DMA-BUF** is a Linux kernel framework that enables memory buffers to be shared between different device drivers and user-space applications.
+
+It is widely used in graphics, multimedia, camera pipelines and hardware-accelerated AI systems.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 263" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="DMA-BUF sharing between camera GPU and NPU drivers"><rect x="30" y="5" width="280" height="34" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="26" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">User-space AI Application</text><path d="M170 39 V58" stroke="currentColor" fill="none" /><rect x="55" y="58" width="230" height="34" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="170" y="79" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">DMA-BUF File Descriptor</text><path d="M170 92 V109 H58 V123 M170 109 V123 M170 109 H282 V123" stroke="currentColor" fill="none" /><rect x="5" y="123" width="106" height="36" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="58" y="145" text-anchor="middle" font-size="10.5" font-weight="400" fill="currentColor">Camera Driver</text><path d="M58 159 V188" stroke="currentColor" fill="none" /><rect x="117" y="123" width="106" height="36" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="170" y="145" text-anchor="middle" font-size="10.5" font-weight="400" fill="currentColor">GPU Driver</text><path d="M170 159 V188" stroke="currentColor" fill="none" /><rect x="229" y="123" width="106" height="36" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="282" y="145" text-anchor="middle" font-size="10.5" font-weight="400" fill="currentColor">NPU Driver</text><path d="M282 159 V188" stroke="currentColor" fill="none" /><rect x="5" y="188" width="330" height="69" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="170" y="211" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Shared DMA Buffer</text><text x="170" y="229" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Same underlying memory allocation</text><text x="170" y="244" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Device-specific DMA mappings</text></svg>
+
+#### Important DMA-BUF components
+
+| Component | Purpose |
+|---|---|
+| DMA-BUF Exporter | Allocates or manages the underlying buffer and exports it |
+| DMA-BUF Importer | Imports the buffer for another hardware device |
+| File Descriptor | Allows user-space applications to share the buffer |
+| Attachment | Represents a device's association with the shared buffer |
+| Scatter-Gather Table | Describes memory segments for device access |
+| DMA Fence | Represents completion of asynchronous hardware work |
+| Reservation Object | Tracks synchronization fences associated with the buffer |
+
+#### Typical DMA-BUF flow in an AI camera application
+
+1. Camera driver allocates and exports an image buffer.
+2. Application obtains the DMA-BUF file descriptor.
+3. GPU or NPU driver imports the buffer.
+4. Driver maps the buffer for the accelerator.
+5. Accelerator waits for camera capture or preprocessing to complete.
+6. Accelerator consumes the image directly from the shared buffer.
+7. A completion fence indicates that processing has finished.
+8. The buffer can be reused once all consumers have completed access.
+
+DMA-BUF provides buffer-sharing mechanisms, while DMA fences and explicit or implicit synchronization coordinate asynchronous access. [DMA-BUF documentation](https://docs.kernel.org/driver-api/dma-buf.html)
+
+#### Common DMA-BUF kernel APIs
+
+```c
+dma_buf_get()
+dma_buf_attach()
+dma_buf_map_attachment()
+dma_buf_unmap_attachment()
+dma_buf_detach()
+dma_buf_put()
+```
+
+For CPU access to DMA-BUF memory, the appropriate CPU-access synchronization mechanisms must also be used, such as `dma_buf_begin_cpu_access()` and `dma_buf_end_cpu_access()` in kernel space or `DMA_BUF_IOCTL_SYNC` in user space.
+
+**Important:** Sharing a DMA-BUF file descriptor does not automatically guarantee zero-copy execution, cache coherency or safe concurrent access. Hardware compatibility and synchronization must also be considered.
+
+---
+
+## 7. What is the role of IOMMU in Embedded AI memory management?
+
+An **IOMMU (Input-Output Memory Management Unit)** translates device-visible I/O virtual addresses into physical memory addresses.
+
+It performs a function for DMA-capable devices similar to what an MMU performs for CPU memory accesses.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 284" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="CPU MMU and device IOMMU address translation"><rect x="10" y="5" width="150" height="38" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="85" y="20" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">CPU</text><text x="85" y="34" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Virtual Address</text><rect x="180" y="5" width="150" height="38" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="255" y="20" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">NPU / GPU</text><text x="255" y="34" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">IOVA</text><path d="M85 43 V68 M255 43 V68" stroke="currentColor" fill="none" /><rect x="10" y="68" width="150" height="45" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="85" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">MMU</text><text x="85" y="102" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">CPU page tables</text><rect x="180" y="68" width="150" height="45" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="255" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">IOMMU / SMMU</text><text x="255" y="102" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Device page tables</text><path d="M85 113 V140 H170 M255 113 V140 H170 M170 140 V165" stroke="currentColor" fill="none" /><text x="170" y="155" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Physical Address</text><rect x="10" y="165" width="320" height="113" rx="6" fill="#0d9488" fill-opacity=".04" stroke="#0d9488"/><text x="170" y="183" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Physical System Memory</text><rect x="20" y="195" width="70" height="30" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="55" y="214" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Page 0</text><rect x="96" y="195" width="70" height="30" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="131" y="214" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Page 1</text><rect x="172" y="195" width="70" height="30" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="207" y="214" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Page 2</text><rect x="248" y="195" width="70" height="30" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="283" y="214" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Page 3</text><rect x="20" y="232" width="70" height="30" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="55" y="251" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Page 4</text><rect x="96" y="232" width="70" height="30" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="131" y="251" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Page 5</text><rect x="172" y="232" width="70" height="30" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="207" y="251" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Page 6</text><rect x="248" y="232" width="70" height="30" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="283" y="251" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Page 7</text></svg>
+
+#### Why is IOMMU important?
+
+- Provides DMA address translation.
+- Allows physically scattered pages to appear contiguous in device address space when appropriately mapped.
+- Protects memory from unauthorized device access.
+- Supports isolation between AI applications.
+- Enables secure sharing of accelerators.
+- Supports accelerator virtualization.
+- Simplifies management of large tensor buffers.
+
+| Address type | Used by |
+|---|---|
+| Virtual Address (VA) | CPU application or kernel |
+| Physical Address (PA) | Physical memory system |
+| I/O Virtual Address (IOVA) | DMA-capable hardware device |
+
+The IOMMU provides address translation and protection, but it does not itself guarantee cache coherency.
+
+---
+
+## 8. Why is memory bandwidth important in Embedded AI?
+
+**Memory bandwidth** is the amount of data that can be transferred between memory and processing units per unit of time.
+
+It is generally measured in MB/s or GB/s.
+
+<p style="text-align:center"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>Bandwidth</mi><mo>=</mo><mfrac><mtext>Data Transferred</mtext><mtext>Time</mtext></mfrac></math></p>
+
+AI workloads require frequent access to:
+
+- Model weights.
+- Input tensors.
+- Intermediate activations.
+- Feature maps.
+- Output tensors.
+- Command and descriptor buffers.
+
+If memory cannot supply data fast enough, AI computation units remain underutilized.
+
+#### High compute performance does not guarantee high AI performance
+
+Consider two hypothetical AI accelerators.
+
+| Feature | Accelerator A | Accelerator B |
+|---|---:|---:|
+| Compute performance | 20 TOPS | 10 TOPS |
+| Memory bandwidth | 10 GB/s | 50 GB/s |
+
+Accelerator A has twice the theoretical computational performance. However, Accelerator B may execute memory-intensive models faster because of its higher memory bandwidth.
+
+Actual performance depends on the workload and how efficiently data is reused.
+
+## 9. Understanding memory-bound and compute-bound AI workloads
+
+#### Compute-bound workload
+
+A workload is compute-bound when computational throughput limits performance.
+
+Typical characteristics:
+
+- High utilization of compute units.
+- Frequent mathematical operations.
+- Efficient reuse of model weights and activations.
+- Performance improves with additional computational resources.
+
+#### Memory-bound workload
+
+A workload is memory-bound when data transfer capacity limits performance.
+
+Typical characteristics:
+
+- Compute units frequently wait for data.
+- High memory traffic.
+- Low arithmetic intensity.
+- Additional computational resources provide limited improvement.
+
+#### Roofline performance model
+
+The roofline model explains the relationship between computational performance, memory bandwidth and arithmetic intensity. [NERSC — Roofline Performance Model](https://docs.nersc.gov/tools/performance/roofline/)
+
+<p style="text-align:center"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>I</mi><mo>=</mo><mfrac><mtext>Number of Operations</mtext><mtext>Bytes Transferred</mtext></mfrac></math></p>
+
+<p style="text-align:center"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><msub><mi>P</mi><mi>max</mi></msub><mo>=</mo><mi>min</mi><mo>(</mo><msub><mi>P</mi><mi>peak</mi></msub><mo>,</mo><mi>B</mi><mo>×</mo><mi>I</mi><mo>)</mo></math></p>
+
+Where:
+
+- I = Arithmetic intensity in operations per byte.
+- P_peak = Peak computational performance.
+- B = Memory bandwidth.
+- P_max = Theoretical achievable performance upper bound.
+
+**Roofline model for an AI accelerator**
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 250" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Roofline model for an AI accelerator"><rect x="49" y="22" width="138" height="186" rx="0" fill="#3b82f6" fill-opacity=".05" stroke="#3b82f6"/><rect x="187" y="22" width="140" height="186" rx="0" fill="#0d9488" fill-opacity=".06" stroke="#0d9488"/><path d="M49 208 H327" stroke="currentColor" fill="none" opacity=".12"/><text x="33" y="212" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">0</text><path d="M49 165.5 H327" stroke="currentColor" fill="none" opacity=".12"/><text x="33" y="169.5" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">5</text><path d="M49 123 H327" stroke="currentColor" fill="none" opacity=".12"/><text x="33" y="127" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">10</text><path d="M49 80.5 H327" stroke="currentColor" fill="none" opacity=".12"/><text x="33" y="84.5" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">15</text><path d="M49 38 H327" stroke="currentColor" fill="none" opacity=".12"/><text x="33" y="42" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">20</text><path d="M49 18 V208 H327" stroke="currentColor" fill="none" /><path d="M49 208 L187 38 H327" stroke="#0d9488" fill="none" stroke-width="3"/><path d="M187 38 V208" stroke="#94a3b8" fill="none" stroke-dasharray="5 4"/><text x="258" y="29" text-anchor="middle" font-size="10" font-weight="600" fill="#0d9488">Peak compute: 20 TOPS</text><text x="99" y="61" text-anchor="middle" font-size="11" font-weight="400" fill="#3b82f6">Memory-bound</text><text x="257" y="85" text-anchor="middle" font-size="11" font-weight="400" fill="#0d9488">Compute-bound</text><circle cx="118" cy="123" r="4.5" fill="#3b82f6"/><circle cx="257" cy="38" r="4.5" fill="#0d9488" stroke="currentColor"/><text x="153" y="140" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Workload A</text><text x="257" y="53" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Workload B</text><text x="188" y="220" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Ridge point</text><text x="188" y="241" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Arithmetic Intensity (Operations / Byte)</text><text x="12" y="119" transform="rotate(-90 12 119)" font-size="11" text-anchor="middle" fill="currentColor">Performance (TOPS)</text></svg>
+
+*Illustrative performance upper bound. Actual performance is typically below the roofline.*
+
+#### Practical example
+
+Suppose an AI accelerator has:
+
+- Peak performance: 20 TOPS.
+- Memory bandwidth: 25 GB/s.
+- Workload arithmetic intensity: 100 operations/byte.
+
+<p style="text-align:center"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><msub><mi>P</mi><mi>memory</mi></msub><mo>=</mo><mn>25</mn><mo>×</mo><msup><mn>10</mn><mn>9</mn></msup><mo>×</mo><mn>100</mn></math></p>
+
+<p style="text-align:center"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><msub><mi>P</mi><mi>memory</mi></msub><mo>=</mo><mn>2.5</mn><mtext> TOPS</mtext></math></p>
+
+Although the accelerator supports 20 TOPS, the memory bandwidth limits theoretical performance to only 2.5 TOPS for this workload.
+
+The theoretical compute utilization is:
+
+<p style="text-align:center"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>Utilization</mi><mo>=</mo><mfrac><mn>2.5</mn><mn>20</mn></mfrac><mo>×</mo><mn>100</mn><mo>=</mo><mn>12.5</mn><mo>%</mo></math></p>
+
+<section data-ai-roofline style="border:1px solid #94a3b8;border-radius:12px;padding:1em;margin:1em 0">
+<h4>Interactive AI accelerator performance calculator</h4>
+<p>Understand how memory bandwidth affects achievable AI performance.</p>
+<p><label>Peak compute performance: <strong data-roof-tops-value>20 TOPS</strong><input data-roof-tops type="range" min="1" max="100" step="1" value="20" style="display:block;width:100%"></label></p>
+<p><label>Memory bandwidth: <strong data-roof-bw-value>25 GB/s</strong><input data-roof-bw type="range" min="1" max="200" step="1" value="25" style="display:block;width:100%"></label></p>
+<p><label>Arithmetic intensity: <strong data-roof-intensity-value>100 ops/byte</strong><input data-roof-intensity type="range" min="10" max="2000" step="10" value="100" style="display:block;width:100%"></label></p>
+<p>Achievable upper bound: <strong data-roof-achieved>2.50 TOPS</strong></p>
+<p>Theoretical compute utilization: <strong data-roof-util>12.5%</strong></p>
+<p>Peak compute performance</p><progress max="100" value="100" style="width:100%;accent-color:#3b82f6"></progress>
+<p>Achievable performance upper bound</p><progress data-roof-bar max="100" value="12.5" style="width:100%;accent-color:#0d9488"></progress>
+<p>Performance bottleneck: <strong data-roof-bottleneck>Memory-bound</strong></p>
+<p>Ridge point: <strong data-roof-ridge>800.0 operations/byte</strong>. Assumes consistent operation-counting conventions and theoretical hardware limits.</p>
+</section>
+
+This is why TOPS alone is not sufficient when evaluating AI accelerators.
+
+---
+
+## 10. Practical memory bandwidth calculation for camera-based AI
+
+Consider an AI system processing 4K RGB video at 60 FPS.
+
+| Parameter | Value |
+|---|---:|
+| Resolution | 3840 × 2160 |
+| Pixel format | RGB888 |
+| Bytes per pixel | 3 |
+| Frame rate | 60 FPS |
+| Frame size | 24.88 MB |
+
+The raw video bandwidth for one complete transfer of each frame is:
+
+<p style="text-align:center"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mn>3840</mn><mo>×</mo><mn>2160</mn><mo>×</mo><mn>3</mn><mo>×</mo><mn>60</mn></math></p>
+
+<p style="text-align:center"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>Bandwidth</mi><mo>=</mo><mn>1.493</mn><mtext> GB/s</mtext></math></p>
+
+A single additional full-frame copy requires reading and writing the entire frame, potentially adding approximately 2.986 GB/s of memory traffic if both accesses reach DRAM.
+
+**Estimated memory traffic at 4K, 60 FPS**
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 186" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Estimated memory traffic at 4K 60 FPS"><text x="5" y="13" font-size="11" fill="currentColor">Original frame writes</text><text x="335" y="13" font-size="11" text-anchor="end" fill="currentColor">1.49 GB/s</text><rect x="5" y="20" width="330" height="19" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><rect x="5" y="20" width="47.142857142857146" height="19" rx="5" fill="#0d9488" fill-opacity=".65" stroke="#0d9488"/><text x="5" y="57" font-size="11" fill="currentColor">Frame writes + 1 extra copy</text><text x="335" y="57" font-size="11" text-anchor="end" fill="currentColor">4.48 GB/s</text><rect x="5" y="64" width="330" height="19" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><rect x="5" y="64" width="141.42857142857142" height="19" rx="5" fill="#0d9488" fill-opacity=".65" stroke="#0d9488"/><text x="5" y="101" font-size="11" fill="currentColor">Frame writes + 2 extra copies</text><text x="335" y="101" font-size="11" text-anchor="end" fill="currentColor">7.46 GB/s</text><rect x="5" y="108" width="330" height="19" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><rect x="5" y="108" width="235.7142857142857" height="19" rx="5" fill="#0d9488" fill-opacity=".65" stroke="#0d9488"/><text x="5" y="145" font-size="11" fill="currentColor">Frame writes + 3 extra copies</text><text x="335" y="145" font-size="11" text-anchor="end" fill="currentColor">10.45 GB/s</text><rect x="5" y="152" width="330" height="19" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><rect x="5" y="152" width="330" height="19" rx="5" fill="#0d9488" fill-opacity=".65" stroke="#0d9488"/></svg>
+
+*Illustrative uncompressed frame traffic. Excludes inference reads, model weights, intermediate tensors, display reads and protocol overhead.*
+
+<section data-ai-camera-bandwidth style="border:1px solid #94a3b8;border-radius:12px;padding:1em;margin:1em 0">
+<h4>Camera memory bandwidth calculator</h4>
+<p><label>Camera resolution <select data-cam-resolution style="display:block;width:100%"><option value="1280x720">720p — 1280 × 720</option><option value="1920x1080">1080p — 1920 × 1080</option><option value="3840x2160" selected>4K — 3840 × 2160</option><option value="7680x4320">8K — 7680 × 4320</option></select></label></p>
+<p><label>Pixel format <select data-cam-bpp style="display:block;width:100%"><option value="1">Grayscale — 1 byte/pixel</option><option value="1.5">NV12 — 1.5 bytes/pixel</option><option value="2">RGB565 — 2 bytes/pixel</option><option value="3" selected>RGB888 — 3 bytes/pixel</option><option value="4">RGBA8888 — 4 bytes/pixel</option></select></label></p>
+<p><label>Frame rate: <strong data-cam-fps-value>60 FPS</strong><input data-cam-fps type="range" min="15" max="120" step="15" value="60" style="display:block;width:100%"></label></p>
+<p><label>Additional full-frame copies: <strong data-cam-copies-value>1</strong><input data-cam-copies type="range" min="0" max="5" step="1" value="1" style="display:block;width:100%"></label></p>
+<p>Single frame size: <strong data-cam-frame>24.88 MB</strong></p>
+<p>Raw video bandwidth: <strong data-cam-raw>1.493 GB/s</strong></p>
+<p>Additional copy traffic: <strong data-cam-extra>2.986 GB/s</strong></p>
+<p>Estimated total traffic: <strong data-cam-total>4.479 GB/s</strong></p>
+<p>Assumes tightly packed frames, one original frame write and a full DRAM read/write for each additional copy.</p>
+</section>
+<script src="/static/embedded-ai-memory.js?v=1" defer></script>
+
+This demonstrates why shared memory and zero-copy techniques are particularly important in camera-based AI applications.
+
+## 11. How is DMA used to overlap computation and data transfer?
+
+AI accelerators frequently use **double buffering**, also known as ping-pong buffering, to overlap data movement with computation.
+
+Two buffers are allocated:
+
+- Buffer A.
+- Buffer B.
+
+While the accelerator processes Buffer A, DMA transfers the next input into Buffer B.
+
+**Without double buffering**
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 94" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Without double buffering"><rect x="10" y="15" width="58" height="38" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="40" y="38" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">DMA A</text><rect x="70" y="15" width="98" height="38" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="120" y="38" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Compute A</text><rect x="170" y="15" width="58" height="38" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="200" y="38" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">DMA B</text><rect x="230" y="15" width="98" height="38" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="280" y="38" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Compute B</text><path d="M10 65 H330 m-5 -4 l5 4 l-5 4" stroke="currentColor" fill="none" /><text x="170" y="83" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Total time: 16 ms</text></svg>
+
+**With double buffering**
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 145" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="With double buffering"><rect x="10" y="10" width="58" height="34" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="40" y="31" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">DMA A</text><rect x="70" y="10" width="58" height="34" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="100" y="31" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">DMA B</text><rect x="70" y="53" width="98" height="34" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="120" y="74" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Compute A</text><rect x="170" y="53" width="98" height="34" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="220" y="74" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Compute B</text><path d="M10 100 H270 m-5 -4 l5 4 l-5 4" stroke="currentColor" fill="none" /><text x="140" y="116" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Total time: 13 ms</text><text x="140" y="136" text-anchor="middle" font-size="10" font-weight="400" fill="#0d9488">DMA and computation overlap</text></svg>
+
+*Illustrative example with 3 ms DMA transfer and 5 ms computation per input. Output transfers and synchronization overhead are excluded.*
+
+#### Sequential execution
+
+<p style="text-align:center"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>T</mi><mo>=</mo><msub><mi>T</mi><mi>DMA</mi></msub><mo>+</mo><msub><mi>T</mi><mi>compute</mi></msub></math></p>
+
+#### Pipelined execution
+
+With sufficient buffering and independent hardware resources, the ideal steady-state processing interval becomes:
+
+<p style="text-align:center"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><msub><mi>T</mi><mi>interval</mi></msub><mo>=</mo><mi>max</mi><mo>(</mo><msub><mi>T</mi><mi>DMA</mi></msub><mo>,</mo><msub><mi>T</mi><mi>compute</mi></msub><mo>)</mo></math></p>
+
+| Parameter | Sequential | Double-buffered |
+|---|---:|---:|
+| DMA transfer | 3 ms | 3 ms |
+| Computation | 5 ms | 5 ms |
+| Steady-state interval | 8 ms | 5 ms |
+| Theoretical throughput | 125 FPS | 200 FPS |
+
+Double buffering improves throughput by overlapping operations. It does not necessarily reduce the latency of an individual input, and it requires additional buffer memory.
+
+## 12. How can memory bandwidth be optimized in Embedded AI?
+
+| Optimization technique | Purpose |
+|---|---|
+| Zero-copy buffers | Eliminate unnecessary data copies |
+| INT8 / INT4 quantization | Reduce model and tensor data size where supported |
+| Operator fusion | Avoid storing unnecessary intermediate results in external memory |
+| Double buffering | Overlap DMA transfers and computation |
+| Tiling | Process smaller blocks that fit in local memory |
+| Weight reuse | Avoid repeatedly fetching the same model parameters |
+| Activation reuse | Reduce repeated intermediate tensor accesses |
+| Memory alignment | Improve compatible hardware memory accesses |
+| Burst DMA transfers | Improve transfer efficiency |
+| Local SRAM utilization | Reduce external DRAM accesses |
+| Tensor layout optimization | Improve sequential and vectorized memory access |
+| Memory QoS | Manage contention between processing units |
+| Scatter-gather DMA | Access scattered memory segments without unnecessary staging copies |
+
+#### Example: Using on-chip SRAM
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 277" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Using on-chip SRAM"><rect x="20" y="5" width="300" height="52" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">External DRAM</text><text x="170" y="42" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Model weights and large tensors</text><path d="M170 57 V93 m-4 -4 l4 4 l-4 4" stroke="currentColor" fill="none" /><text x="220" y="77" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">DMA transfer</text><rect x="20" y="93" width="300" height="178" rx="7" fill="#8b5cf6" fill-opacity=".04" stroke="#8b5cf6"/><text x="170" y="113" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">AI Accelerator</text><rect x="35" y="124" width="270" height="49" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="170" y="142" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Local SRAM</text><rect x="43" y="149" width="80" height="18" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="83" y="161" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Weights</text><rect x="130" y="149" width="80" height="18" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="170" y="161" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Input tile</text><rect x="217" y="149" width="80" height="18" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="257" y="161" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Output tile</text><path d="M135 173 V195 m-4 -4 l4 4 l4 -4 M205 195 V173 m-4 4 l4 -4 l4 4" stroke="#0d9488" fill="none" stroke-width="2"/><rect x="35" y="195" width="270" height="58" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><rect x="45" y="204" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="77" y="204" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="109" y="204" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="141" y="204" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="173" y="204" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="205" y="204" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="237" y="204" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="269" y="204" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="45" y="217" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="77" y="217" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="109" y="217" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="141" y="217" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="173" y="217" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="205" y="217" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="237" y="217" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><rect x="269" y="217" width="23" height="10" rx="2" fill="#8b5cf6" fill-opacity=".65" stroke="#8b5cf6"/><text x="170" y="244" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">MAC / Tensor Compute Array</text><text x="170" y="266" text-anchor="middle" font-size="9" font-weight="400" fill="#0d9488">Reuse data locally instead of repeatedly accessing DRAM</text></svg>
+
+Instead of fetching weights from external memory for every mathematical operation, the accelerator loads blocks of weights and activations into local SRAM and reuses them for multiple computations.
+
+This reduces memory traffic, improves arithmetic intensity and lowers energy consumption.
+
+---
+
+## 13. Complete example: Camera-based Embedded AI pipeline
+
+Consider a real-time object detection system running on an Embedded Linux SoC.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 456" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Camera-based Embedded AI pipeline"><rect x="20" y="5" width="300" height="47" rx="5" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="170" y="23" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Camera Sensor</text><text x="170" y="39" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Capture image frame</text><path d="M170 52 v17 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="20" y="69" width="300" height="47" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">ISP + DMA</text><text x="170" y="103" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Write processed image into DMA-BUF</text><path d="M170 116 v17 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="20" y="133" width="300" height="47" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="151" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">GPU / DSP</text><text x="170" y="167" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Import buffer and preprocess image</text><path d="M170 180 v17 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="20" y="197" width="300" height="47" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="170" y="215" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">NPU</text><text x="170" y="231" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Read input tensor and execute inference</text><path d="M170 244 v17 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="20" y="261" width="300" height="47" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="170" y="279" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Output Tensor</text><text x="170" y="295" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Write results to accelerator-accessible memory</text><path d="M170 308 v17 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="20" y="325" width="300" height="47" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="343" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">CPU</text><text x="170" y="359" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Synchronize and perform postprocessing</text><path d="M170 372 v17 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="20" y="389" width="300" height="47" rx="5" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="170" y="407" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Display Controller</text><text x="170" y="423" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Display image and detection results</text></svg>
+
+The complete flow is:
+
+1. Camera captures an image.
+2. ISP processes the raw camera data.
+3. DMA writes the processed image into a shared buffer.
+4. GPU or DSP imports the buffer and performs resizing, normalization or other preprocessing.
+5. NPU accesses the prepared input tensor.
+6. NPU reads model weights and executes neural network operations.
+7. Output tensors are written into memory.
+8. Completion interrupts or fences indicate that inference is finished.
+9. CPU performs the required synchronization and reads the results.
+10. The application displays detected objects.
+
+Each processing stage must manage buffer ownership, cache coherency, synchronization and memory bandwidth correctly.
+
+## 14. Common Embedded AI memory-related issues and debugging
+
+| Problem | Possible cause |
+|---|---|
+| Randomly incorrect inference results | Cache coherency or synchronization issue |
+| NPU reads old input data | Missing DMA synchronization |
+| CPU reads old inference results | Missing cache maintenance or premature access |
+| Corrupted image frames | Buffer reuse before consumer completion |
+| IOMMU page fault | Invalid DMA address or missing mapping |
+| Accelerator timeout | Invalid command, DMA failure or firmware issue |
+| High CPU utilization | Excessive memory copies or CPU fallback |
+| Low NPU utilization | Memory bandwidth bottleneck |
+| High inference latency | Memory contention or inefficient tensor transfers |
+| Out-of-memory errors | Large intermediate tensors or excessive buffer allocation |
+| Performance drops when camera and display run together | Shared DRAM bandwidth contention |
+| Random memory corruption | DMA buffer overflow or invalid buffer lifetime |
+
+#### Debugging tools
+
+| Tool | Purpose |
+|---|---|
+| `dmesg` | Kernel, DMA and IOMMU error logs |
+| `ftrace` | Kernel and driver execution tracing |
+| `perf` | CPU performance, cache misses and supported hardware events |
+| Hardware PMU counters | Memory and compute performance monitoring |
+| NVIDIA Nsight | GPU profiling and memory analysis |
+| Vendor NPU profilers | Accelerator utilization and inference analysis |
+| KASAN | Detect supported kernel memory access errors |
+| DMA API debugging | Detect certain incorrect DMA API usages |
+| Memory controller counters | Measure DRAM bandwidth and contention |
+
+## 15. DMA vs cache coherency vs shared memory vs memory bandwidth
+
+| Feature | DMA | Cache Coherency | Shared Memory | Memory Bandwidth |
+|---|---|---|---|---|
+| Primary purpose | Data transfer | Data consistency | Buffer sharing | Data transfer capacity |
+| Main benefit | Reduced CPU overhead | Correct computation | Reduced redundant copies | Higher potential throughput |
+| Hardware involved | DMA engines | Caches and coherent interconnects | Memory and address mappings | DRAM and memory controllers |
+| Software involvement | DMA configuration | Cache and ownership management | Buffer allocation and synchronization | Performance optimization |
+| Impact on correctness | Correct data movement | Correct data visibility | Safe access and sharing | Mainly performance and deadline compliance |
+| Typical problem | DMA timeout | Stale data | Race condition | Accelerator starvation |
+| Linux mechanisms | DMA mapping API | DMA synchronization API | DMA-BUF | Performance counters and hardware QoS |
+
+## Conclusion
+
+DMA, cache coherency, shared memory and memory bandwidth form the foundation of efficient Embedded AI system architecture.
+
+- **DMA** enables efficient movement of images, weights and tensors without continuous CPU intervention.
+- **Cache coherency** ensures that processors and accelerators observe the correct data.
+- **Shared memory** reduces redundant memory copies between hardware components.
+- **Memory bandwidth** determines how quickly AI accelerators can receive and transfer data.
+- **IOMMU** provides device address translation and memory isolation.
+- **Synchronization** ensures that hardware and software access buffers at the correct time.
+
+**The performance of an Embedded AI system depends not only on how fast it computes, but also on how efficiently it moves, shares, synchronizes and reuses data.**
+
+#### Official learning resources
+
+- [Linux Kernel — Dynamic DMA Mapping Guide](https://www.kernel.org/doc/html/latest/core-api/dma-api-howto.html)
+- [Linux Kernel — DMA API](https://docs.kernel.org/core-api/dma-api.html)
+- [Linux Kernel — DMA-BUF Buffer Sharing and Synchronization](https://docs.kernel.org/driver-api/dma-buf.html)
+- [NERSC — Roofline Performance Model](https://docs.nersc.gov/tools/performance/roofline/)
+
+The code examples demonstrate Linux driver programming concepts and are not complete hardware-specific accelerator drivers. Performance calculations are theoretical examples rather than measured hardware benchmarks.
