@@ -3472,6 +3472,32 @@ For embedded C++, stateless policy types and stateless custom deleters can often
 
 **Interview takeaway:** Complete empty objects require nonzero size, but empty base subobjects and eligible no_unique_address members can avoid additional storage.
 
+### What is the difference between object lifetime, scope and storage duration? {M}
+
+Scope describes where a name is visible. Storage duration describes how long its storage is available. Lifetime describes when an object exists and can be used according to C++ object-lifetime rules.
+
+| Concept | Meaning |
+|---|---|
+| Scope | Region where a declaration's name can be found |
+| Storage duration | Automatic, static, thread or dynamic storage duration |
+| Object lifetime | Begins when suitable storage and required initialization are complete, subject to language rules; ends on destruction, release or reuse of storage |
+
+```cpp
+void example()
+{
+    int local = 0;         // Block scope, automatic storage
+    static int count = 0;  // Block scope, static storage
+    int* p = new int(5);   // p is automatic; *p is dynamic
+    delete p;              // Allocated object's lifetime ends
+}
+```
+
+A local static's name is scoped to its block, but its initialized object normally remains alive until program termination. A pointer may go out of scope without freeing its allocation. Placement new can start a new object lifetime within existing storage, so the storage may outlive multiple objects. For class types, lifetime formally ends when the destructor call starts; special rules allow access during construction and destruction.
+
+For embedded drivers, ensure an asynchronously accessed DMA buffer outlives the transfer. A local buffer is unsafe if the function returns before the hardware finishes accessing it.
+
+**Interview takeaway:** Scope is name visibility, storage duration concerns storage, and lifetime concerns the validity of the object itself. They are related but not interchangeable.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
