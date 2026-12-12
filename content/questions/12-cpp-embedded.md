@@ -3498,6 +3498,38 @@ For embedded drivers, ensure an asynchronously accessed DMA buffer outlives the 
 
 **Interview takeaway:** Scope is name visibility, storage duration concerns storage, and lifetime concerns the validity of the object itself. They are related but not interchangeable.
 
+### What are dangling pointers, dangling references, memory leaks and use-after-free errors? How do you detect them? {M}
+
+These are common memory and ownership problems.
+
+| Problem | Meaning |
+|---|---|
+| Dangling pointer | Pointer refers to storage/object that is no longer valid for the intended access |
+| Dangling reference | Reference refers to an object whose lifetime has ended |
+| Memory leak | Allocated resources are no longer reachable or released as required |
+| Use-after-free | Access through a pointer/reference after the allocation has been freed |
+
+```cpp
+int* p = new int(10);
+delete p;
+// *p = 20;  // Undefined behavior: use-after-free
+p = nullptr;
+```
+
+Returning a reference to an ordinary local variable is another common lifetime error. Setting one pointer to nullptr after deletion does not fix other aliases.
+
+#### Detection
+
+- On a supported host or embedded Linux target, use AddressSanitizer (ASan), LeakSanitizer, Valgrind and static analysis as applicable.
+- On an MCU, enable allocator integrity checks, allocation/free tracing, buffer canaries, stack guards and MPU protection.
+- Inspect fault registers, backtraces, heap metadata and suspicious addresses with GDB/JTAG. Hardware watchpoints can catch the writer that corrupts a known location.
+
+#### Prevention
+
+Prefer RAII, unique ownership, fixed buffers and bounded pools. Make non-owning references and asynchronous callback lifetimes explicit. Cancel and synchronize pending work before releasing objects. Remember that an ISR or DMA engine may access a buffer after the initiating function returns.
+
+**Interview takeaway:** Diagnose the first invalid operation rather than the later crash. Make ownership and lifetime explicit, and use the most suitable memory checker for the target.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
