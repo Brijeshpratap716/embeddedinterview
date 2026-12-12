@@ -3948,6 +3948,47 @@ Use compiler warnings, static analysis, UBSan/ASan on supported builds, boundary
 
 **Interview takeaway:** UB can invalidate the compiler's assumptions and produce unpredictable firmware behavior. Prevent it through valid lifetimes, checked bounds, safe arithmetic and correct synchronization.
 
+### Explain the C++ memory model and memory ordering. What are relaxed, acquire, release and sequentially consistent operations? {H}
+
+The C++ memory model defines how threads access objects and how atomic operations establish ordering and synchronization. A data race on ordinary shared memory generally causes undefined behavior. Atomics make individual atomic accesses race-free; ordering determines what other memory accesses become visible through synchronization.
+
+| Order | Meaning |
+|---|---|
+| relaxed | Atomicity and per-object modification order; no additional interthread ordering |
+| acquire | Load-side ordering; can synchronize with a release it observes |
+| release | Store-side ordering; publishes preceding operations to a matching acquire |
+| acq_rel | Acquire and release semantics for suitable read-modify-write operations |
+| seq_cst | Acquire/release semantics as appropriate plus a single total order of sequentially consistent operations |
+
+```cpp
+#include <atomic>
+
+int payload = 0;
+std::atomic<bool> ready{false};
+
+void producer()
+{
+    payload = 42;
+    ready.store(true, std::memory_order_release);
+}
+
+bool consumer(int& result)
+{
+    if (!ready.load(std::memory_order_acquire))
+        return false;
+    result = payload;
+    return true;
+}
+```
+
+For this one-shot publication, the acquire that observes the release establishes a happens-before relationship for the payload write. Repeated publication needs additional ownership or handshake synchronization.
+
+Use relaxed for independent statistical counters, release/acquire for appropriate publication protocols, and seq_cst when the simpler stronger model is suitable. On Arm, the compiler may use acquire/release instructions or barriers depending on architecture and operation; inspect generated code rather than assuming a fixed instruction sequence.
+
+C++ atomics do not automatically synchronize noncoherent DMA or device registers. For ISRs, verify the implementation's interrupt-safety and timing guarantees.
+
+**Interview takeaway:** Atomicity prevents torn/conflicting accesses to the atomic object; memory ordering establishes the synchronization needed for related data. Choose the weakest order that is demonstrably correct, not simply the cheapest.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
