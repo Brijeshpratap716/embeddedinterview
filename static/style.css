@@ -567,3 +567,15 @@ html.dark .qa summary:hover .qt{color:var(--accent)}
   .practice-grouped .practice-difficulty .badge{font-size:10px;padding:3px 5px}
   .practice-group-title h2{font-size:15px}
 }
+
+/* Homepage: three equally prominent preparation paths, with a filled AI CTA. */
+.home-actions .home-ai-primary{background:#08735b;border:1px solid #219b7d;color:#fff!important}
+.home-actions .home-ai-primary:hover{background:#0b8469;border-color:#62e2b5;text-decoration:none}
+.home-actions a{min-height:48px;box-sizing:border-box;text-align:center}
+@media(min-width:961px){
+  .home-actions{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.9fr) minmax(0,1.15fr);gap:9px}
+  .home-actions a{padding:12px 9px;gap:6px;font-size:clamp(12px,1.08vw,14px);line-height:1.35}
+  .home-hero h1{font-size:clamp(35px,3.9vw,52px)}
+}
+@media(max-width:960px){.home-actions a{flex:1 1 auto}}
+@media(max-width:480px){.home-actions{display:grid;grid-template-columns:1fr}.home-actions a{width:100%}}
