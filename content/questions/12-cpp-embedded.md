@@ -3129,6 +3129,36 @@ Design rules:
 
 **Interview takeaway:** A good HAL hides hardware details without hiding ownership, timing or errors. Static polymorphism enables low-overhead abstraction; select dynamic dispatch only when flexibility justifies it.
 
+### How would you optimize a C++ application for deterministic execution, low memory consumption, small binary size and real-time performance on an embedded target? {H}
+
+Start with explicit timing, RAM, flash and power budgets. Optimize measured bottlenecks rather than disabling C++ features indiscriminately.
+
+| Goal | Techniques |
+|---|---|
+| Deterministic execution | Bound loops, retries, allocation and blocking; use fixed-capacity queues and deadlines |
+| Low RAM | Fixed buffers, right-sized task stacks, explicit ownership, memory pools and non-owning views |
+| Small binary | Measure template instantiations; use size optimization, LTO and dead-section removal where supported |
+| Low latency | Short ISRs, deferred processing, DMA, minimal copying, appropriate interrupt priorities |
+| Predictable concurrency | Bounded critical sections, priority inheritance where supported, avoid unbounded waits |
+
+#### 1. Memory and ownership
+
+Allocate predictable resources during initialization. Prefer stack or static storage where appropriate, but measure stack high-water marks. Use RAII for resources, move ownership instead of copying large dynamically owned buffers, and avoid shared_ptr when ownership is exclusive. Moving a fixed inline array may still copy its elements.
+
+#### 2. Compiler and linker
+
+Compare -O2, -Os or other supported optimization levels. Evaluate -flto, -ffunction-sections, -fdata-sections and linker garbage collection (--gc-sections) where appropriate. Verify that interrupt vectors and registration tables are retained by the linker script. Decide whether exceptions and RTTI are required based on the project policy and library dependencies. Avoid assuming that inlining always reduces size or latency.
+
+#### 3. Real-time hardware
+
+Keep ISR work short and transfer noncritical processing to tasks. Use DMA for suitable large transfers, respecting coherency, alignment, cache maintenance and buffer ownership. Avoid unnecessary copies, blocking calls and logging in deadline-critical paths. Account for memory bus contention, cache misses, interrupt nesting and frequency changes.
+
+#### 4. Measure and validate
+
+Inspect the linker map, section sizes and symbol sizes (for example arm-none-eabi-size, nm and objdump on compatible targets). Use cycle counters, GPIO toggles and oscilloscopes, RTOS trace tools, stack monitoring and worst-case workload tests. Check scheduling response times and worst-case execution time with interference and contention; average timing is insufficient for hard real-time guarantees.
+
+**Interview takeaway:** Optimize for bounded behavior first, then measured RAM, flash and execution time. A carefully chosen subset of modern C++ can provide abstraction and safety without sacrificing real-time performance.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
