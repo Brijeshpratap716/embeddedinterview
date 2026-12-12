@@ -2252,6 +2252,57 @@ Virtual dispatch can add object storage and an indirect branch, and complicate w
 
 **Interview takeaway:** Virtual functions enable runtime substitution. A vtable is a common implementation technique, not a required C++ object layout.
 
+### How is memory organized in a C++ program? Explain stack, heap, text, data and BSS segments. {E}
+
+A typical C++ program is organized into several memory regions. Each region serves a different purpose.
+
+| Segment | Purpose |
+|---|---|
+| Text | Compiled executable instructions |
+| Read-only data | String literals and other read-only constants |
+| Data | Nonzero-initialized global and static variables |
+| BSS | Zero-initialized global and static variables |
+| Heap | Dynamically allocated memory |
+| Stack | Function call frames and automatic local variables when stored in memory |
+
+```text
+Higher addresses
++-----------------+
+| Stack           | grows down (typical)
++-----------------+
+|                 |
++-----------------+
+| Heap            | grows up (typical)
++-----------------+
+| .bss            |
+| .data           |
+| .text / .rodata |
++-----------------+
+Lower addresses
+```
+
+This is an illustrative conventional layout. Actual placement depends on the architecture, linker script and operating system.
+
+```cpp
+int global = 10;           // Typically .data
+int counter;               // Typically .bss
+static int status = 0;     // Typically .bss
+
+void process()
+{
+    int local = 20;        // Typically stack or register
+    int* ptr = new int(5); // Dynamically allocated object
+
+    delete ptr;
+}
+```
+
+In a bare-metal embedded system, .text and .rodata typically reside in flash, while .data, .bss, stack and heap reside in RAM.
+
+During startup, the startup code typically copies initial values for .data from flash to RAM, clears .bss, establishes the stack and runs required C++ initialization before calling main().
+
+**Interview takeaway:** Understanding memory sections is essential for debugging stack overflow, memory corruption, linker errors and RAM or flash utilization.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
