@@ -110,3 +110,24 @@ body.iv-meeting-open{overflow:hidden}
 @media(max-width:1050px){.iv-meeting-toolbar{gap:8px;padding:8px 10px;flex-wrap:wrap}.iv-meeting-controls{flex:1 1 100%;justify-content:center;margin-left:0}.iv-meeting-time{margin-left:auto}.iv-meeting-brand small{display:none}}
 @media(max-width:700px){.iv-meeting-body{position:relative;padding:8px;gap:8px}.iv-meeting-main{gap:8px}.iv-gallery{gap:7px;flex:1 0 145px;min-height:145px}.iv-person{min-height:145px}.iv-tile-name{left:6px;bottom:6px;padding:4px 5px}.iv-tile-name small{display:none}.iv-tile-tag{left:6px;top:6px;font-size:10px;padding:3px 5px}#ai-iv-live .iv-tile-state{right:6px;bottom:6px;font-size:9px;max-width:55%}.iv-chat-panel{position:absolute;z-index:2;inset:8px 8px 8px auto;width:min(87%,340px);box-shadow:0 6px 20px #0008}.iv-meeting-controls{gap:2px;justify-content:flex-start}#ai-iv-live .iv-tool{font-size:10px;padding:4px 5px;min-height:43px}.iv-tool svg,.iv-end svg{width:18px;height:18px}#ai-iv-live .iv-end{font-size:11px;padding:8px;min-height:38px}.iv-meeting-info{padding:6px 10px}.iv-composer-footer{flex-wrap:wrap}.iv-composer-footer .btn{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){.iv-person{transition:none}}
+
+/* Interview controls follow the participant and answer they operate on. */
+.iv-interviewer-actions{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;justify-items:center;gap:8px;padding:0 16px;box-sizing:border-box}
+#ai-iv-live .iv-interviewer-action{background:#292b36;border-color:#626477;min-width:76px;min-height:60px;font-size:13px;padding:10px 14px}
+#ai-iv-live .iv-interviewer-action:enabled:hover{background:#45475b;border-color:#a5a7df}
+.iv-composer-actions{display:flex;align-items:stretch;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-left:auto;flex:none}
+#ai-iv-live .iv-speak-action{flex-direction:row;gap:7px;min-height:44px;padding:10px 14px;border-color:#7476bd;background:#34364e;font-size:13px;font-weight:600}
+#ai-iv-live .iv-speak-action:enabled:hover{background:#484a69}
+#ai-iv-live .iv-speak-action[aria-pressed="true"]{background:#484a69;border-color:#a2a5f6}
+#ai-iv-live .iv-composer-actions #ai-iv-next{margin-left:0;min-height:44px}
+#ai-iv-live .iv-chat-panel[hidden]{display:none!important}
+@media(max-width:700px){
+  .iv-interviewer-actions{gap:4px;padding:0 5px}
+  #ai-iv-live .iv-interviewer-action{min-width:0;min-height:38px;font-size:10px;padding:4px}
+  .iv-interviewer-actions .ai-orb{width:clamp(32px,9vw,56px);height:clamp(32px,9vw,56px);gap:2px;box-shadow:0 0 0 4px #8c8ee51c}
+  .iv-interviewer-actions .ai-orb i{width:2px;height:9px}
+  .iv-interviewer-actions .ai-orb i:nth-child(even){height:15px}
+  .iv-interviewer-actions .ai-orb i:nth-child(3){height:20px}
+  .iv-composer-actions{flex:1 1 100%;gap:8px}
+  #ai-iv-live .iv-speak-action{padding:8px 10px;font-size:12px}
+}
