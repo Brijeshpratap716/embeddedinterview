@@ -24,6 +24,9 @@ class PublicInterviewTests(unittest.TestCase):
         self.addCleanup(self.ai.stop)
         reviews.init()
         main.init_interview_feedback()
+        main.accounts.init()
+        main.admin.init()
+        main.admin.tokens.clear()
         main.sessions.clear()
         main.attempts.clear()
         main.accounts.attempts.clear()
@@ -78,6 +81,37 @@ class PublicInterviewTests(unittest.TestCase):
             self.assertEqual(self.client.post("/interview/feedback", json={"receipt":receipt,"rating":rating,"comment":"test"}).status_code, 200)
         with reviews.db() as con:
             self.assertEqual(con.execute("SELECT duration,rating,comment FROM interview_feedback").fetchall(), [(5,5,"test")])
+
+    def test_admin_is_private_and_reports_real_activity(self):
+        with patch.dict("os.environ", {"ADMIN_ACCESS_TOKEN": "test-admin-secret-" + "x"*40}):
+            for endpoint in ("/admin/dashboard", "/admin/feedback.csv"):
+                self.assertEqual(self.client.get(endpoint).status_code, 401)
+                self.assertEqual(self.client.get(endpoint, headers=self.auth).status_code, 401)
+            self.assertEqual(self.client.post("/admin/login",json={"password":"wrong"}).status_code,401)
+            login = self.client.post("/admin/login",json={"password":"test-admin-secret-"+"x"*40})
+            self.assertEqual(login.status_code,200)
+            admin_auth = {"Authorization":"Bearer "+login.json()["token"]}
+            session = self.start(5,self.auth).json()["token"]
+            report = self.client.post("/interview/finish",headers={"Authorization":"Bearer "+session},json={})
+            self.assertEqual(report.status_code,200)
+            self.client.post("/interview/feedback",json={"receipt":report.json()["feedback_receipt"],"rating":5,"comment":"=1+1"})
+            second = self.start(10,self.auth).json()["token"]
+            self.assertEqual(self.client.post("/interview/discard",headers={"Authorization":"Bearer "+second},json={}).status_code,200)
+            data = self.client.get("/admin/dashboard",headers=admin_auth)
+            self.assertEqual(data.status_code,200)
+            self.assertEqual(data.headers["cache-control"],"no-store")
+            stats = data.json()["stats"]
+            self.assertEqual((stats["started"],stats["completed"],stats["discarded"],stats["unique_users"]), (2,1,1,1))
+            self.assertEqual(data.json()["items"][0]["comment"],"=1+1")
+            self.assertEqual(self.client.get("/admin/dashboard?rating=1",headers=admin_auth).json()["total"],0)
+            export = self.client.get("/admin/feedback.csv",headers=admin_auth)
+            self.assertIn("'=1+1",export.text)
+            self.assertEqual(self.client.post("/admin/logout",headers=admin_auth).status_code,200)
+            self.assertEqual(self.client.get("/admin/dashboard",headers=admin_auth).status_code,401)
+
+    def test_admin_disabled_without_secret(self):
+        with patch.dict("os.environ", {"ADMIN_ACCESS_TOKEN":""}):
+            self.assertEqual(self.client.get("/admin/dashboard").status_code,503)
 
 if __name__ == "__main__":
     unittest.main()

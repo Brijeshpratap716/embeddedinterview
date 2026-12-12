@@ -25,7 +25,7 @@ TODAY = datetime.date.today().isoformat()
 import hashlib
 # version tag for static files, so browsers fetch fresh copies after every change
 ASSET_V = hashlib.sha1(b"".join(open(os.path.join(BASE, "static", f), "rb").read()
-                                for f in ("app.js", "style.css", "account.js", "account.css", "ai-code.js", "ai-interview.js", "ai-practice.css"))).hexdigest()[:10]
+                                for f in ("app.js", "style.css", "account.js", "account.css", "ai-code.js", "ai-interview.js", "ai-practice.css", "interview-admin.js", "interview-admin.css"))).hexdigest()[:10]
 DIFF = {"E": "Easy", "M": "Medium", "H": "Hard"}
 
 
@@ -817,7 +817,7 @@ def build_sitemap():
             if f == "index.html":
                 rel = os.path.relpath(os.path.join(dp, f), OUT).replace("\\", "/")
                 rel = rel[: -len("index.html")]
-                if rel == "problems/set-clear-toggle-bits/":
+                if rel in ("problems/set-clear-toggle-bits/", "admin/"):
                     continue
                 urls.append(f"<url><loc>{SITE_URL}/{rel}</loc></url>")
     write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(sorted(urls)) + "\n</urlset>\n")
@@ -1135,6 +1135,9 @@ def main():
     interview_body = interview_body.replace("__DOMAIN_OPTIONS__", "".join(options)).replace("__ASSET_V__", ASSET_V)
     write("mock-interview/index.html", page("mock-interview/index.html", "AI Mock Interview", interview_body,
           "Practice embedded systems interviews by domain or resume with browser voice and adaptive AI questions.", "mock-interview/"))
+    with open(os.path.join(CONTENT, "pages", "interview-admin.html"), encoding="utf-8") as f:
+        admin_body = f.read().replace("__AI_API__", ai_practice_origin()).replace("__ASSET_V__", ASSET_V)
+    write("admin/index.html", admin_body)
     companies = build_companies()
     for name in ["roadmap", "about", "contact", "privacy", "terms"]:
         meta, body = front_matter(open(os.path.join(CONTENT, "pages", name + ".md"), encoding="utf-8").read())

@@ -2,6 +2,7 @@
 from pathlib import Path
 import reviews
 import accounts
+import admin
 import interview_plan as plan
 import asyncio
 import base64
@@ -23,6 +24,16 @@ from defusedxml.ElementTree import fromstring
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("ALLOWED_ORIGINS", "https://embeddedinterview.com,https://www.embeddedinterview.com").split(","), allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization"])
+app.include_router(admin.router)
+
+@app.middleware("http")
+async def private_admin_headers(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/admin/"):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
 MODEL = os.getenv("TEXT_MODEL", "gpt-6-luna")
 LIMIT = max(1, min(1000, int(os.getenv("DAILY_AI_REQUESTS", "100"))))
 lock = asyncio.Lock()
@@ -404,10 +415,7 @@ async def start(request: Request):
         raise HTTPException(400, "Upload a resume or select another domain.")
     if bool(encoded) != bool(filename):
         raise HTTPException(400, "Choose a valid resume file.")
-    now = time.monotonic()
-    for k in list(sessions):
-        if sessions[k]["deadline"] + 1800 < now:
-            sessions.pop(k, None)
+    expire_interviews()
     if len(sessions) >= 100:
         raise HTTPException(429, "Too many active sessions.")
     resume = await asyncio.to_thread(extract_resume, filename, encoded) if encoded else ""
@@ -427,6 +435,11 @@ async def start(request: Request):
         release_free_interview(reservation)
         raise
     token = secrets.token_urlsafe(32)
+    try:
+        admin.record_start(token, owner, duration, company, domain)
+    except Exception:
+        release_free_interview(reservation)
+        raise
     now = time.monotonic()
     sessions[token] = {"context": context, "question_cap": QUESTION_CAPS[duration], "order": order, "tasks": plan.coding_tasks(company), "duration": duration, "mode": None, "started": now, "history": [{**slot, "question": question}], "deadline": now + duration * 60, "busy": False, "attempts": 0, "report_attempts": 0}
     return {"token": token, "question": question, "seconds": duration*60}
@@ -544,6 +557,7 @@ async def finish(request: Request):
         with reviews.db() as con:
             con.execute("INSERT INTO interview_feedback(receipt,duration,created) VALUES(?,?,?)",
                         (reviews.digest(receipt), s["duration"], int(time.time())))
+            admin.record_end(con, token, "completed")
         sessions.pop(token, None)
         return {"report": report, "scorecard": card, "feedback_receipt": receipt}
     finally:
@@ -554,14 +568,29 @@ async def discard(request: Request):
     token, s = get_session(request, True)
     if s["busy"]:
         raise HTTPException(409, "Request in progress.")
+    with reviews.db() as con:
+        admin.record_end(con, token, "discarded")
     sessions.pop(token, None)
     return {"ok": True}
+
+
+def expire_interviews():
+    now = time.monotonic()
+    expired = [k for k,s in sessions.items() if s["deadline"] + 1800 < now and not s["busy"]]
+    if expired:
+        with reviews.db() as con:
+            for k in expired:
+                admin.record_end(con, k, "expired")
+        for k in expired:
+            sessions.pop(k, None)
+
 
 @app.on_event("startup")
 async def start_cleanup():
     reviews.init()
     accounts.init()
     init_interview_feedback()
+    admin.init()
     prune_interview_feedback()
     logger = logging.getLogger("uvicorn.error")
     if not os.getenv("OPENAI_API_KEY"):
@@ -573,8 +602,6 @@ async def start_cleanup():
             await asyncio.sleep(60)
             reviews.prune()
             prune_interview_feedback()
-            now = time.monotonic()
-            for k in list(sessions):
-                if sessions[k]["deadline"] + 1800 < now:
-                    sessions.pop(k, None)
+            expire_interviews()
+            admin.prune()
     asyncio.create_task(cleanup())

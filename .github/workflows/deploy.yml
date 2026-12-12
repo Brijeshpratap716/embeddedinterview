@@ -36,7 +36,9 @@ jobs:
           cd ai_practice_api
           python -m unittest test_public_interviews
       - name: Validate interview JavaScript syntax
-        run: node --check static/ai-interview.js
+        run: |
+          node --check static/ai-interview.js
+          node --check static/interview-admin.js
       - name: Fetch forum posts from GitHub Discussions
         run: python3 scripts/fetch_forum.py
         env:
