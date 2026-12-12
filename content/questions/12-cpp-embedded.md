@@ -2821,6 +2821,40 @@ Non-type template parameters can encode register masks, addresses, buffer sizes 
 
 **Interview takeaway:** Templates can express static polymorphism without inherent runtime dispatch overhead, but zero overhead is a design goal, not a guarantee of smaller code.
 
+### What is the difference between pointers and references in C++? When should each be used? {E}
+
+A pointer stores a pointer value and can usually be reassigned. A reference is an alias bound to an existing object or function.
+
+| Feature | Pointer | Lvalue reference |
+|---|---|---|
+| Syntax | T* | T& |
+| Nullability | May hold nullptr | Must refer to a valid object/function in correct use |
+| Rebinding | Pointer variable can change target | Reference cannot be reseated |
+| Access | Dereference with * or -> | Used like the referred-to object |
+| Arithmetic | Allowed within appropriate arrays | No reference arithmetic |
+| Ownership | Not implied | Not implied |
+
+```cpp
+struct Device { void start(); };
+
+void start_required(Device& dev)
+{
+    dev.start();
+}
+
+void start_optional(Device* dev)
+{
+    if (dev != nullptr)
+        dev->start();
+}
+```
+
+Use references for mandatory non-owning parameters and pointers for optional objects, reseatable handles, buffer access or C APIs. Use std::span for pointer-plus-length views and smart pointers for ownership when appropriate.
+
+A reference may be implemented as a pointer, but the language does not require a separate storage representation. Both pointers and references can dangle if the target lifetime ends. References are not automatically thread-safe.
+
+**Interview takeaway:** Choose based on API semantics: reference for a required alias, pointer for optional/reseatable access, and explicit RAII types for ownership.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
