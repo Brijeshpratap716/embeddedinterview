@@ -37,11 +37,15 @@
   function meeting(open){
     document.body.classList.toggle("iv-meeting-open",open);
     $("live").hidden=!open;
+    for(const el of document.querySelectorAll("body > header, body > footer, #ai-interview > header, #ai-iv-status, #ai-iv-setup, #ai-iv-result")){
+      el.inert=open;
+    }
     if(open){
       setChat(!window.matchMedia("(max-width: 700px)").matches);
-      renderTranscript();$("end").focus({preventScroll:true});
+      renderTranscript();$("question").setAttribute("tabindex","-1");$("question").focus({preventScroll:true});
     }else{
       $("result").scrollIntoView({block:"start"});
+      $("result").setAttribute("tabindex","-1");$("result").focus({preventScroll:true});
     }
   }
   async function post(path,data,auth=false){
@@ -116,6 +120,7 @@
     if(!account||!serviceReady)return;
     try{
       const r=await fetch(api+"/interview/quota",{headers:{Authorization:"Bearer "+account},cache:"no-store"});
+      if(r.status===401&&request===quotaRequest&&account===accountToken()){window.eiAccount?.expire();return;}
       if(!r.ok)return;
       const q=await r.json();
       if(request===quotaRequest&&account===accountToken()&&Number.isInteger(q.remaining)){quota=q.remaining;updateAccess();}
