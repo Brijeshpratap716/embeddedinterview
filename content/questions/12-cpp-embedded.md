@@ -2610,6 +2610,41 @@ C++ does not require vtables or a particular object layout; multiple inheritance
 
 **Interview takeaway:** Virtual functions enable runtime substitution. Vptr/vtable costs are implementation-specific and should be measured using sizeof, map files and disassembly.
 
+### What is a pure virtual function? What is an abstract class, and how can it be used to design hardware abstraction layers? {M}
+
+A pure virtual function is declared using = 0. A class with an unimplemented pure virtual final overrider is abstract and cannot be instantiated directly. Concrete derived classes implement the required interface.
+
+```cpp
+#include <cstdint>
+
+class IUart {
+public:
+    virtual bool write(std::uint8_t data) = 0;
+    virtual ~IUart() = default;
+};
+
+class BoardUart : public IUart {
+public:
+    bool write(std::uint8_t data) override
+    {
+        return board_uart_write(data); // Board-specific API
+    }
+};
+
+void transmit(IUart& uart)
+{
+    uart.write(0x55);
+}
+```
+
+Application code uses IUart without knowing the actual UART registers or platform. A different board driver or a test double can implement the same interface. Objects can be allocated statically or on the stack; heap allocation is unnecessary.
+
+An abstract class may contain data, constructors and implemented methods as well as pure virtual methods. A pure virtual destructor still needs a definition if used.
+
+For real-time firmware with a fixed hardware configuration, a template-based HAL may remove indirect dispatch. A virtual interface is useful when interchangeable implementations are needed at runtime.
+
+**Interview takeaway:** A pure virtual function defines a required interface; an abstract class decouples application logic from hardware-specific implementations.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
