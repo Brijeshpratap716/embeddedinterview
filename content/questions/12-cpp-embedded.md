@@ -3252,6 +3252,40 @@ For buffers, std::span conveys both pointer and length without owning the memory
 
 **Interview takeaway:** Choose value for independent data, reference for required aliasing, and pointer for optional or reseatable access. Measure performance rather than assuming one mechanism is always faster.
 
+### Explain static_cast, dynamic_cast, const_cast and reinterpret_cast. When should each be used in embedded systems? {M}
+
+C++ named casts make the purpose and risk of a conversion explicit.
+
+| Cast | Purpose | Key limitation |
+|---|---|---|
+| static_cast | Well-defined numeric and related-type conversions | Narrowing can lose information; downcasts require correct dynamic type |
+| dynamic_cast | Checked runtime conversion within polymorphic hierarchies | RTTI typically required for down/cross casts |
+| const_cast | Add or remove const/volatile qualifiers | Modifying an originally const object is undefined |
+| reinterpret_cast | Low-level conversions such as integer-to-pointer | Does not make an arbitrary address or type access valid |
+
+```cpp
+#include <cstdint>
+
+enum class Mode : unsigned { idle, active };
+unsigned mode = static_cast<unsigned>(Mode::active);
+
+struct Device { virtual ~Device() = default; };
+struct Uart : Device {};
+Uart* as_uart(Device* d)
+{
+    return dynamic_cast<Uart*>(d); // nullptr on failed pointer cast
+}
+
+volatile std::uint32_t* reg(std::uintptr_t address)
+{
+    return reinterpret_cast<volatile std::uint32_t*>(address);
+}
+```
+
+For MMIO, the last conversion is meaningful only when the platform defines the address mapping, access width and alignment. Use vendor/OS accessors, correct barriers and register semantics. Do not use const_cast to write read-only registers or remove volatile from actual volatile objects. Use memcpy or std::bit_cast (C++20, with its constraints) for representation conversions instead of unsafe type punning.
+
+**Interview takeaway:** Prefer static_cast for intentional normal conversions, dynamic_cast for checked polymorphic conversion when supported, and restrict const_cast/reinterpret_cast to carefully justified low-level interfaces.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
