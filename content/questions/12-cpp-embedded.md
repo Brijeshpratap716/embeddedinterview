@@ -8,6 +8,1473 @@ desc: Classes, virtual functions and vtables, CRTP, RAII, move semantics, templa
 ---
 More firmware teams now use a subset of modern C++ (C++17/20) on Cortex-M. Interviewers want to know which features are free, which cost RAM, flash or determinism, and how you would keep a codebase safe. Each answer gives the short version, then code and follow-ups.
 
+### Explain encapsulation, abstraction, inheritance and polymorphism with embedded system use cases. {E}
+
+Encapsulation, abstraction, inheritance and polymorphism are the four fundamental pillars of **Object-Oriented Programming (OOP)** in C++.
+
+In embedded systems, these concepts help develop modular, reusable, maintainable and hardware-independent software for device drivers, firmware, hardware abstraction layers (HALs), communication protocols and application development.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 219" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Four pillars of object-oriented programming"><rect x="65" y="5" width="210" height="38" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="29" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Object-Oriented Programming</text><path d="M170 43 V57 H84 V73 M170 57 H256 V73 M170 57 V144 H84 V157 M170 144 H256 V157" stroke="currentColor" fill="none" opacity=".4"/><rect x="5" y="73" width="158" height="55" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="84" y="94" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Encapsulation</text><text x="84" y="113" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Protect internal data</text><rect x="177" y="73" width="158" height="55" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="256" y="94" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Abstraction</text><text x="256" y="113" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Hide implementation</text><rect x="5" y="157" width="158" height="55" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="84" y="178" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Inheritance</text><text x="84" y="197" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Reuse and extend</text><rect x="177" y="157" width="158" height="55" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="256" y="178" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Polymorphism</text><text x="256" y="197" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Multiple behaviors</text></svg>
+
+## 1. Encapsulation
+
+**Encapsulation is the process of combining data and functions into a single unit (class) and restricting direct access to internal data.**
+
+It is implemented using access specifiers:
+
+| Access specifier | Accessibility |
+|---|---|
+| `public` | Accessible from outside the class |
+| `private` | Accessible by the class's members and friends |
+| `protected` | Accessible by the class, derived classes and appropriate friends |
+
+#### Embedded system use case: PWM motor controller
+
+Consider a motor controller where PWM duty cycle must remain between 0% and 100%.
+
+Allowing external software to directly modify the duty cycle could introduce invalid configurations.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 230" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Encapsulation in a motor controller"><rect x="75" y="5" width="190" height="32" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="25" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Application</text><path d="M170 37 V65 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" /><rect x="20" y="65" width="300" height="159" rx="7" fill="#3b82f6" fill-opacity=".04" stroke="#3b82f6"/><text x="170" y="84" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">MotorController Class</text><rect x="35" y="94" width="270" height="43" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="170" y="110" text-anchor="middle" font-size="10" font-weight="400" fill="#0d9488">PUBLIC INTERFACE</text><text x="170" y="126" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">setDutyCycle() / getDutyCycle()</text><path d="M170 137 V151" stroke="currentColor" fill="none" /><rect x="35" y="151" width="270" height="58" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="170" y="167" text-anchor="middle" font-size="10" font-weight="400" fill="#d97706">PRIVATE IMPLEMENTATION</text><text x="170" y="184" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Duty cycle and validation</text><text x="170" y="198" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">PWM register configuration</text></svg>
+
+#### C++ implementation
+
+```cpp
+#include <iostream>
+
+class MotorController {
+private:
+	int duty_cycle = 0;
+
+	void updatePWM()
+	{
+		// Configure hardware PWM registers
+		// using the validated duty cycle.
+	}
+
+public:
+	bool setDutyCycle(int duty)
+	{
+		// Validate input
+		if (duty < 0 || duty > 100)
+			return false;
+
+		duty_cycle = duty;
+
+		updatePWM();
+
+		return true;
+	}
+
+	int getDutyCycle() const
+	{
+		return duty_cycle;
+	}
+};
+
+int main()
+{
+	MotorController motor;
+
+	motor.setDutyCycle(75);
+
+	std::cout << motor.getDutyCycle() << "\n";
+
+	if (!motor.setDutyCycle(150))
+		std::cout << "Invalid duty cycle\n";
+
+	std::cout << motor.getDutyCycle() << "\n";
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+75
+Invalid duty cycle
+75
+```
+
+The application cannot directly modify the private variable:
+
+```cpp
+motor.duty_cycle = 150;  // Compilation error
+```
+
+It must use the public `setDutyCycle()` function, which validates the input before updating the internal state.
+
+#### Advantages in embedded systems
+
+- Prevents invalid hardware configurations.
+- Protects internal driver state.
+- Provides controlled access to hardware resources.
+- Reduces unintended software modifications.
+- Improves maintainability and debugging.
+
+#### Other embedded use cases
+
+| Use case | Encapsulated data |
+|---|---|
+| UART driver | Baud rate and internal buffers |
+| SPI driver | Clock frequency and operating mode |
+| Ring buffer | Head, tail and buffer capacity |
+| Battery management | Voltage and charging state |
+| DMA driver | Channel state and descriptors |
+| Watchdog driver | Timeout and configuration state |
+
+**Important:** C++ access specifiers provide language-level access control, not hardware memory protection or thread safety. Synchronization and hardware protection mechanisms must be implemented separately.
+
+---
+
+## 2. Abstraction
+
+**Abstraction is the process of exposing only the essential functionality while hiding unnecessary implementation details.**
+
+The application knows **what an operation does**, without needing to know **how it is implemented internally**.
+
+#### Embedded system use case: GPIO hardware abstraction
+
+Different microcontrollers have different GPIO registers, clock configurations and pin-control mechanisms.
+
+However, application software should ideally use a common interface.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 282" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="GPIO hardware abstraction"><rect x="45" y="5" width="250" height="36" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="27" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Application Software</text><path d="M170 41 V60" stroke="currentColor" fill="none" /><rect x="20" y="60" width="300" height="60" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="170" y="81" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">GPIO Abstraction Interface</text><text x="170" y="103" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">write() / read() / configure()</text><path d="M170 120 V139 H56 V155 M170 139 V155 M170 139 H284 V155" stroke="currentColor" fill="none" /><rect x="5" y="155" width="102" height="48" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="56" y="174" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">STM32</text><text x="56" y="190" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">GPIO registers</text><path d="M56 203 V224" stroke="currentColor" fill="none" /><rect x="5" y="224" width="102" height="34" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="56" y="245" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Hardware</text><rect x="119" y="155" width="102" height="48" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="170" y="174" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">ESP32</text><text x="170" y="190" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">GPIO peripheral</text><path d="M170 203 V224" stroke="currentColor" fill="none" /><rect x="119" y="224" width="102" height="34" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="245" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Hardware</text><rect x="233" y="155" width="102" height="48" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="284" y="174" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">NXP</text><text x="284" y="190" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">GPIO registers</text><path d="M284 203 V224" stroke="currentColor" fill="none" /><rect x="233" y="224" width="102" height="34" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="284" y="245" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Hardware</text><text x="170" y="276" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Same application interface, different implementations</text></svg>
+
+#### C++ implementation
+
+```cpp
+class GPIO {
+public:
+	virtual void write(bool state) = 0;
+	virtual bool read() const = 0;
+
+	virtual ~GPIO() = default;
+};
+```
+
+The above class defines a common GPIO interface using pure virtual functions.
+
+Now implement a hardware-specific GPIO driver.
+
+```cpp
+#include <stdint.h>
+
+class STM32GPIO : public GPIO {
+private:
+	volatile uint32_t *bsrr;
+	volatile uint32_t *idr;
+	uint32_t pin_mask;
+
+public:
+	STM32GPIO(volatile uint32_t *set_reset_reg,
+	          volatile uint32_t *input_reg,
+	          uint32_t mask)
+		: bsrr(set_reset_reg),
+		  idr(input_reg),
+		  pin_mask(mask)
+	{
+	}
+
+	void write(bool state) override
+	{
+		if (state)
+			*bsrr = pin_mask;
+		else
+			*bsrr = pin_mask << 16;
+	}
+
+	bool read() const override
+	{
+		return (*idr & pin_mask) != 0;
+	}
+};
+```
+
+This example uses the STM32 GPIO bit set/reset register (BSRR) and input data register (IDR).
+
+It assumes the GPIO clock and pin configuration have already been initialized and that a valid GPIO pin mask is supplied.
+
+#### Application code
+
+```cpp
+void turnOnLED(GPIO &gpio)
+{
+	gpio.write(true);
+}
+
+void turnOffLED(GPIO &gpio)
+{
+	gpio.write(false);
+}
+```
+
+The application does not need to know:
+
+- GPIO register addresses.
+- Register bit positions.
+- Hardware-specific register operations.
+- Which microcontroller is being used.
+
+The hardware-specific implementation handles these details.
+
+#### Advantages in embedded systems
+
+- Hardware-independent application development.
+- Easier migration between microcontrollers.
+- Separation of application and driver layers.
+- Easier unit testing using mock drivers.
+- Reduced software complexity.
+
+#### Other embedded use cases
+
+| Abstraction interface | Hidden implementation |
+|---|---|
+| `UART.send()` | UART registers and FIFO handling |
+| `I2C.read()` | START, address, ACK and STOP conditions |
+| `SPI.transfer()` | Clock generation and data shifting |
+| `Flash.erase()` | Flash controller commands |
+| `Display.show()` | Framebuffer and display controller configuration |
+| `Storage.read()` | SD card, eMMC or flash operations |
+
+Abstraction does not necessarily require virtual functions. It can also be implemented using ordinary classes, templates, functions and hardware abstraction APIs.
+
+---
+
+## 3. Inheritance
+
+**Inheritance allows a derived class to acquire and extend the properties and behavior of an existing base class.**
+
+It promotes code reuse and establishes relationships between related software components.
+
+#### Embedded system use case: Common sensor driver interface
+
+An embedded system may contain several types of sensors:
+
+- Temperature sensor.
+- Pressure sensor.
+- Humidity sensor.
+- Accelerometer.
+
+All sensors require some common operations, such as initialization and reading data, but their hardware implementations differ.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 228" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Common sensor driver inheritance"><rect x="75" y="5" width="190" height="76" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="170" y="24" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Sensor — Base Class</text><path d="M75 32 H265" stroke="#8b5cf6" fill="none" opacity=".4"/><text x="170" y="47" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">init()</text><text x="170" y="61" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">read()</text><text x="170" y="74" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Common driver interface</text><path d="M170 81 V106 H56 V128 M170 106 V128 M170 106 H284 V128" stroke="currentColor" fill="none" /><rect x="5" y="128" width="102" height="71" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="56" y="145" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Temperature</text><text x="56" y="159" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Sensor</text><path d="M5 166 h102" stroke="#3b82f6" fill="none" opacity=".4"/><text x="56" y="180" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">init()</text><text x="56" y="193" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">read()</text><rect x="119" y="128" width="102" height="71" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="145" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Pressure</text><text x="170" y="159" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Sensor</text><path d="M119 166 h102" stroke="#3b82f6" fill="none" opacity=".4"/><text x="170" y="180" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">init()</text><text x="170" y="193" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">read()</text><rect x="233" y="128" width="102" height="71" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="284" y="145" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Humidity</text><text x="284" y="159" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Sensor</text><path d="M233 166 h102" stroke="#3b82f6" fill="none" opacity=".4"/><text x="284" y="180" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">init()</text><text x="284" y="193" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">read()</text><text x="170" y="220" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Derived classes inherit the common interface</text></svg>
+
+#### C++ implementation
+
+```cpp
+#include <iostream>
+
+class Sensor {
+protected:
+	bool initialized = false;
+
+public:
+	bool isInitialized() const
+	{
+		return initialized;
+	}
+
+	virtual bool init() = 0;
+	virtual float read() = 0;
+
+	virtual ~Sensor() = default;
+};
+
+class TemperatureSensor : public Sensor {
+public:
+	bool init() override
+	{
+		// Initialize temperature sensor hardware
+		initialized = true;
+
+		return true;
+	}
+
+	float read() override
+	{
+		// Read temperature from hardware
+		return 28.5f;
+	}
+};
+
+class PressureSensor : public Sensor {
+public:
+	bool init() override
+	{
+		// Initialize pressure sensor hardware
+		initialized = true;
+
+		return true;
+	}
+
+	float read() override
+	{
+		// Read pressure from hardware
+		return 1013.25f;
+	}
+};
+
+int main()
+{
+	TemperatureSensor temp;
+	PressureSensor pressure;
+
+	if (temp.init())
+		std::cout << temp.read() << " C\n";
+
+	if (pressure.init())
+		std::cout << pressure.read() << " hPa\n";
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+28.5 C
+1013.25 hPa
+```
+
+Both derived classes inherit:
+
+- The `initialized` member.
+- The `isInitialized()` function.
+- The common sensor interface.
+
+Each derived class provides its own hardware-specific implementation.
+
+The sensor readings in this example are illustrative values rather than measurements from physical hardware.
+
+#### Types of inheritance
+
+| Type | Description |
+|---|---|
+| Single | One derived class inherits from one base class |
+| Multiple | One derived class inherits from multiple base classes |
+| Multilevel | A class inherits from another derived class |
+| Hierarchical | Multiple derived classes inherit from one base class |
+| Hybrid | Combination of different inheritance types |
+
+#### Inheritance access specifiers
+
+| Base member | Public inheritance | Protected inheritance | Private inheritance |
+|---|---|---|---|
+| Public | Public | Protected | Private |
+| Protected | Protected | Protected | Private |
+| Private | Not directly accessible | Not directly accessible | Not directly accessible |
+
+#### Advantages in embedded systems
+
+- Common interfaces across multiple device drivers.
+- Reuse of initialization and validation logic.
+- Easier addition of new hardware devices.
+- Reduced code duplication.
+- Modular firmware architecture.
+
+#### Limitations
+
+Deep inheritance hierarchies can make embedded software harder to maintain and analyze.
+
+Inheritance should primarily represent an **IS-A relationship**.
+
+For example:
+
+```text
+TemperatureSensor IS-A Sensor
+PressureSensor    IS-A Sensor
+```
+
+For a **HAS-A relationship**, composition is generally more appropriate.
+
+```text
+TemperatureSensor HAS-A I2CInterface
+```
+
+A temperature sensor uses an I2C controller, but it is not itself an I2C controller.
+
+---
+
+## 4. Polymorphism
+
+**Polymorphism means one interface can represent multiple implementations or behaviors.**
+
+In C++, polymorphism is primarily divided into two categories.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 184" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Compile-time and runtime polymorphism"><rect x="85" y="5" width="170" height="35" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="27" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Polymorphism</text><path d="M170 40 V57 H84 V72 M170 57 H256 V72" stroke="currentColor" fill="none" /><rect x="5" y="72" width="158" height="105" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="84" y="91" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Compile-time</text><text x="84" y="106" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Static polymorphism</text><path d="M15 114 h138" stroke="#3b82f6" fill="none" opacity=".4"/><text x="84" y="130" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Function overloading</text><text x="84" y="147" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Operator overloading</text><text x="84" y="164" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Templates / CRTP</text><rect x="177" y="72" width="158" height="105" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="256" y="91" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Run-time</text><text x="256" y="106" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Dynamic polymorphism</text><path d="M187 114 h138" stroke="#0d9488" fill="none" opacity=".4"/><text x="256" y="130" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Virtual functions</text><text x="256" y="147" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Function overriding</text><text x="256" y="164" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Dynamic dispatch</text></svg>
+
+#### A. Compile-time polymorphism
+
+The compiler determines which function or implementation to execute during compilation.
+
+It can be implemented using:
+
+- Function overloading.
+- Operator overloading.
+- Templates.
+- CRTP (Curiously Recurring Template Pattern).
+
+#### Embedded use case: UART data transmission
+
+A UART driver may need to transmit a single byte, a string or a buffer.
+
+```cpp
+#include <stdint.h>
+#include <stddef.h>
+
+class UART {
+public:
+	void send(uint8_t data)
+	{
+		// Transmit a single byte
+	}
+
+	void send(const char *str)
+	{
+		// Transmit a null-terminated string
+		while (*str)
+			send(static_cast<uint8_t>(*str++));
+	}
+
+	void send(const uint8_t *buffer, size_t len)
+	{
+		// Transmit a data buffer
+		for (size_t i = 0; i < len; i++)
+			send(buffer[i]);
+	}
+};
+
+int main()
+{
+	UART uart;
+
+	uint8_t buffer[] = {0x10, 0x20, 0x30};
+
+	uart.send(static_cast<uint8_t>(0x55));
+	uart.send("Hello");
+	uart.send(buffer, sizeof(buffer));
+
+	return 0;
+}
+```
+
+Although the function name is the same, the compiler selects the appropriate function based on its arguments.
+
+```text
+send(uint8_t)           → Single byte
+send(const char *)      → String
+send(uint8_t *, size_t) → Buffer
+```
+
+There is no virtual dispatch overhead for these overloaded calls.
+
+#### Time and space complexity
+
+For transmitting N bytes:
+
+- Time complexity: O(N), excluding hardware-specific transmission delays.
+- Auxiliary space complexity: O(1).
+
+#### B. Runtime polymorphism
+
+Runtime polymorphism allows the appropriate function implementation to be selected according to the actual object type at runtime.
+
+It is commonly implemented using virtual functions and base-class pointers or references.
+
+#### Embedded use case: Different communication interfaces
+
+Suppose an application can communicate using UART, SPI or I2C.
+
+The communication mechanism may be selected during system initialization according to board configuration.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 254" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Runtime selection of communication interface"><rect x="45" y="5" width="250" height="37" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="28" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Application: interface.send()</text><path d="M170 42 V61" stroke="currentColor" fill="none" /><rect x="45" y="61" width="250" height="49" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="170" y="80" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Communication Interface</text><text x="170" y="98" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">virtual send()</text><path d="M170 110 V132 H56 V151 M170 132 V151 M170 132 H284 V151" stroke="currentColor" fill="none" /><rect x="5" y="151" width="102" height="51" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="56" y="171" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">UART</text><text x="56" y="188" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">UART::send()</text><rect x="119" y="151" width="102" height="51" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="170" y="171" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">SPI</text><text x="170" y="188" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">SPI::send()</text><rect x="233" y="151" width="102" height="51" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="284" y="171" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">I2C</text><text x="284" y="188" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">I2C::send()</text><text x="170" y="226" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Actual object determines the implementation</text><text x="170" y="242" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Selected at runtime</text></svg>
+
+#### C++ implementation
+
+```cpp
+#include <iostream>
+#include <stdint.h>
+
+class Communication {
+public:
+	virtual void send(uint8_t data) = 0;
+
+	virtual ~Communication() = default;
+};
+
+class UART : public Communication {
+public:
+	void send(uint8_t data) override
+	{
+		// Hardware-specific UART transmission
+		std::cout << "UART: " << (int)data << "\n";
+	}
+};
+
+class SPI : public Communication {
+public:
+	void send(uint8_t data) override
+	{
+		// Hardware-specific SPI transmission
+		std::cout << "SPI: " << (int)data << "\n";
+	}
+};
+
+class I2C : public Communication {
+public:
+	void send(uint8_t data) override
+	{
+		// Hardware-specific I2C transmission
+		std::cout << "I2C: " << (int)data << "\n";
+	}
+};
+
+void transmit(Communication &interface, uint8_t data)
+{
+	interface.send(data);
+}
+
+int main()
+{
+	UART uart;
+	SPI spi;
+	I2C i2c;
+
+	transmit(uart, 100);
+	transmit(spi, 100);
+	transmit(i2c, 100);
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+UART: 100
+SPI: 100
+I2C: 100
+```
+
+The same `transmit()` function invokes different driver implementations depending on the object passed to it.
+
+No dynamic memory allocation is required in this example.
+
+The protocol-specific hardware operations are represented by console output for demonstration.
+
+#### How does runtime polymorphism work internally?
+
+Most C++ compilers implement virtual functions using:
+
+- **vtable:** Virtual function table.
+- **vptr:** Virtual table pointer.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 288" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Typical virtual function dispatch implementation"><rect x="5" y="5" width="150" height="83" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="80" y="23" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">UART Object</text><rect x="15" y="34" width="130" height="20" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="80" y="48" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">vptr</text><rect x="15" y="59" width="130" height="20" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="80" y="73" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Object data (if any)</text><rect x="185" y="5" width="150" height="83" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="260" y="23" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">UART vtable</text><rect x="195" y="34" width="130" height="20" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="260" y="48" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">UART::send()</text><rect x="195" y="59" width="130" height="20" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="260" y="73" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Destructor entries</text><path d="M145 44 H195 m-4 -4 l4 4 l-4 4 M260 88 V113" stroke="currentColor" fill="none" /><rect x="185" y="113" width="150" height="38" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="260" y="136" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">UART::send() Code</text><rect x="20" y="172" width="300" height="26" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="189" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">1. Read object vptr</text><path d="M170 198 v9" stroke="currentColor" fill="none" /><rect x="20" y="207" width="300" height="26" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="224" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">2. Read function address from vtable</text><path d="M170 233 v9" stroke="currentColor" fill="none" /><rect x="20" y="242" width="300" height="26" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="259" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">3. Indirect function call</text></svg>
+
+*Typical virtual function dispatch implementation. Exact object layout depends on the compiler and ABI.*
+
+When a virtual function is called through a base-class reference or pointer, the generated code typically:
+
+1. Reads the object's virtual table pointer.
+2. Obtains the corresponding virtual function address.
+3. Performs an indirect function call.
+4. Executes the derived class implementation.
+
+The compiler may eliminate virtual dispatch when it can determine the actual object type through an optimization known as **devirtualization**.
+
+#### Runtime polymorphism overhead
+
+| Resource | Potential overhead |
+|---|---|
+| RAM | Virtual table pointer within objects |
+| Flash | Virtual function tables and associated code |
+| CPU | Indirect function calls |
+| Optimization | May restrict function inlining |
+| Real-time execution | Can complicate worst-case execution time analysis |
+
+For a typical simple polymorphic class:
+
+| Architecture | Typical vptr size |
+|---|---:|
+| 32-bit ARM | 4 bytes |
+| 64-bit ARM | 8 bytes |
+
+Actual memory overhead depends on object layout, alignment, inheritance and the compiler ABI.
+
+Virtual functions do not inherently require heap allocation, exceptions or RTTI.
+
+---
+
+## 5. Static polymorphism using templates in embedded systems
+
+For performance-sensitive embedded applications, templates can be used to achieve polymorphic behavior without requiring virtual function dispatch.
+
+#### Example: Hardware-independent LED driver
+
+```cpp
+#include <iostream>
+
+class STM32GPIO {
+public:
+	void write(bool state)
+	{
+		// Configure STM32 GPIO registers
+		std::cout << "STM32 GPIO: " << state << "\n";
+	}
+};
+
+class ESP32GPIO {
+public:
+	void write(bool state)
+	{
+		// Configure ESP32 GPIO registers
+		std::cout << "ESP32 GPIO: " << state << "\n";
+	}
+};
+
+template <typename GPIOType>
+class LED {
+private:
+	GPIOType &gpio;
+
+public:
+	explicit LED(GPIOType &pin) : gpio(pin)
+	{
+	}
+
+	void on()
+	{
+		gpio.write(true);
+	}
+
+	void off()
+	{
+		gpio.write(false);
+	}
+};
+
+int main()
+{
+	STM32GPIO stm32;
+	ESP32GPIO esp32;
+
+	LED<STM32GPIO> led1(stm32);
+	LED<ESP32GPIO> led2(esp32);
+
+	led1.on();
+	led2.off();
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+STM32 GPIO: 1
+ESP32 GPIO: 0
+```
+
+Here, the compiler knows the GPIO type at compile time. No virtual function table is required for this implementation.
+
+#### Compile-time vs runtime polymorphism
+
+| Feature | Compile-time | Runtime |
+|---|---|---|
+| Binding | Early binding | Late binding |
+| Implementation | Templates and overloading | Virtual functions |
+| Function selection | Compile time | Runtime |
+| Virtual table | Not required | Typically required |
+| Function inlining | Generally easier | May require devirtualization |
+| RAM overhead | No inherent vptr overhead | Potential vptr overhead |
+| Flash usage | May increase due to template instantiation | Depends on implementation |
+| Runtime flexibility | Limited | High |
+| Embedded suitability | Performance-sensitive firmware | Configurable driver frameworks |
+
+Templates can generate multiple versions of the same code for different data types, potentially increasing flash consumption. This is commonly known as **template code bloat**.
+
+---
+
+## 6. Complete embedded system example using all four OOP concepts
+
+Consider an environmental monitoring system that supports different sensors through a common driver architecture.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 340" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Environmental monitoring using four OOP concepts"><rect x="25" y="5" width="290" height="40" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="170" y="22" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Environmental Monitoring Application</text><text x="170" y="36" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Polymorphism: common sensor access</text><path d="M170 45 V66" stroke="currentColor" fill="none" /><rect x="35" y="66" width="270" height="47" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="170" y="84" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Abstract Sensor Interface</text><text x="170" y="101" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Abstraction: init() and read()</text><path d="M170 113 V132 H84 V151 M170 132 H256 V151" stroke="currentColor" fill="none" /><rect x="5" y="151" width="158" height="87" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="84" y="170" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">TemperatureSensor</text><text x="84" y="186" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Inheritance</text><rect x="14" y="196" width="140" height="31" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="84" y="209" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Private driver state</text><text x="84" y="220" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Encapsulation</text><path d="M84 238 V257" stroke="currentColor" fill="none" /><rect x="177" y="151" width="158" height="87" rx="5" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="256" y="170" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">PressureSensor</text><text x="256" y="186" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Inheritance</text><rect x="186" y="196" width="140" height="31" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="256" y="209" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Private driver state</text><text x="256" y="220" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Encapsulation</text><path d="M256 238 V257" stroke="currentColor" fill="none" /><rect x="5" y="257" width="158" height="32" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="84" y="277" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">I2C Driver</text><rect x="177" y="257" width="158" height="32" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="256" y="277" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">SPI Driver</text><path d="M84 289 V305 M256 289 V305" stroke="currentColor" fill="none" /><rect x="5" y="305" width="330" height="29" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="323" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Physical Hardware</text></svg>
+
+```cpp
+#include <iostream>
+
+class Sensor {
+public:
+	virtual bool init() = 0;
+	virtual float read() = 0;
+
+	virtual ~Sensor() = default;
+};
+
+class TemperatureSensor : public Sensor {
+private:
+	float offset = 0.0f;
+
+public:
+	bool init() override
+	{
+		// Initialize I2C temperature sensor
+		return true;
+	}
+
+	void calibrate(float value)
+	{
+		offset = value;
+	}
+
+	float read() override
+	{
+		// Example hardware reading
+		float raw = 28.0f;
+
+		return raw + offset;
+	}
+};
+
+class PressureSensor : public Sensor {
+private:
+	float offset = 0.0f;
+
+public:
+	bool init() override
+	{
+		// Initialize SPI pressure sensor
+		return true;
+	}
+
+	void calibrate(float value)
+	{
+		offset = value;
+	}
+
+	float read() override
+	{
+		// Example hardware reading
+		float raw = 1013.0f;
+
+		return raw + offset;
+	}
+};
+
+void processSensor(Sensor &sensor)
+{
+	if (!sensor.init())
+		return;
+
+	std::cout << sensor.read() << "\n";
+}
+
+int main()
+{
+	TemperatureSensor temperature;
+	PressureSensor pressure;
+
+	temperature.calibrate(0.5f);
+	pressure.calibrate(0.25f);
+
+	Sensor *sensors[] = {
+		&temperature,
+		&pressure
+	};
+
+	for (Sensor *sensor : sensors)
+		processSensor(*sensor);
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+28.5
+1013.25
+```
+
+#### Where are the four OOP concepts used?
+
+| OOP concept | Implementation |
+|---|---|
+| Encapsulation | Calibration offset is private and accessed through controlled functions |
+| Abstraction | Application uses `init()` and `read()` without knowing hardware details |
+| Inheritance | TemperatureSensor and PressureSensor inherit from Sensor |
+| Polymorphism | `processSensor()` executes the appropriate derived class implementation |
+
+A new sensor can be added by implementing the `Sensor` interface without modifying the existing `processSensor()` function.
+
+All objects in this example have automatic storage duration. There is no explicit `new` or `delete`.
+
+In a production implementation, sensor initialization would typically occur once, followed by periodic readings. Sensor data would also include appropriate units and error information.
+
+## 7. Encapsulation vs abstraction vs inheritance vs polymorphism
+
+| Feature | Encapsulation | Abstraction | Inheritance | Polymorphism |
+|---|---|---|---|---|
+| Primary purpose | Protect internal state | Hide implementation complexity | Reuse and extend behavior | Provide multiple implementations |
+| Main question | Who can access the data? | What functionality is exposed? | What can be inherited? | Which implementation executes? |
+| Implementation | Classes and access specifiers | Interfaces and APIs | Base and derived classes | Virtual functions, templates and overloading |
+| Embedded example | PWM duty cycle validation | GPIO HAL | Common sensor driver | UART/SPI/I2C selection |
+| Main benefit | Controlled access | Hardware independence | Code reuse | Flexibility |
+| Inherent runtime overhead | None | Implementation-dependent | Implementation-dependent | Possible with virtual dispatch |
+
+#### Important interview question: What is the difference between encapsulation and abstraction?
+
+Encapsulation and abstraction are related but different concepts.
+
+- **Encapsulation** controls access to internal data and state.
+- **Abstraction** hides unnecessary implementation details and exposes essential functionality.
+
+For example, in a UART driver:
+
+```cpp
+class UART {
+private:
+	unsigned int baud_rate;
+
+	void configureRegisters()
+	{
+		// Hardware-specific configuration
+	}
+
+public:
+	void init(unsigned int baud)
+	{
+		baud_rate = baud;
+		configureRegisters();
+	}
+
+	void send(char data)
+	{
+		// Hardware-specific transmission
+	}
+};
+```
+
+Making `baud_rate` private demonstrates **encapsulation**.
+
+Exposing `init()` and `send()` while hiding register configuration demonstrates **abstraction**.
+
+## 8. Should OOP be used in resource-constrained embedded systems?
+
+Yes. C++ OOP concepts can be used efficiently in resource-constrained embedded systems when their costs are understood.
+
+| C++ feature | Embedded system consideration |
+|---|---|
+| Classes | No inherent overhead compared with equivalent C implementations |
+| Encapsulation | No inherent runtime access-check overhead |
+| Non-virtual member functions | Similar to ordinary functions with an implicit object parameter |
+| Simple inheritance | Does not inherently require a vtable |
+| Virtual functions | Potential memory and indirect call overhead |
+| Templates | Efficient static dispatch, but possible code bloat |
+| Multiple inheritance | Can introduce complex object layouts |
+| Virtual inheritance | May introduce additional memory and access overhead |
+| Exceptions | May increase code size and complicate timing analysis |
+| RTTI | May introduce additional metadata |
+| Dynamic memory allocation | Potential fragmentation and unpredictable allocation latency |
+
+#### Recommended practices for embedded C++
+
+- Prefer static or otherwise bounded memory allocation where appropriate.
+- Use composition instead of unnecessary inheritance.
+- Keep inheritance hierarchies simple.
+- Use `override` for overridden virtual functions.
+- Provide a virtual destructor when objects may be destroyed through base-class pointers.
+- Use compile-time polymorphism for performance-critical operations when appropriate.
+- Avoid unnecessary virtual dispatch in time-critical paths.
+- Measure actual RAM usage, flash usage and execution time.
+- Follow project-specific coding standards, such as MISRA C++ or AUTOSAR C++ guidelines where applicable.
+
+## 9. Can OOP concepts be implemented in C?
+
+Yes. Although C does not provide native class-based OOP features, similar design patterns can be implemented using structures, function pointers and opaque data types.
+
+Linux device drivers frequently use structures containing function pointers to provide a common interface with multiple implementations.
+
+#### Example: Polymorphism using function pointers in C
+
+```c
+#include <stdio.h>
+#include <stdint.h>
+
+struct communication_ops {
+	void (*send)(uint8_t data);
+};
+
+void uart_send(uint8_t data)
+{
+	printf("UART: %u\n", (unsigned int)data);
+}
+
+void spi_send(uint8_t data)
+{
+	printf("SPI: %u\n", (unsigned int)data);
+}
+
+void transmit(const struct communication_ops *ops,
+              uint8_t data)
+{
+	ops->send(data);
+}
+
+int main(void)
+{
+	const struct communication_ops uart = {
+		.send = uart_send
+	};
+
+	const struct communication_ops spi = {
+		.send = spi_send
+	};
+
+	transmit(&uart, 100);
+	transmit(&spi, 100);
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+UART: 100
+SPI: 100
+```
+
+This approach is conceptually similar to runtime polymorphism using virtual functions in C++.
+
+#### Real-world Linux kernel examples
+
+| Kernel interface | Purpose |
+|---|---|
+| `struct file_operations` | Common file and character device operations |
+| `struct net_device_ops` | Network device operations |
+| `struct dev_pm_ops` | Device power management operations |
+| `struct drm_driver` | DRM graphics driver callbacks |
+| `struct irq_chip` | Interrupt controller operations |
+
+Different drivers register their own implementations through function pointers while the kernel uses common interfaces.
+
+## Conclusion
+
+The four pillars of OOP provide important architectural benefits in embedded software development.
+
+- **Encapsulation:** Protect internal driver state and prevent invalid configurations.
+- **Abstraction:** Hide hardware-specific implementation details behind common APIs.
+- **Inheritance:** Reuse and extend common driver interfaces and behavior.
+- **Polymorphism:** Execute different hardware-specific implementations through a common interface.
+
+C++ allows embedded engineers to develop reusable and hardware-independent firmware without necessarily sacrificing performance.
+
+**The objective is not to use every OOP feature, but to select the appropriate abstraction while maintaining predictable execution time, low memory consumption and efficient hardware access.**
+
+The hardware-specific code examples are educational implementations and require target-specific initialization and hardware integration for actual deployment.
+
+### What are constructors and destructors? When are they called? {E}
+
+In C++, a **constructor** initializes an object when its lifetime begins, and a **destructor** performs cleanup when the object is destroyed. They are especially useful in embedded firmware for initializing driver state and managing hardware resources through RAII (Resource Acquisition Is Initialization).
+
+## 1. Constructor
+
+A constructor has the same name as its class and has no return type. It can accept arguments and can be overloaded.
+
+```cpp
+#include <iostream>
+
+class UART {
+private:
+	unsigned int baud_rate;
+
+public:
+	explicit UART(unsigned int baud)
+		: baud_rate(baud)
+	{
+		std::cout << "UART initialized: " << baud_rate << "\n";
+	}
+
+	~UART()
+	{
+		std::cout << "UART cleanup\n";
+	}
+};
+
+int main()
+{
+	UART uart(115200);
+	std::cout << "Application running\n";
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+UART initialized: 115200
+Application running
+UART cleanup
+```
+
+The constructor initializes the object's baud rate using a member initializer list. The destructor runs when the local object goes out of scope. The console messages simulate hardware initialization and cleanup.
+
+## 2. Types of constructors
+
+| Type | Purpose |
+|---|---|
+| Default constructor | Can be called without arguments |
+| Parameterized constructor | Initializes an object with supplied values |
+| Copy constructor | Initializes an object from another object of the same type |
+| Move constructor | Initializes an object using resources or state transferred from another object |
+| Delegating constructor | Calls another constructor of the same class |
+
+A resource-owning driver may delete its copy constructor and copy assignment operator to avoid multiple objects accidentally owning the same hardware resource.
+
+## 3. Destructor
+
+A destructor has the class name preceded by a tilde, for example `~UART()`. It has no return type and takes no arguments.
+
+Typical embedded uses include releasing a mutex, disabling a peripheral when exclusively owned, freeing a buffer, releasing a DMA channel or restoring an interrupt state. Cleanup must respect ownership, outstanding hardware operations and timing requirements.
+
+## 4. When are constructors and destructors called?
+
+| Object lifetime | Constructor | Destructor |
+|---|---|---|
+| Automatic local object | When execution reaches its initialization | When its scope exits |
+| Namespace-scope static object | During static initialization or dynamic initialization, depending on the object | During normal program termination if constructed |
+| Function-local static object | On first initialization (unless constant-initialized earlier) | During normal program termination if constructed |
+| Dynamically allocated object | During a successful new-expression | During the corresponding delete-expression |
+| Array of objects | In element order | In reverse element order |
+| Placement new | When the placement new-expression constructs the object | Must be arranged explicitly before reuse when required |
+
+On bare-metal firmware, global constructors are usually supported by startup code and the C++ runtime. Destructors of static objects may never execute if the firmware runs indefinitely or resets without normal program termination.
+
+## 5. Constructor and destructor order in inheritance
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 230" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Construction and destruction order"><rect x="10" y="5" width="155" height="30" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="87" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Construction</text><rect x="175" y="5" width="155" height="30" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="252" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Destruction</text><rect x="10" y="49" width="155" height="38" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="87" y="73" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Base constructor</text><path d="M87 87 v21" stroke="currentColor" fill="none" /><rect x="10" y="108" width="155" height="38" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="87" y="132" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Member constructors</text><path d="M87 146 v21" stroke="currentColor" fill="none" /><rect x="10" y="167" width="155" height="38" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="87" y="191" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Derived constructor body</text><rect x="175" y="49" width="155" height="38" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="252" y="73" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Derived destructor body</text><path d="M252 87 v21" stroke="currentColor" fill="none" /><rect x="175" y="108" width="155" height="38" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="252" y="132" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Member destructors</text><path d="M252 146 v21" stroke="currentColor" fill="none" /><rect x="175" y="167" width="155" height="38" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="252" y="191" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Base destructor</text></svg>
+
+For ordinary single inheritance, base classes are initialized first, then members in declaration order, and finally the derived constructor body executes. Destruction proceeds in reverse: derived destructor body, members in reverse declaration order, then base destructor.
+
+```cpp
+#include <iostream>
+
+class Base {
+public:
+	Base()
+	{
+		std::cout << "Base constructor\n";
+	}
+
+	virtual ~Base()
+	{
+		std::cout << "Base destructor\n";
+	}
+};
+
+class Derived : public Base {
+public:
+	Derived()
+	{
+		std::cout << "Derived constructor\n";
+	}
+
+	~Derived() override
+	{
+		std::cout << "Derived destructor\n";
+	}
+};
+
+int main()
+{
+	Derived obj;
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+Base constructor
+Derived constructor
+Derived destructor
+Base destructor
+```
+
+When a derived object is deleted through a base-class pointer, the base class should have a virtual destructor. Otherwise, ordinary deletion through that pointer has undefined behavior. A virtual destructor is not required merely to destroy a local derived object correctly.
+
+## 6. Embedded use case: RAII-based critical section
+
+```cpp
+#include <stdint.h>
+
+// Target-specific functions supplied by the platform.
+uint32_t irq_save();
+void irq_restore(uint32_t state);
+
+class CriticalSection {
+private:
+	uint32_t saved_state;
+
+public:
+	CriticalSection() : saved_state(irq_save())
+	{
+	}
+
+	~CriticalSection()
+	{
+		irq_restore(saved_state);
+	}
+
+	CriticalSection(const CriticalSection &) = delete;
+	CriticalSection &operator=(const CriticalSection &) = delete;
+};
+
+void updateSharedState()
+{
+	CriticalSection guard;
+
+	// Update state protected against relevant local interrupts.
+	// Interrupt state is restored automatically on scope exit.
+}
+```
+
+The constructor saves and disables the relevant local interrupts using platform-specific APIs. The destructor restores the original interrupt state when the guard leaves scope. This avoids forgetting cleanup on an early return. Local interrupt masking alone does not protect shared state against other CPU cores; multicore synchronization requires appropriate additional mechanisms.
+
+## 7. Important embedded considerations
+
+- Prefer member initializer lists for initialization.
+- Avoid heavy or failure-prone hardware initialization in global constructors before clocks and peripherals are ready.
+- Use explicit initialization APIs when hardware initialization needs to report errors without exceptions.
+- Use bounded, predictable cleanup in real-time paths.
+- Constructors cannot be virtual; destructors can be virtual.
+- Constructors and destructors do not inherently require heap allocation.
+- Never release resources while DMA or other hardware is still accessing them.
+
+## Interview takeaway
+
+**Constructors initialize objects at creation, while destructors clean up resources when objects are destroyed.** In embedded C++, they enable predictable resource ownership and automatic cleanup using RAII, without requiring dynamic allocation.
+
+The hardware operations in these examples require platform-specific implementations.
+
+### What is the difference between a structure and a class in C++? {E}
+
+In C++, both `struct` and `class` are user-defined data types that support object-oriented programming concepts such as encapsulation, inheritance, polymorphism and abstraction.
+
+The two fundamental differences are **default member access** and **default inheritance access**.
+
+## 1. Structure vs Class
+
+| Feature | Structure (`struct`) | Class (`class`) |
+|---|---|---|
+| Default member access | `public` | `private` |
+| Default inheritance | `public` | `private` |
+| Member functions | Supported | Supported |
+| Constructors | Supported | Supported |
+| Destructors | Supported | Supported |
+| Inheritance | Supported | Supported |
+| Polymorphism | Supported | Supported |
+| Encapsulation | Supported | Supported |
+| Virtual functions | Supported | Supported |
+| Static members | Supported | Supported |
+| Templates | Supported | Supported |
+| Memory layout | Same rules | Same rules |
+| Typical usage | Grouping related data | Encapsulating data and behavior |
+
+## 2. Default member access
+
+#### Structure
+
+Members of a structure are public by default.
+
+```cpp
+#include <iostream>
+
+struct Sensor {
+	int value;
+};
+
+int main()
+{
+	Sensor s;
+
+	s.value = 100;  // Valid: public member
+
+	std::cout << s.value;
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+100
+```
+
+#### Class
+
+Members of a class are private by default.
+
+```cpp
+#include <iostream>
+
+class Sensor {
+	int value;
+};
+
+int main()
+{
+	Sensor s;
+
+	s.value = 100;  // Compilation error
+
+	return 0;
+}
+```
+
+To access the member directly, it must be explicitly declared `public`.
+
+```cpp
+class Sensor {
+public:
+	int value;
+};
+```
+
+## 3. Default inheritance
+
+#### Structure inheritance
+
+```cpp
+struct Base {
+	int value;
+};
+
+struct Derived : Base {
+	// Public inheritance by default
+};
+
+int main()
+{
+	Derived obj;
+
+	obj.value = 100;  // Valid
+
+	return 0;
+}
+```
+
+This is equivalent to:
+
+```cpp
+struct Derived : public Base {
+};
+```
+
+#### Class inheritance
+
+```cpp
+class Base {
+public:
+	int value;
+};
+
+class Derived : Base {
+	// Private inheritance by default
+};
+
+int main()
+{
+	Derived obj;
+
+	obj.value = 100;  // Compilation error
+
+	return 0;
+}
+```
+
+This is equivalent to:
+
+```cpp
+class Derived : private Base {
+};
+```
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 208" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Public structure inheritance versus private class inheritance"><text x="85" y="15" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Structure</text><rect x="15" y="27" width="140" height="45" rx="5" stroke="#94a3b8" fill="#94a3b8" fill-opacity=".08"/><text x="85" y="44" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Base</text><text x="85" y="61" font-size="11" text-anchor="middle" fill="currentColor">public: int value</text><path d="M85 72 V113 m-4 -5 l4 5 l4 -5" stroke="#0d9488" fill="none"/><text x="85" y="92" font-size="10" text-anchor="middle" fill="#0d9488">Public inheritance</text><rect x="15" y="113" width="140" height="45" rx="5" stroke="#0d9488" fill="#0d9488" fill-opacity=".08"/><text x="85" y="131" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Derived</text><text x="85" y="146" font-size="10" text-anchor="middle" fill="currentColor">value remains public</text><text x="85" y="180" font-size="10" text-anchor="middle" fill="#0d9488">External access allowed</text><text x="255" y="15" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Class</text><rect x="185" y="27" width="140" height="45" rx="5" stroke="#94a3b8" fill="#94a3b8" fill-opacity=".08"/><text x="255" y="44" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Base</text><text x="255" y="61" font-size="11" text-anchor="middle" fill="currentColor">public: int value</text><path d="M255 72 V113 m-4 -5 l4 5 l4 -5" stroke="#d97706" fill="none"/><text x="255" y="92" font-size="10" text-anchor="middle" fill="#d97706">Private inheritance</text><rect x="185" y="113" width="140" height="45" rx="5" stroke="#d97706" fill="#d97706" fill-opacity=".08"/><text x="255" y="131" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Derived</text><text x="255" y="146" font-size="10" text-anchor="middle" fill="currentColor">value becomes private</text><text x="255" y="180" font-size="10" text-anchor="middle" fill="#d97706">External access denied</text></svg>
+
+## 4. Can a structure have private members, constructors and member functions?
+
+Yes. Unlike structures in C, structures in C++ support object-oriented programming features.
+
+```cpp
+#include <iostream>
+
+struct Sensor {
+private:
+	int value;
+
+public:
+	// Constructor
+	Sensor(int v)
+	{
+		value = v;
+	}
+
+	// Member function
+	int getValue() const
+	{
+		return value;
+	}
+
+	// Destructor
+	~Sensor()
+	{
+	}
+};
+
+int main()
+{
+	Sensor s(100);
+
+	std::cout << s.getValue();
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+100
+```
+
+This structure behaves like a class with the same explicitly declared access specifiers.
+
+## 5. Is there any difference in memory consumption or performance?
+
+No. Using `struct` instead of `class` does not inherently introduce any memory or performance overhead.
+
+```cpp
+#include <iostream>
+
+struct A {
+	int x;
+	int y;
+};
+
+class B {
+public:
+	int x;
+	int y;
+};
+
+int main()
+{
+	std::cout << sizeof(A) << std::endl;
+	std::cout << sizeof(B) << std::endl;
+
+	return 0;
+}
+```
+
+**Typical output on a platform with 4-byte integers:**
+
+```text
+8
+8
+```
+
+Memory consumption depends on:
+
+- Member data types.
+- Padding and alignment.
+- Inheritance.
+- Virtual functions and their implementation.
+- Compiler and target architecture.
+
+It does not depend on whether the type is declared using `struct` or `class`.
+
+## 6. When should you use a structure or a class?
+
+#### Use a structure when grouping related data
+
+Structures are commonly used in embedded systems for configuration parameters, sensor data, register definitions, communication packets and hardware descriptors.
+
+```cpp
+struct SensorData {
+	float temperature;
+	float pressure;
+	float humidity;
+};
+
+struct UARTConfig {
+	unsigned int baud_rate;
+	unsigned char data_bits;
+	unsigned char stop_bits;
+	unsigned char parity;
+};
+```
+
+#### Use a class when encapsulating data and behavior
+
+Classes are commonly used for device abstractions, hardware interfaces, resource management and objects that need to maintain internal state.
+
+```cpp
+class UART {
+private:
+	unsigned int baud_rate;
+
+public:
+	explicit UART(unsigned int baud)
+	{
+		baud_rate = baud;
+	}
+
+	unsigned int getBaudRate() const
+	{
+		return baud_rate;
+	}
+
+	void transmit(char data)
+	{
+		// Hardware-specific transmission
+	}
+};
+```
+
+Here, the internal configuration is protected from uncontrolled external modification.
+
+However, these are programming conventions, not language restrictions. A structure can also encapsulate behavior, and a class can contain only public data.
+
+## 7. Structure in C vs Structure in C++
+
+| Feature | Structure in C | Structure in C++ |
+|---|---|---|
+| Data members | Supported | Supported |
+| Member functions | Not supported | Supported |
+| Constructors | Not supported | Supported |
+| Destructors | Not supported | Supported |
+| Access specifiers | Not supported | Supported |
+| Inheritance | Not supported | Supported |
+| Virtual functions | Not supported | Supported |
+| Function pointers | Supported | Supported |
+| Templates | Not supported | Supported |
+| Operator overloading | Not supported | Supported |
+
+## Interview takeaway
+
+**The only fundamental language differences between `struct` and `class` in C++ are:**
+
+- Structure members and base-class inheritance are `public` by default.
+- Class members and base-class inheritance are `private` by default.
+
+Both support the same object-oriented programming features and follow the same memory layout and performance rules when otherwise defined equivalently.
+
 ### What is the difference between C and C++ for embedded systems? {E}
 C and C++ can both produce efficient embedded software. C++ adds language features for abstraction, type safety and resource management, while retaining low-level hardware access.
 
@@ -501,317 +1968,3 @@ The array owns fixed storage and span describes it without owning it. The view m
 Check availability in the toolchain, hidden allocation, exception/RTTI requirements, synchronization, destructor behavior and worst-case execution. Freestanding implementations may provide only a subset of library facilities.
 
 **Interview takeaway:** Evaluate each library facility's actual behavior and target support. Fixed-capacity containers and non-owning views are often valuable in MCU firmware; neither library use nor avoidance alone guarantees deterministic behavior.
-
-### What is the difference between a structure and a class in C++? {E}
-
-In C++, both `struct` and `class` are user-defined data types that support object-oriented programming concepts such as encapsulation, inheritance, polymorphism and abstraction.
-
-The two fundamental differences are **default member access** and **default inheritance access**.
-
-## 1. Structure vs Class
-
-| Feature | Structure (`struct`) | Class (`class`) |
-|---|---|---|
-| Default member access | `public` | `private` |
-| Default inheritance | `public` | `private` |
-| Member functions | Supported | Supported |
-| Constructors | Supported | Supported |
-| Destructors | Supported | Supported |
-| Inheritance | Supported | Supported |
-| Polymorphism | Supported | Supported |
-| Encapsulation | Supported | Supported |
-| Virtual functions | Supported | Supported |
-| Static members | Supported | Supported |
-| Templates | Supported | Supported |
-| Memory layout | Same rules | Same rules |
-| Typical usage | Grouping related data | Encapsulating data and behavior |
-
-## 2. Default member access
-
-#### Structure
-
-Members of a structure are public by default.
-
-```cpp
-#include <iostream>
-
-struct Sensor {
-	int value;
-};
-
-int main()
-{
-	Sensor s;
-
-	s.value = 100;  // Valid: public member
-
-	std::cout << s.value;
-
-	return 0;
-}
-```
-
-**Output:**
-
-```text
-100
-```
-
-#### Class
-
-Members of a class are private by default.
-
-```cpp
-#include <iostream>
-
-class Sensor {
-	int value;
-};
-
-int main()
-{
-	Sensor s;
-
-	s.value = 100;  // Compilation error
-
-	return 0;
-}
-```
-
-To access the member directly, it must be explicitly declared `public`.
-
-```cpp
-class Sensor {
-public:
-	int value;
-};
-```
-
-## 3. Default inheritance
-
-#### Structure inheritance
-
-```cpp
-struct Base {
-	int value;
-};
-
-struct Derived : Base {
-	// Public inheritance by default
-};
-
-int main()
-{
-	Derived obj;
-
-	obj.value = 100;  // Valid
-
-	return 0;
-}
-```
-
-This is equivalent to:
-
-```cpp
-struct Derived : public Base {
-};
-```
-
-#### Class inheritance
-
-```cpp
-class Base {
-public:
-	int value;
-};
-
-class Derived : Base {
-	// Private inheritance by default
-};
-
-int main()
-{
-	Derived obj;
-
-	obj.value = 100;  // Compilation error
-
-	return 0;
-}
-```
-
-This is equivalent to:
-
-```cpp
-class Derived : private Base {
-};
-```
-
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 208" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Public structure inheritance versus private class inheritance"><text x="85" y="15" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Structure</text><rect x="15" y="27" width="140" height="45" rx="5" stroke="#94a3b8" fill="#94a3b8" fill-opacity=".08"/><text x="85" y="44" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Base</text><text x="85" y="61" font-size="11" text-anchor="middle" fill="currentColor">public: int value</text><path d="M85 72 V113 m-4 -5 l4 5 l4 -5" stroke="#0d9488" fill="none"/><text x="85" y="92" font-size="10" text-anchor="middle" fill="#0d9488">Public inheritance</text><rect x="15" y="113" width="140" height="45" rx="5" stroke="#0d9488" fill="#0d9488" fill-opacity=".08"/><text x="85" y="131" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Derived</text><text x="85" y="146" font-size="10" text-anchor="middle" fill="currentColor">value remains public</text><text x="85" y="180" font-size="10" text-anchor="middle" fill="#0d9488">External access allowed</text><text x="255" y="15" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Class</text><rect x="185" y="27" width="140" height="45" rx="5" stroke="#94a3b8" fill="#94a3b8" fill-opacity=".08"/><text x="255" y="44" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Base</text><text x="255" y="61" font-size="11" text-anchor="middle" fill="currentColor">public: int value</text><path d="M255 72 V113 m-4 -5 l4 5 l4 -5" stroke="#d97706" fill="none"/><text x="255" y="92" font-size="10" text-anchor="middle" fill="#d97706">Private inheritance</text><rect x="185" y="113" width="140" height="45" rx="5" stroke="#d97706" fill="#d97706" fill-opacity=".08"/><text x="255" y="131" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Derived</text><text x="255" y="146" font-size="10" text-anchor="middle" fill="currentColor">value becomes private</text><text x="255" y="180" font-size="10" text-anchor="middle" fill="#d97706">External access denied</text></svg>
-
-## 4. Can a structure have private members, constructors and member functions?
-
-Yes. Unlike structures in C, structures in C++ support object-oriented programming features.
-
-```cpp
-#include <iostream>
-
-struct Sensor {
-private:
-	int value;
-
-public:
-	// Constructor
-	Sensor(int v)
-	{
-		value = v;
-	}
-
-	// Member function
-	int getValue() const
-	{
-		return value;
-	}
-
-	// Destructor
-	~Sensor()
-	{
-	}
-};
-
-int main()
-{
-	Sensor s(100);
-
-	std::cout << s.getValue();
-
-	return 0;
-}
-```
-
-**Output:**
-
-```text
-100
-```
-
-This structure behaves like a class with the same explicitly declared access specifiers.
-
-## 5. Is there any difference in memory consumption or performance?
-
-No. Using `struct` instead of `class` does not inherently introduce any memory or performance overhead.
-
-```cpp
-#include <iostream>
-
-struct A {
-	int x;
-	int y;
-};
-
-class B {
-public:
-	int x;
-	int y;
-};
-
-int main()
-{
-	std::cout << sizeof(A) << std::endl;
-	std::cout << sizeof(B) << std::endl;
-
-	return 0;
-}
-```
-
-**Typical output on a platform with 4-byte integers:**
-
-```text
-8
-8
-```
-
-Memory consumption depends on:
-
-- Member data types.
-- Padding and alignment.
-- Inheritance.
-- Virtual functions and their implementation.
-- Compiler and target architecture.
-
-It does not depend on whether the type is declared using `struct` or `class`.
-
-## 6. When should you use a structure or a class?
-
-#### Use a structure when grouping related data
-
-Structures are commonly used in embedded systems for configuration parameters, sensor data, register definitions, communication packets and hardware descriptors.
-
-```cpp
-struct SensorData {
-	float temperature;
-	float pressure;
-	float humidity;
-};
-
-struct UARTConfig {
-	unsigned int baud_rate;
-	unsigned char data_bits;
-	unsigned char stop_bits;
-	unsigned char parity;
-};
-```
-
-#### Use a class when encapsulating data and behavior
-
-Classes are commonly used for device abstractions, hardware interfaces, resource management and objects that need to maintain internal state.
-
-```cpp
-class UART {
-private:
-	unsigned int baud_rate;
-
-public:
-	explicit UART(unsigned int baud)
-	{
-		baud_rate = baud;
-	}
-
-	unsigned int getBaudRate() const
-	{
-		return baud_rate;
-	}
-
-	void transmit(char data)
-	{
-		// Hardware-specific transmission
-	}
-};
-```
-
-Here, the internal configuration is protected from uncontrolled external modification.
-
-However, these are programming conventions, not language restrictions. A structure can also encapsulate behavior, and a class can contain only public data.
-
-## 7. Structure in C vs Structure in C++
-
-| Feature | Structure in C | Structure in C++ |
-|---|---|---|
-| Data members | Supported | Supported |
-| Member functions | Not supported | Supported |
-| Constructors | Not supported | Supported |
-| Destructors | Not supported | Supported |
-| Access specifiers | Not supported | Supported |
-| Inheritance | Not supported | Supported |
-| Virtual functions | Not supported | Supported |
-| Function pointers | Supported | Supported |
-| Templates | Not supported | Supported |
-| Operator overloading | Not supported | Supported |
-
-## Interview takeaway
-
-**The only fundamental language differences between `struct` and `class` in C++ are:**
-
-- Structure members and base-class inheritance are `public` by default.
-- Class members and base-class inheritance are `private` by default.
-
-Both support the same object-oriented programming features and follow the same memory layout and performance rules when otherwise defined equivalently.
