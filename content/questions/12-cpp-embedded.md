@@ -4181,6 +4181,50 @@ On Linux, use ioremap and the kernel's MMIO accessors rather than directly deref
 
 **Interview takeaway:** A typed register HAL can eliminate unnecessary runtime abstraction while preventing invalid accesses. Hardware semantics, not just C++ type safety, determine correctness.
 
+### An embedded C++ application crashes randomly after running for several hours. How would you debug stack corruption, heap corruption, invalid object lifetimes, corrupted vtable pointers and concurrency issues? {H}
+
+Treat an intermittent crash as a system-level investigation. Preserve evidence, identify the faulting instruction and trace corruption back to the first invalid operation rather than assuming the crashing function caused it.
+
+#### 1. Capture the crash context
+
+- Preserve the exact ELF, symbols, build ID, firmware version and linker map.
+- On Cortex-M, capture stacked PC, LR, xPSR, general registers, MSP/PSP, EXC_RETURN and applicable CFSR/HFSR/MMFAR/BFAR registers. Check validity bits and fault type before trusting fault addresses.
+- On AArch64, inspect the relevant ESR_ELx, ELR_ELx, FAR_ELx, SP and saved registers as appropriate for the exception.
+- On embedded Linux, collect kernel logs, core dumps or persistent crash records and symbolize the backtrace. Use addr2line, GDB and objdump with the correct load addresses.
+
+#### 2. Investigate likely corruption sources
+
+| Suspected issue | What to check | Diagnostic approach |
+|---|---|---|
+| Stack overflow | SP outside stack bounds, damaged return address, task high-water marks | Stack guards, canaries, MPU, stack-usage reports |
+| Heap corruption | Damaged allocator metadata, double-free, invalid block sizes | Heap checks, allocation tracing, ASan on supported builds |
+| Invalid lifetime | Stale callbacks, dangling references, premature release of DMA buffers | Ownership tracing, generation counters, ASan |
+| Corrupted vptr | Invalid indirect-call target, object pointer or vtable address | Inspect object memory and ABI layout; watch suspected overwritten word |
+| Concurrency | Shared state accessed without synchronization, deadlocks, ISR/task races | RTOS traces, lock analysis, ThreadSanitizer on supported builds |
+
+#### 3. Example: virtual call failure
+
+```text
+Crash at indirect branch during device->start()
+    -> Is device a valid live object of the expected type?
+    -> Does its vptr point into the expected mapped vtable region?
+    -> Does the selected slot resolve to a valid function?
+    -> Was the object freed, reused or overwritten?
+    -> Identify the first invalid writer or lifetime transition.
+```
+
+Vptr placement is ABI-dependent. Inspect constructor/destructor transitions, object-pool reuse, buffer overruns and races. A corrupted vptr can be a symptom of an earlier error rather than a dispatch problem.
+
+#### 4. Reproduce and isolate
+
+Add a bounded timestamped event ring buffer for allocation/free, object lifecycle, task switches, IRQ/DMA completion and reset causes. Stress the relevant workloads, test boundary conditions, vary interrupt timing and enable allocator/stack checks selectively. Use hardware watchpoints or MPU guard regions to stop at the offending CPU access where feasible; CPU watchpoints may not catch DMA writes. Check DMA descriptor lengths, cache coherency, hardware faults and power/reset evidence too.
+
+#### 5. Fix and validate
+
+Replace ambiguous ownership with RAII, cancel and synchronize callbacks before destruction, enforce DMA buffer lifetime, correct bounds and use appropriate atomic/RTOS synchronization. Repeat long-duration tests, regression tests and timing measurements with the production optimization configuration. Keep diagnostic overhead in mind because instrumentation can change the race timing.
+
+**Interview takeaway:** Capture the exact fault state, distinguish symptoms from causes, narrow the corruption window and validate the fix under the same workload and timing conditions that originally triggered the crash.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
