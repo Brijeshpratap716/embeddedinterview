@@ -3192,6 +3192,39 @@ For embedded drivers, use references for mandatory resources, rvalue references 
 
 **Interview takeaway:** lvalues identify objects, rvalues include temporary values and expiring expressions, and reference categories enable efficient overload selection and ownership transfer.
 
+### What is move semantics? How does std::move() work internally, and does it actually move data? {M}
+
+Move semantics lets an object initialize or assign from an rvalue, allowing an implementation to transfer ownership rather than duplicate expensive resources.
+
+std::move does not itself move data. It casts its argument to an rvalue reference (an xvalue expression), enabling overload resolution to select a move operation.
+
+```cpp
+#include <type_traits>
+
+template<class T>
+constexpr std::remove_reference_t<T>&& my_move(T&& t) noexcept
+{
+    return static_cast<std::remove_reference_t<T>&&>(t);
+}
+```
+
+Example with an exclusive buffer:
+
+```cpp
+#include <memory>
+#include <utility>
+
+auto a = std::make_unique<int[]>(128);
+auto b = std::move(a); // unique_ptr move transfers ownership
+// a is now null; b owns the allocation.
+```
+
+A move constructor typically transfers a pointer or handle, but the actual behavior is defined by the type. Moving an inline array can require moving every element, and moving a const object often selects a copy instead. A moved-from standard library object is generally valid but unspecified unless a stronger guarantee is documented.
+
+In an embedded DMA pool, a move-only handle can transfer responsibility for releasing the buffer without copying its payload. Hardware must have stopped using the buffer before its ownership permits reuse. Prefer noexcept move operations when they truly cannot fail.
+
+**Interview takeaway:** std::move is a cast, not a memory copy or transfer. The selected constructor or assignment operator determines what happens.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
