@@ -502,3 +502,316 @@ Check availability in the toolchain, hidden allocation, exception/RTTI requireme
 
 **Interview takeaway:** Evaluate each library facility's actual behavior and target support. Fixed-capacity containers and non-owning views are often valuable in MCU firmware; neither library use nor avoidance alone guarantees deterministic behavior.
 
+### What is the difference between a structure and a class in C++? {E}
+
+In C++, both `struct` and `class` are user-defined data types that support object-oriented programming concepts such as encapsulation, inheritance, polymorphism and abstraction.
+
+The two fundamental differences are **default member access** and **default inheritance access**.
+
+## 1. Structure vs Class
+
+| Feature | Structure (`struct`) | Class (`class`) |
+|---|---|---|
+| Default member access | `public` | `private` |
+| Default inheritance | `public` | `private` |
+| Member functions | Supported | Supported |
+| Constructors | Supported | Supported |
+| Destructors | Supported | Supported |
+| Inheritance | Supported | Supported |
+| Polymorphism | Supported | Supported |
+| Encapsulation | Supported | Supported |
+| Virtual functions | Supported | Supported |
+| Static members | Supported | Supported |
+| Templates | Supported | Supported |
+| Memory layout | Same rules | Same rules |
+| Typical usage | Grouping related data | Encapsulating data and behavior |
+
+## 2. Default member access
+
+#### Structure
+
+Members of a structure are public by default.
+
+```cpp
+#include <iostream>
+
+struct Sensor {
+	int value;
+};
+
+int main()
+{
+	Sensor s;
+
+	s.value = 100;  // Valid: public member
+
+	std::cout << s.value;
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+100
+```
+
+#### Class
+
+Members of a class are private by default.
+
+```cpp
+#include <iostream>
+
+class Sensor {
+	int value;
+};
+
+int main()
+{
+	Sensor s;
+
+	s.value = 100;  // Compilation error
+
+	return 0;
+}
+```
+
+To access the member directly, it must be explicitly declared `public`.
+
+```cpp
+class Sensor {
+public:
+	int value;
+};
+```
+
+## 3. Default inheritance
+
+#### Structure inheritance
+
+```cpp
+struct Base {
+	int value;
+};
+
+struct Derived : Base {
+	// Public inheritance by default
+};
+
+int main()
+{
+	Derived obj;
+
+	obj.value = 100;  // Valid
+
+	return 0;
+}
+```
+
+This is equivalent to:
+
+```cpp
+struct Derived : public Base {
+};
+```
+
+#### Class inheritance
+
+```cpp
+class Base {
+public:
+	int value;
+};
+
+class Derived : Base {
+	// Private inheritance by default
+};
+
+int main()
+{
+	Derived obj;
+
+	obj.value = 100;  // Compilation error
+
+	return 0;
+}
+```
+
+This is equivalent to:
+
+```cpp
+class Derived : private Base {
+};
+```
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 208" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Public structure inheritance versus private class inheritance"><text x="85" y="15" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Structure</text><rect x="15" y="27" width="140" height="45" rx="5" stroke="#94a3b8" fill="#94a3b8" fill-opacity=".08"/><text x="85" y="44" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Base</text><text x="85" y="61" font-size="11" text-anchor="middle" fill="currentColor">public: int value</text><path d="M85 72 V113 m-4 -5 l4 5 l4 -5" stroke="#0d9488" fill="none"/><text x="85" y="92" font-size="10" text-anchor="middle" fill="#0d9488">Public inheritance</text><rect x="15" y="113" width="140" height="45" rx="5" stroke="#0d9488" fill="#0d9488" fill-opacity=".08"/><text x="85" y="131" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Derived</text><text x="85" y="146" font-size="10" text-anchor="middle" fill="currentColor">value remains public</text><text x="85" y="180" font-size="10" text-anchor="middle" fill="#0d9488">External access allowed</text><text x="255" y="15" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Class</text><rect x="185" y="27" width="140" height="45" rx="5" stroke="#94a3b8" fill="#94a3b8" fill-opacity=".08"/><text x="255" y="44" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Base</text><text x="255" y="61" font-size="11" text-anchor="middle" fill="currentColor">public: int value</text><path d="M255 72 V113 m-4 -5 l4 5 l4 -5" stroke="#d97706" fill="none"/><text x="255" y="92" font-size="10" text-anchor="middle" fill="#d97706">Private inheritance</text><rect x="185" y="113" width="140" height="45" rx="5" stroke="#d97706" fill="#d97706" fill-opacity=".08"/><text x="255" y="131" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Derived</text><text x="255" y="146" font-size="10" text-anchor="middle" fill="currentColor">value becomes private</text><text x="255" y="180" font-size="10" text-anchor="middle" fill="#d97706">External access denied</text></svg>
+
+## 4. Can a structure have private members, constructors and member functions?
+
+Yes. Unlike structures in C, structures in C++ support object-oriented programming features.
+
+```cpp
+#include <iostream>
+
+struct Sensor {
+private:
+	int value;
+
+public:
+	// Constructor
+	Sensor(int v)
+	{
+		value = v;
+	}
+
+	// Member function
+	int getValue() const
+	{
+		return value;
+	}
+
+	// Destructor
+	~Sensor()
+	{
+	}
+};
+
+int main()
+{
+	Sensor s(100);
+
+	std::cout << s.getValue();
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+100
+```
+
+This structure behaves like a class with the same explicitly declared access specifiers.
+
+## 5. Is there any difference in memory consumption or performance?
+
+No. Using `struct` instead of `class` does not inherently introduce any memory or performance overhead.
+
+```cpp
+#include <iostream>
+
+struct A {
+	int x;
+	int y;
+};
+
+class B {
+public:
+	int x;
+	int y;
+};
+
+int main()
+{
+	std::cout << sizeof(A) << std::endl;
+	std::cout << sizeof(B) << std::endl;
+
+	return 0;
+}
+```
+
+**Typical output on a platform with 4-byte integers:**
+
+```text
+8
+8
+```
+
+Memory consumption depends on:
+
+- Member data types.
+- Padding and alignment.
+- Inheritance.
+- Virtual functions and their implementation.
+- Compiler and target architecture.
+
+It does not depend on whether the type is declared using `struct` or `class`.
+
+## 6. When should you use a structure or a class?
+
+#### Use a structure when grouping related data
+
+Structures are commonly used in embedded systems for configuration parameters, sensor data, register definitions, communication packets and hardware descriptors.
+
+```cpp
+struct SensorData {
+	float temperature;
+	float pressure;
+	float humidity;
+};
+
+struct UARTConfig {
+	unsigned int baud_rate;
+	unsigned char data_bits;
+	unsigned char stop_bits;
+	unsigned char parity;
+};
+```
+
+#### Use a class when encapsulating data and behavior
+
+Classes are commonly used for device abstractions, hardware interfaces, resource management and objects that need to maintain internal state.
+
+```cpp
+class UART {
+private:
+	unsigned int baud_rate;
+
+public:
+	explicit UART(unsigned int baud)
+	{
+		baud_rate = baud;
+	}
+
+	unsigned int getBaudRate() const
+	{
+		return baud_rate;
+	}
+
+	void transmit(char data)
+	{
+		// Hardware-specific transmission
+	}
+};
+```
+
+Here, the internal configuration is protected from uncontrolled external modification.
+
+However, these are programming conventions, not language restrictions. A structure can also encapsulate behavior, and a class can contain only public data.
+
+## 7. Structure in C vs Structure in C++
+
+| Feature | Structure in C | Structure in C++ |
+|---|---|---|
+| Data members | Supported | Supported |
+| Member functions | Not supported | Supported |
+| Constructors | Not supported | Supported |
+| Destructors | Not supported | Supported |
+| Access specifiers | Not supported | Supported |
+| Inheritance | Not supported | Supported |
+| Virtual functions | Not supported | Supported |
+| Function pointers | Supported | Supported |
+| Templates | Not supported | Supported |
+| Operator overloading | Not supported | Supported |
+
+## Interview takeaway
+
+**The only fundamental language differences between `struct` and `class` in C++ are:**
+
+- Structure members and base-class inheritance are `public` by default.
+- Class members and base-class inheritance are `private` by default.
+
+Both support the same object-oriented programming features and follow the same memory layout and performance rules when otherwise defined equivalently.
