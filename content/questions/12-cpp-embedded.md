@@ -4093,6 +4093,41 @@ On Arm, DMB orders relevant memory accesses, DSB additionally waits for required
 
 **Interview takeaway:** Compiler ordering, CPU ordering and C++ happens-before are distinct. Use atomics for shared C++ objects and platform-specific accessors, cache maintenance and barriers for hardware/DMA.
 
+### What are MISRA C++ and AUTOSAR C++ guidelines? Why are they important in automotive and safety-critical embedded systems? {M}
+
+MISRA C++ and AUTOSAR C++ are coding guidelines intended to reduce language-related risks and improve the analyzability, reliability and maintainability of critical C++ software.
+
+| Guideline | Language baseline | Focus |
+|---|---|---|
+| MISRA C++:2008 | C++03 | Earlier critical-system C++ guidance |
+| AUTOSAR C++14 | C++14 | Modern C++ guidance for critical and safety-related software |
+| MISRA C++:2023 | C++17 | Updated MISRA guidance integrating AUTOSAR C++ work |
+
+MISRA and AUTOSAR announced their integration in 2019. The applicable edition depends on the project, toolchain, customer requirements and safety plan; legacy projects may still use older baselines.
+
+Typical concerns include implicit conversions, undefined behavior, object lifetime, predictable resource use, exception/error handling, type-safe interfaces and concurrency. Guidelines do not simply ban all modern C++ features.
+
+```cpp
+#include <cstdint>
+
+bool make_mask(unsigned bit, std::uint32_t& mask) noexcept
+{
+    if (bit >= 32u)
+        return false;
+
+    mask = std::uint32_t{1} << bit;
+    return true;
+}
+```
+
+This illustrates explicit types, a checked shift and clear error handling; it is not a claim of full guideline compliance.
+
+A compliance process normally defines the coding baseline, configures static analysis, reviews findings, documents justified deviations, and combines analysis with testing, traceability and safety engineering. Coding-guideline compliance alone does not establish ISO 26262 compliance or prove a system safe.
+
+References: [MISRA C++:2023](https://misra.org.uk/product/misra-cpp2023/) and [AUTOSAR announcement on integration with MISRA](https://www.autosar.org/news-events/detail?cHash=e4f521f7b674bdfd7c1fade308cf2ea8&tx_news_pi1%5Baction%5D=detail&tx_news_pi1%5Bcontroller%5D=News&tx_news_pi1%5Bnews%5D=39).
+
+**Interview takeaway:** These guidelines help teams use a controlled, reviewable subset of C++ in critical systems. Select the correct edition and demonstrate compliance through a defined engineering process.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
