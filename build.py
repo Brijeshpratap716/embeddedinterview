@@ -736,30 +736,25 @@ def build_home(topics, problems, articles, nquiz):
         <div><strong>{nquiz}</strong><span>Quiz questions</span></div>
       </div>
     </div>
-    <aside class="home-preview-stack" aria-label="Interview tool examples">
-      <section class="home-preview">
-        <div class="home-preview-top"><span class="home-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>AI code review</span><span class="home-lang">C / C++</span></div>
-        <div class="home-preview-content">
-          <h2>Count set bits in an integer</h2>
-          <pre aria-label="C code example"><code><span class="home-code-key">unsigned</span> popcount(uint32_t n)
+    <aside class="home-preview" aria-label="Example coding practice">
+      <div class="home-preview-top"><span class="home-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Interview practice</span><span class="home-lang">C / C++</span></div>
+      <div class="home-preview-content">
+        <span class="home-example-label">BIT MANIPULATION · SAMPLE PROBLEM</span>
+        <h2>Count set bits in an integer</h2>
+        <p>Can you solve it without checking every bit?</p>
+        <pre aria-label="C code example"><code><span class="home-code-dim">#include</span> <span class="home-code-str">&lt;stdint.h&gt;</span>
+
+<span class="home-code-key">unsigned</span> popcount(uint32_t n)
 {{
     <span class="home-code-key">unsigned</span> count = 0;
-    <span class="home-code-key">for</span> (; n; n &amp;= n - 1)
+    <span class="home-code-key">while</span> (n) {{
+        n &amp;= n - 1;
         ++count;
+    }}
     <span class="home-code-key">return</span> count;
 }}</code></pre>
-          <p><strong>✓ Correct</strong> · Each pass clears one set bit.</p>
-          <div class="home-preview-bottom"><span>O(k) time for k set bits · O(1) space</span><a href="{url('problems/count-set-bits/')}#t-ai">Try AI review →</a></div>
-        </div>
-      </section>
-      <section class="home-preview">
-        <div class="home-preview-top"><span class="home-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>AI mock interview</span><span class="home-lang">5 / 10 min</span></div>
-        <div class="home-preview-content">
-          <p class="home-dialog"><strong>AI</strong>Why use a short interrupt handler?</p>
-          <p class="home-dialog"><strong>You</strong>To reduce latency for other interrupts.</p>
-          <div class="home-preview-bottom"><span>Voice or text · No sign-up</span><a href="{url('mock-interview/')}">Start free demo →</a></div>
-        </div>
-      </section>
+        <div class="home-preview-bottom"><span><b aria-hidden="true">✓</b> Built-in tests &amp; AI code review</span><a href="{url('problems/count-set-bits/')}">Try problem →</a></div>
+      </div>
     </aside>
   </div>
 </section>
