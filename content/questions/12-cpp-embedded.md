@@ -2417,6 +2417,38 @@ RAII also works with clocks, power domains, file descriptors, DMA mappings and m
 
 **Interview takeaway:** RAII makes resource ownership explicit and deterministic at scope exit, making error paths simpler and safer.
 
+### What are smart pointers? Explain unique_ptr, shared_ptr and weak_ptr, including their runtime overhead. {M}
+
+Smart pointers are RAII types that express ownership or observation of dynamically managed objects.
+
+| Type | Ownership | Typical runtime and memory overhead |
+|---|---|---|
+| std::unique_ptr | Exclusive; movable, not copyable | Often one pointer with stateless deleter; destruction calls deleter |
+| std::shared_ptr | Shared ownership | Typically two pointers plus a control block; reference-count updates often use atomic operations |
+| std::weak_ptr | Non-owning observer of shared ownership | Usually references same control block; lock() obtains a shared owner if alive |
+
+```cpp
+#include <memory>
+
+void example()
+{
+    auto device = std::make_unique<int>(42);
+    auto owner = std::move(device);  // Transfer exclusive ownership
+
+    auto shared = std::make_shared<int>(7);
+    std::weak_ptr<int> observer = shared;
+    if (auto live = observer.lock()) {
+        // Object remains alive while live owns it.
+    }
+}
+```
+
+unique_ptr can use a custom deleter for a memory-pool object or hardware handle instead of the general heap. shared_ptr typically allocates a control block; make_shared often combines object and control-block allocation. It destroys the object when the strong count reaches zero; weak owners may keep the control block alive afterward. weak_ptr helps break ownership cycles. Thread-safe control-block operations do not make the pointed-to object thread-safe.
+
+Actual object sizes and timing depend on the implementation, target and deleter. Destruction can run on whichever thread drops the final owner; avoid unbounded cleanup in ISR or hard real-time paths.
+
+**Interview takeaway:** Prefer unique_ptr for exclusive ownership, references/pointers for non-owning access, and shared_ptr only when shared lifetime is genuinely needed.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
