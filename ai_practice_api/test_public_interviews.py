@@ -26,6 +26,7 @@ class PublicInterviewTests(unittest.TestCase):
         main.init_interview_feedback()
         main.accounts.init()
         main.admin.init()
+        main.site_analytics.init()
         main.admin.tokens.clear()
         main.sessions.clear()
         main.attempts.clear()
@@ -112,6 +113,28 @@ class PublicInterviewTests(unittest.TestCase):
     def test_admin_disabled_without_secret(self):
         with patch.dict("os.environ", {"ADMIN_ACCESS_TOKEN":""}):
             self.assertEqual(self.client.get("/admin/dashboard").status_code,503)
+
+    def test_website_analytics_counts_and_privacy(self):
+        with patch.dict("os.environ", {"ADMIN_ACCESS_TOKEN": "test-admin-secret-" + "x"*40}):
+            self.assertEqual(self.client.get("/admin/website").status_code,401)
+            self.assertEqual(self.client.get("/admin/website",headers=self.auth).status_code,401)
+            def view(visitor,visit,path):
+                return self.client.post("/analytics/view",json=dict(visitor=visitor*32,visit=visit*32,path=path))
+            self.assertEqual(view("a","b","/topics/rtos/").status_code,204)
+            self.assertEqual(view("a","b","/problems/").status_code,204)
+            self.assertEqual(view("a","c","/topics/rtos/").status_code,204)
+            self.assertEqual(view("d","e","/mock-interview/").status_code,204)
+            self.assertEqual(view("d","e","/admin/").status_code,400)
+            self.assertEqual(view("d","e","/topics/?secret=123").status_code,400)
+            login=self.client.post("/admin/login",json={"password":"test-admin-secret-"+"x"*40})
+            headers={"Authorization":"Bearer "+login.json()["token"]}
+            res=self.client.get("/admin/website?days=1",headers=headers)
+            self.assertEqual(res.status_code,200)
+            self.assertEqual(res.headers["cache-control"],"no-store")
+            data=res.json()
+            self.assertEqual((data["visitors"],data["visits"],data["views"],data["returning"],data["repeat_period"]),(2,3,4,1,1))
+            self.assertEqual(data["pages"][0],{"path":"/topics/rtos/","views":2,"visitors":1})
+            self.assertNotIn("visitor",data["pages"][0])
 
 if __name__ == "__main__":
     unittest.main()
