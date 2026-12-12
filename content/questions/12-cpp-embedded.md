@@ -2754,6 +2754,45 @@ The compiler resolves overloads using static types even for virtual functions; v
 
 **Interview takeaway:** Nonvirtual calls bind to the implementation determined by the static type, whereas virtual calls normally select the override belonging to the dynamic type.
 
+### Explain const, constexpr, volatile, static and mutable in C++. How are they used in embedded systems? {M}
+
+These keywords control different aspects of values, object access, storage duration and linkage.
+
+| Keyword | Meaning | Embedded use |
+|---|---|---|
+| const | Prevents modification through that access path | Read-only configuration or register view |
+| constexpr | Enables constant evaluation when requirements are met | Compile-time masks, sizes and clock settings |
+| volatile | Accesses are observable according to implementation rules | Memory-mapped I/O |
+| static | Static storage duration, internal linkage or class-wide member depending on context | Persistent counters and shared driver state |
+| mutable | Allows a nonstatic member to change even in a const object | Logical-const bookkeeping or locking |
+
+```cpp
+#include <cstdint>
+
+constexpr std::uint32_t enable_mask = 1u << 3;
+const std::uint32_t baud_rate = 115200;
+
+void enable(volatile std::uint32_t& reg)
+{
+    // Only for a register that safely supports read-modify-write.
+    reg = reg | enable_mask;
+}
+
+class Device {
+    mutable unsigned reads_ = 0;
+public:
+    unsigned status() const
+    {
+        ++reads_; // Requires synchronization if concurrently accessed.
+        return 0;
+    }
+};
+```
+
+A const volatile register view can model a read-only status register. volatile does not provide atomicity, interthread synchronization, cache maintenance or general CPU memory barriers. Use platform MMIO accessors and required barriers. constexpr functions may also execute at runtime; only a constant-expression context requires compile-time evaluation. A local static persists across calls, whereas a static member function has no this pointer. Local static initialization may involve a guard.
+
+**Interview takeaway:** Use constexpr for compile-time configuration, const for read-only access, volatile for hardware access where appropriate, static for persistent/shared state and mutable sparingly for logical constness.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
