@@ -6,7 +6,44 @@
   const api=root.dataset.api.replace(/\/$/,""), Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
   let token="", deadline=0, timer, recognition, busy=false, ended=false, question="", report="", transcript=[];
   let total=0, chosen=false, awaitingMode=false, serviceReady=false, feedbackReceipt="";
-  const sayStatus=s=>{$("status").textContent=s;};
+  const sayStatus=s=>{$("status").textContent=s;$("live-status").textContent=s;};
+  function setChat(open){
+    $("chat-panel").hidden=!open;$("chat").setAttribute("aria-expanded",String(open));
+    if(open)$("transcript").scrollTop=$("transcript").scrollHeight;
+  }
+  $("chat").addEventListener("click",()=>setChat($("chat-panel").hidden));
+  $("chat-close").addEventListener("click",()=>{setChat(false);$("chat").focus();});
+  function renderTranscript(){
+    const log=$("transcript"), frag=document.createDocumentFragment();
+    for(const entry of transcript){
+      const own=entry.startsWith("Candidate: "), item=document.createElement("div");
+      item.className="iv-chat-message"+(own?" iv-own":"");
+      const name=document.createElement("strong"), message=document.createElement("p");
+      name.textContent=own?"You":"Alex · AI interviewer";
+      message.textContent=entry.slice(entry.indexOf(": ")+2);
+      item.append(name,message);frag.append(item);
+    }
+    log.replaceChildren(frag);log.scrollTop=log.scrollHeight;
+  }
+  function micState(active){
+    $("mic-state").textContent=active?"Listening…":"Microphone off";
+    $("candidate-tile").classList.toggle("iv-listening",active);
+    $("mic").setAttribute("aria-pressed",String(active));
+  }
+  function speaking(active){
+    $("interviewer-tile").classList.toggle("iv-speaking",active);
+    $("voice").textContent=active?"Speaking…":"Your turn";
+  }
+  function meeting(open){
+    document.body.classList.toggle("iv-meeting-open",open);
+    $("live").hidden=!open;
+    if(open){
+      setChat(!window.matchMedia("(max-width: 700px)").matches);
+      renderTranscript();$("end").focus({preventScroll:true});
+    }else{
+      $("result").scrollIntoView({block:"start"});
+    }
+  }
   async function post(path,data,auth=false){
     const headers={"Content-Type":"application/json"};
     if(auth)headers.Authorization="Bearer "+(typeof auth==="string"?auth:token);
@@ -15,14 +52,14 @@
     if(!r.ok)throw Error(typeof j.detail==="string"?j.detail:"AI service unavailable.");
     return j;
   }
-  function stopSpeech(){if(recognition){recognition.abort();recognition=null;}window.speechSynthesis?.cancel();$("stop").disabled=true;}
+  function stopSpeech(){if(recognition){recognition.abort();recognition=null;}window.speechSynthesis?.cancel();$("stop").disabled=true;micState(false);speaking(false);}
   function speak(text=question){
     stopSpeech();
     if(!window.speechSynthesis||!question)return;
-    const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=.95;u.onstart=()=>{$("voice").textContent="Speaking…";};u.onend=()=>{$("voice").textContent="Your turn";};window.speechSynthesis.speak(u);
+    const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=.95;u.onstart=()=>speaking(true);u.onend=()=>speaking(false);u.onerror=()=>speaking(false);window.speechSynthesis.speak(u);
   }
   function controls(){ $("next").disabled=busy||ended||awaitingMode;$("explain").disabled=busy||ended||awaitingMode;$("theory").disabled=$("coding").disabled=busy||ended;$("end").disabled=busy;$("discard").disabled=busy;$("mic").disabled=busy||ended||!Speech;$("repeat").disabled=busy||ended; }
-  function renderQuestion(q){$("voice").textContent="Your turn";$("clarification").hidden=true;$("clarification").textContent="";question=q; $("question").textContent=q;transcript.push("Interviewer: "+q);$("transcript").textContent=transcript.join("\n\n");speak();}
+  function renderQuestion(q){$("voice").textContent="Your turn";$("clarification").hidden=true;$("clarification").textContent="";question=q; $("question").textContent=q;transcript.push("Interviewer: "+q);renderTranscript();speak();}
   function clock(seconds){return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,"0")).join(":");}
   function tick(){
     const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000)), elapsed=total-remaining;
@@ -72,17 +109,30 @@
   window.addEventListener("pageshow", updateDomain);
   updateDomain();
   const accountToken=()=>window.eiAccount?.token()||"";
+  let quota=null, quotaRequest=0;
+  async function refreshQuota(){
+    const account=accountToken(), request=++quotaRequest;
+    quota=null;updateAccess();
+    if(!account||!serviceReady)return;
+    try{
+      const r=await fetch(api+"/interview/quota",{headers:{Authorization:"Bearer "+account},cache:"no-store"});
+      if(!r.ok)return;
+      const q=await r.json();
+      if(request===quotaRequest&&account===accountToken()&&Number.isInteger(q.remaining)){quota=q.remaining;updateAccess();}
+    }catch{}
+  }
   function updateAccess(){
     const signedIn=!!accountToken(), beta=Number($("duration").value)>10;
     $("invite-label").hidden=!beta;$("invite").required=beta;$("invite").disabled=!beta;
     if(!beta)$("invite").value="";
     $("login").hidden=signedIn;$("account").textContent=signedIn?"Signed in":"Sign in to start your interview.";
-    $("start").disabled=!serviceReady||!signedIn||busy;
+    $("quota").textContent=signedIn?(quota===null?"":"Free interviews remaining today: "+quota+" / 2"):"";
+    $("start").disabled=!serviceReady||!signedIn||busy||(!beta&&quota===0);
   }
   $("duration").addEventListener("change",updateAccess);
   $("login").addEventListener("click",()=>window.eiAccount?.open());
-  document.addEventListener("ei:account",updateAccess);
-  window.addEventListener("pageshow",updateAccess);
+  document.addEventListener("ei:account",refreshQuota);
+  window.addEventListener("pageshow",refreshQuota);
   updateAccess();
   $("setup").addEventListener("submit",async e=>{
     e.preventDefault();if(busy||$("start").disabled)return;
@@ -99,20 +149,20 @@
       $("active-domain").textContent=[$("role").value,topic].filter(Boolean).join(" · ");
       $("report-domain").textContent=topic;
       total=result.seconds;token=result.token;deadline=Date.now()+result.seconds*1000;transcript=[];ended=false;
-      $("setup").hidden=true;$("live").hidden=false;$("resume").value=$("invite").value="";
+      $("setup").hidden=true;meeting(true);$("resume").value=$("invite").value="";
       $("answer").value="";renderQuestion(result.question);
       sayStatus(Speech?"Speak or type your answer. Submit when you are done.":"Voice recognition unavailable in this browser. Type your answers.");
       timer=setInterval(tick,500);tick();
-    }catch(err){sayStatus(err.message||"Could not start.");$("start").disabled=false;}
+    }catch(err){sayStatus(err.message||"Could not start.");$("start").disabled=false;refreshQuota();}
     finally{domain.disabled=company.disabled=false;busy=false;controls();updateAccess();}
   });
   $("mic").addEventListener("click",()=>{
-    if(!Speech||busy||ended||recognition)return;window.speechSynthesis?.cancel();
+    if(!Speech||busy||ended||recognition)return;window.speechSynthesis?.cancel();speaking(false);
     const r=new Speech();recognition=r;r.lang="en-US";r.continuous=true;r.interimResults=false;
     r.onresult=e=>{if(recognition!==r)return;for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){$("answer").value=($("answer").value+" "+e.results[i][0].transcript).trim().slice(0,6000);}}};
     r.onerror=e=>sayStatus("Speech recognition: "+e.error+". You can type your answer.");
-    r.onend=()=>{if(recognition===r)recognition=null;$("stop").disabled=true;};
-    try{r.start();$("stop").disabled=false;sayStatus("Listening. Stop when finished, then submit.");}catch{recognition=null;sayStatus("Microphone unavailable. Type your answer instead.");}
+    r.onend=()=>{if(recognition===r){recognition=null;$("stop").disabled=true;micState(false);}};
+    try{r.start();$("stop").disabled=false;micState(true);sayStatus("Listening. Stop when finished, then submit.");}catch{recognition=null;micState(false);sayStatus("Microphone unavailable. Type your answer instead.");}
   });
   $("stop").addEventListener("click",()=>recognition?.stop());
   $("repeat").addEventListener("click",()=>speak());
@@ -120,7 +170,7 @@
     e.preventDefault();if(busy||ended||awaitingMode)return;const answer=$("answer").value.trim();if(!answer)return;
     stopSpeech();busy=true;controls();sayStatus("Reviewing your answer…");
     try{const result=await post("/interview/answer",{answer},true);
-      transcript.push("Candidate: "+answer);$("transcript").textContent=transcript.join("\n\n");$("answer").value="";
+      transcript.push("Candidate: "+answer);renderTranscript();$("answer").value="";
       if(result.done||Date.now()>=deadline){ended=true;sayStatus("Interview complete. Generate your report.");}
       else if(result.await_mode){awaitingMode=true;sayStatus("Theory answers saved. Choose your next round at the 30-minute mark.");tick();}
       else{renderQuestion(result.question);sayStatus("Speak or type your next answer.");}
@@ -145,12 +195,12 @@
   }
   async function finish(){
     if(!token||busy)return;busy=true;ended=true;clearInterval(timer);stopSpeech();controls();sayStatus("Generating your interview report…");
-    try{const result=await post("/interview/finish",{},true);token="";report=result.report;if(result.scorecard)renderReport(result.scorecard);else $("report").textContent=report;$("live").hidden=true;$("result").hidden=false;feedbackReceipt=result.feedback_receipt||"";$("feedback").hidden=!feedbackReceipt;sayStatus("Your practice feedback is ready.");}
+    try{const result=await post("/interview/finish",{},true);token="";report=result.report;if(result.scorecard)renderReport(result.scorecard);else $("report").textContent=report;$("result").hidden=false;meeting(false);feedbackReceipt=result.feedback_receipt||"";$("feedback").hidden=!feedbackReceipt;sayStatus("Your practice feedback is ready.");}
     catch(err){sayStatus(err.message+" You can retry or discard.");}
     finally{busy=false;controls();}
   }
   $("end").addEventListener("click",finish);
-  $("discard").addEventListener("click",async()=>{if(busy)return;busy=true;controls();stopSpeech();clearInterval(timer);try{await post("/interview/discard",{},true);token="";location.reload();}catch(err){sayStatus(err.message);ended=true;busy=false;controls();}});
+  $("discard").addEventListener("click",async()=>{if(busy||!window.confirm("Discard this interview without generating a report? Your used free attempt will not be restored."))return;busy=true;controls();stopSpeech();clearInterval(timer);try{await post("/interview/discard",{},true);token="";location.reload();}catch(err){sayStatus(err.message);ended=true;busy=false;controls();}});
   $("feedback").addEventListener("submit",async e=>{
     e.preventDefault();if(!feedbackReceipt||$("send-feedback").disabled)return;
     $("send-feedback").disabled=true;$("skip-feedback").disabled=true;
@@ -164,5 +214,5 @@
   $("download").addEventListener("click",()=>{const url=URL.createObjectURL(new Blob([topic+"\n\n"+report],{type:"text/plain"}));const a=document.createElement("a");a.href=url;a.download="embeddedinterview-report.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
   window.addEventListener("pagehide",()=>{stopSpeech();if(token)fetch(api+"/interview/discard",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:"{}",keepalive:true}).catch(()=>{});});
   if(!/^https:\/\//.test(api)){sayStatus("AI service is not connected yet.");return;}
-  fetch(api+"/health",{cache:"no-store"}).then(r=>r.ok?r.json():{}).then(j=>{if(j.ready&&Array.isArray(j.public_interviews)){serviceReady=true;updateAccess();sayStatus("Free 5- and 10-minute interviews are ready. Longer sessions require a beta invite.");}else sayStatus("AI service is not ready. Please reload and try again.");}).catch(()=>sayStatus("AI service unavailable."));
+  fetch(api+"/health",{cache:"no-store"}).then(r=>r.ok?r.json():{}).then(j=>{if(j.ready&&j.free_interview_limit===2){serviceReady=true;refreshQuota();sayStatus("Choose any two free 5- or 10-minute interviews each day. Longer sessions require a beta invite.");}else sayStatus("AI service is not ready. Please reload and try again.");}).catch(()=>sayStatus("AI service unavailable."));
 })();
