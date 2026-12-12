@@ -3989,6 +3989,39 @@ C++ atomics do not automatically synchronize noncoherent DMA or device registers
 
 **Interview takeaway:** Atomicity prevents torn/conflicting accesses to the atomic object; memory ordering establishes the synchronization needed for related data. Choose the weakest order that is demonstrably correct, not simply the cheapest.
 
+### What is the difference between lock-free, wait-free and blocking algorithms? Why are they important in real-time systems? {H}
+
+These terms describe progress guarantees, not just whether an algorithm uses a mutex.
+
+| Algorithm | Progress guarantee |
+|---|---|
+| Blocking | A participant may have to wait for another participant or resource |
+| Lock-free | System-wide progress: some operation completes despite contention |
+| Wait-free | Each participating operation completes within a bounded number of its own steps |
+
+For example, a compare-exchange retry loop can be lock-free but not wait-free: one thread can repeatedly lose to competitors.
+
+```cpp
+#include <atomic>
+
+std::atomic<unsigned> counter{0};
+
+void increment()
+{
+    unsigned expected = counter.load(std::memory_order_relaxed);
+    while (!counter.compare_exchange_weak(
+        expected, expected + 1u, std::memory_order_relaxed)) {
+        // Retry; expected is updated on failure.
+    }
+}
+```
+
+Even this loop should not be called lock-free unless the underlying operations and algorithm satisfy the required progress guarantees. std::atomic<T>::is_always_lock_free (C++17) and is_lock_free() help inspect atomic support; they do not prove wait-free execution.
+
+Real-time systems require bounded response times. Lock-free algorithms avoid certain lock-holder delays but may suffer starvation and contention; wait-free step bounds still need hardware and scheduling analysis to translate into time bounds. Blocking mutexes may be appropriate when critical sections and priority inversion are bounded using RTOS mechanisms.
+
+**Interview takeaway:** Lock-free guarantees system progress, wait-free guarantees per-operation step bounds, and neither alone proves a real-time deadline. Analyze WCET, contention and scheduling on the target.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
