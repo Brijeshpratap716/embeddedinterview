@@ -82,3 +82,7 @@ Then run `python3 build.py` (or just push, if you use the GitHub workflow).
 Unauthorized reproduction, redistribution, commercial reuse, or bulk scraping of original website content and source code is prohibited, except as permitted by law.
 
 No general open-source license is granted by this repository. Previously granted licenses remain subject to their original terms. Third-party materials remain subject to their respective rights and licenses. See [Terms of Use](https://embeddedinterview.com/terms/).
+
+## Restoring GitHub Pages after a repository visibility change
+
+If the repository is changed back to public, verify Settings → Pages has GitHub Actions selected as its source, restore the `embeddedinterview.com` custom domain if missing, and run the existing Build and deploy site workflow on `main`. Keep the separate Railway AI API deployment unchanged.
