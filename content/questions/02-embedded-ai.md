@@ -560,3 +560,803 @@ NPUs and TPUs can additionally improve efficiency through dedicated matrix compu
 - **TPU:** Google's specialized accelerator for tensor and matrix computations.
 
 Modern Embedded AI systems use heterogeneous computing to combine these processors and achieve the best balance between **performance, latency, power consumption and flexibility.**
+
+### How to Make simple Embedded AI project for Learning basics, Tell all in Steps. {M}
+
+## How to make a simple Embedded AI project for learning basics — Step-by-Step Guide
+
+One of the best ways to learn Embedded AI is to build a **Motion Detection System using ESP32, MPU6050 and Machine Learning**.
+
+In this project, an embedded device will learn to classify its motion into two categories:
+
+- **Stationary:** Device is not moving.
+- **Moving:** Device is being moved or shaken.
+
+Instead of manually programming a motion threshold, we will train a machine learning model using actual sensor data and deploy the trained model on an ESP32.
+
+This project does not require cloud computing, a GPU, an NPU or an internet connection during inference.
+
+## 1. What will you learn from this project?
+
+| Concept | Practical implementation |
+|---|---|
+| Embedded programming | ESP32 firmware development |
+| Sensor interfacing | MPU6050 accelerometer and gyroscope |
+| Communication protocol | I2C |
+| Data collection | Collect sensor data through UART |
+| Data preprocessing | Extract useful features |
+| Machine learning | Train a classification model |
+| Model evaluation | Measure prediction accuracy |
+| Model conversion | Convert trained model into C parameters |
+| Model deployment | Execute inference on ESP32 |
+| Debugging | Validate hardware and AI predictions |
+
+## 2. Hardware required
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 160" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Illustrations of ESP32 development board, MPU6050 sensor and jumper wires"><rect x="28" y="10" width="78" height="110" rx="7" fill="#334155" fill-opacity="1" stroke="#334155"/><rect x="39" y="20" width="56" height="37" rx="3" fill="#cbd5e1" fill-opacity="1" stroke="#cbd5e1"/><text x="67" y="42" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">ESP32</text><rect x="53" y="99" width="28" height="20" rx="2" fill="#cbd5e1" fill-opacity="1" stroke="#cbd5e1"/><circle cx="32" cy="24" r="1.6" fill="#e2e8f0"/><circle cx="102" cy="24" r="1.6" fill="#e2e8f0"/><circle cx="32" cy="31" r="1.6" fill="#e2e8f0"/><circle cx="102" cy="31" r="1.6" fill="#e2e8f0"/><circle cx="32" cy="38" r="1.6" fill="#e2e8f0"/><circle cx="102" cy="38" r="1.6" fill="#e2e8f0"/><circle cx="32" cy="45" r="1.6" fill="#e2e8f0"/><circle cx="102" cy="45" r="1.6" fill="#e2e8f0"/><circle cx="32" cy="52" r="1.6" fill="#e2e8f0"/><circle cx="102" cy="52" r="1.6" fill="#e2e8f0"/><circle cx="32" cy="59" r="1.6" fill="#e2e8f0"/><circle cx="102" cy="59" r="1.6" fill="#e2e8f0"/><circle cx="32" cy="66" r="1.6" fill="#e2e8f0"/><circle cx="102" cy="66" r="1.6" fill="#e2e8f0"/><circle cx="32" cy="73" r="1.6" fill="#e2e8f0"/><circle cx="102" cy="73" r="1.6" fill="#e2e8f0"/><circle cx="32" cy="80" r="1.6" fill="#e2e8f0"/><circle cx="102" cy="80" r="1.6" fill="#e2e8f0"/><circle cx="32" cy="87" r="1.6" fill="#e2e8f0"/><circle cx="102" cy="87" r="1.6" fill="#e2e8f0"/><circle cx="32" cy="94" r="1.6" fill="#e2e8f0"/><circle cx="102" cy="94" r="1.6" fill="#e2e8f0"/><rect x="138" y="38" width="74" height="63" rx="5" fill="#164e89" fill-opacity="1" stroke="#164e89"/><rect x="162" y="60" width="27" height="27" rx="2" fill="#111827" fill-opacity="1" stroke="#111827"/><circle cx="145" cy="46" r="2" fill="#cbd5e1"/><circle cx="153.5" cy="46" r="2" fill="#cbd5e1"/><circle cx="162" cy="46" r="2" fill="#cbd5e1"/><circle cx="170.5" cy="46" r="2" fill="#cbd5e1"/><circle cx="179" cy="46" r="2" fill="#cbd5e1"/><circle cx="187.5" cy="46" r="2" fill="#cbd5e1"/><circle cx="196" cy="46" r="2" fill="#cbd5e1"/><circle cx="204.5" cy="46" r="2" fill="#cbd5e1"/><path d="M240 36 C225 95 314 105 305 37" stroke="#ef4444" fill="none" stroke-width="3"/><rect x="237" y="28" width="6" height="13" rx="1" fill="#334155" fill-opacity="1" stroke="#334155"/><rect x="302" y="28" width="6" height="13" rx="1" fill="#334155" fill-opacity="1" stroke="#334155"/><path d="M248 36 C233 95 320 105 311 37" stroke="#16a34a" fill="none" stroke-width="3"/><rect x="245" y="28" width="6" height="13" rx="1" fill="#334155" fill-opacity="1" stroke="#334155"/><rect x="308" y="28" width="6" height="13" rx="1" fill="#334155" fill-opacity="1" stroke="#334155"/><path d="M256 36 C241 95 326 105 317 37" stroke="#d97706" fill="none" stroke-width="3"/><rect x="253" y="28" width="6" height="13" rx="1" fill="#334155" fill-opacity="1" stroke="#334155"/><rect x="314" y="28" width="6" height="13" rx="1" fill="#334155" fill-opacity="1" stroke="#334155"/><path d="M264 36 C249 95 332 105 323 37" stroke="#3b82f6" fill="none" stroke-width="3"/><rect x="261" y="28" width="6" height="13" rx="1" fill="#334155" fill-opacity="1" stroke="#334155"/><rect x="320" y="28" width="6" height="13" rx="1" fill="#334155" fill-opacity="1" stroke="#334155"/><text x="67" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">ESP32</text><text x="175" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">MPU6050</text><text x="280" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Jumper wires</text></svg>
+
+**ESP32 Development Board**
+
+Microcontroller responsible for sensor communication and AI inference.
+
+**MPU6050 Sensor**
+
+Provides three-axis acceleration and angular velocity data.
+
+**Jumper wires**
+
+Required for connecting the sensor to ESP32.
+
+A USB data cable and a computer are also required.
+
+## 3. Complete project architecture
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 470" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Complete model training and inference architecture"><rect x="5" y="5" width="340" height="215" rx="8" fill="#3b82f6" fill-opacity=".04" stroke="#3b82f6"/><text x="175" y="25" text-anchor="middle" font-size="11" font-weight="700" fill="#3b82f6">MODEL TRAINING — COMPUTER</text><rect x="35" y="37" width="280" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="175" y="54" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Collect Sensor Data</text><text x="175" y="69" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">ESP32 + MPU6050</text><path d="M175 80 v16 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" /><rect x="35" y="96" width="280" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="175" y="113" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Prepare Dataset</text><text x="175" y="128" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Extract features and assign labels</text><path d="M175 139 v16 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" /><rect x="35" y="155" width="280" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="175" y="172" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Train and Test AI Model</text><text x="175" y="187" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Python + Scikit-learn</text><path d="M175 198 V237 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" /><rect x="65" y="239" width="220" height="30" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="175" y="258" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">Export Model → model.h</text><path d="M175 269 V290" stroke="currentColor" fill="none" /><rect x="5" y="285" width="340" height="180" rx="8" fill="#0d9488" fill-opacity=".04" stroke="#0d9488"/><text x="175" y="304" text-anchor="middle" font-size="11" font-weight="700" fill="#0d9488">MODEL INFERENCE — ESP32</text><rect x="35" y="315" width="280" height="29" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="175" y="333" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Read live sensor data</text><path d="M175 344 v8" stroke="currentColor" fill="none" /><rect x="35" y="352" width="280" height="29" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="175" y="370" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Extract features</text><path d="M175 381 v8" stroke="currentColor" fill="none" /><rect x="35" y="389" width="280" height="29" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="175" y="407" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Execute trained AI model</text><path d="M175 418 v8" stroke="currentColor" fill="none" /><path d="M175 426 H100 V436 M175 426 H250 V436" stroke="currentColor" fill="none" /><rect x="35" y="436" width="130" height="23" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><rect x="185" y="436" width="130" height="23" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="100" y="451" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">STATIONARY</text><text x="250" y="451" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">MOVING</text></svg>
+
+There are two major phases:
+
+**Training:** The computer learns patterns from previously collected sensor data.
+
+**Inference:** The ESP32 uses the trained model to classify new sensor data in real time.
+
+---
+
+## Step 1: Connect MPU6050 to ESP32
+
+The MPU6050 communicates with the ESP32 using the I2C protocol.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 220" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="ESP32 to MPU6050 I2C wiring"><rect x="10" y="15" width="100" height="190" rx="7" fill="#334155" fill-opacity="1" stroke="#334155"/><rect x="27" y="30" width="66" height="45" rx="3" fill="#cbd5e1" fill-opacity="1" stroke="#cbd5e1"/><text x="60" y="49" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">ESP32</text><text x="60" y="62" text-anchor="middle" font-size="9" font-weight="400" fill="#1e293b">DevKit</text><rect x="40" y="185" width="40" height="23" rx="3" fill="#cbd5e1" fill-opacity="1" stroke="#cbd5e1"/><rect x="240" y="15" width="100" height="190" rx="7" fill="#164e89" fill-opacity="1" stroke="#164e89"/><text x="290" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="white">MPU6050</text><rect x="272" y="150" width="38" height="38" rx="3" fill="#111827" fill-opacity="1" stroke="#111827"/><text x="99" y="95" text-anchor="end" font-size="10" fill="white">3V3</text><circle cx="110" cy="91" r="3.5" fill="#e2e8f0"/><path d="M114 91 H236" stroke="#ef4444" fill="none" stroke-width="2.5"/><circle cx="240" cy="91" r="3.5" fill="#e2e8f0"/><text x="250" y="95" font-size="10" fill="white">VCC</text><text x="99" y="121" text-anchor="end" font-size="10" fill="white">GND</text><circle cx="110" cy="117" r="3.5" fill="#e2e8f0"/><path d="M114 117 H236" stroke="#9ca3af" fill="none" stroke-width="2.5"/><circle cx="240" cy="117" r="3.5" fill="#e2e8f0"/><text x="250" y="121" font-size="10" fill="white">GND</text><text x="99" y="147" text-anchor="end" font-size="10" fill="white">GPIO21</text><circle cx="110" cy="143" r="3.5" fill="#e2e8f0"/><path d="M114 143 H236" stroke="#16a34a" fill="none" stroke-width="2.5"/><circle cx="240" cy="143" r="3.5" fill="#e2e8f0"/><text x="250" y="147" font-size="10" fill="white">SDA</text><text x="99" y="173" text-anchor="end" font-size="10" fill="white">GPIO22</text><circle cx="110" cy="169" r="3.5" fill="#e2e8f0"/><path d="M114 169 H236" stroke="#d97706" fill="none" stroke-width="2.5"/><circle cx="240" cy="169" r="3.5" fill="#e2e8f0"/><text x="250" y="173" font-size="10" fill="white">SCL</text></svg>
+
+| MPU6050 Pin | ESP32 Pin | Purpose |
+|---|---|---|
+| VCC | 3.3V | Power supply |
+| GND | GND | Ground |
+| SDA | GPIO 21 | I2C data |
+| SCL | GPIO 22 | I2C clock |
+
+GPIO21 and GPIO22 are the default I2C pins on the generic classic ESP32. Other ESP32 variants may use different pins. Use a 3.3V-compatible MPU6050 breakout board. [ESP32 I2C documentation](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/i2c.html)
+
+## Step 2: Install the required software
+
+#### Install Arduino IDE
+
+Download [Arduino IDE](https://www.arduino.cc/en/software).
+
+Install the ESP32 board package using Boards Manager and select the appropriate ESP32 development board.
+
+Using the Arduino Library Manager, install:
+
+- Adafruit MPU6050
+- Adafruit Unified Sensor
+- Adafruit BusIO
+
+These libraries provide APIs for communicating with the MPU6050 sensor. [Adafruit MPU6050 library](https://github.com/adafruit/Adafruit_MPU6050)
+
+#### Install Python libraries
+
+Install Python from [python.org](https://www.python.org/downloads/).
+
+Run the following command:
+
+```bash
+pip install numpy pandas scikit-learn pyserial
+```
+
+| Library | Purpose |
+|---|---|
+| NumPy | Mathematical operations |
+| Pandas | Dataset handling |
+| Scikit-learn | Machine learning model training |
+| PySerial | Read ESP32 serial data |
+
+## Step 3: Understand the sensor data
+
+MPU6050 contains a three-axis accelerometer and a three-axis gyroscope.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 170" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Three-axis motion sensor"><path d="M35 105 L100 70 L157 101 L91 137 Z" fill="#2563eb" fill-opacity=".13" stroke="#2563eb"/><path d="M35 105 V120 L91 152 V137 M91 152 L157 116 V101" fill="#2563eb" fill-opacity=".08" stroke="#2563eb"/><path d="M70 104 L100 88 L126 103 L96 120 Z" fill="#334155" stroke="#64748b"/><circle cx="96" cy="104" r="3" fill="currentColor"/><path d="M96 104 L161 139 m-10 -2 l10 2 -5 -9" stroke="#ef4444" fill="none" stroke-width="2"/><path d="M96 104 L26 143 m9 -1 l-9 1 5 -9" stroke="#16a34a" fill="none" stroke-width="2"/><path d="M96 104 V18 m-5 8 l5 -8 l5 8" stroke="#3b82f6" fill="none" stroke-width="2"/><text x="166" y="148" text-anchor="middle" font-size="13" font-weight="400" fill="#ef4444">X</text><text x="13" y="151" text-anchor="middle" font-size="13" font-weight="400" fill="#16a34a">Y</text><text x="102" y="19" text-anchor="middle" font-size="13" font-weight="400" fill="#3b82f6">Z</text></svg>
+
+**Accelerometer:** Measures acceleration along X, Y and Z axes.
+
+**Gyroscope:** Measures angular velocity around X, Y and Z axes.
+
+Example sensor readings when stationary:
+
+| Parameter | Example value |
+|---|---:|
+| Acceleration X | 0.12 m/s² |
+| Acceleration Y | 0.08 m/s² |
+| Acceleration Z | 9.81 m/s² |
+| Gyroscope X | 0.01 rad/s |
+| Gyroscope Y | 0.02 rad/s |
+| Gyroscope Z | 0.01 rad/s |
+
+Even when the sensor is stationary, the accelerometer measures gravity.
+
+The Adafruit MPU6050 library provides acceleration in m/s² and angular velocity in radians per second. [Adafruit Unified Sensor](https://github.com/adafruit/Adafruit_Sensor)
+
+## Step 4: Feature extraction
+
+Instead of directly feeding hundreds of raw sensor readings into the AI model, we will calculate two useful features from a window of 25 sensor samples.
+
+#### Feature 1: Standard deviation of acceleration magnitude
+
+First, calculate the acceleration magnitude:
+
+<p style="text-align:center;font-size:1.1em"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>A</mi><mo>=</mo><msqrt><msup><msub><mi>a</mi><mi>x</mi></msub><mn>2</mn></msup><mo>+</mo><msup><msub><mi>a</mi><mi>y</mi></msub><mn>2</mn></msup><mo>+</mo><msup><msub><mi>a</mi><mi>z</mi></msub><mn>2</mn></msup></msqrt></math></p>
+
+Then calculate its standard deviation across the sample window:
+
+<p style="text-align:center;font-size:1.1em"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><msub><mi>σ</mi><mi>A</mi></msub><mo>=</mo><msqrt><mfrac><mrow><mn>1</mn></mrow><mrow><mi>N</mi></mrow></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><msup><mrow><mo>(</mo><msub><mi>A</mi><mi>i</mi></msub><mo>−</mo><mover><mi>A</mi><mo>¯</mo></mover><mo>)</mo></mrow><mn>2</mn></msup></msqrt></math></p>
+
+When the device is stationary, this value is generally small. When the device is shaken, this value usually increases.
+
+#### Feature 2: Average gyroscope magnitude
+
+<p style="text-align:center;font-size:1.1em"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>G</mi><mo>=</mo><msqrt><msup><msub><mi>g</mi><mi>x</mi></msub><mn>2</mn></msup><mo>+</mo><msup><msub><mi>g</mi><mi>y</mi></msub><mn>2</mn></msup><mo>+</mo><msup><msub><mi>g</mi><mi>z</mi></msub><mn>2</mn></msup></msqrt></math></p>
+
+<p style="text-align:center;font-size:1.1em"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><msub><mi>G</mi><mi>avg</mi></msub><mo>=</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mi>N</mi></mrow></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><msub><mi>G</mi><mi>i</mi></msub></math></p>
+
+This feature helps detect rotational movement.
+
+**Example acceleration magnitude over time**
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 205" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Illustrative acceleration magnitude over time"><text x="31" y="14" font-size="11" fill="#3b82f6" font-weight="600">Stationary</text><path d="M30 25 V88 H330" stroke="currentColor" fill="none" opacity=".3"/><path d="M30 58 H330" stroke="#94a3b8" fill="none" stroke-dasharray="4 3" opacity=".6"/><polyline points="30,57.62 45.7,57.93 61.4,57.465 77.1,57.62 92.8,57.31 108.5,57.775 124.19999999999999,57.62 139.89999999999998,57.93 155.6,57.465 171.29999999999998,57.62 187,57.465 202.7,57.775 218.39999999999998,57.31 234.1,57.62 249.79999999999998,57.93 265.5,57.465 281.2,57.62 296.9,57.775 312.59999999999997,57.465 328.3,57.62" stroke="#3b82f6" stroke-width="1.8" fill="none"/><text x="31" y="112" font-size="11" fill="#0d9488" font-weight="600">Moving / Shaking</text><path d="M30 123 V186 H330" stroke="currentColor" fill="none" opacity=".3"/><path d="M30 156 H330" stroke="#94a3b8" fill="none" stroke-dasharray="4 3" opacity=".6"/><polyline points="30,158.1 45.7,148.8 61.4,161.2 77.1,139.5 92.8,167.4 108.5,151.9 124.19999999999999,133.3 139.89999999999998,164.3 155.6,145.7 171.29999999999998,158.1 187,170.5 202.7,142.6 218.39999999999998,161.2 234.1,136.4 249.79999999999998,164.3 265.5,151.9 281.2,139.5 296.9,167.4 312.59999999999997,148.8 328.3,155" stroke="#0d9488" stroke-width="1.8" fill="none"/><text x="180" y="201" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Time →</text></svg>
+
+*Illustrative sensor readings. Moving conditions generally exhibit greater variation.*
+
+These two features become the inputs to our machine learning model.
+
+## Step 5: Write ESP32 firmware for data collection
+
+Create an Arduino project named `EmbeddedAI`.
+
+Create a file named `EmbeddedAI.ino`.
+
+```cpp
+#include <Wire.h>
+#include <Adafruit_MPU6050.h>
+#include <Adafruit_Sensor.h>
+#include <math.h>
+
+// 1 = Collect training data
+// 0 = Execute AI inference
+#define COLLECT_DATA 1
+
+#if !COLLECT_DATA
+#include "model.h"
+#endif
+
+#define NUM_SAMPLES 25
+
+Adafruit_MPU6050 mpu;
+
+void setup()
+{
+    Serial.begin(115200);
+
+    // Initialize I2C
+    Wire.begin(21, 22);
+
+    // Initialize MPU6050
+    if (!mpu.begin()) {
+        Serial.println("MPU6050 not found");
+
+        while (1)
+            delay(1000);
+    }
+
+    mpu.setAccelerometerRange(MPU6050_RANGE_8_G);
+    mpu.setGyroRange(MPU6050_RANGE_500_DEG);
+    mpu.setFilterBandwidth(MPU6050_BAND_10_HZ);
+}
+
+bool extract_features(float *accel_std,
+                      float *gyro_mean)
+{
+    float sum = 0;
+    float sum_sq = 0;
+    float gyro_sum = 0;
+
+    for (int i = 0; i < NUM_SAMPLES; i++) {
+        sensors_event_t a, g, temp;
+
+        // Read accelerometer and gyroscope
+        if (!mpu.getEvent(&a, &g, &temp))
+            return false;
+
+        // Acceleration magnitude
+        float acc = sqrtf(
+            a.acceleration.x * a.acceleration.x +
+            a.acceleration.y * a.acceleration.y +
+            a.acceleration.z * a.acceleration.z
+        );
+
+        // Gyroscope magnitude
+        float gyro = sqrtf(
+            g.gyro.x * g.gyro.x +
+            g.gyro.y * g.gyro.y +
+            g.gyro.z * g.gyro.z
+        );
+
+        sum += acc;
+        sum_sq += acc * acc;
+        gyro_sum += gyro;
+
+        delay(40);
+    }
+
+    // Calculate acceleration standard deviation
+    float mean = sum / NUM_SAMPLES;
+
+    float variance =
+        (sum_sq / NUM_SAMPLES) - (mean * mean);
+
+    *accel_std = sqrtf(fmaxf(variance, 0.0f));
+
+    // Calculate average gyroscope magnitude
+    *gyro_mean = gyro_sum / NUM_SAMPLES;
+
+    return true;
+}
+
+void loop()
+{
+    float accel_std;
+    float gyro_mean;
+
+    if (!extract_features(&accel_std, &gyro_mean)) {
+        delay(100);
+        return;
+    }
+
+#if COLLECT_DATA
+
+    // Send features to computer through UART
+    Serial.print(accel_std, 6);
+    Serial.print(",");
+    Serial.println(gyro_mean, 6);
+
+#else
+
+    // Execute trained model
+    float score = MODEL_W1 * accel_std +
+                  MODEL_W2 * gyro_mean +
+                  MODEL_BIAS;
+
+    if (score > 0)
+        Serial.println("MOVING");
+    else
+        Serial.println("STATIONARY");
+
+#endif
+}
+```
+
+The ESP32 collects approximately 25 samples per second and generates one feature window roughly every second.
+
+**Time complexity:** O(N), where N is the number of sensor samples.
+
+**Auxiliary space complexity:** O(1), because we maintain running sums instead of storing every sample.
+
+Upload the firmware and open Serial Monitor at 115200 baud.
+
+Example output:
+
+```text
+0.021400,0.013200
+0.034200,0.018600
+0.018100,0.009400
+0.823100,1.215400
+2.451200,2.812300
+```
+
+Each row contains:
+
+```text
+acceleration_standard_deviation,gyroscope_mean
+```
+
+## Step 6: Collect training and testing datasets
+
+Machine learning models require labeled data.
+
+For this project:
+
+| Label | Meaning |
+|---|---|
+| 0 | Stationary |
+| 1 | Moving |
+
+Create a Python file named `collect_data.py`.
+
+```python
+import serial
+import csv
+import sys
+import time
+import math
+from pathlib import Path
+
+# Arguments: port, filename, label, sample count
+port = sys.argv[1]
+filename = sys.argv[2]
+label = int(sys.argv[3])
+count = int(sys.argv[4])
+
+new_file = (
+    not Path(filename).exists()
+    or Path(filename).stat().st_size == 0
+)
+
+with serial.Serial(port, 115200, timeout=3) as ser:
+
+    # Allow ESP32 to initialize
+    time.sleep(3)
+
+    ser.reset_input_buffer()
+
+    with open(filename, "a", newline="") as file:
+        writer = csv.writer(file)
+
+        if new_file:
+            writer.writerow([
+                "accel_std",
+                "gyro_mean",
+                "label"
+            ])
+
+        collected = 0
+
+        while collected < count:
+            line = ser.readline().decode(
+                errors="ignore"
+            ).strip()
+
+            try:
+                a, g = map(float, line.split(","))
+
+                if not all(map(math.isfinite, [a, g])):
+                    continue
+
+                writer.writerow([a, g, label])
+
+                collected += 1
+
+                print(f"{collected}/{count}: {a}, {g}")
+
+            except ValueError:
+                continue
+
+print("Data collection completed")
+```
+
+Close the Arduino Serial Monitor before executing the Python script.
+
+#### Collect stationary data
+
+Keep the sensor stationary and run:
+
+```bash
+python collect_data.py COM3 train.csv 0 100
+```
+
+#### Collect moving data
+
+Move or shake the sensor gently and run:
+
+```bash
+python collect_data.py COM3 train.csv 1 100
+```
+
+#### Collect separate testing data
+
+Repeat the experiment in a separate session:
+
+```bash
+python collect_data.py COM3 test.csv 0 30
+```
+
+```bash
+python collect_data.py COM3 test.csv 1 30
+```
+
+Replace `COM3` with the actual serial port. On Linux, it may be `/dev/ttyUSB0` or `/dev/ttyACM0`.
+
+The dataset will look similar to this:
+
+| accel_std | gyro_mean | label |
+|---:|---:|---:|
+| 0.0214 | 0.0132 | 0 |
+| 0.0342 | 0.0186 | 0 |
+| 0.0181 | 0.0094 | 0 |
+| 0.8231 | 1.2154 | 1 |
+| 2.4512 | 2.8123 | 1 |
+| 1.6532 | 1.7345 | 1 |
+
+These values are illustrative. The actual values will come from the sensor.
+
+Collect data in different orientations, with different movements and at different speeds to improve model generalization.
+
+## Step 7: Understand the machine learning model
+
+For this beginner project, we will use **Logistic Regression**, a supervised machine learning algorithm used for classification.
+
+It is selected because it is lightweight and can be implemented easily on a microcontroller without an external AI inference framework.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 195" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Two inputs, linear classifier, prediction"><rect x="5" y="29" width="110" height="42" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="60" y="46" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Acceleration</text><text x="60" y="59" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Std. Deviation</text><rect x="5" y="110" width="110" height="42" rx="5" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="60" y="127" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Gyroscope</text><text x="60" y="140" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Mean</text><path d="M115 50 L150 85 M115 131 L150 95" stroke="currentColor" fill="none" /><text x="128" y="62" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">W₁</text><text x="128" y="125" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">W₂</text><circle cx="183" cy="90" r="33" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="183" y="87" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">Σ + b</text><text x="183" y="102" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Score</text><path d="M216 90 H238 V50 H249 M238 90 V131 H249" stroke="currentColor" fill="none" /><rect x="249" y="29" width="87" height="42" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="292" y="46" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Stationary</text><text x="292" y="59" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">0</text><rect x="249" y="110" width="87" height="42" rx="5" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="292" y="127" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Moving</text><text x="292" y="140" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">1</text><text x="170" y="183" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Two inputs → Linear classifier → Prediction</text></svg>
+
+The model calculates a weighted sum:
+
+<p style="text-align:center;font-size:1.1em"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>z</mi><mo>=</mo><msub><mi>W</mi><mi>1</mi></msub><msub><mi>X</mi><mi>1</mi></msub><mo>+</mo><msub><mi>W</mi><mi>2</mi></msub><msub><mi>X</mi><mi>2</mi></msub><mo>+</mo><mi>B</mi></math></p>
+
+Where:
+
+- X₁ = Acceleration standard deviation.
+- X₂ = Average gyroscope magnitude.
+- W₁, W₂ = Weights learned during training.
+- B = Bias learned during training.
+
+Logistic regression uses the sigmoid function to calculate probability:
+
+<p style="text-align:center;font-size:1.1em"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>P</mi><mo>=</mo><mfrac><mrow><mn>1</mn></mrow><mrow><mn>1</mn><mo>+</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>z</mi></mrow></msup></mrow></mfrac></math></p>
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 220" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Sigmoid function"><path d="M40 180 H325" stroke="currentColor" fill="none" opacity=".12"/><text x="32" y="184" font-size="10" text-anchor="end" fill="currentColor">0</text><path d="M40 141.25 H325" stroke="currentColor" fill="none" opacity=".12"/><text x="32" y="145.25" font-size="10" text-anchor="end" fill="currentColor">0.25</text><path d="M40 102.5 H325" stroke="currentColor" fill="none" opacity=".12"/><text x="32" y="106.5" font-size="10" text-anchor="end" fill="currentColor">0.5</text><path d="M40 63.75 H325" stroke="currentColor" fill="none" opacity=".12"/><text x="32" y="67.75" font-size="10" text-anchor="end" fill="currentColor">0.75</text><path d="M40 25 H325" stroke="currentColor" fill="none" opacity=".12"/><text x="32" y="29" font-size="10" text-anchor="end" fill="currentColor">1</text><rect x="40" y="25" width="142.5" height="155" rx="0" fill="#3b82f6" fill-opacity=".04" stroke="#3b82f6"/><rect x="182.5" y="25" width="142.5" height="155" rx="0" fill="#0d9488" fill-opacity=".05" stroke="#0d9488"/><path d="M40 20 V180 H325" stroke="currentColor" fill="none" /><path d="M40 102.5 H325 M182.5 25 V180" stroke="#94a3b8" fill="none" stroke-dasharray="4 4"/><polyline points="40,179.6167434107216 42.85,179.56801558604846 45.7,179.51311194085145 48.55,179.4512550157533 51.4,179.38157090190592 54.25,179.30307766005413 57.1,179.21467245331274 59.95,179.1151172795614 62.8,179.0030231876276 65.65,178.87683286264613 68.5,178.73480147126023 71.35,178.57497566807035 74.2,178.39517068268077 77.05000000000001,178.19294543400088 79.9,177.96557565774907 82.75,177.71002508754268 85.6,177.42291480327836 88.45,177.10049095707504 91.30000000000001,176.7385912118274 94.15,176.3326103859035 97,175.8774659955858 99.85,175.3675646304364 102.7,174.79677039137022 105.55,174.1583769711661 108.4,173.44508536448475 111.25,172.64898965747716 114.10000000000001,171.76157385830012 116.95,170.77372327364228 119.8,169.67575448586095 122.65,168.45746849926564 125.5,167.10823204344203 128.35000000000002,165.61709226684067 131.2,163.97293002397132 134.05,162.16465653293977 136.9,160.1814572205424 139.75,158.0130849404244 142.60000000000002,155.6502023227548 145.45,153.08476971205423 148.3,150.31047097297255 151.15,147.3231645109492 154,144.12134144234773 156.85000000000002,140.70656741733762 159.7,137.08387979428042 162.55,133.26210848039352 165.4,129.2540876455029 168.25,125.07672746499831 171.1,120.75092058923362 173.95000000000002,116.30126727909311 176.8,111.75561563641492 179.65,107.14442802350862 182.5,102.5 185.35,97.85557197649138 188.20000000000002,93.24438436358508 191.05,88.69873272090693 193.9,84.24907941076643 196.75,79.92327253500171 199.6,75.74591235449714 202.45000000000002,71.73789151960649 205.3,67.91612020571957 208.15,64.29343258266238 211,60.87865855765227 213.85,57.67683548905083 216.70000000000002,54.689529027027476 219.55,51.915230287945775 222.4,49.34979767724519 225.25,46.98691505957561 228.1,44.8185427794576 230.95000000000002,42.83534346706023 233.8,41.027069976028685 236.65,39.38290773315936 239.5,37.89176795655797 242.35,36.542531500734356 245.20000000000002,35.32424551413905 248.05,34.22627672635775 250.9,33.238426141699875 253.75,32.35101034252284 256.6,31.554914635515246 259.45000000000005,30.841623028833908 262.3,30.203229608629783 265.15,29.63243536956361 268,29.122534004414206 270.85,28.667389614096493 273.70000000000005,28.261408788172588 276.55,27.89950904292496 279.4,27.57708519672164 282.25,27.289974912457325 285.1,27.03442434225093 287.95000000000005,26.807054565999124 290.8,26.60482931731923 293.65,26.42502433192965 296.5,26.265198528739774 299.35,26.123167137353875 302.2,25.996976812372395 305.05,25.88488272043864 307.90000000000003,25.785327546687256 310.75,25.69692233994587 313.6,25.618429098094083 316.45,25.548744984246724 319.3,25.486888059148555 322.15000000000003,25.43198441395154 325,25.383256589278375" stroke="#0d9488" stroke-width="2.8" fill="none"/><text x="40" y="195" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">-6</text><text x="87.5" y="195" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">-4</text><text x="135" y="195" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">-2</text><text x="182.5" y="195" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">0</text><text x="230" y="195" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">2</text><text x="277.5" y="195" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">4</text><text x="325" y="195" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">6</text><text x="12" y="102" transform="rotate(-90 12 102)" text-anchor="middle" font-size="10" fill="currentColor">Probability</text><text x="182" y="213" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Weighted sum (z)</text><text x="104" y="49" text-anchor="middle" font-size="10" font-weight="400" fill="#3b82f6">Stationary</text><text x="252" y="153" text-anchor="middle" font-size="10" font-weight="400" fill="#0d9488">Moving</text></svg>
+
+If the probability is greater than 0.5, classify the device as moving. Otherwise, classify it as stationary.
+
+For binary classification, we can directly compare the weighted sum with zero instead of calculating the sigmoid function. This reduces computation on the ESP32.
+
+## Step 8: Train the AI model using Python
+
+Create a file named `train_model.py`.
+
+```python
+import numpy as np
+import pandas as pd
+
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score
+from sklearn.metrics import classification_report
+from sklearn.metrics import confusion_matrix
+
+# Load training and testing datasets
+train = pd.read_csv("train.csv")
+test = pd.read_csv("test.csv")
+
+features = ["accel_std", "gyro_mean"]
+
+# Separate input features and output labels
+X_train = train[features].to_numpy()
+y_train = train["label"].to_numpy()
+
+X_test = test[features].to_numpy()
+y_test = test["label"].to_numpy()
+
+# Normalize input features
+scaler = StandardScaler()
+
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+
+# Create machine learning model
+model = LogisticRegression(max_iter=1000)
+
+# Train the model
+model.fit(X_train_scaled, y_train)
+
+# Test the trained model
+predictions = model.predict(X_test_scaled)
+
+print("Accuracy:",
+      accuracy_score(y_test, predictions))
+
+print("Classification Report:")
+print(classification_report(
+    y_test, predictions, zero_division=0
+))
+
+print("Confusion Matrix:")
+print(confusion_matrix(y_test, predictions))
+
+print("Weights:", model.coef_)
+print("Bias:", model.intercept_)
+
+# Combine normalization and model parameters
+# to simplify inference on ESP32
+weights = model.coef_[0] / scaler.scale_
+
+bias = model.intercept_[0] - np.dot(
+    weights, scaler.mean_
+)
+
+# Export model parameters into a C header
+with open("model.h", "w") as file:
+    file.write("#pragma once\n")
+
+    file.write(
+        f"#define MODEL_W1 ({weights[0]:.9e}f)\n"
+    )
+
+    file.write(
+        f"#define MODEL_W2 ({weights[1]:.9e}f)\n"
+    )
+
+    file.write(
+        f"#define MODEL_BIAS ({bias:.9e}f)\n"
+    )
+
+print("Model exported to model.h")
+```
+
+Scikit-learn provides the [Logistic Regression](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html) implementation and [StandardScaler](https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.StandardScaler.html) for feature normalization.
+
+Execute the Python program:
+
+```bash
+python train_model.py
+```
+
+Example output:
+
+```text
+Accuracy: 0.95
+
+Confusion Matrix:
+[[29  1]
+ [ 2 28]]
+
+Model exported to model.h
+```
+
+This is an illustrative result, not a measured result from physical hardware.
+
+The model has now learned the relationship between sensor features and motion labels.
+
+## Step 9: Evaluate model accuracy
+
+Suppose the model was tested using 60 samples.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 105" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Example model accuracy: 95 percent, 57 out of 60 correct predictions"><circle cx="274" cy="52" r="40" stroke="#94a3b8" stroke-opacity=".2" stroke-width="10" fill="none"/><circle cx="274" cy="52" r="40" stroke="#0d9488" stroke-width="10" fill="none" stroke-dasharray="238.76 251.33" transform="rotate(-90 274 52)" stroke-linecap="round"/><text x="274" y="57" text-anchor="middle" font-size="19" font-weight="700" fill="currentColor">95%</text><text x="112" y="30" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">Example model accuracy</text><text x="112" y="57" text-anchor="middle" font-size="26" font-weight="700" fill="#0d9488">95%</text><text x="112" y="78" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">57 out of 60 correct predictions</text></svg>
+
+**Confusion matrix**
+
+| Actual ↓ / Predicted → | Stationary | Moving |
+|---|---:|---:|
+| Stationary | 29 (Correct) | 1 (Incorrect) |
+| Moving | 2 (Incorrect) | 28 (Correct) |
+
+*Illustrative model evaluation using an independent testing dataset.*
+
+Accuracy is calculated as:
+
+<p style="text-align:center;font-size:1.1em"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>Accuracy</mi><mo>=</mo><mfrac><mrow><mtext>Correct Predictions</mtext></mrow><mrow><mtext>Total Predictions</mtext></mrow></mfrac><mo>×</mo><mn>100</mn></math></p>
+<p style="text-align:center;font-size:1.1em"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>Accuracy</mi><mo>=</mo><mfrac><mrow><mn>57</mn></mrow><mrow><mn>60</mn></mrow></mfrac><mo>×</mo><mn>100</mn><mo>=</mo><mn>95</mn><mo>%</mo></math></p>
+
+If accuracy is low, collect more diverse sensor data, improve feature extraction or train a different model.
+
+## Step 10: Deploy the AI model on ESP32
+
+The Python training program automatically generates a file named `model.h`.
+
+It will contain parameters similar to:
+
+```c
+#pragma once
+
+#define MODEL_W1   (4.25f)
+#define MODEL_W2   (2.73f)
+#define MODEL_BIAS (-1.82f)
+```
+
+These are example weights. Always use the actual generated `model.h` file.
+
+Copy this file into the same directory as `EmbeddedAI.ino`.
+
+Change the following line in the Arduino firmware:
+
+```c
+#define COLLECT_DATA 1
+```
+
+To:
+
+```c
+#define COLLECT_DATA 0
+```
+
+Recompile and upload the firmware.
+
+The ESP32 now executes the trained machine learning model locally.
+
+The core inference code is simply:
+
+```c
+float score = MODEL_W1 * accel_std +
+              MODEL_W2 * gyro_mean +
+              MODEL_BIAS;
+
+if (score > 0)
+    Serial.println("MOVING");
+else
+    Serial.println("STATIONARY");
+```
+
+**Time complexity:** O(1) for model inference.
+
+**Space complexity:** O(1) for model inference.
+
+The model contains only two weights and one bias, representing 12 bytes of parameters if stored as three 32-bit floating-point values. The complete firmware requires additional memory for sensor drivers, libraries, feature extraction and execution.
+
+## Step 11: Test real-time AI inference
+
+Open the Arduino Serial Monitor.
+
+**Serial Monitor — 115200 baud**
+
+*Illustrative output*
+
+```text
+00:00:01 STATIONARY
+00:00:02 STATIONARY
+00:00:03 STATIONARY
+00:00:04 MOVING
+00:00:05 MOVING
+00:00:06 MOVING
+00:00:07 STATIONARY
+00:00:08 STATIONARY
+```
+
+Keep the sensor stationary and observe the output. Then move or rotate the sensor and observe how the prediction changes.
+
+The computer is now only displaying the results. All AI inference is happening on the ESP32.
+
+## Step 12: Understand how inference works
+
+The following interactive example demonstrates how a simple trained model makes decisions.
+
+<section data-motion-ai-simulator style="border:1px solid #94a3b8;border-radius:12px;padding:1em;margin:1em 0">
+<h4>Embedded AI inference simulator</h4>
+<p>Uses illustrative model weights. Adjust the sensor features to see how the prediction changes.</p>
+<p><label>Acceleration standard deviation: <strong data-motion-acc-value>0.05 m/s²</strong><input data-motion-acc type="range" min="0" max="3" step="0.05" value="0.05" style="display:block;width:100%"></label></p>
+<p><label>Average gyroscope magnitude: <strong data-motion-gyro-value>0.05 rad/s</strong><input data-motion-gyro type="range" min="0" max="3" step="0.05" value="0.05" style="display:block;width:100%"></label></p>
+<p>Model score: <strong data-motion-score>-1.471</strong> &nbsp; Estimated moving probability: <strong data-motion-prob>18.7%</strong></p>
+<progress data-motion-bar max="100" value="18.7" style="width:100%"></progress>
+<p>Learned decision boundary and current input</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 230" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Learned decision boundary and current input"><rect x="45" y="12" width="275" height="180" rx="0" fill="#0d9488" fill-opacity=".09" stroke="#0d9488"/><polygon points="45,192 84.25490196078431,192 45,152" fill="#3b82f6" fill-opacity=".2"/><path d="M45 12 V192 M45 192 H320" stroke="currentColor" fill="none" opacity=".13"/><text x="45" y="207" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">0</text><text x="36" y="196" font-size="10" text-anchor="end" fill="currentColor">0</text><path d="M136.66666666666669 12 V192 M45 132 H320" stroke="currentColor" fill="none" opacity=".13"/><text x="136.66666666666669" y="207" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">1</text><text x="36" y="136" font-size="10" text-anchor="end" fill="currentColor">1</text><path d="M228.33333333333334 12 V192 M45 72 H320" stroke="currentColor" fill="none" opacity=".13"/><text x="228.33333333333334" y="207" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">2</text><text x="36" y="76" font-size="10" text-anchor="end" fill="currentColor">2</text><path d="M320 12 V192 M45 12 H320" stroke="currentColor" fill="none" opacity=".13"/><text x="320" y="207" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">3</text><text x="36" y="16" font-size="10" text-anchor="end" fill="currentColor">3</text><path d="M45 12 V192 H320" stroke="currentColor" fill="none" /><path d="M45 152 L84.25490196078431 192" stroke="#d97706" fill="none" stroke-width="2"/><circle data-motion-dot cx="49.583333333333336" cy="189" r="6" fill="#3b82f6" stroke="currentColor" stroke-width="1.5"/><text x="219" y="70" text-anchor="middle" font-size="12" font-weight="400" fill="#0d9488">MOVING</text><text x="180" y="224" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Acceleration standard deviation</text><text x="12" y="102" font-size="10" text-anchor="middle" transform="rotate(-90 12 102)" fill="currentColor">Gyroscope mean</text></svg>
+<p>Prediction: <strong data-motion-prediction aria-live="polite">STATIONARY</strong></p>
+<button type="button" data-motion-stationary>Simulate stationary</button>
+<button type="button" data-motion-moving>Simulate movement</button>
+</section>
+<script src="/static/embedded-ai-motion.js?v=1" defer></script>
+
+This is the same fundamental process that occurs inside the ESP32 during inference.
+
+## Step 13: Understand training vs inference
+
+| Feature | Training | Inference |
+|---|---|---|
+| Purpose | Learn patterns | Make predictions |
+| Executed on | Computer | ESP32 |
+| Input | Labeled sensor dataset | Live sensor data |
+| Output | Weights and bias | Predicted class |
+| Computational requirement | Relatively high | Very low |
+| Model parameters | Updated during training | Fixed during inference |
+| Software | Python, Scikit-learn | Embedded C/C++ |
+| Frequency | Whenever retraining is needed | Approximately every second |
+
+## Step 14: Complete project directory structure
+
+```text
+EmbeddedAI/
+│
+├── EmbeddedAI.ino
+│
+├── model.h
+│
+├── collect_data.py
+│
+├── train_model.py
+│
+├── train.csv
+│
+└── test.csv
+```
+
+| File | Purpose |
+|---|---|
+| EmbeddedAI.ino | ESP32 firmware |
+| model.h | Trained AI model parameters |
+| collect_data.py | Sensor data collection |
+| train_model.py | Model training and conversion |
+| train.csv | Training dataset |
+| test.csv | Independent testing dataset |
+
+## Step 15: Common problems and debugging
+
+| Problem | Possible solution |
+|---|---|
+| MPU6050 not detected | Check power, I2C wiring and device address |
+| Serial port not opening | Close Serial Monitor and verify COM port |
+| Python not receiving data | Verify baud rate and firmware collection mode |
+| Model always predicts moving | Check feature values, labels and exported weights |
+| Low model accuracy | Collect more diverse training data |
+| Incorrect predictions after deployment | Ensure training and inference use identical feature extraction |
+| Slow inference | Reduce sample window size or optimize calculations |
+| Sensor readings saturating | Select an appropriate accelerometer and gyroscope range |
+| High test accuracy but poor real-world results | Collect independent testing data under different conditions |
+
+## Step 16: How to upgrade this project
+
+Once the basic project is working, gradually move towards more advanced Embedded AI concepts.
+
+| Level | Project improvement | Concepts learned |
+|---|---|---|
+| 1 | Stationary vs moving detection | Basic machine learning |
+| 2 | Walking, running and shaking detection | Multiclass classification |
+| 3 | Human activity recognition | Feature engineering |
+| 4 | Replace Logistic Regression with a neural network | Deep learning |
+| 5 | Deploy using TensorFlow Lite Micro | TinyML inference runtime |
+| 6 | Implement INT8 quantization | Model optimization |
+| 7 | Integrate FreeRTOS tasks | Real-time AI applications |
+| 8 | Use STM32 with CMSIS-NN | Optimized ARM inference |
+| 9 | Deploy computer vision on Raspberry Pi | Embedded Linux AI |
+| 10 | Deploy AI on GPU or NPU | Hardware acceleration |
+
+## Recommended Embedded AI project learning path
+
+1. **Motion detection using ESP32** — Sensor interfacing, data collection and basic ML
+2. **Human activity recognition** — Multiclass classification and feature extraction
+3. **Keyword recognition using TinyML** — Audio processing and neural networks
+4. **Object detection using Raspberry Pi** — Computer vision, Linux and inference engines
+5. **AI model quantization and benchmarking** — INT8, FP16, latency and memory optimization
+6. **AI inference on NVIDIA Jetson** — GPU acceleration, CUDA and TensorRT
+7. **AI accelerator device driver development** — Linux drivers, MMIO, DMA, IOMMU and interrupts
+
+## Conclusion
+
+This simple project demonstrates the complete Embedded AI development lifecycle:
+
+```text
+Sensor Data
+     ↓
+Data Collection
+     ↓
+Feature Extraction
+     ↓
+Machine Learning Training
+     ↓
+Model Evaluation
+     ↓
+Model Conversion
+     ↓
+Embedded Deployment
+     ↓
+Real-Time AI Inference
+```
+
+The most important concept is that **AI training can happen on a powerful computer, while inference can happen on a resource-constrained microcontroller.**
+
+A basic machine learning model is sufficient to understand this process. After mastering these fundamentals, engineers can move towards neural networks, TinyML, TensorFlow Lite Micro, model quantization, GPU/NPU acceleration and AI system software development.
+
+The implementation above uses documented sensor and machine learning APIs, but it has not been physically tested on an ESP32 in this demonstration.
