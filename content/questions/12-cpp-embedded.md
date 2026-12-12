@@ -1475,6 +1475,716 @@ However, these are programming conventions, not language restrictions. A structu
 
 Both support the same object-oriented programming features and follow the same memory layout and performance rules when otherwise defined equivalently.
 
+### What are the differences between function overloading, function overriding and operator overloading? {E}
+
+Function overloading, function overriding and operator overloading are C++ features that enable polymorphism, code reuse and flexible software design.
+
+- **Function overloading:** Same function name with different parameter lists.
+- **Function overriding:** A derived class provides its own implementation of a base-class virtual function.
+- **Operator overloading:** Provides a user-defined implementation of an existing operator for user-defined types.
+
+## 1. Function overloading vs function overriding vs operator overloading
+
+| Feature | Function Overloading | Function Overriding | Operator Overloading |
+|---|---|---|---|
+| Polymorphism | Compile-time | Runtime when called virtually | Typically compile-time |
+| Purpose | Same function name for different inputs | Redefine inherited behavior | Define operator behavior for user-defined types |
+| Inheritance required | No | Yes | No |
+| Function name | Same | Same | Operator keyword |
+| Parameters | Must have distinguishable parameter lists or qualifiers | Must match the required overriding signature | Depends on the operator |
+| Virtual keyword | Not required | Base function must be virtual | Not normally required |
+| Return type | Cannot distinguish overloads alone | Same or permitted covariant return type | Depends on implementation |
+| Binding | Early binding | Typically late binding | Typically early binding |
+| Runtime overhead | No inherent dispatch overhead | Potential virtual dispatch overhead | No inherent dispatch overhead |
+| Embedded use case | UART transmission APIs | Hardware-specific device drivers | Register masks and sensor calculations |
+
+## 2. Function overloading
+
+**Function overloading allows multiple functions to have the same name but different parameter lists within the same scope.**
+
+The compiler selects the appropriate function based on the supplied arguments.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 200" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Function overload resolution"><rect x="65" y="5" width="210" height="34" rx="5" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".10"/><text x="170" y="26" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Function Call: send()</text><path d="M170 39 V57" stroke="currentColor" fill="none"/><rect x="65" y="57" width="210" height="36" rx="5" stroke="#94a3b8" fill="#94a3b8" fill-opacity=".10"/><text x="170" y="72" font-size="11" font-weight="600" text-anchor="middle" fill="currentColor">Compiler</text><text x="170" y="85" font-size="9" font-weight="400" text-anchor="middle" fill="currentColor">Overload resolution</text><path d="M170 93 V113 H56 V132 M170 113 V132 M170 113 H284 V132" stroke="currentColor" fill="none"/><rect x="5" y="132" width="102" height="48" rx="5" stroke="#0d9488" fill="#0d9488" fill-opacity=".10"/><text x="56" y="151" font-size="10.5" font-weight="600" text-anchor="middle" fill="currentColor">send(byte)</text><text x="56" y="168" font-size="10" font-weight="400" text-anchor="middle" fill="currentColor">Single byte</text><rect x="119" y="132" width="102" height="48" rx="5" stroke="#0d9488" fill="#0d9488" fill-opacity=".10"/><text x="170" y="151" font-size="10.5" font-weight="600" text-anchor="middle" fill="currentColor">send(string)</text><text x="170" y="168" font-size="10" font-weight="400" text-anchor="middle" fill="currentColor">Text data</text><rect x="233" y="132" width="102" height="48" rx="5" stroke="#0d9488" fill="#0d9488" fill-opacity=".10"/><text x="284" y="151" font-size="10.5" font-weight="600" text-anchor="middle" fill="currentColor">send(buf, len)</text><text x="284" y="168" font-size="10" font-weight="400" text-anchor="middle" fill="currentColor">Data buffer</text><text x="170" y="196" font-size="10" font-weight="400" text-anchor="middle" fill="currentColor">Function selection occurs at compile time</text></svg>
+
+Functions can be overloaded by changing:
+
+- Number of parameters.
+- Types of parameters.
+- Order of parameter types.
+- Applicable member-function qualifiers, such as `const`.
+
+#### Embedded system use case: UART driver
+
+A UART driver may need to transmit a single byte, a string or an entire data buffer.
+
+Instead of creating three different function names, we can use function overloading.
+
+```cpp
+#include <iostream>
+#include <stdint.h>
+#include <stddef.h>
+
+class UART {
+public:
+	// Send a single byte
+	void send(uint8_t data)
+	{
+		std::cout << "Sending byte: "
+		          << (int)data << "\n";
+	}
+
+	// Send a string
+	void send(const char *str)
+	{
+		std::cout << "Sending string: "
+		          << str << "\n";
+	}
+
+	// Send a data buffer
+	void send(const uint8_t *buffer, size_t len)
+	{
+		std::cout << "Sending buffer: ";
+
+		for (size_t i = 0; i < len; i++)
+			std::cout << (int)buffer[i] << " ";
+
+		std::cout << "\n";
+	}
+};
+
+int main()
+{
+	UART uart;
+
+	uint8_t buffer[] = {10, 20, 30};
+
+	uart.send(static_cast<uint8_t>(100));
+	uart.send("Hello");
+	uart.send(buffer, sizeof(buffer));
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+Sending byte: 100
+Sending string: Hello
+Sending buffer: 10 20 30
+```
+
+The compiler selects the appropriate `send()` function based on the arguments passed.
+
+#### Can functions be overloaded by changing only their return type?
+
+No.
+
+```cpp
+int readSensor()
+{
+	return 100;
+}
+
+float readSensor()
+{
+	return 100.5f;
+}
+```
+
+This results in a compilation error because both functions have the same name and parameter list.
+
+However, the following is valid:
+
+```cpp
+int readSensor(int channel)
+{
+	return 100;
+}
+
+float readSensor(float scale)
+{
+	return 100.5f * scale;
+}
+```
+
+The parameter types are different, allowing the compiler to distinguish between the functions.
+
+#### Advantages in embedded systems
+
+- Provides a consistent API for different data types.
+- Improves code readability.
+- Does not require inheritance.
+- Does not require virtual function tables.
+- Allows compiler optimizations and function inlining.
+
+#### Other embedded use cases
+
+| Driver | Overloaded functions |
+|---|---|
+| UART | Send byte, string or buffer |
+| SPI | Transfer byte or block of data |
+| GPIO | Configure pin with different parameters |
+| Display | Draw pixel, line or rectangle using distinguishable signatures |
+| Logger | Log integer, floating-point or string values |
+| Timer | Configure timeout using different duration types |
+
+---
+
+## 3. Function overriding
+
+**Function overriding occurs when a derived class provides its own implementation of a virtual function declared in a base class.**
+
+It enables runtime polymorphism when the function is called through a base-class pointer or reference.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 245" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Function overriding in sensor drivers"><rect x="75" y="5" width="190" height="65" rx="5" stroke="#8b5cf6" fill="#8b5cf6" fill-opacity=".10"/><text x="170" y="24" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Sensor — Base Class</text><path d="M75 33 H265" stroke="currentColor" fill="none"/><text x="170" y="51" font-size="11" font-weight="400" text-anchor="middle" fill="currentColor">virtual read()</text><path d="M170 70 V92 H84 V112 M170 92 H256 V112" stroke="currentColor" fill="none"/><rect x="5" y="112" width="158" height="68" rx="5" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".10"/><text x="84" y="132" font-size="11" font-weight="600" text-anchor="middle" fill="currentColor">TemperatureSensor</text><text x="84" y="150" font-size="11" font-weight="400" text-anchor="middle" fill="currentColor">read() override</text><text x="84" y="167" font-size="9.5" font-weight="400" text-anchor="middle" fill="currentColor">Temperature: 28.5°C</text><rect x="177" y="112" width="158" height="68" rx="5" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".10"/><text x="256" y="132" font-size="11" font-weight="600" text-anchor="middle" fill="currentColor">PressureSensor</text><text x="256" y="150" font-size="11" font-weight="400" text-anchor="middle" fill="currentColor">read() override</text><text x="256" y="167" font-size="9.5" font-weight="400" text-anchor="middle" fill="currentColor">Pressure: 1013.25 hPa</text><rect x="30" y="198" width="280" height="40" rx="5" stroke="#0d9488" fill="#0d9488" fill-opacity=".10"/><text x="170" y="214" font-size="11" font-weight="600" text-anchor="middle" fill="currentColor">Same interface: sensor.read()</text><text x="170" y="229" font-size="10" font-weight="400" text-anchor="middle" fill="currentColor">Different implementations at runtime</text></svg>
+
+#### Embedded system use case: Sensor device drivers
+
+Different sensors may use different communication protocols, registers and initialization sequences.
+
+However, the application can access all sensors using a common interface.
+
+```cpp
+#include <iostream>
+
+class Sensor {
+public:
+	virtual float read() = 0;
+
+	virtual ~Sensor() = default;
+};
+
+class TemperatureSensor : public Sensor {
+public:
+	float read() override
+	{
+		// Read temperature sensor over I2C
+		return 28.5f;
+	}
+};
+
+class PressureSensor : public Sensor {
+public:
+	float read() override
+	{
+		// Read pressure sensor over SPI
+		return 1013.25f;
+	}
+};
+
+void readSensor(Sensor &sensor)
+{
+	std::cout << sensor.read() << "\n";
+}
+
+int main()
+{
+	TemperatureSensor temperature;
+	PressureSensor pressure;
+
+	readSensor(temperature);
+	readSensor(pressure);
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+28.5
+1013.25
+```
+
+The same `readSensor()` function executes different implementations depending on the actual object passed to it.
+
+The readings are illustrative values representing hardware-specific sensor operations.
+
+#### Rules of function overriding
+
+- The base-class function must be virtual.
+- The function name must match.
+- The parameter types must match.
+- Relevant `const` and reference qualifiers must match.
+- The return type must match or satisfy covariant return rules.
+- The overriding function must satisfy applicable exception specification requirements.
+
+Using the `override` keyword is strongly recommended because it allows the compiler to detect incorrect overriding signatures.
+
+#### What happens if the function signature does not match?
+
+```cpp
+class Base {
+public:
+	virtual void send(int data)
+	{
+	}
+};
+
+class Derived : public Base {
+public:
+	void send(float data) override
+	{
+	}
+};
+```
+
+This results in a compilation error because `send(float)` does not override `send(int)`.
+
+Without the `override` keyword, the derived function would hide the base-class function name rather than override it.
+
+#### How does function overriding work internally?
+
+Most C++ compilers implement virtual function dispatch using a **vtable (virtual function table)** and **vptr (virtual table pointer)**.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 275" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Virtual function dispatch"><rect x="20" y="5" width="300" height="42" rx="5" stroke="#94a3b8" fill="#94a3b8" fill-opacity=".10"/><text x="170" y="22" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Base-Class Pointer / Reference</text><text x="170" y="37" font-size="10" font-weight="400" text-anchor="middle" fill="currentColor">Sensor *sensor</text><path d="M170 47 v12" stroke="currentColor" fill="none"/><rect x="20" y="59" width="300" height="42" rx="5" stroke="#94a3b8" fill="#94a3b8" fill-opacity=".10"/><text x="170" y="76" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Derived Object</text><text x="170" y="91" font-size="10" font-weight="400" text-anchor="middle" fill="currentColor">TemperatureSensor</text><path d="M170 101 v12" stroke="currentColor" fill="none"/><rect x="20" y="113" width="300" height="42" rx="5" stroke="#94a3b8" fill="#94a3b8" fill-opacity=".10"/><text x="170" y="130" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Virtual Table Pointer (vptr)</text><text x="170" y="145" font-size="10" font-weight="400" text-anchor="middle" fill="currentColor">Points to the associated virtual table</text><path d="M170 155 v12" stroke="currentColor" fill="none"/><rect x="20" y="167" width="300" height="42" rx="5" stroke="#8b5cf6" fill="#8b5cf6" fill-opacity=".10"/><text x="170" y="184" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Virtual Function Table (vtable)</text><text x="170" y="199" font-size="10" font-weight="400" text-anchor="middle" fill="currentColor">Address of TemperatureSensor::read()</text><path d="M170 209 v12" stroke="currentColor" fill="none"/><rect x="20" y="221" width="300" height="45" rx="5" stroke="#0d9488" fill="#0d9488" fill-opacity=".10"/><text x="170" y="239" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">Execute TemperatureSensor::read()</text><text x="170" y="254" font-size="10" font-weight="400" text-anchor="middle" fill="currentColor">Hardware-specific implementation</text></svg>
+
+A typical virtual function call involves:
+
+1. Reading the object's vptr.
+2. Accessing the corresponding vtable entry.
+3. Obtaining the function address.
+4. Performing an indirect function call.
+5. Executing the derived-class implementation.
+
+The exact implementation depends on the compiler and ABI. The compiler may eliminate virtual dispatch through devirtualization when the actual object type is known.
+
+#### Advantages and limitations in embedded systems
+
+| Advantages | Limitations |
+|---|---|
+| Hardware-independent application code | Potential virtual dispatch overhead |
+| Common driver interfaces | Additional object memory for vptr |
+| Runtime driver selection | Virtual tables consume storage |
+| Easier hardware migration | Can complicate execution-time analysis |
+| Easier mocking and unit testing | May restrict function inlining |
+
+Virtual functions do not inherently require dynamic memory allocation, exceptions or RTTI.
+
+---
+
+## 4. Operator overloading
+
+**Operator overloading allows existing C++ operators to perform user-defined operations on class or structure objects.**
+
+For example, the `+` operator normally adds numerical values. Operator overloading allows it to also add two sensor-data objects, vectors or fixed-point numerical objects.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 181" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Overloaded vector addition"><rect x="5" y="5" width="150" height="46" rx="5" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".10"/><text x="80" y="23" font-size="11" font-weight="600" text-anchor="middle" fill="currentColor">Vector A</text><text x="80" y="39" font-size="12" font-weight="400" text-anchor="middle" fill="currentColor">(10, 20, 30)</text><rect x="185" y="5" width="150" height="46" rx="5" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".10"/><text x="260" y="23" font-size="11" font-weight="600" text-anchor="middle" fill="currentColor">Vector B</text><text x="260" y="39" font-size="12" font-weight="400" text-anchor="middle" fill="currentColor">(5, 10, 15)</text><path d="M80 51 V68 H170 M260 51 V68 H170 M170 68 V80" stroke="currentColor" fill="none"/><rect x="70" y="80" width="200" height="37" rx="5" stroke="#8b5cf6" fill="#8b5cf6" fill-opacity=".10"/><text x="170" y="103" font-size="12" font-weight="600" text-anchor="middle" fill="currentColor">operator+()</text><path d="M170 117 V135" stroke="currentColor" fill="none"/><rect x="70" y="135" width="200" height="40" rx="5" stroke="#0d9488" fill="#0d9488" fill-opacity=".10"/><text x="170" y="151" font-size="11" font-weight="600" text-anchor="middle" fill="currentColor">Result Vector</text><text x="170" y="166" font-size="12" font-weight="400" text-anchor="middle" fill="currentColor">(15, 30, 45)</text></svg>
+
+#### Embedded system use case: Three-axis sensor data processing
+
+Accelerometers, gyroscopes and magnetometers frequently produce three-dimensional vector data.
+
+Operator overloading can simplify vector calculations used in robotics, aerospace, automotive systems and sensor fusion.
+
+```cpp
+#include <iostream>
+
+class Vector3D {
+public:
+	float x;
+	float y;
+	float z;
+
+	Vector3D(float a, float b, float c)
+		: x(a), y(b), z(c)
+	{
+	}
+
+	// Overload addition operator
+	Vector3D operator+(const Vector3D &other) const
+	{
+		return Vector3D(
+			x + other.x,
+			y + other.y,
+			z + other.z
+		);
+	}
+
+	// Overload subtraction operator
+	Vector3D operator-(const Vector3D &other) const
+	{
+		return Vector3D(
+			x - other.x,
+			y - other.y,
+			z - other.z
+		);
+	}
+
+	void display() const
+	{
+		std::cout << x << ", "
+		          << y << ", "
+		          << z << "\n";
+	}
+};
+
+int main()
+{
+	Vector3D sensor1(10, 20, 30);
+	Vector3D sensor2(5, 10, 15);
+
+	Vector3D sum = sensor1 + sensor2;
+	Vector3D diff = sensor1 - sensor2;
+
+	sum.display();
+	diff.display();
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+15, 30, 45
+5, 10, 15
+```
+
+The expression:
+
+```cpp
+Vector3D sum = sensor1 + sensor2;
+```
+
+Is equivalent to calling the member function:
+
+```cpp
+Vector3D sum = sensor1.operator+(sensor2);
+```
+
+#### Time and space complexity
+
+For the fixed three-dimensional vector implementation:
+
+- Time complexity: O(1).
+- Auxiliary space complexity: O(1).
+
+No heap allocation or virtual function dispatch is required by these operator implementations.
+
+## 5. Operator overloading for embedded register masks
+
+Operator overloading can also be used to implement type-safe register masks.
+
+Consider a peripheral control register containing the following bits.
+
+<section data-cpp-register-mask style="border:1px solid #94a3b8;border-radius:12px;padding:1em;margin:1em 0">
+<h4>Peripheral register mask simulator</h4>
+<p>Select flags to see how the bitwise OR operation combines register masks.</p>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">
+<div style="text-align:center"><small>Bit 7</small><div data-mask-bit="7" style="border:1px solid #94a3b8;background:transparent;border-radius:6px;padding:.5em;font-size:1.5em;font-weight:bold">0</div><small>Reserved</small></div><div style="text-align:center"><small>Bit 6</small><div data-mask-bit="6" style="border:1px solid #94a3b8;background:transparent;border-radius:6px;padding:.5em;font-size:1.5em;font-weight:bold">0</div><small>Reserved</small></div><div style="text-align:center"><small>Bit 5</small><div data-mask-bit="5" style="border:1px solid #94a3b8;background:transparent;border-radius:6px;padding:.5em;font-size:1.5em;font-weight:bold">0</div><small>Reserved</small></div><div style="text-align:center"><small>Bit 4</small><div data-mask-bit="4" style="border:1px solid #94a3b8;background:transparent;border-radius:6px;padding:.5em;font-size:1.5em;font-weight:bold">0</div><small>Reserved</small></div><div style="text-align:center"><small>Bit 3</small><div data-mask-bit="3" style="border:1px solid #94a3b8;background:transparent;border-radius:6px;padding:.5em;font-size:1.5em;font-weight:bold">0</div><small>INT_ENABLE</small></div><div style="text-align:center"><small>Bit 2</small><div data-mask-bit="2" style="border:1px solid #94a3b8;background:transparent;border-radius:6px;padding:.5em;font-size:1.5em;font-weight:bold">0</div><small>RX_ENABLE</small></div><div style="text-align:center"><small>Bit 1</small><div data-mask-bit="1" style="border:1px solid #0d9488;background:rgba(13,148,136,.15);border-radius:6px;padding:.5em;font-size:1.5em;font-weight:bold">1</div><small>TX_ENABLE</small></div><div style="text-align:center"><small>Bit 0</small><div data-mask-bit="0" style="border:1px solid #0d9488;background:rgba(13,148,136,.15);border-radius:6px;padding:.5em;font-size:1.5em;font-weight:bold">1</div><small>ENABLE</small></div>
+</div>
+<p><label><input type="checkbox" data-mask-flag="0" checked> ENABLE</label></p>
+<p><label><input type="checkbox" data-mask-flag="1" checked> TX_ENABLE</label></p>
+<p><label><input type="checkbox" data-mask-flag="2" > RX_ENABLE</label></p>
+<p><label><input type="checkbox" data-mask-flag="3" > INT_ENABLE</label></p>
+<div style="display:flex;gap:1em;flex-wrap:wrap"><div>Binary: <strong data-mask-binary>00000011</strong></div><div>Hexadecimal: <strong data-mask-hex>0x03</strong></div><div>Decimal: <strong data-mask-decimal>3</strong></div></div>
+<p><code data-mask-expression>Control flags = Control::ENABLE | Control::TX_ENABLE;</code></p>
+</section>
+<script src="/static/cpp-register-mask.js?v=1" defer></script>
+
+#### C++ implementation
+
+```cpp
+#include <iostream>
+#include <stdint.h>
+
+enum class Control : uint32_t {
+	NONE       = 0,
+	ENABLE     = 1U << 0,
+	TX_ENABLE  = 1U << 1,
+	RX_ENABLE  = 1U << 2,
+	INT_ENABLE = 1U << 3
+};
+
+// Overload bitwise OR operator
+constexpr Control operator|(Control a, Control b)
+{
+	return static_cast<Control>(
+		static_cast<uint32_t>(a) |
+		static_cast<uint32_t>(b)
+	);
+}
+
+// Overload bitwise AND operator
+constexpr Control operator&(Control a, Control b)
+{
+	return static_cast<Control>(
+		static_cast<uint32_t>(a) &
+		static_cast<uint32_t>(b)
+	);
+}
+
+int main()
+{
+	Control config = Control::ENABLE |
+	                 Control::TX_ENABLE |
+	                 Control::RX_ENABLE;
+
+	uint32_t value = static_cast<uint32_t>(config);
+
+	std::cout << "Register value: 0x"
+	          << std::hex << value << "\n";
+
+	if ((config & Control::TX_ENABLE) != Control::NONE)
+		std::cout << "TX enabled\n";
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+Register value: 0x7
+TX enabled
+```
+
+Using `enum class` with overloaded bitwise operators provides stronger type safety than using unrestricted integer masks.
+
+The generated mask can be used to configure a hardware register according to the peripheral's register specification.
+
+This example calculates the register value; it does not directly access a physical hardware register.
+
+#### Common overloaded operators in embedded systems
+
+| Operator | Embedded use case |
+|---|---|
+| `+` | Vector addition and fixed-point arithmetic |
+| `-` | Sensor offset compensation |
+| `*` | Matrix multiplication and scaling |
+| `[]` | Accessing ring buffer or array elements |
+| `==` | Comparing hardware configurations |
+| `&` | Register bit masking |
+| <code>&#124;</code> | Combining register flags |
+| `<<` | Bit shifting and stream interfaces |
+| `=` | Custom object assignment and resource management |
+| `()` | Callable objects and callback interfaces |
+
+## 6. Rules and limitations of operator overloading
+
+Operator overloading has certain language restrictions.
+
+- Cannot create new operators.
+- Cannot change operator precedence.
+- Cannot change operator associativity.
+- Cannot change the number of operands required by an operator.
+- For ordinary overloaded operators, at least one operand must have a class or enumeration type.
+- Cannot redefine an operator for built-in types alone.
+
+#### Operators that cannot be overloaded
+
+| Operator | Description |
+|---|---|
+| `::` | Scope resolution |
+| `.` | Member access |
+| `.*` | Pointer-to-member access |
+| `?:` | Conditional operator |
+| `sizeof` | Object or type size |
+| `alignof` | Type alignment |
+| `typeid` | Type information |
+
+For example, the following is invalid:
+
+```cpp
+int operator+(int a, int b)
+{
+	return a - b;
+}
+```
+
+C++ does not allow redefining the behavior of addition between two built-in integer operands.
+
+Operator overloading should preserve intuitive operator semantics. Overloading `+` to perform unrelated hardware initialization, for example, would make firmware harder to understand and maintain.
+
+---
+
+## 7. Function overloading vs function overriding: Important interview scenario
+
+Consider the following program.
+
+```cpp
+#include <iostream>
+
+class Base {
+public:
+	virtual void show(int value)
+	{
+		std::cout << "Base: " << value << "\n";
+	}
+};
+
+class Derived : public Base {
+public:
+	// Function overriding
+	void show(int value) override
+	{
+		std::cout << "Derived int: "
+		          << value << "\n";
+	}
+
+	// Function overloading
+	void show(float value)
+	{
+		std::cout << "Derived float: "
+		          << value << "\n";
+	}
+};
+
+int main()
+{
+	Derived obj;
+
+	Base *ptr = &obj;
+
+	obj.show(10);
+	obj.show(10.5f);
+
+	ptr->show(20);
+
+	return 0;
+}
+```
+
+**Output:**
+
+```text
+Derived int: 10
+Derived float: 10.5
+Derived int: 20
+```
+
+#### Step-by-step execution
+
+<div style="border:1px solid #94a3b8;border-radius:10px;padding:1em;margin:1em 0">
+<div style="display:grid;grid-template-columns:1fr auto 1fr;gap:.75em;align-items:center;padding:.75em 0;"><div><strong><code>obj.show(10)</code></strong><br><small>Integer argument</small></div><div>→</div><div><strong>Derived::show(int)</strong><br><small>Overload resolution</small></div></div><div style="display:grid;grid-template-columns:1fr auto 1fr;gap:.75em;align-items:center;padding:.75em 0;border-top:1px solid #94a3b8;"><div><strong><code>obj.show(10.5f)</code></strong><br><small>Floating-point argument</small></div><div>→</div><div><strong>Derived::show(float)</strong><br><small>Overload resolution</small></div></div><div style="display:grid;grid-template-columns:1fr auto 1fr;gap:.75em;align-items:center;padding:.75em 0;border-top:1px solid #94a3b8;"><div><strong><code>ptr-&gt;show(20)</code></strong><br><small>Base-class pointer</small></div><div>→</div><div><strong>Derived::show(int)</strong><br><small>Virtual dispatch</small></div></div>
+</div>
+
+An important concept is that **overload resolution occurs at compile time, while virtual dispatch may occur at runtime.**
+
+Both mechanisms can participate in the same function call.
+
+---
+
+## 8. What is function hiding in C++?
+
+Function hiding occurs when a derived class declares a function with the same name as a base-class function, hiding the base-class overloads from ordinary name lookup through the derived class.
+
+```cpp
+#include <iostream>
+
+class Base {
+public:
+	void send(int data)
+	{
+		std::cout << "Integer: " << data << "\n";
+	}
+};
+
+class Derived : public Base {
+public:
+	void send(const char *str)
+	{
+		std::cout << "String: " << str << "\n";
+	}
+};
+
+int main()
+{
+	Derived obj;
+
+	obj.send("Hello");
+
+	// Compilation error:
+	// Base::send(int) is hidden
+	// obj.send(100);
+
+	return 0;
+}
+```
+
+#### How can function hiding be prevented?
+
+Use a `using` declaration to introduce base-class overloads into the derived-class scope.
+
+```cpp
+class Derived : public Base {
+public:
+	using Base::send;
+
+	void send(const char *str)
+	{
+		std::cout << "String: " << str << "\n";
+	}
+};
+```
+
+Now both calls are valid:
+
+```cpp
+Derived obj;
+
+obj.send(100);
+obj.send("Hello");
+```
+
+**Output:**
+
+```text
+Integer: 100
+String: Hello
+```
+
+#### Overloading vs overriding vs hiding
+
+| Concept | Description |
+|---|---|
+| Overloading | Multiple functions with distinguishable signatures |
+| Overriding | Derived implementation of a base-class virtual function |
+| Hiding | Derived declaration hides base-class functions with the same name |
+| `using Base::function` | Makes base-class overloads visible in the derived-class scope |
+
+## 9. Memory and performance impact in embedded systems
+
+| Resource | Function Overloading | Function Overriding | Operator Overloading |
+|---|---|---|---|
+| Object RAM overhead | None inherently | Potential vptr overhead | None inherently |
+| Flash consumption | Separate function implementations | Virtual tables and implementations | Operator implementations |
+| CPU overhead | Normal function call | Potential indirect function call | Normal function call |
+| Function inlining | Generally possible | May require devirtualization | Generally possible |
+| Dynamic allocation required | No | No | No |
+| Real-time suitability | Excellent for bounded implementations | Depends on implementation and timing requirements | Excellent for bounded implementations |
+
+Function overloading and operator overloading are generally zero-overhead abstractions when compared with equivalent ordinary function implementations.
+
+However, their actual cost depends on the implementation. An overloaded operator that dynamically allocates memory or performs a large matrix multiplication can still be expensive.
+
+## 10. Which technique should be used in embedded systems?
+
+| Requirement | Suitable technique |
+|---|---|
+| Send different types of data through UART | Function overloading |
+| Support different sensor implementations | Function overriding |
+| Perform three-axis vector calculations | Operator overloading |
+| Select hardware drivers at runtime | Function overriding |
+| Provide different initialization parameters | Function overloading |
+| Implement fixed-point arithmetic | Operator overloading |
+| Build type-safe register masks | Operator overloading |
+| Implement a common hardware abstraction layer | Function overriding |
+| Provide multiple interfaces without virtual dispatch | Function overloading |
+| Compare peripheral configurations | Operator overloading |
+
+## Conclusion
+
+- **Function overloading:** Same function name, different parameters. Used for flexible APIs and compile-time polymorphism.
+- **Function overriding:** Same virtual function interface, different derived-class implementations. Used for runtime polymorphism and hardware-independent driver frameworks.
+- **Operator overloading:** Provides custom behavior for existing operators. Used for vector calculations, fixed-point arithmetic, register masks and other user-defined types.
+
+**In embedded C++, function overloading and operator overloading help create efficient and readable interfaces, while function overriding enables flexible and extensible hardware abstraction layers.**
+
+The appropriate technique should be selected based on memory constraints, execution-time requirements, hardware portability and software maintainability.
+
 ### What is the difference between C and C++ for embedded systems? {E}
 C and C++ can both produce efficient embedded software. C++ adds language features for abstraction, type safety and resource management, while retaining low-level hardware access.
 
