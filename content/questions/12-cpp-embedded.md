@@ -2480,6 +2480,56 @@ Use cases include fixed-size object pools, RTOS static storage, preallocated mes
 
 **Interview takeaway:** Placement new separates storage allocation from object construction and permits controlled memory usage without a general-purpose heap.
 
+### What are shallow copy and deep copy? Explain copy constructors, move constructors and the Rule of Three, Five and Zero. {M}
+
+A shallow copy duplicates member values, including pointer addresses. A deep copy duplicates the owned resource so each object has independent ownership. Shallow copying a raw owning pointer can cause double-free and dangling pointers; copying a non-owning pointer may be intentional.
+
+| Operation | Purpose |
+|---|---|
+| Copy constructor | Construct a new object from an existing one |
+| Copy assignment | Replace an existing object's value with a copy |
+| Move constructor | Construct from an rvalue, often transferring ownership |
+| Move assignment | Replace an existing object's value by moving |
+| Destructor | Release owned resources |
+
+```cpp
+#include <memory>
+#include <utility>
+
+class Buffer {
+    std::unique_ptr<int> value_;
+public:
+    explicit Buffer(int n) : value_(std::make_unique<int>(n)) {}
+
+    Buffer(const Buffer& other)
+        : value_(other.value_ ?
+                 std::make_unique<int>(*other.value_) : nullptr) {}
+
+    Buffer& operator=(const Buffer& other)
+    {
+        if (this != &other) {
+            Buffer copy(other);
+            value_.swap(copy.value_);
+        }
+        return *this;
+    }
+
+    Buffer(Buffer&&) noexcept = default;
+    Buffer& operator=(Buffer&&) noexcept = default;
+    ~Buffer() = default;
+};
+```
+
+Here copying creates independent storage; moving transfers ownership without allocating. A moved-from object remains valid but its state is defined by its type.
+
+- **Rule of Three:** If you need a custom destructor, copy constructor or copy assignment, consider all three.
+- **Rule of Five:** Also consider move construction and move assignment.
+- **Rule of Zero:** Prefer members that already manage resources, so custom special member functions are unnecessary.
+
+For embedded firmware, prefer fixed arrays or exclusive handles; delete copy operations for hardware resources that cannot safely be duplicated. Deep copies may consume time and memory; moving an inline fixed-size array may still copy every element.
+
+**Interview takeaway:** Copying and moving express ownership semantics. Use Rule of Zero whenever possible and make hardware resource ownership explicit.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
