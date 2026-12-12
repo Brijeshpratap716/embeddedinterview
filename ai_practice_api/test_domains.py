@@ -17,7 +17,7 @@ class DomainTests(unittest.TestCase):
         self.model = self.enterContext(patch.object(main, "ai", return_value="Mock response"))
         def simulate(prompt, data, maximum, schema=None):
             if schema == main.plan.TURN:
-                return json.dumps({"follow_up": False, "question": "Next question?"})
+                return json.dumps({"follow_up": False, "question": f"Next question {len(data['history'])}?"})
             if schema == main.plan.REPORT:
                 return json.dumps({"scores": dict.fromkeys(main.plan.CATEGORIES, 80), "summary":"Practice",
                                    "strengths": [], "gaps": [], "study_plan": [], "coding_review": []})
@@ -131,8 +131,8 @@ class DomainTests(unittest.TestCase):
     def test_probe_once_then_rotate(self):
         token=self.client.post("/interview/start",json=dict(self.data,domain="rtos")).json()["token"]
         auth={"Authorization":"Bearer "+token}
-        self.model.side_effect=None
-        self.model.return_value=json.dumps({"question":"Which step?","follow_up":True})
+        self.model.side_effect=[json.dumps({"question":q,"follow_up":True})
+                                for q in ("Which step?", "Which project?")]
         for i in range(2):
             self.assertEqual(self.client.post("/interview/answer",headers=auth,json={"answer":"I check it"}).status_code,200)
         history=main.sessions[token]["history"]

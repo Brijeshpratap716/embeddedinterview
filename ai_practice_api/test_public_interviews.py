@@ -19,7 +19,7 @@ class PublicInterviewTests(unittest.TestCase):
         self.env = patch.dict("os.environ", {"OPENAI_API_KEY": "test", "AI_INVITE_CODE": "test-invite-123456789"})
         self.env.start()
         self.addCleanup(self.env.stop)
-        self.ai = patch.object(main, "ai", new_callable=AsyncMock, return_value="What is an interrupt?")
+        self.ai = patch.object(main, "ai", new_callable=AsyncMock, side_effect=(f"Practice question {i}?" for i in range(100)))
         self.ai.start()
         self.addCleanup(self.ai.stop)
         reviews.init()
@@ -40,6 +40,33 @@ class PublicInterviewTests(unittest.TestCase):
     def start(self, duration, headers=None, **extra):
         return self.client.post("/interview/start", headers=headers or {},
             json=dict(duration=duration, domain=self.domain, consent=True, **extra))
+
+    def test_repeat_after_discard_and_new_login(self):
+        with patch.object(main, "ai", new_callable=AsyncMock, side_effect=[
+                "What is volatile?", "Explain VOLATILE!", "How does DMA work?", "What is volatile?"]):
+            first = self.start(5, self.auth).json()
+            topic = main.sessions[first["token"]]["history"][0]["topic"]
+            self.client.post("/interview/discard", headers={"Authorization": "Bearer " + first["token"]})
+            main.sessions.clear()
+            auth = {"Authorization": "Bearer " + reviews.issue("email:test")}
+            second = self.start(10, auth).json()
+            self.assertEqual(second["question"], "How does DMA work?")
+            self.assertNotEqual(main.sessions[second["token"]]["history"][0]["topic"], topic)
+            other = {"Authorization": "Bearer " + reviews.issue("email:other")}
+            self.assertEqual(self.start(5, other).json()["question"], first["question"])
+
+    def test_browser_history_independent_of_network(self):
+        with patch.object(main, "ai", new_callable=AsyncMock, side_effect=[
+                "What is DMA?", "What is DMA?", "Explain IRQ latency."]):
+            self.start(5, practice_id="a"*32)
+            self.assertEqual(self.start(5, practice_id="a"*32).json()["question"], "Explain IRQ latency.")
+        key = main.practice_key("guest:shared", {"practice_id": "b"*32})
+        self.assertTrue(main.claim_question(key, "common", "What is DMA?"))
+        self.assertFalse(main.claim_question(key, "scenario", "Explain DMA."))
+        with reviews.db() as con:
+            con.execute("UPDATE interview_seen SET created=0")
+        reviews.prune()
+        self.assertTrue(main.claim_question(key, "common", "What is DMA?"))
 
     def test_guest_demos_and_account_allowance(self):
         self.assertEqual(self.client.get("/interview/quota").json()["remaining"], 2)

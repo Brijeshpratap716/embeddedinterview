@@ -39,6 +39,9 @@ def db():
 def init():
     with db() as con:
         con.executescript("""
+        CREATE TABLE IF NOT EXISTS interview_seen(candidate TEXT, fingerprint TEXT,
+            topic TEXT, created INTEGER, PRIMARY KEY(candidate,fingerprint));
+        CREATE INDEX IF NOT EXISTS seen_expiry ON interview_seen(created);
         CREATE TABLE IF NOT EXISTS usage(day TEXT, owner TEXT, calls INTEGER,
             PRIMARY KEY(day,owner));
         CREATE TABLE IF NOT EXISTS reviews(owner TEXT, fingerprint TEXT,
@@ -51,6 +54,7 @@ def init():
 
 def prune():
     with db() as con:
+        con.execute("DELETE FROM interview_seen WHERE created < ?", (int(time.time()) - 90*86400,))
         con.execute("DELETE FROM reviews WHERE created < ?", (int(time.time()) - 30*86400,))
         con.execute("DELETE FROM usage WHERE day < date('now','-1 day')")
 
