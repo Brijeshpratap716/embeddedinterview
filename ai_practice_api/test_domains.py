@@ -85,6 +85,24 @@ class DomainTests(unittest.TestCase):
             data = dict(self.data, domain="rtos", duration=invalid)
             self.assertEqual(self.client.post("/interview/start", json=data).status_code,400)
 
+    def test_question_mix_and_experience(self):
+        for company in ("all", *main.plan.COMPANIES):
+            for level in main.plan.DIFFICULTIES:
+                order = main.plan.rotation(company, level)
+                slots = [main.plan.theory_slot(order, i) for i in range(40)]
+                expected = ["common", "resume", "common", "scenario", "common",
+                            "resume", "common", "scenario", "common", "resume"]
+                self.assertEqual([s["kind"] for s in slots], expected * 4)
+                self.assertEqual(len({s["topic"] for s in slots}), 40)
+        invalid = dict(self.data, domain="mixed", experience="invalid")
+        self.assertEqual(self.client.post("/interview/start", json=invalid).status_code, 400)
+        for level, first in (("junior", "easy"), ("senior", "medium")):
+            data = dict(self.data, domain="mixed", experience=level)
+            token = self.client.post("/interview/start", json=data).json()["token"]
+            session = main.sessions[token]
+            self.assertEqual(session["context"]["experience"], level)
+            self.assertEqual(session["history"][0]["difficulty"], first)
+
     def test_plan_and_midpoint(self):
         order = main.plan.rotation()
         slots = [main.plan.theory_slot(order,i) for i in range(10)]
@@ -120,7 +138,7 @@ class DomainTests(unittest.TestCase):
         history=main.sessions[token]["history"]
         self.assertTrue(history[1]["probe"])
         self.assertFalse(history[2]["probe"])
-        self.assertEqual(history[2]["kind"],"scenario")
+        self.assertEqual(history[2]["kind"],"resume")
 
     def test_target_company_catalog_and_session(self):
         self.assertEqual(len(main.plan.COMPANIES), 50)

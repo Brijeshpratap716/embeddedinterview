@@ -6,19 +6,49 @@ import secrets
 with Path(__file__).with_name("companies.json").open(encoding="utf-8") as source:
     COMPANIES = {name: profile for group in json.load(source).values() for name, profile in group.items()}
 
-FUNDAMENTALS = (
-    "volatile in C", "DMA transfers", "interrupt flow", "static storage and linkage",
-    "callback functions", "ARM exception levels", "IOMMU translation and isolation",
-    "endianness", "critical sections", "stack lifetime", "memory alignment",
-    "priority inversion", "atomics", "MMIO access", "interrupt latency",
-    "circular buffers", "cache coherence", "watchdogs", "linker sections", "timer rollover",
+# Count primary theory questions only. Probes stay with their parent.
+CYCLE = ("common", "resume", "common", "scenario", "common",
+         "resume", "common", "scenario", "common", "resume")
+CORE = (
+    "volatile in C and limits of atomicity and thread safety",
+    "ARM exception levels EL0 through EL3",
+    "interrupt entry, ISR and deferred work", "DMA ownership and cache coherency",
+    "mutex vs semaphore vs spinlock", "C memory layout: text, data, BSS, stack and heap",
+    "context switching and scheduling", "reset, Boot ROM, bootloader, kernel and application startup",
+    "MMU, caches and memory barriers", "I2C addressing, ACK/NACK, arbitration and clock stretching",
+    "SPI CPOL, CPHA and chip select", "UART framing, parity and baud rate",
+    "static, const, extern and register in C",
+)
+FUNDAMENTALS = CORE + (
+    "stack vs heap lifetime", "structure padding, alignment and packing", "structures vs unions",
+    "dangling, wild, null and void pointers", "macros vs inline and ordinary functions",
+    "endianness", "memory leaks, corruption, stack overflow and fragmentation",
+    "process vs thread vs task", "race conditions, critical sections and atomics",
+    "deadlock, livelock and starvation", "priority inversion, inheritance and ceiling",
+    "Device Tree and Linux driver matching", "MMIO access", "watchdogs", "circular buffers",
+    "callback functions", "IOMMU isolation", "timer rollover",
+)
+PROJECTS = (
+    "personal contribution to a specific project", "a design choice and its alternative",
+    "how a result was validated", "a difficult bug and its root cause",
+    "a resource constraint", "integration with another component",
+    "a performance measurement", "a test that caught a regression",
+    "a reliability improvement", "a requirement that changed",
+    "a review finding", "what the candidate would redesign",
 )
 SCENARIOS = (
-    "debug an intermittent failure", "justify a design trade-off", "validate a timing requirement",
-    "bring up a new component", "diagnose corrupted data", "test an error recovery path",
-    "reduce power usage", "handle a concurrency failure", "isolate a regression", "measure a bottleneck",
+    "isolate a random crash, hang or reboot", "debug a missing interrupt",
+    "diagnose an I2C, SPI or UART failure with a scope or logic analyzer",
+    "trace stale data after DMA", "locate a missed deadline under load",
+    "diagnose a boot failure after an update", "isolate a concurrency failure",
+    "investigate a power regression", "debug a corrupted buffer", "recover from a timeout",
 )
-DIFFICULTIES = ("easy", "medium", "easy", "hard", "easy", "medium", "easy", "hard", "medium", "easy")
+DIFFICULTIES = {
+    "auto": ("easy", "medium", "easy", "hard", "easy", "medium", "easy", "hard", "medium", "easy"),
+    "junior": ("easy", "easy", "easy", "medium", "easy", "easy", "easy", "medium", "easy", "medium"),
+    "mid": ("easy", "medium", "medium", "medium", "easy", "medium", "medium", "hard", "medium", "medium"),
+    "senior": ("medium", "medium", "medium", "hard", "medium", "hard", "medium", "hard", "hard", "hard"),
+}
 TASKS = (
     "In C, implement int lowest_set_bit(uint32_t x). Return the zero-based index of its lowest set bit, or -1 for zero.",
     "In C, implement size_t remove_value(int *a, size_t n, int value). Remove every occurrence in place, preserve order, and return the new length. The array may be empty.",
@@ -27,17 +57,29 @@ TASKS = (
 CATEGORIES = ("Technical knowledge", "Problem-solving", "Resume and project knowledge", "Communication", "Depth of understanding")
 
 
-def rotation(company="all"):
+def rotation(company="all", experience="auto"):
     rng = secrets.SystemRandom()
+    # Alternate high-priority fundamentals with broader coverage.
+    core = rng.sample(CORE, len(CORE))
+    other = [t for t in FUNDAMENTALS if t not in CORE]
+    rng.shuffle(other)
+    common = []
     scenarios = rng.sample(SCENARIOS, len(SCENARIOS))
-    common = rng.sample(FUNDAMENTALS, len(FUNDAMENTALS))
     if company != "all":
         topics = COMPANIES[company]["topics"]
-        core = rng.sample(topics, len(topics))
-        angles = rng.sample(topics, len(topics))
-        scenarios = [f"{angle} in the context of {angles[i % len(angles)]}" for i, angle in enumerate(scenarios)]
-        common = core + common
-    return {"common": common, "scenario": scenarios}
+        target = rng.sample(topics, len(topics))
+        scenarios = [f"{angle} in the context of {target[(i+3) % len(target)]}"
+                     for i, angle in enumerate(scenarios)]
+        core = [t for t in core if t not in target]
+        other = [t for t in other if t not in target]
+    else:
+        target = []
+    while core or other or target:
+        for pool in ((target, core, other, target, core) if company != "all" else (core, other, core, other, core)):
+            if pool:
+                common.append(pool.pop(0))
+    return {"common": common, "scenario": scenarios, "resume": PROJECTS,
+            "experience": experience}
 
 
 def coding_tasks(company):
@@ -53,9 +95,12 @@ def coding_tasks(company):
 
 
 def theory_slot(order, index):
-    kind = "scenario" if index % 2 else "common"
+    cycle, offset = divmod(index, len(CYCLE))
+    kind = CYCLE[offset]
+    position = cycle * CYCLE.count(kind) + CYCLE[:offset].count(kind)
     topics = order[kind]
-    return {"kind": kind, "topic": topics[index // 2 % len(topics)], "difficulty": DIFFICULTIES[index % 10]}
+    return {"kind": kind, "topic": topics[position % len(topics)],
+            "difficulty": DIFFICULTIES[order["experience"]][offset]}
 
 
 def record(properties):

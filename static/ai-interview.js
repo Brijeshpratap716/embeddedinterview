@@ -152,7 +152,7 @@
     sayStatus(f ? "Reading your resume and preparing questions…" : "Preparing your first question…");
     try{
       const encoded=f ? await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(f);}) : "";
-      const result=await post("/interview/start",{domain:selected,company:company.value,resume:encoded,filename:f ? f.name : "",role:$("role").value,jd:$("jd").value,duration:Number($("duration").value),invite:$("invite").value,consent:$("consent").checked},account);
+      const result=await post("/interview/start",{domain:selected,experience:$("experience")?.value || "auto",company:company.value,resume:encoded,filename:f ? f.name : "",role:$("role").value,jd:$("jd").value,duration:Number($("duration").value),invite:$("invite").value,consent:$("consent").checked},account);
       $("active-domain").textContent=[$("role").value,topic].filter(Boolean).join(" · ");
       $("report-domain").textContent=topic;
       total=result.seconds;token=result.token;deadline=Date.now()+result.seconds*1000;transcript=[];ended=false;
