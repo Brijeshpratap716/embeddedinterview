@@ -2884,6 +2884,39 @@ Alternatives include explicit status codes, result types, std::optional or std::
 
 **Interview takeaway:** Disable these features only as part of a deliberate runtime, timing, footprint and safety policy, with consistent error handling across the codebase.
 
+### Can the C++ Standard Template Library (STL) be used in embedded systems? Which containers are suitable for resource-constrained devices? {M}
+
+Yes. Many standard library facilities are useful in embedded systems, provided their memory, execution time and toolchain requirements are compatible with the target.
+
+| Facility | Memory behavior | Embedded suitability |
+|---|---|---|
+| std::array | Fixed capacity; inline storage | Fixed buffers |
+| std::span (C++20) | Non-owning view | Buffer APIs |
+| std::bitset | Fixed number of bits | Flags and bitmaps |
+| std::optional | Inline optional value | Explicit result/state handling |
+| std::vector | Normally dynamically allocated storage | Bounded capacity and allocation policy needed |
+| std::list / std::map | Typically allocate nodes | Often poor for small hard real-time targets |
+| std::unordered_map | Buckets and nodes; rehashing | Analyze worst-case behavior |
+| std::string | May allocate | Avoid unbounded growth in critical paths |
+
+```cpp
+#include <array>
+#include <span>
+#include <cstdint>
+
+void transmit(std::span<const std::uint8_t> data);
+
+void example()
+{
+    std::array<std::uint8_t, 4> packet{1, 2, 3, 4};
+    transmit(packet);
+}
+```
+
+Algorithms such as std::find and std::copy can work on fixed buffers without allocating memory themselves. Use fixed-capacity ring buffers or suitable pool/arena allocators where necessary. Reserving a vector prevents reallocations until capacity is exceeded, but does not enforce a maximum size. Check freestanding library support, allocator behavior, exceptions, stack usage and algorithm complexity.
+
+**Interview takeaway:** STL is not inherently unsuitable for embedded systems. Prefer bounded memory, predictable algorithms and facilities that do not require dynamic allocation.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
