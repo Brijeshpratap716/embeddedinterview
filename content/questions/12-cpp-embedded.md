@@ -3343,6 +3343,36 @@ Direct/template invocation can inline with no inherent dispatch overhead. std::f
 
 **Interview takeaway:** Lambdas are ordinary callable objects. Their storage and timing depend on captures and how they are invoked, not on lambda syntax alone.
 
+### What are friend functions and friend classes? When should they be used? {E}
+
+A friend declaration grants a particular function or class access to another class's private and protected members without making those members public.
+
+```cpp
+class RegisterMask {
+    unsigned bits_;
+public:
+    explicit RegisterMask(unsigned bits) : bits_(bits) {}
+
+    friend RegisterMask operator|(RegisterMask a, RegisterMask b)
+    {
+        return RegisterMask(a.bits_ | b.bits_);
+    }
+};
+
+class DmaChannel {
+    friend class DmaController;
+    unsigned channel_id_ = 0;
+};
+```
+
+The nonmember operator can read both private masks. DmaController can manage internal state of DmaChannel while ordinary callers use its public interface.
+
+Friendship is neither reciprocal, transitive nor inherited automatically. It does not make a friend function a member function, add storage to the object, or introduce inherent runtime overhead.
+
+Use friendship for tightly coupled resource managers, factories, operators and limited implementation helpers when a public interface would expose invalid operations. Avoid granting broad access merely to bypass encapsulation. Prefer a small, well-defined public API when possible.
+
+**Interview takeaway:** Friendship provides selective compile-time access control. It can preserve a narrow public HAL interface, but excessive use increases coupling.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
