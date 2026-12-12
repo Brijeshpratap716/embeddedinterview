@@ -41,9 +41,27 @@ class PublicInterviewTests(unittest.TestCase):
         self.assertEqual(self.start(5).status_code, 401)
 
     def test_public_durations_and_quota(self):
-        for duration in (5, 10):
-            self.assertEqual(self.start(duration, self.auth).status_code, 200)
-            self.assertEqual(self.start(duration, self.auth).status_code, 429)
+        for pair in ((5,5), (10,10), (5,10)):
+            with self.subTest(pair=pair):
+                auth = {"Authorization": "Bearer " + reviews.issue("email:" + str(pair))}
+                for i, duration in enumerate(pair):
+                    self.assertEqual(self.client.get("/interview/quota", headers=auth).json()["remaining"], 2-i)
+                    self.assertEqual(self.start(duration, auth).status_code, 200)
+                self.assertEqual(self.client.get("/interview/quota", headers=auth).json()["remaining"], 0)
+                self.assertEqual(self.start(5, auth).status_code, 429)
+                self.assertEqual(self.start(10, auth).status_code, 429)
+                self.assertEqual(self.start(15, auth, invite="test-invite-123456789").status_code, 200)
+
+    def test_legacy_usage_and_failed_start(self):
+        with reviews.db() as con:
+            con.execute("INSERT INTO usage VALUES(?,?,1)", (reviews.today(), "interview-free:5:email:test"))
+        self.assertEqual(self.client.get("/interview/quota", headers=self.auth).json()["remaining"], 1)
+        from fastapi import HTTPException
+        with patch.object(main, "ai", new_callable=AsyncMock, side_effect=HTTPException(502, "test")):
+            self.assertEqual(self.start(10, self.auth).status_code, 502)
+        self.assertEqual(self.client.get("/interview/quota", headers=self.auth).json()["remaining"], 1)
+        self.assertEqual(self.start(5, self.auth).status_code, 200)
+        self.assertEqual(self.start(10, self.auth).status_code, 429)
 
     def test_long_interviews_still_require_invite(self):
         for duration in (15, 30, 60):
