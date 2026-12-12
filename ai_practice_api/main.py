@@ -34,7 +34,7 @@ def ready():
 
 @app.get("/health")
 async def health():
-    return {"ready": ready(), "model": MODEL, "google_client_id": reviews.CLIENT, "reviews_version": 2, "public_interviews": [5, 10]}
+    return {"ready": ready(), "model": MODEL, "google_client_id": reviews.CLIENT, "reviews_version": 2, "public_interviews": [5, 10], "free_interview_limit": 2}
 
 async def body(request, limit=100000):
     raw = bytearray()
@@ -294,19 +294,45 @@ QUESTION_CAPS = {5: 10, 10: 10, 15: 10, 30: 20, 60: 40}
 PUBLIC_DURATIONS = (5, 10)
 
 
-def reserve_free_interview(owner, duration):
-    # Persistent quota: one free interview of each duration per account per UTC day.
-    day, key = reviews.today(), f"interview-free:{duration}:{owner}"
+FREE_INTERVIEW_LIMIT = 2
+
+
+def free_interview_count(con, owner, day):
+    # Include sessions started before the flexible-quota rollout.
+    keys = (f"interview-free:total:{owner}", f"interview-free:5:{owner}",
+            f"interview-free:10:{owner}")
+    return con.execute("SELECT COALESCE(SUM(calls),0) FROM usage WHERE day=? AND owner IN (?,?,?)",
+                       (day, *keys)).fetchone()[0]
+
+
+@app.get("/interview/quota")
+async def interview_quota(request: Request):
+    reviews.throttle(request)
+    owner = reviews.user(request)
+    if not owner.startswith(("google:", "email:")):
+        raise HTTPException(403, "Sign in with an account to start an interview.")
     with reviews.db() as con:
-        if not con.execute("INSERT OR IGNORE INTO usage VALUES(?,?,1)", (day, key)).rowcount:
-            raise HTTPException(429, f"You have used your free {duration}-minute interview today. Try again after 00:00 UTC.")
+        remaining = max(0, FREE_INTERVIEW_LIMIT - free_interview_count(con, owner, reviews.today()))
+    return {"limit": FREE_INTERVIEW_LIMIT, "remaining": remaining, "reset": "00:00 UTC"}
+
+
+def reserve_free_interview(owner, duration):
+    # Shared persistent allowance across both public durations.
+    day, key = reviews.today(), f"interview-free:total:{owner}"
+    with reviews.db() as con:
+        con.execute("BEGIN IMMEDIATE")
+        if free_interview_count(con, owner, day) >= FREE_INTERVIEW_LIMIT:
+            raise HTTPException(429, "You have used both free interviews today. Try again after 00:00 UTC.")
+        con.execute("""INSERT INTO usage VALUES(?,?,1)
+            ON CONFLICT(day,owner) DO UPDATE SET calls=calls+1""", (day, key))
     return day, key
 
 
 def release_free_interview(reservation):
     if reservation:
         with reviews.db() as con:
-            con.execute("DELETE FROM usage WHERE day=? AND owner=?", reservation)
+            con.execute("UPDATE usage SET calls=calls-1 WHERE day=? AND owner=? AND calls>0", reservation)
+            con.execute("DELETE FROM usage WHERE day=? AND owner=? AND calls=0", reservation)
 
 
 def init_interview_feedback():
