@@ -4128,6 +4128,59 @@ References: [MISRA C++:2023](https://misra.org.uk/product/misra-cpp2023/) and [A
 
 **Interview takeaway:** These guidelines help teams use a controlled, reviewable subset of C++ in critical systems. Select the correct edition and demonstrate compliance through a defined engineering process.
 
+### How would you implement memory-mapped hardware register access using C++ classes and templates while ensuring correct volatile access, alignment and register size? {H}
+
+Use typed register wrappers that encode access width, address and permission at compile time. The actual access must follow the target's documented MMIO mapping, compiler semantics, memory attributes and ordering requirements.
+
+Example for a bare-metal platform supporting direct, naturally aligned 32-bit MMIO:
+
+```cpp
+#include <cstdint>
+#include <climits>
+
+template<std::uintptr_t Address>
+struct Reg32 {
+    static_assert(sizeof(std::uint32_t) * CHAR_BIT == 32);
+    static_assert(Address % alignof(std::uint32_t) == 0);
+    static_assert(Address % 4u == 0);
+
+    static std::uint32_t read() noexcept
+    {
+        return *reinterpret_cast<volatile const std::uint32_t*>(Address);
+    }
+
+    static void write(std::uint32_t value) noexcept
+    {
+        *reinterpret_cast<volatile std::uint32_t*>(Address) = value;
+    }
+};
+
+// Illustrative addresses only: use actual vendor register definitions.
+using Control = Reg32<0x40001000u>;
+using InterruptClear = Reg32<0x40001004u>;
+constexpr std::uint32_t enable = 1u << 0;
+
+void enable_device()
+{
+    // Only if Control is documented as safe for read-modify-write
+    // and competing accesses are properly synchronized.
+    Control::write(Control::read() | enable);
+}
+
+void clear_interrupt(std::uint32_t mask)
+{
+    InterruptClear::write(mask); // Example write-one-to-clear register.
+}
+```
+
+The stateless wrapper needs no per-instance storage and enables compile-time address checking. For production, separate read-only, write-only, ordinary read/write and write-one-to-clear register policies. Never apply generic read-modify-write to a register with read side effects, reserved-bit restrictions or write-one-to-clear semantics. Prefer dedicated set/clear aliases where available.
+
+For register blocks, use fixed-width members and static_assert with offsetof on standard-layout types. Do not rely on portable bit-field ordering. Validate access size in disassembly and follow hardware endianness and alignment requirements. volatile does not make RMW atomic or provide CPU/device ordering; apply platform synchronization, memory barriers and cache rules as necessary.
+
+On Linux, use ioremap and the kernel's MMIO accessors rather than directly dereferencing a physical address. The example is platform-specific bare-metal C++, not a portable Linux kernel driver.
+
+**Interview takeaway:** A typed register HAL can eliminate unnecessary runtime abstraction while preventing invalid accesses. Hardware semantics, not just C++ type safety, determine correctness.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
