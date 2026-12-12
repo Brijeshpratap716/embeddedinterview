@@ -3681,6 +3681,55 @@ Check size and alignment using static_assert, verify linker placement for specia
 
 **Interview takeaway:** Alignment is a correctness requirement as well as a performance consideration. Use target-specific DMA and MMIO rules rather than assuming alignas solves all hardware constraints.
 
+### Explain the complete C++ compilation process, including preprocessing, compilation, assembly and linking. {E}
+
+A typical native C++ build transforms source files into object files and links them into an executable or firmware image.
+
+```text
+.cpp + included headers
+          |
+     Preprocessing
+          v
+.i / .ii (expanded source)
+          |
+     Compilation
+          v
+.s (target assembly)
+          |
+       Assembly
+          v
+.o (relocatable object)
+          |
+Linker + startup objects + libraries + linker script
+          v
+ELF executable / firmware
+          |
+     objcopy (if needed)
+          v
+.bin / .hex
+```
+
+| Stage | Main work |
+|---|---|
+| Preprocessing | Includes headers, expands macros and processes conditional compilation |
+| Compilation | Parses C++, checks types, instantiates templates, optimizes and generates target instructions |
+| Assembly | Encodes instructions into object sections, symbols and relocations |
+| Linking | Resolves symbols, lays out sections, applies relocations and creates the executable |
+
+Example using a compatible Arm GNU bare-metal toolchain (target flags and startup files depend on the board):
+
+```sh
+arm-none-eabi-g++ -mcpu=cortex-m4 -mthumb -E main.cpp -o main.ii
+arm-none-eabi-g++ -mcpu=cortex-m4 -mthumb -S main.ii -o main.s
+arm-none-eabi-g++ -mcpu=cortex-m4 -mthumb -c main.s -o main.o
+arm-none-eabi-g++ -mcpu=cortex-m4 -mthumb -T board.ld main.o startup.o -o firmware.elf
+arm-none-eabi-objcopy -O binary firmware.elf firmware.bin
+```
+
+Compilers may combine stages internally. The linker script defines flash/RAM regions and placement of sections such as .text, .data, .bss, vector tables and constructor arrays. Startup code initializes memory and runtime before main(). LTO may defer optimization and code generation until linking.
+
+**Interview takeaway:** Understand each build stage to distinguish syntax/type errors, missing symbols, relocation problems and incorrect firmware memory placement.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
