@@ -3438,6 +3438,40 @@ Use sizeof, alignof and offsetof for standard-layout types, plus compiler layout
 
 **Interview takeaway:** C++ object size is not simply the sum of member sizes. ABI, alignment, padding and inheritance must be considered for embedded RAM and hardware interfaces.
 
+### What is the size of an empty class in C++? Why is it not zero? {E}
+
+A complete object of an empty class has nonzero size. On most implementations sizeof(Empty) is 1 byte, although C++ does not mandate exactly one.
+
+```cpp
+struct Empty {};
+
+static_assert(sizeof(Empty) >= 1);
+
+Empty objects[2]; // Distinct complete array elements
+```
+
+The nonzero size allows distinct complete objects and array elements to have distinct addresses and gives pointer arithmetic a meaningful stride.
+
+However, a base class subobject may occupy no additional storage through empty base optimization (EBO).
+
+```cpp
+struct Policy {};
+struct Driver : Policy {
+    int state;
+};
+
+struct Driver2 {
+    [[no_unique_address]] Policy policy; // C++20
+    int state;
+};
+```
+
+On typical implementations Driver and Driver2 can have the same size as int. These layout optimizations have conditions and are not universal. An empty class containing a virtual function is not an empty class in this sense and commonly has a vptr.
+
+For embedded C++, stateless policy types and stateless custom deleters can often be represented without increasing an enclosing object's size.
+
+**Interview takeaway:** Complete empty objects require nonzero size, but empty base subobjects and eligible no_unique_address members can avoid additional storage.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
