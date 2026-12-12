@@ -3,7 +3,7 @@ slug: pointers-memory
 title: Pointers & Memory
 icon: 🎯
 level: Beginner
-order: 2
+order: 98
 desc: Pointer arithmetic, arrays vs pointers, the memory layout of a C program, stack vs heap, memory pools, alignment, endianness and strict aliasing.
 ---
 Pointers are where interviewers separate people who have written C from people who have debugged it. Expect to draw memory on a whiteboard. Each answer gives the short version first, then the explanation, code, and the mistakes interviewers look for.
