@@ -2,6 +2,9 @@ import base64
 import json
 import os
 import unittest
+import tempfile
+import itertools
+from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -20,7 +23,15 @@ class DomainTests(unittest.TestCase):
                                    "strengths": [], "gaps": [], "study_plan": [], "coding_review": []})
             return "Mock response"
         self.model.side_effect = simulate
+        db = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(main.reviews, "DATABASE", str(Path(db) / "test.sqlite3")))
+        # Domain tests exercise interview logic, not account quotas. Each start uses
+        # an independent account; dedicated public-interview tests cover real quotas.
+        owners = itertools.count()
+        self.enterContext(patch.object(main.reviews, "user", side_effect=lambda request: "email:domain-" + str(next(owners))))
+        self.enterContext(patch.object(main.reviews, "throttle"))
         self.client = self.enterContext(TestClient(main.app))
+        self.client.headers["Authorization"] = "Bearer domain-test"
         self.data = dict(invite="x"*18, consent=True, duration=10)
         self.file = dict(filename="resume.txt", resume=base64.b64encode(b"Firmware engineer").decode())
         self.addCleanup(main.sessions.clear)

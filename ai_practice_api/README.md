@@ -14,6 +14,7 @@ Use the host's PORT where required. Set server-only environment variables:
 - AI_INVITE_CODE: random secret of at least 16 characters; only share with pilot testers.
 - TEXT_MODEL: defaults to gpt-6-luna; confirm model access.
 - DAILY_AI_REQUESTS: defaults to 100, counts every model call including resume analysis, questions, reports and reviews.
+- GUEST_DAILY_STARTS: defaults to 10 guest interview starts per UTC day across the site; guests can choose 5 or 10 minutes, up to two starts per network per day. Signed-in allowances are separate. The existing global model-call cap still applies.
 - ALLOWED_ORIGINS: comma-separated exact origins; default website and www.
 
 Set the HTTPS service origin in content/ai-practice-config.json, rebuild and deploy the static website. Without configuration the controls remain disabled. Verify /health, use real credentials only on the host, and measure token usage before expanding the pilot.

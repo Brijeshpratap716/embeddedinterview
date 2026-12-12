@@ -459,6 +459,11 @@
       });
     });
 
+    if (location.hash === "#t-ai") {
+      var aiTab = document.querySelector('.tab[data-tab="t-ai"]');
+      if (aiTab) aiTab.click();
+    }
+
     /* run: compile and execute through the Compiler Explorer API */
     function show(state, msg, text) {
       out.className = "out " + state; outStatus.textContent = msg; outText.textContent = text || "";

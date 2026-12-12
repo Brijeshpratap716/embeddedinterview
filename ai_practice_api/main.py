@@ -47,7 +47,7 @@ def ready():
 
 @app.get("/health")
 async def health():
-    return {"ready": ready(), "model": MODEL, "google_client_id": reviews.CLIENT, "reviews_version": 2, "public_interviews": [5, 10], "free_interview_limit": 2}
+    return {"ready": ready(), "model": MODEL, "google_client_id": reviews.CLIENT, "reviews_version": 2, "public_interviews": [5, 10], "free_interview_limit": 2, "guest_interviews": [5, 10], "guest_interview_limit": FREE_INTERVIEW_LIMIT}
 
 async def body(request, limit=100000):
     raw = bytearray()
@@ -308,6 +308,30 @@ PUBLIC_DURATIONS = (5, 10)
 
 
 FREE_INTERVIEW_LIMIT = 2
+# Separate ceiling for anonymous starts; the existing global model-call limit also applies.
+GUEST_DAILY_STARTS = max(1, min(100, int(os.getenv("GUEST_DAILY_STARTS", "10"))))
+GUEST_GLOBAL_KEY = "interview-guest:global"
+
+
+def interview_owner(request):
+    # Invalid/expired credentials must not silently become guest access.
+    if request.headers.get("authorization"):
+        owner = reviews.user(request)
+        if not owner.startswith(("google:", "email:")):
+            raise HTTPException(403, "Sign in with an account to start an interview.")
+        return owner
+    if not ready():
+        raise HTTPException(503, "AI practice is not configured.")
+    # Do not persist raw IP addresses. The daily allowance is shared on a network.
+    key = os.environ["AI_INVITE_CODE"].encode()
+    ip = reviews.client_ip(request)
+    return "guest:" + hmac.new(key, ("interview-ip:" + ip).encode(), "sha256").hexdigest()
+
+
+def guest_starts(con, day):
+    row = con.execute("SELECT calls FROM usage WHERE day=? AND owner=?",
+                      (day, GUEST_GLOBAL_KEY)).fetchone()
+    return row[0] if row else 0
 
 
 def free_interview_count(con, owner, day):
@@ -321,11 +345,12 @@ def free_interview_count(con, owner, day):
 @app.get("/interview/quota")
 async def interview_quota(request: Request):
     reviews.throttle(request)
-    owner = reviews.user(request)
-    if not owner.startswith(("google:", "email:")):
-        raise HTTPException(403, "Sign in with an account to start an interview.")
+    owner = interview_owner(request)
+    day = reviews.today()
     with reviews.db() as con:
-        remaining = max(0, FREE_INTERVIEW_LIMIT - free_interview_count(con, owner, reviews.today()))
+        remaining = max(0, FREE_INTERVIEW_LIMIT - free_interview_count(con, owner, day))
+        if owner.startswith("guest:"):
+            remaining = min(remaining, max(0, GUEST_DAILY_STARTS - guest_starts(con, day)))
     return {"limit": FREE_INTERVIEW_LIMIT, "remaining": remaining, "reset": "00:00 UTC"}
 
 
@@ -336,16 +361,24 @@ def reserve_free_interview(owner, duration):
         con.execute("BEGIN IMMEDIATE")
         if free_interview_count(con, owner, day) >= FREE_INTERVIEW_LIMIT:
             raise HTTPException(429, "You have used both free interviews today. Try again after 00:00 UTC.")
-        con.execute("""INSERT INTO usage VALUES(?,?,1)
-            ON CONFLICT(day,owner) DO UPDATE SET calls=calls+1""", (day, key))
-    return day, key
+        keys = [key]
+        if owner.startswith("guest:"):
+            if guest_starts(con, day) >= GUEST_DAILY_STARTS:
+                raise HTTPException(429, "Today's guest demos are used up. Sign in for account interviews or try tomorrow.")
+            keys.append(GUEST_GLOBAL_KEY)
+        for usage_key in keys:
+            con.execute("""INSERT INTO usage VALUES(?,?,1)
+                ON CONFLICT(day,owner) DO UPDATE SET calls=calls+1""", (day, usage_key))
+    return day, keys
 
 
 def release_free_interview(reservation):
     if reservation:
+        day, keys = reservation
         with reviews.db() as con:
-            con.execute("UPDATE usage SET calls=calls-1 WHERE day=? AND owner=? AND calls>0", reservation)
-            con.execute("DELETE FROM usage WHERE day=? AND owner=? AND calls=0", reservation)
+            for key in keys:
+                con.execute("UPDATE usage SET calls=calls-1 WHERE day=? AND owner=? AND calls>0", (day, key))
+                con.execute("DELETE FROM usage WHERE day=? AND owner=? AND calls=0", (day, key))
 
 
 def init_interview_feedback():
@@ -389,9 +422,7 @@ async def interview_feedback(request: Request):
 @app.post("/interview/start")
 async def start(request: Request):
     reviews.throttle(request)
-    owner = reviews.user(request)
-    if not owner.startswith(("google:", "email:")):
-        raise HTTPException(403, "Sign in with an account to start an interview.")
+    owner = interview_owner(request)
     if not ready():
         raise HTTPException(503, "AI practice is not configured.")
     accounts.limit("interview-start:" + owner, 8, 600)
@@ -400,6 +431,8 @@ async def start(request: Request):
     if type(duration) is not int or duration not in QUESTION_CAPS:
         raise HTTPException(400, "Invalid duration.")
     if duration not in PUBLIC_DURATIONS:
+        if owner.startswith("guest:"):
+            raise HTTPException(403, "Guest demos are 5 or 10 minutes. Sign in for longer beta interviews.")
         await gate(request, data)
     if data.get("consent") is not True:
         raise HTTPException(400, "Consent is required.")

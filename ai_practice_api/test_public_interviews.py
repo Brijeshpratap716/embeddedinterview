@@ -41,8 +41,31 @@ class PublicInterviewTests(unittest.TestCase):
         return self.client.post("/interview/start", headers=headers or {},
             json=dict(duration=duration, domain=self.domain, consent=True, **extra))
 
-    def test_requires_login(self):
-        self.assertEqual(self.start(5).status_code, 401)
+    def test_guest_demos_and_account_allowance(self):
+        self.assertEqual(self.client.get("/interview/quota").json()["remaining"], 2)
+        for duration in (5, 10):
+            response = self.start(duration)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["seconds"], duration * 60)
+            token = response.json()["token"]
+            result = self.client.post("/interview/finish", headers={"Authorization": "Bearer " + token}, json={})
+            self.assertEqual(result.status_code, 200)
+        self.assertEqual(self.client.get("/interview/quota").json()["remaining"], 0)
+        self.assertEqual(self.start(5).status_code, 429)
+        self.assertEqual(self.start(15, invite="test-invite-123456789").status_code, 403)
+        self.assertEqual(self.start(5, {"Authorization": "Bearer invalid"}).status_code, 401)
+        self.assertEqual(self.start(5, self.auth).status_code, 200)
+
+    def test_guest_global_cap_and_failed_start(self):
+        from fastapi import HTTPException
+        with patch.object(main, "GUEST_DAILY_STARTS", 1):
+            with patch.object(main, "ai", new_callable=AsyncMock, side_effect=HTTPException(502, "test")):
+                self.assertEqual(self.start(5).status_code, 502)
+            self.assertEqual(self.client.get("/interview/quota").json()["remaining"], 1)
+            self.assertEqual(self.start(10).status_code, 200)
+            with patch.object(reviews, "client_ip", return_value="different-network"):
+                self.assertEqual(self.start(5).status_code, 429)
+            self.assertEqual(self.start(5, self.auth).status_code, 200)
 
     def test_public_durations_and_quota(self):
         for pair in ((5,5), (10,10), (5,10)):

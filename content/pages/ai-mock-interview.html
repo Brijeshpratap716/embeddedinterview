@@ -4,7 +4,7 @@
 <p id="ai-iv-status" role="status" aria-live="polite">Checking availability…</p>
 <form id="ai-iv-setup" class="ai-panel">
 <h2>Interview setup</h2>
-<p>Free 5- and 10-minute interviews for all signed-in users. Choose either duration for up to two free interviews per day (resets at 00:00 UTC). Longer interviews require a beta invite.</p>
+<p>Try a free 5- or 10-minute AI mock interview without registration. Guests can start up to two demos daily per network, subject to shared daily availability (resets at 00:00 UTC). Sign in for your separate account allowance. Longer interviews require sign-in and a beta invite.</p>
 <div class="ai-actions"><button type="button" class="btn" id="ai-iv-login">Sign in or create account</button><span id="ai-iv-account" aria-live="polite"></span><span id="ai-iv-quota" class="iv-quota" aria-live="polite"></span></div>
 <div class="iv-focus">
 <label for="ai-iv-domain">Interview domain</label>
@@ -19,7 +19,7 @@
 <label><span id="ai-iv-file-label">Resume (required)</span> · PDF, DOCX or TXT up to 2 MB<input id="ai-iv-resume" type="file" accept=".pdf,.docx,.txt" required></label>
 <label>Target role (optional)<input id="ai-iv-role" maxlength="120" placeholder="Senior Embedded Linux Engineer"></label>
 <label>Job description (optional)<textarea id="ai-iv-jd" maxlength="4000" rows="3"></textarea></label>
-<label>Duration<select id="ai-iv-duration"><option value="5">5 minutes — Free</option><option value="10" selected>10 minutes — Free</option><option value="15">15 minutes — Beta invite only</option><option value="30">30 minutes — Beta invite only</option><option value="60">60 minutes — Beta invite only</option></select></label>
+<label>Duration<select id="ai-iv-duration"><option value="5">5 minutes — Free demo</option><option value="10" selected>10 minutes — Free demo</option><option value="15">15 minutes — Beta invite only</option><option value="30">30 minutes — Beta invite only</option><option value="60">60 minutes — Beta invite only</option></select></label>
 <p class="ai-muted">In a 60-minute session, choose more theory or three C coding problems at the halfway point. Sessions end when time runs out or you reach the question cap. Up to 10 questions for 5–15 minutes, 20 for 30 minutes and 40 for 60 minutes.</p>
 <label id="ai-iv-invite-label" hidden>Beta invite code<input type="password" id="ai-iv-invite" maxlength="200" autocomplete="off"></label>
 <label class="ai-consent"><input type="checkbox" id="ai-iv-consent" required> I agree to send my selected company, domain, role, job description, answers and any uploaded resume text to the AI provider. Browser speech recognition may send audio to the browser's speech service. This is a practice assessment, not a hiring decision. Do not upload confidential information. <a href="../privacy/">Privacy policy</a>.</label>

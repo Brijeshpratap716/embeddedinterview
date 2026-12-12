@@ -720,12 +720,15 @@ def build_home(topics, problems, articles, nquiz):
   <div class="wrap home-hero-grid">
     <div class="home-hero-copy">
       <p class="home-kicker"><span class="home-live"></span> FREE EMBEDDED SYSTEMS INTERVIEW PREPARATION</p>
-      <h1>Embedded systems interview questions, <span>coding practice and AI-powered mock interviews.</span></h1>
-      <p class="home-intro">Prepare with {total:,} embedded interview questions and answers, {len(problems)} interactive C/C++ coding problems, company interview guides and free AI-powered mock interviews. Learn Embedded C, ARM, RTOS and Linux device drivers for fresher and experienced roles.</p>
+      <h1>Embedded systems interview questions, <span>coding practice, AI code review and AI mock interviews.</span></h1>
+      <p class="home-intro">Prepare with {total:,} embedded interview questions and answers, {len(problems)} interactive C/C++ coding problems, company interview guides, AI-powered code evaluation and free 5- or 10-minute AI mock interviews without registration. Learn Embedded C, ARM, RTOS and Linux device drivers for fresher and experienced roles.</p>
       <div class="home-actions">
         <a class="home-primary" href="{url('questions/')}">Embedded interview questions <span aria-hidden="true">→</span></a>
         <a class="home-secondary" href="{url('problems/')}"><span aria-hidden="true">&lt;/&gt;</span> Practice C/C++</a>
         <a class="home-ai-primary" href="{url('mock-interview/')}">Free AI Mock Interview <span aria-hidden="true">→</span></a>
+        <a class="home-ai-review" href="{url('problems/count-set-bits/')}#t-ai">AI Code Review <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="home-ai-details"><p><strong>AI Mock Interview:</strong> Free 5- or 10-minute guest demos, voice answers and personalized feedback. No registration needed.</p><p><strong>AI Code Review:</strong> Check correctness, complexity, edge cases, memory safety and code quality. Three free reviews per day with an account.</p>
       </div>
       <div class="home-metrics" aria-label="Learning resources">
         <div><strong>{total:,}</strong><span>Interview questions</span></div>
@@ -751,7 +754,7 @@ def build_home(topics, problems, articles, nquiz):
     }}
     <span class="home-code-key">return</span> count;
 }}</code></pre>
-        <div class="home-preview-bottom"><span><b aria-hidden="true">✓</b> Built-in tests &amp; solutions</span><a href="{url('problems/count-set-bits/')}">Try problem →</a></div>
+        <div class="home-preview-bottom"><span><b aria-hidden="true">✓</b> Built-in tests &amp; AI code review</span><a href="{url('problems/count-set-bits/')}">Try problem →</a></div>
       </div>
     </aside>
   </div>
@@ -1135,7 +1138,7 @@ def main():
     interview_body = interview_body.replace("__COMPANY_OPTIONS__", "".join(company_options))
     interview_body = interview_body.replace("__DOMAIN_OPTIONS__", "".join(options)).replace("__ASSET_V__", ASSET_V)
     write("mock-interview/index.html", page("mock-interview/index.html", "AI Mock Interview", interview_body,
-          "Practice embedded systems interviews by domain or resume with browser voice and adaptive AI questions.", "mock-interview/"))
+          "Try a free 5- or 10-minute embedded AI mock interview without registration, with browser voice, adaptive questions and feedback.", "mock-interview/"))
     with open(os.path.join(CONTENT, "pages", "interview-admin.html"), encoding="utf-8") as f:
         admin_body = f.read().replace("__AI_API__", ai_practice_origin()).replace("__ASSET_V__", ASSET_V)
     write("admin/index.html", admin_body)

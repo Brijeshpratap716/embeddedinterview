@@ -113,14 +113,14 @@
   window.addEventListener("pageshow", updateDomain);
   updateDomain();
   const accountToken=()=>window.eiAccount?.token()||"";
-  let quota=null, quotaRequest=0;
+  let quota=null, quotaRequest=0, guestEnabled=false;
   async function refreshQuota(){
     const account=accountToken(), request=++quotaRequest;
     quota=null;updateAccess();
-    if(!account||!serviceReady)return;
+    if(!serviceReady||(!account&&!guestEnabled))return;
     try{
-      const r=await fetch(api+"/interview/quota",{headers:{Authorization:"Bearer "+account},cache:"no-store"});
-      if(r.status===401&&request===quotaRequest&&account===accountToken()){window.eiAccount?.expire();return;}
+      const r=await fetch(api+"/interview/quota",{headers:account?{Authorization:"Bearer "+account}:{},cache:"no-store"});
+      if(account&&r.status===401&&request===quotaRequest&&account===accountToken()){window.eiAccount?.expire();return;}
       if(!r.ok)return;
       const q=await r.json();
       if(request===quotaRequest&&account===accountToken()&&Number.isInteger(q.remaining)){quota=q.remaining;updateAccess();}
@@ -130,9 +130,11 @@
     const signedIn=!!accountToken(), beta=Number($("duration").value)>10;
     $("invite-label").hidden=!beta;$("invite").required=beta;$("invite").disabled=!beta;
     if(!beta)$("invite").value="";
-    $("login").hidden=signedIn;$("account").textContent=signedIn?"Signed in":"Sign in to start your interview.";
-    $("quota").textContent=signedIn?(quota===null?"":"Free interviews remaining today: "+quota+" / 2"):"";
-    $("start").disabled=!serviceReady||!signedIn||busy||(!beta&&quota===0);
+    $("login").hidden=signedIn;
+    $("account").textContent=signedIn?"Signed in":beta?"Sign in for longer beta interviews.":guestEnabled?"Guest demo · no registration required":"Sign in to start your interview.";
+    $("quota").textContent=quota===null?"":signedIn?"Free interviews remaining today: "+quota+" / 2":guestEnabled?(quota===0?"Guest allowance unavailable today. Sign in to continue.":"Guest demos available today: "+quota+" / 2"):"";
+    $("start").textContent=!signedIn&&!beta&&guestEnabled?"Start free demo":"Start interview";
+    $("start").disabled=!serviceReady||(!signedIn&&(beta||!guestEnabled))||busy||(!beta&&quota===0);
   }
   $("duration").addEventListener("change",updateAccess);
   $("login").addEventListener("click",()=>window.eiAccount?.open());
@@ -141,7 +143,7 @@
   updateAccess();
   $("setup").addEventListener("submit",async e=>{
     e.preventDefault();if(busy||$("start").disabled)return;
-    const account=accountToken();if(!account){window.eiAccount?.open();return;}
+    const account=accountToken();if(!account&&(!guestEnabled||Number($("duration").value)>10)){window.eiAccount?.open();return;}
     const f=$("resume").files[0];if((!f && domain.value==="resume") || (f && (!f.size || f.size>2*1024*1024))){sayStatus("Choose a resume up to 2 MB.");return;}
     busy=true;$("start").disabled=true;
     const selected = domain.value;
@@ -219,5 +221,5 @@
   $("download").addEventListener("click",()=>{const url=URL.createObjectURL(new Blob([topic+"\n\n"+report],{type:"text/plain"}));const a=document.createElement("a");a.href=url;a.download="embeddedinterview-report.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
   window.addEventListener("pagehide",()=>{stopSpeech();if(token)fetch(api+"/interview/discard",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:"{}",keepalive:true}).catch(()=>{});});
   if(!/^https:\/\//.test(api)){sayStatus("AI service is not connected yet.");return;}
-  fetch(api+"/health",{cache:"no-store"}).then(r=>r.ok?r.json():{}).then(j=>{if(j.ready&&j.free_interview_limit===2){serviceReady=true;refreshQuota();sayStatus("Choose any two free 5- or 10-minute interviews each day. Longer sessions require a beta invite.");}else sayStatus("AI service is not ready. Please reload and try again.");}).catch(()=>sayStatus("AI service unavailable."));
+  fetch(api+"/health",{cache:"no-store"}).then(r=>r.ok?r.json():{}).then(j=>{if(j.ready&&j.free_interview_limit===2){serviceReady=true;guestEnabled=Array.isArray(j.guest_interviews)&&j.guest_interviews.includes(5)&&j.guest_interviews.includes(10);if(guestEnabled&&!accountToken()&&domain.value==="resume"){domain.value="mixed";updateDomain();}refreshQuota();sayStatus(guestEnabled?"Try a free 5- or 10-minute AI interview without signing in. Guest demos are subject to daily availability.":"Choose any two free 5- or 10-minute interviews each day. Longer sessions require a beta invite.");}else sayStatus("AI service is not ready. Please reload and try again.");}).catch(()=>sayStatus("AI service unavailable."));
 })();
