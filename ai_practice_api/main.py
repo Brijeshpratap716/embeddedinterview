@@ -3,6 +3,7 @@ from pathlib import Path
 import reviews
 import accounts
 import admin
+import site_analytics
 import interview_plan as plan
 import asyncio
 import base64
@@ -25,6 +26,7 @@ from defusedxml.ElementTree import fromstring
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("ALLOWED_ORIGINS", "https://embeddedinterview.com,https://www.embeddedinterview.com").split(","), allow_methods=["GET", "POST"], allow_headers=["Content-Type", "Authorization"])
 app.include_router(admin.router)
+app.include_router(site_analytics.router)
 
 @app.middleware("http")
 async def private_admin_headers(request, call_next):
@@ -591,6 +593,7 @@ async def start_cleanup():
     accounts.init()
     init_interview_feedback()
     admin.init()
+    site_analytics.init()
     prune_interview_feedback()
     logger = logging.getLogger("uvicorn.error")
     if not os.getenv("OPENAI_API_KEY"):
@@ -604,4 +607,5 @@ async def start_cleanup():
             prune_interview_feedback()
             expire_interviews()
             admin.prune()
+            site_analytics.prune()
     asyncio.create_task(cleanup())
