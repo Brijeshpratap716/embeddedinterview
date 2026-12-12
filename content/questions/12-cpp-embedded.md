@@ -3159,6 +3159,39 @@ Inspect the linker map, section sizes and symbol sizes (for example arm-none-eab
 
 **Interview takeaway:** Optimize for bounded behavior first, then measured RAM, flash and execution time. A carefully chosen subset of modern C++ can provide abstraction and safety without sacrificing real-time performance.
 
+### What are lvalues, rvalues, lvalue references and rvalue references in C++? {M}
+
+Value categories describe expressions, not simply whether a variable is located in memory.
+
+| Category | Meaning | Example |
+|---|---|---|
+| lvalue | Expression identifying an object or function, not an xvalue | x, *ptr |
+| prvalue | Expression computing a value or initializing an object | 42, Device{} |
+| xvalue | Expression identifying an object whose resources may be reused | std::move(x) |
+
+An rvalue is a prvalue or xvalue; a glvalue is an lvalue or xvalue.
+
+```cpp
+#include <utility>
+
+int x = 10;
+int& a = x;             // lvalue reference
+const int& b = 20;      // Binds temporary; lifetime extended here
+int&& c = 30;           // rvalue reference
+
+void example()
+{
+    int&& d = std::move(x); // Refers to x; no data moved
+    // The expression d itself is an lvalue because it is named.
+}
+```
+
+A nonconst lvalue reference normally binds to an lvalue; an rvalue reference binds to an appropriate rvalue. A const lvalue reference can bind to many rvalues. A deduced T&& in an appropriate template context is a forwarding reference and can bind to either category via reference collapsing.
+
+For embedded drivers, use references for mandatory resources, rvalue references to transfer exclusive ownership of DMA buffers or handles, and const references to avoid copying large configuration objects. Binding a reference does not by itself transfer ownership.
+
+**Interview takeaway:** lvalues identify objects, rvalues include temporary values and expiring expressions, and reference categories enable efficient overload selection and ownership transfer.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
