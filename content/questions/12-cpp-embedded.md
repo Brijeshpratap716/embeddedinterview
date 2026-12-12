@@ -3916,6 +3916,38 @@ Embedded uses include register masks, lookup tables, protocol constants and comp
 
 **Interview takeaway:** constexpr permits constant evaluation, consteval requires it for immediate invocations, and constinit ensures static initialization without imposing read-only semantics.
 
+### What is undefined behavior in C++? Explain common examples and their consequences in embedded systems. {M}
+
+Undefined behavior (UB) means the C++ standard imposes no requirements on the execution for the offending behavior. The result need not be a crash; optimizations may remove checks or transform code based on assumptions that UB does not occur.
+
+| Example | Risk |
+|---|---|
+| Out-of-bounds array access | Corrupt stack, heap or adjacent object |
+| Dereferencing an invalid pointer | Fault or memory corruption |
+| Signed integer overflow | Unexpected optimized behavior |
+| Shift count outside valid range | Invalid bit manipulation |
+| Use-after-free or invalid lifetime access | Random corruption and crashes |
+| Data race on non-atomic shared state | Undefined concurrent behavior |
+| Misaligned or invalid type access | Fault, corruption or incorrect code generation |
+
+```cpp
+#include <cstdint>
+
+bool make_mask(unsigned bit, std::uint32_t& result)
+{
+    if (bit >= 32)
+        return false;
+    result = std::uint32_t{1} << bit;
+    return true;
+}
+```
+
+Unlike signed overflow, unsigned integer arithmetic wraps modulo its representable range, subject to integer promotions. Avoid assuming every low-level C++ operation is portable: MMIO and interrupt interactions rely on documented compiler/platform behavior.
+
+Use compiler warnings, static analysis, UBSan/ASan on supported builds, boundary tests and target fault diagnostics. Inspect optimized disassembly if debug and release builds behave differently. Do not treat disabling optimization as a fix.
+
+**Interview takeaway:** UB can invalidate the compiler's assumptions and produce unpredictable firmware behavior. Prevent it through valid lifetimes, checked bounds, safe arithmetic and correct synchronization.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
