@@ -3286,6 +3286,34 @@ For MMIO, the last conversion is meaningful only when the platform defines the a
 
 **Interview takeaway:** Prefer static_cast for intentional normal conversions, dynamic_cast for checked polymorphic conversion when supported, and restrict const_cast/reinterpret_cast to carefully justified low-level interfaces.
 
+### What are inline functions? What is the difference between inline functions and macros? {E}
+
+An inline function is a normal typed C++ function with special definition/linkage rules. The inline keyword allows qualifying identical definitions in multiple translation units, typically through a header. It does not force the compiler to substitute the function body at each call.
+
+| Feature | Inline function | Macro |
+|---|---|---|
+| Processing | Compiler | Preprocessor token substitution |
+| Type checking | Yes | Expansion checked only in resulting code |
+| Evaluation | Arguments evaluated once per call | May evaluate arguments repeatedly |
+| Scope | C++ scope rules | Preprocessor visibility |
+| Debugging | Usually easier | Expanded text can obscure intent |
+
+```cpp
+#define SQUARE(x) ((x) * (x))
+
+inline unsigned square(unsigned x)
+{
+    return x * x;
+}
+
+// SQUARE(i++) is unsafe: repeated unsequenced modifications.
+// square(i++) evaluates the argument once.
+```
+
+For register masks, prefer constexpr functions and typed constants. Macros remain useful for conditional compilation, include guards and platform-specific configuration. The compiler may inline a function without the keyword or emit a call for an inline function. Excessive inlining can increase flash footprint and instruction-cache pressure.
+
+**Interview takeaway:** Inline functions provide type safety and ordinary function semantics. Use macros for preprocessing requirements, not as a default replacement for small functions.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
