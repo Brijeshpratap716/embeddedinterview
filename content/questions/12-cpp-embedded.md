@@ -2530,6 +2530,40 @@ For embedded firmware, prefer fixed arrays or exclusive handles; delete copy ope
 
 **Interview takeaway:** Copying and moving express ownership semantics. Use Rule of Zero whenever possible and make hardware resource ownership explicit.
 
+### What is the difference between compile-time and runtime polymorphism? {E}
+
+Polymorphism means providing a common interface with different implementations.
+
+| Feature | Compile-time polymorphism | Runtime polymorphism |
+|---|---|---|
+| Resolution | Compile-time | Dynamic type at runtime |
+| Mechanisms | Overloading, templates, CRTP | Virtual functions |
+| Dispatch | Typically direct; can inline | Typically indirect; may be devirtualized |
+| Flexibility | Types known during compilation | Implementation can be selected at runtime |
+| Cost | Potential template instantiation code growth | Possible vptr, vtable and indirect-call cost |
+
+```cpp
+template<class Bus>
+void send(Bus& bus)
+{
+    bus.write(0x55);
+}
+
+struct IBus {
+    virtual void write(unsigned value) = 0;
+    virtual ~IBus() = default;
+};
+
+void send_dynamic(IBus& bus)
+{
+    bus.write(0x55);
+}
+```
+
+A fixed Cortex-M firmware can instantiate send() for a known SPI or I2C type, enabling inlining and constant propagation. A Linux application or board family that selects hardware at runtime may benefit from IBus interfaces. Virtual functions do not inherently require heap allocation or RTTI.
+
+**Interview takeaway:** Choose compile-time polymorphism when hardware is known at build time and runtime polymorphism when substitution at runtime is required. Measure the actual footprint and timing.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
