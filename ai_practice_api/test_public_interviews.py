@@ -1,0 +1,65 @@
+"""Access and feedback regression tests. Run from ai_practice_api."""
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+from fastapi.testclient import TestClient
+import main
+import reviews
+
+
+class PublicInterviewTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.db = patch.object(reviews, "DATABASE", str(Path(self.temp.name) / "test.sqlite3"))
+        self.db.start()
+        self.addCleanup(self.db.stop)
+        self.env = patch.dict("os.environ", {"OPENAI_API_KEY": "test", "AI_INVITE_CODE": "test-invite-123456789"})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.ai = patch.object(main, "ai", new_callable=AsyncMock, return_value="What is an interrupt?")
+        self.ai.start()
+        self.addCleanup(self.ai.stop)
+        reviews.init()
+        main.init_interview_feedback()
+        main.sessions.clear()
+        main.attempts.clear()
+        main.accounts.attempts.clear()
+        reviews.attempts.clear()
+        reviews.logins.clear()
+        self.client = TestClient(main.app)
+        self.auth = {"Authorization": "Bearer " + reviews.issue("email:test")}
+        self.domain = next(k for k in main.DOMAINS if k != "resume")
+
+    def start(self, duration, headers=None, **extra):
+        return self.client.post("/interview/start", headers=headers or {},
+            json=dict(duration=duration, domain=self.domain, consent=True, **extra))
+
+    def test_requires_login(self):
+        self.assertEqual(self.start(5).status_code, 401)
+
+    def test_public_durations_and_quota(self):
+        for duration in (5, 10):
+            self.assertEqual(self.start(duration, self.auth).status_code, 200)
+            self.assertEqual(self.start(duration, self.auth).status_code, 429)
+
+    def test_long_interviews_still_require_invite(self):
+        for duration in (15, 30, 60):
+            self.assertEqual(self.start(duration, self.auth).status_code, 403)
+            self.assertEqual(self.start(duration, self.auth, invite="test-invite-123456789").status_code, 200)
+
+    def test_feedback_once_after_finish(self):
+        session = self.start(5, self.auth).json()["token"]
+        report = self.client.post("/interview/finish", headers={"Authorization":"Bearer "+session}, json={})
+        self.assertEqual(report.status_code, 200)
+        receipt = report.json()["feedback_receipt"]
+        self.assertEqual(self.client.post("/interview/feedback", json={"receipt":receipt,"rating":6}).status_code, 400)
+        for rating in (5, 1):
+            self.assertEqual(self.client.post("/interview/feedback", json={"receipt":receipt,"rating":rating,"comment":"test"}).status_code, 200)
+        with reviews.db() as con:
+            self.assertEqual(con.execute("SELECT duration,rating,comment FROM interview_feedback").fetchall(), [(5,5,"test")])
+
+if __name__ == "__main__":
+    unittest.main()

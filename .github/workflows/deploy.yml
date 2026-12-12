@@ -30,6 +30,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install markdown pygments
+      - name: Test public AI interviews and feedback (mocked AI)
+        run: |
+          pip install -r ai_practice_api/requirements.txt
+          cd ai_practice_api
+          python -m unittest test_public_interviews
+      - name: Validate interview JavaScript syntax
+        run: node --check static/ai-interview.js
       - name: Fetch forum posts from GitHub Discussions
         run: python3 scripts/fetch_forum.py
         env:

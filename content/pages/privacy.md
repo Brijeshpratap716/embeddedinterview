@@ -2,7 +2,7 @@
 title: Privacy Policy
 desc: Privacy policy for EmbeddedInterview.com.
 ---
-*Last updated: 11 December 2026*
+*Last updated: 12 December 2026*
 
 **Optional accounts.** EmbeddedInterview.com does not require registration and does not set advertising or tracking cookies.
 
@@ -19,6 +19,8 @@ desc: Privacy policy for EmbeddedInterview.com.
 **Coding reviews and accounts.** You can use Google sign-in where enabled. Google processes the sign-in and we verify the credential and use a hashed Google account identifier. We do not store your Google password, email or profile. A session token is kept in this tab for up to one hour. Invite access uses a random browser identifier in local storage for separate history. Use the same browser and invite to return to it. Clear your history before removing browser storage. We store up to 50 submitted solutions, problem titles, languages, test observations, scores and feedback per account or invite browser for up to 30 days on Railway. Identical reviews can be reused during that time. Delete reviews from Review history. Short-lived usage counters remain for abuse prevention and daily limits. We use IP addresses in memory for rate limiting. Run tests sends your code and test harness to Compiler Explorer.
 
 **Optional AI practice.** When you explicitly request AI code evaluation, your submitted code, problem text, reference and browser-reported test observations are sent to our AI practice backend and OpenAI. When you start an AI mock interview, the backend extracts resume text, generates a technical profile and sends the necessary text and your answers to OpenAI for questions and feedback. Do not upload confidential or unnecessary personal information. Browser speech recognition may transmit audio to the browser vendor's speech service; availability and data handling depend on the browser. The app does not store raw audio or resume files in a database. Temporary interview state is kept in server memory and expires after the interview plus a short grace period; discard removes it when the backend confirms. Provider processing and retention follow their own terms, including [OpenAI API data policies](https://developers.openai.com/api/docs/guides/your-data). Feedback is for practice only. Contact us for privacy questions.
+
+**Mock interview platform feedback.** After an interview, you may optionally submit a 1–5 rating and a comment. We save the rating, comment, interview duration and submission time privately on Railway for up to 90 days. The feedback is not published or linked to your account, and is not sent to the AI provider. A random one-time feedback receipt expires after 24 hours. Daily free-interview usage counters are retained briefly for abuse prevention. Do not include personal or confidential information in comments. Contact us to request removal.
 
 **Email.** If you email us, we use your address only to reply.
 
