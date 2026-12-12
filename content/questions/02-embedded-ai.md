@@ -313,3 +313,250 @@ Common tools include Linux Perf, GDB, Ftrace, NVIDIA Nsight, Valgrind and hardwa
 The most important skills for Embedded AI are **C/C++, Python, Embedded Linux, Computer Architecture, Machine Learning Fundamentals, Model Deployment, Model Optimization and Hardware Acceleration.**
 
 Not every Embedded AI engineer needs to become a data scientist. Engineers can specialize in model development, firmware, device drivers, AI compilers, inference runtimes or hardware acceleration, depending on their area of interest.
+
+### What are the differences between CPU, GPU, DSP, NPU and TPU for AI workloads? {M}
+
+CPU, GPU, DSP, NPU and TPU are different types of processors designed for different computational workloads. While all can execute certain AI operations, they differ in architecture, parallel processing capability, power efficiency and performance.
+
+## 1. CPU (Central Processing Unit)
+
+A CPU is a general-purpose processor designed to execute a wide variety of instructions and handle complex control logic.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 156" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Simplified multicore CPU architecture">
+<rect x="10" y="6" width="320" height="140" rx="8" fill="#94a3b8" fill-opacity=".04" stroke="#94a3b8"/><rect x="23" y="19" width="66" height="76" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="56" y="35" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Core 0</text><rect x="29" y="43" width="54" height="20" rx="3" fill="#3b82f6" fill-opacity=".19" stroke="#3b82f6"/><text x="56" y="57" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Control</text><rect x="29" y="69" width="54" height="18" rx="3" fill="#3b82f6" fill-opacity=".19" stroke="#3b82f6"/><text x="56" y="82" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">ALU / SIMD</text><rect x="99" y="19" width="66" height="76" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="132" y="35" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Core 1</text><rect x="105" y="43" width="54" height="20" rx="3" fill="#3b82f6" fill-opacity=".19" stroke="#3b82f6"/><text x="132" y="57" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Control</text><rect x="105" y="69" width="54" height="18" rx="3" fill="#3b82f6" fill-opacity=".19" stroke="#3b82f6"/><text x="132" y="82" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">ALU / SIMD</text><rect x="175" y="19" width="66" height="76" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="208" y="35" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Core 2</text><rect x="181" y="43" width="54" height="20" rx="3" fill="#3b82f6" fill-opacity=".19" stroke="#3b82f6"/><text x="208" y="57" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Control</text><rect x="181" y="69" width="54" height="18" rx="3" fill="#3b82f6" fill-opacity=".19" stroke="#3b82f6"/><text x="208" y="82" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">ALU / SIMD</text><rect x="251" y="19" width="66" height="76" rx="4" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6"/><text x="284" y="35" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Core 3</text><rect x="257" y="43" width="54" height="20" rx="3" fill="#3b82f6" fill-opacity=".19" stroke="#3b82f6"/><text x="284" y="57" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Control</text><rect x="257" y="69" width="54" height="18" rx="3" fill="#3b82f6" fill-opacity=".19" stroke="#3b82f6"/><text x="284" y="82" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">ALU / SIMD</text><rect x="23" y="106" width="294" height="27" rx="4" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="123" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Shared Cache / Memory Interface</text>
+</svg>
+
+*Simplified multicore CPU architecture*
+
+**Characteristics:**
+
+- Relatively few powerful processing cores.
+- Supports complex instructions and branching.
+- Large caches and sophisticated control logic.
+- Supports SIMD instructions such as ARM NEON, SVE and x86 AVX.
+- Suitable for sequential and general-purpose workloads.
+
+**Role in AI:**
+
+- Data preprocessing and postprocessing.
+- AI application and runtime management.
+- Small neural network inference.
+- Executing unsupported AI operators.
+- Scheduling and controlling hardware accelerators.
+
+**Examples:** ARM Cortex-A, Intel Core, AMD Ryzen and RISC-V processors.
+
+## 2. GPU (Graphics Processing Unit)
+
+A GPU is designed to execute a large number of operations in parallel. Originally developed for graphics processing, GPUs are widely used for AI training and inference.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 179" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Simplified GPU architecture with many parallel compute units">
+<rect x="10" y="5" width="320" height="166" rx="8" fill="#94a3b8" fill-opacity=".04" stroke="#94a3b8"/><rect x="20" y="15" width="146" height="55" rx="4" fill="#16a34a" fill-opacity=".04" stroke="#16a34a"/><rect x="27" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="44" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="61" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="78" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="95" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="112" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="129" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="146" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="27" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="44" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="61" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="78" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="95" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="112" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="129" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="146" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="27" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="44" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="61" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="78" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="95" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="112" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="129" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="146" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="174" y="15" width="146" height="55" rx="4" fill="#16a34a" fill-opacity=".04" stroke="#16a34a"/><rect x="181" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="198" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="215" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="232" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="249" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="266" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="283" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="300" y="22" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="181" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="198" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="215" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="232" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="249" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="266" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="283" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="300" y="36" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="181" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="198" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="215" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="232" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="249" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="266" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="283" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="300" y="50" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="20" y="77" width="146" height="55" rx="4" fill="#16a34a" fill-opacity=".04" stroke="#16a34a"/><rect x="27" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="44" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="61" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="78" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="95" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="112" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="129" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="146" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="27" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="44" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="61" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="78" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="95" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="112" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="129" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="146" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="27" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="44" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="61" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="78" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="95" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="112" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="129" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="146" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="174" y="77" width="146" height="55" rx="4" fill="#16a34a" fill-opacity=".04" stroke="#16a34a"/><rect x="181" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="198" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="215" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="232" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="249" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="266" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="283" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="300" y="84" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="181" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="198" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="215" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="232" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="249" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="266" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="283" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="300" y="98" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="181" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="198" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="215" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="232" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="249" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="266" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="283" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="300" y="112" width="12" height="10" rx="2" fill="#16a34a" fill-opacity=".65" stroke="#16a34a"/><rect x="20" y="141" width="300" height="22" rx="4" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="155" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Memory Interface / Shared Resources</text>
+</svg>
+
+*Simplified GPU architecture with many parallel compute units*
+
+**Characteristics:**
+
+- Hundreds or thousands of parallel processing units.
+- High computational throughput.
+- High memory bandwidth.
+- Efficient matrix and vector operations.
+- Modern GPUs may include dedicated tensor-processing hardware.
+
+**Role in AI:**
+
+- Deep learning model training.
+- Large Language Model (LLM) inference.
+- Image processing and object detection.
+- Matrix multiplication.
+- Convolutional neural networks.
+
+**Examples:** NVIDIA GPUs, AMD Radeon, Qualcomm Adreno and ARM Mali.
+
+## 3. DSP (Digital Signal Processor)
+
+A DSP is a specialized processor designed to perform mathematical operations on digital signals efficiently, often under real-time and low-power constraints.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 160" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Simplified DSP architecture">
+<rect x="12" y="7" width="316" height="146" rx="8" fill="#94a3b8" fill-opacity=".04" stroke="#94a3b8"/><rect x="25" y="19" width="135" height="30" rx="4" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="92.5" y="38" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Data Memory</text><rect x="180" y="19" width="135" height="30" rx="4" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="247.5" y="38" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Instruction Memory</text><rect x="25" y="65" width="135" height="40" rx="4" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="92.5" y="89" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">MAC Units</text><rect x="180" y="65" width="135" height="40" rx="4" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="247.5" y="89" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Vector / SIMD Units</text><rect x="25" y="119" width="290" height="24" rx="4" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="170" y="135" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">DMA / Memory Interface</text><path d="M92 49 V65 M247 49 V65 M92 105 V119 M247 105 V119" stroke="currentColor" fill="none" opacity=".5"/>
+</svg>
+
+*Simplified DSP architecture*
+
+**Characteristics:**
+
+- Optimized Multiply-Accumulate (MAC) operations.
+- Efficient fixed-point and floating-point computation.
+- Low power consumption.
+- Supports vector processing and pipelining.
+- Suitable for continuous signal processing.
+
+**Role in AI:**
+
+- Voice recognition.
+- Noise cancellation.
+- Audio classification.
+- Sensor data processing.
+- Keyword detection.
+- Low-power neural network inference.
+
+**Examples:** Qualcomm Hexagon DSP, TI C6000 DSP and Cadence Tensilica DSP.
+
+## 4. NPU (Neural Processing Unit)
+
+An NPU is a specialized hardware accelerator designed specifically for executing neural network operations efficiently.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 204" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Simplified NPU architecture with dedicated tensor compute units">
+<rect x="10" y="5" width="320" height="193" rx="8" fill="#94a3b8" fill-opacity=".04" stroke="#94a3b8"/><rect x="24" y="16" width="292" height="26" rx="4" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="170" y="33" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Command Scheduler</text><rect x="24" y="54" width="292" height="91" rx="5" fill="#8b5cf6" fill-opacity=".04" stroke="#8b5cf6"/><rect x="37" y="64" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="64" y="64" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="91" y="64" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="118" y="64" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="145" y="64" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="172" y="64" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="199" y="64" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="226" y="64" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="253" y="64" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="280" y="64" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="37" y="79" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="64" y="79" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="91" y="79" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="118" y="79" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="145" y="79" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="172" y="79" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="199" y="79" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="226" y="79" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="253" y="79" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="280" y="79" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="37" y="94" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="64" y="94" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="91" y="94" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="118" y="94" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="145" y="94" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="172" y="94" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="199" y="94" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="226" y="94" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="253" y="94" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="280" y="94" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="37" y="109" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="64" y="109" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="91" y="109" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="118" y="109" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="145" y="109" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="172" y="109" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="199" y="109" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="226" y="109" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="253" y="109" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><rect x="280" y="109" width="20" height="11" rx="2" fill="#8b5cf6" fill-opacity=".7" stroke="#8b5cf6"/><text x="170" y="138" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Matrix / Tensor Compute Array</text><rect x="24" y="157" width="140" height="29" rx="4" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><rect x="176" y="157" width="140" height="29" rx="4" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="94" y="175" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">On-chip SRAM</text><text x="246" y="175" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">DMA Engine</text>
+</svg>
+
+*Simplified NPU architecture with dedicated tensor compute units*
+
+**Characteristics:**
+
+- Dedicated neural network processing hardware.
+- Optimized matrix multiplication and convolution.
+- Supports low-precision computation such as INT8, INT4 and FP16, depending on hardware.
+- High performance per watt.
+- Reduces CPU and GPU workload.
+- Often includes local memory to minimize external memory accesses.
+
+**Role in AI:**
+
+- On-device AI inference.
+- Face recognition.
+- Camera enhancement.
+- Real-time object detection.
+- Generative AI.
+- Automotive and robotics applications.
+
+**Examples:** Apple Neural Engine, Qualcomm Hexagon NPU, Intel NPU and ARM Ethos.
+
+## 5. TPU (Tensor Processing Unit)
+
+A TPU is a specialized AI accelerator developed by Google, primarily optimized for tensor and matrix operations used in machine learning.
+
+TPUs are a specific family of AI accelerators rather than an entirely separate general processor category from NPUs.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 214" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Simplified systolic array used for matrix multiplication in TPU architectures">
+<defs><marker id="tpu-ai-arrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0 L5 2.5 L0 5 Z" fill="#0d9488"/></marker></defs><text x="182" y="13" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Weight Inputs</text><text x="13" y="103" font-size="10" text-anchor="middle" transform="rotate(-90 13 103)" fill="currentColor">Activation Inputs</text><rect x="65" y="40" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="86" y="55" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M107 52 h18" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><path d="M86 64 v8" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="127" y="40" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="148" y="55" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M169 52 h18" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><path d="M148 64 v8" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="189" y="40" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="210" y="55" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M231 52 h18" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><path d="M210 64 v8" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="251" y="40" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="272" y="55" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M272 64 v8" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="65" y="74" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="86" y="89" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M107 86 h18" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><path d="M86 98 v8" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="127" y="74" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="148" y="89" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M169 86 h18" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><path d="M148 98 v8" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="189" y="74" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="210" y="89" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M231 86 h18" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><path d="M210 98 v8" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="251" y="74" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="272" y="89" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M272 98 v8" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="65" y="108" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="86" y="123" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M107 120 h18" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><path d="M86 132 v8" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="127" y="108" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="148" y="123" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M169 120 h18" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><path d="M148 132 v8" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="189" y="108" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="210" y="123" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M231 120 h18" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><path d="M210 132 v8" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="251" y="108" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="272" y="123" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M272 132 v8" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="65" y="142" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="86" y="157" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M107 154 h18" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="127" y="142" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="148" y="157" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M169 154 h18" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="189" y="142" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="210" y="157" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M231 154 h18" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><rect x="251" y="142" width="42" height="24" rx="4" fill="#0d9488" fill-opacity=".12" stroke="#0d9488"/><text x="272" y="157" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">MAC</text><path d="M86 20 V37 M40 52 H62 M86 166 V183" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><path d="M148 20 V37 M40 86 H62 M148 166 V183" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><path d="M210 20 V37 M40 120 H62 M210 166 V183" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><path d="M272 20 V37 M40 154 H62 M272 166 V183" stroke="#0d9488" fill="none" marker-end="url(#tpu-ai-arrow)"/><text x="179" y="201" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Accumulated Results</text>
+</svg>
+
+*Simplified systolic array used for matrix multiplication in TPU architectures*
+
+**Characteristics:**
+
+- Dedicated tensor computation hardware.
+- Uses matrix multiplication units and systolic arrays.
+- High computational throughput.
+- Efficient data reuse between processing elements.
+- Supports specialized numerical formats depending on the TPU generation.
+
+**Role in AI:**
+
+- Large-scale deep learning training.
+- Transformer and LLM workloads.
+- Neural network inference.
+- Edge AI inference through Google Edge TPU.
+
+**Examples:** Google Cloud TPU and Google Coral Edge TPU.
+
+## 6. CPU vs GPU vs DSP vs NPU vs TPU
+
+| Feature | CPU | GPU | DSP | NPU | TPU |
+|---|---|---|---|---|---|
+| Full form | Central Processing Unit | Graphics Processing Unit | Digital Signal Processor | Neural Processing Unit | Tensor Processing Unit |
+| Primary purpose | General computing | Parallel computing | Signal processing | Neural networks | Tensor computation |
+| Architecture | General-purpose cores | Parallel compute units | MAC and vector units | Neural compute engines | Matrix compute arrays |
+| Parallelism | Moderate | Very high | Moderate to high | Very high | Very high |
+| Flexibility | Very high | High | Moderate | Limited to supported operations | Specialized |
+| AI training | Supported | Excellent | Uncommon | Hardware-dependent | Excellent on Cloud TPU |
+| AI inference | Supported | Excellent | Good for supported workloads | Excellent | Excellent |
+| AI power efficiency | Generally lower | Hardware-dependent | High | Generally very high | Generally high |
+| Real-time signal processing | Supported | Workload-dependent | Excellent | Workload-dependent | Not primary purpose |
+| Embedded applications | Very common | Common | Very common | Very common | Edge TPU-specific |
+
+Actual performance and power efficiency depend on the hardware architecture, model, numerical precision, memory bandwidth and software support.
+
+## 7. How do these processors work together in an Embedded AI system?
+
+Modern SoCs often integrate multiple processing units to execute workloads efficiently. This is known as **heterogeneous computing**.
+
+Consider a camera-based object detection system.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 382" width="100%" style="max-width:560px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Camera-based object detection pipeline">
+<rect x="20" y="5" width="300" height="48" rx="6" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><text x="170" y="23" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Camera Sensor</text><text x="170" y="39" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Capture image</text><path d="M170 53 v13 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="20" y="68" width="300" height="48" rx="6" fill="#d97706" fill-opacity=".08" stroke="#d97706"/><text x="170" y="86" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">ISP / DSP</text><text x="170" y="102" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Image preprocessing and noise reduction</text><path d="M170 116 v13 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="20" y="131" width="300" height="48" rx="6" fill="#3b82f6" fill-opacity=".08" stroke="#3b82f6"/><text x="170" y="149" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">CPU</text><text x="170" y="165" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Application control and inference scheduling</text><path d="M170 179 v13 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="20" y="194" width="300" height="48" rx="6" fill="#8b5cf6" fill-opacity=".08" stroke="#8b5cf6"/><text x="170" y="212" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">NPU / GPU / TPU</text><text x="170" y="228" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Neural network inference</text><path d="M170 242 v13 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="20" y="257" width="300" height="48" rx="6" fill="#3b82f6" fill-opacity=".08" stroke="#3b82f6"/><text x="170" y="275" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">CPU</text><text x="170" y="291" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Postprocessing and decision-making</text><path d="M170 305 v13 m-4 -4 l4 4 l4 -4" stroke="currentColor" fill="none" opacity=".6"/><rect x="20" y="320" width="300" height="48" rx="6" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><text x="170" y="338" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Display / Actuator</text><text x="170" y="354" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Show result or perform action</text>
+</svg>
+
+The CPU manages the overall application, the ISP or DSP handles suitable preprocessing operations, and the NPU or GPU executes computationally intensive neural network operations.
+
+This approach improves performance and power efficiency by assigning each workload to the most suitable processing unit.
+
+## 8. Why are GPUs, NPUs and TPUs faster for AI workloads?
+
+Most neural networks involve a large number of mathematical operations, particularly:
+
+- Matrix multiplication.
+- Convolution.
+- Vector multiplication.
+- Multiply-Accumulate (MAC).
+- Tensor operations.
+
+A typical MAC operation is:
+
+<div style="text-align:center;margin:1em 0">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>Y</mi><mo>=</mo><mi>Y</mi><mo>+</mo><mo>(</mo><mi>A</mi><mo>×</mo><mi>B</mi><mo>)</mo></math>
+</div>
+
+For matrix multiplication:
+
+<div style="text-align:center;margin:1em 0">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><msub><mi>C</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>=</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></munderover><msub><mi>A</mi><mrow><mi>i</mi><mi>k</mi></mrow></msub><msub><mi>B</mi><mrow><mi>k</mi><mi>j</mi></mrow></msub></math>
+</div>
+
+A CPU can execute these operations using scalar and SIMD instructions. GPUs, NPUs and TPUs can execute large numbers of these operations simultaneously using parallel computation units.
+
+NPUs and TPUs can additionally improve efficiency through dedicated matrix computation hardware, optimized data movement, on-chip memory and reduced-precision arithmetic.
+
+## 9. Which processor should be used for different AI workloads?
+
+| AI workload | Suitable processor |
+|---|---|
+| General application control | CPU |
+| Small AI model inference | CPU / DSP |
+| Deep learning model training | GPU / Cloud TPU |
+| Real-time audio processing | DSP |
+| Keyword and wake-word detection | DSP / NPU |
+| Smartphone face recognition | NPU |
+| Real-time object detection | GPU / NPU |
+| Battery-powered AI devices | NPU / DSP |
+| Large Language Model training | GPU / Cloud TPU |
+| On-device generative AI | GPU / NPU |
+| Industrial sensor anomaly detection | CPU / DSP / NPU |
+| Autonomous driving | CPU + GPU + DSP + NPU |
+
+## 10. Important AI hardware performance metrics
+
+| Metric | Description |
+|---|---|
+| FLOPS | Floating-point operations per second |
+| TOPS | Trillion operations per second |
+| MAC/s | Multiply-Accumulate operations per second |
+| TOPS/W | Computational performance per watt |
+| Latency | Time required to complete one inference |
+| Throughput | Number of inferences processed per second |
+| Memory bandwidth | Rate of data transfer between memory and processor |
+| Operator support | Types of neural network operations supported by hardware |
+
+**Higher TOPS does not necessarily mean better AI performance.** Actual performance also depends on memory bandwidth, hardware utilization, model architecture, numerical precision, runtime efficiency and supported operators.
+
+## Conclusion
+
+- **CPU:** General-purpose computing, control and flexible execution.
+- **GPU:** Highly parallel computing for AI training and inference.
+- **DSP:** Efficient real-time signal processing and low-power AI.
+- **NPU:** Dedicated neural network acceleration with high energy efficiency.
+- **TPU:** Google's specialized accelerator for tensor and matrix computations.
+
+Modern Embedded AI systems use heterogeneous computing to combine these processors and achieve the best balance between **performance, latency, power consumption and flexibility.**
