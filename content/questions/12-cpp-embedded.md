@@ -3875,6 +3875,47 @@ Be careful with deduced return types and references to local variables. Explicit
 
 **Interview takeaway:** Type inference occurs at compile time. Runtime cost comes from the resulting type and operations, not from auto or decltype itself.
 
+### What are the differences between constexpr, consteval and constinit? {M}
+
+These features control constant evaluation and initialization. constexpr was introduced in C++11, while consteval and constinit were introduced in C++20.
+
+| Keyword | Purpose |
+|---|---|
+| constexpr | Declares a constant-expression-capable function or an object requiring constant initialization |
+| consteval | Declares an immediate function; applicable calls must produce a constant expression |
+| constinit | Requires static initialization of a static or thread-storage variable; does not make it const |
+
+```cpp
+#include <cstdint>
+
+constexpr std::uint32_t mask(unsigned bit)
+{
+    return 1u << bit; // Caller must supply a valid bit index.
+}
+
+consteval unsigned buffer_size(unsigned packets)
+{
+    return packets * 32u;
+}
+
+constexpr auto enable_bit = mask(3);
+constexpr auto bytes = buffer_size(8);
+constinit unsigned irq_count = 0; // Mutable, statically initialized
+
+void update(unsigned bit)
+{
+    auto m = mask(bit); // May execute at runtime
+    ++irq_count;
+    (void)m;
+}
+```
+
+constexpr enables compile-time calculation when arguments and context permit it; a constexpr function can also run at runtime. consteval enforces immediate constant evaluation rather than merely allowing it. constinit prevents dynamic initialization of the declared variable, helping avoid startup dependency problems.
+
+Embedded uses include register masks, lookup tables, protocol constants and compile-time configuration validation. constinit alone does not place a variable in flash, make it thread-safe or eliminate linker/startup requirements.
+
+**Interview takeaway:** constexpr permits constant evaluation, consteval requires it for immediate invocations, and constinit ensures static initialization without imposing read-only semantics.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
