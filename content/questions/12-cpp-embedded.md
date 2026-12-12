@@ -3225,6 +3225,33 @@ In an embedded DMA pool, a move-only handle can transfer responsibility for rele
 
 **Interview takeaway:** std::move is a cast, not a memory copy or transfer. The selected constructor or assignment operator determines what happens.
 
+### What is the difference between pass by value, pass by reference and pass by pointer? {E}
+
+These parameter styles determine whether a function receives its own value or accesses an existing object.
+
+| Feature | Value (T) | Reference (T&) | Pointer (T*) |
+|---|---|---|---|
+| Parameter | Independent object | Alias | Copy of pointer value |
+| Modify caller object | Not directly | Yes | Yes, through dereference |
+| Optional target | Not applicable | Normally no | Can be null |
+| Copy cost | Depends on type and optimization | No object copy required | No object copy required |
+
+```cpp
+void by_value(int x) { ++x; }
+void by_reference(int& x) { ++x; }
+void by_pointer(int* x)
+{
+    if (x)
+        ++*x;
+}
+```
+
+For embedded systems, pass small scalar values and register masks by value. Pass large immutable configuration objects as const T&, and mandatory mutable driver objects as T&. Use pointers for optional resources or C API interoperability. Pass a pointer by reference (T*&) if the function must reseat the caller's pointer.
+
+For buffers, std::span conveys both pointer and length without owning the memory. References and pointers can introduce aliasing and do not automatically guarantee better code generation than passing small values.
+
+**Interview takeaway:** Choose value for independent data, reference for required aliasing, and pointer for optional or reseatable access. Measure performance rather than assuming one mechanism is always faster.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
