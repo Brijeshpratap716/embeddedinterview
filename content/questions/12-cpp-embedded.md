@@ -3593,6 +3593,62 @@ In firmware, declare prerequisite resources before dependent resources: for inst
 
 **Interview takeaway:** Base and member declaration order controls initialization, and reverse destruction supports safe resource dependency management.
 
+### What is a memory pool? How can custom memory allocators improve deterministic memory allocation in embedded C++? {H}
+
+A memory pool reserves a fixed region and divides it into reusable blocks. A fixed-size free-list pool can allocate and release a block with a bounded number of bookkeeping operations, avoiding general heap searches and external fragmentation within that size class.
+
+```text
+Preallocated storage:
+[Block 0][Block 1][Block 2][Block 3]
+Free list: 0 -> 2 -> 3 -> end
+Allocated: block 1
+allocate(): pop head
+release():  push block back
+```
+
+Illustrative single-context pool for a fixed number of aligned raw blocks:
+
+```cpp
+#include <cstddef>
+
+template<class T, std::size_t N>
+class Pool {
+    static_assert(N > 0);
+    struct Slot { alignas(T) std::byte bytes[sizeof(T)]; };
+    Slot slots_[N];
+    std::size_t free_[N];
+    std::size_t count_ = N;
+public:
+    Pool()
+    {
+        for (std::size_t i = 0; i < N; ++i)
+            free_[i] = i;
+    }
+    Pool(const Pool&) = delete;
+    Pool& operator=(const Pool&) = delete;
+
+    void* acquire(std::size_t& id)
+    {
+        if (count_ == 0)
+            return nullptr;
+        id = free_[--count_];
+        return slots_[id].bytes;
+    }
+
+    // Caller must supply a valid, currently allocated id exactly once.
+    void release(std::size_t id)
+    {
+        free_[count_++] = id;
+    }
+};
+```
+
+Construct objects in acquired storage using placement new or std::construct_at (C++20); destroy them before returning the block. A production pool must validate ownership, reject double-free, enforce synchronization and keep the pool alive longer than its objects. The example intentionally omits these checks.
+
+Allocation/release bookkeeping is O(1); initialization is O(N); storage is O(N). Object construction, locking and hardware interference can still affect total latency. Multiple size classes reduce internal waste; bounded capacity requires a defined exhaustion policy. C++ allocator-aware containers or std::pmr resources can integrate custom storage, subject to toolchain support and container growth behavior.
+
+**Interview takeaway:** Pools improve predictability by making allocation capacity and bookkeeping bounded. Correct alignment, object lifetime, concurrency and exhaustion handling remain essential.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
