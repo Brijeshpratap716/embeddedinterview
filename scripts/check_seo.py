@@ -66,6 +66,8 @@ def main():
     urls = [e.text for e in ET.parse(ROOT / "sitemap.xml").findall("s:url/s:loc", ns)]
     assert len(urls) == len(set(urls)), "Duplicate sitemap URLs"
     assert DOMAIN + "/problems/set-clear-toggle-bits/" not in urls
+    assert DOMAIN + "/admin/" not in urls
+    assert "noindex" in Page(ROOT / "admin/index.html").robots
     pages = {}
     for url in urls:
         assert url.startswith(DOMAIN + "/"), url
