@@ -3,7 +3,7 @@ slug: cpp-embedded
 title: C++ for Embedded
 icon: ➕
 level: Intermediate
-order: 14
+order: 4
 desc: Classes, virtual functions and vtables, CRTP, RAII, move semantics, templates, constexpr, smart pointers, placement new, extern "C", std::array/span, and which C++ features are safe on a microcontroller.
 ---
 More firmware teams now use a subset of modern C++ (C++17/20) on Cortex-M. Interviewers want to know which features are free, which cost RAM, flash or determinism, and how you would keep a codebase safe. Each answer gives the short version, then code and follow-ups.
