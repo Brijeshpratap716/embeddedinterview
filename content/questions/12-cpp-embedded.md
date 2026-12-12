@@ -3800,6 +3800,51 @@ Embedded use cases include compile-time register traits, platform-specific bus p
 
 **Interview takeaway:** Specialization selects type-specific behavior at compile time without requiring runtime dispatch. Use it for meaningful hardware differences rather than duplicating large implementations.
 
+### What is CRTP (Curiously Recurring Template Pattern)? How does it enable static polymorphism without virtual function dispatch? {M}
+
+CRTP is a pattern where a derived class inherits from a base class template parameterized with the derived class itself. The base can call derived behavior using a compile-time downcast.
+
+```cpp
+#include <cstdint>
+
+template<class Derived>
+class Bus {
+public:
+    void send(std::uint8_t byte)
+    {
+        static_cast<Derived&>(*this).send_impl(byte);
+    }
+};
+
+class Spi : public Bus<Spi> {
+public:
+    void send_impl(std::uint8_t byte)
+    {
+        // Write byte using platform-specific SPI API.
+        (void)byte;
+    }
+};
+
+void example()
+{
+    Spi spi;
+    spi.send(0x55);
+}
+```
+
+The compiler instantiates Bus<Spi> and knows the derived type. It can generate a direct call or inline send_impl. No virtual table or runtime type check is inherently required.
+
+| CRTP | Virtual interface |
+|---|---|
+| Implementation selected at compile time | Override selected by dynamic type |
+| No inherent vptr/virtual dispatch | Typically vptr and indirect call |
+| Different instantiations are distinct types | Common base pointer/reference supports runtime substitution |
+| Potential code bloat | Often shares common implementation code |
+
+CRTP is useful for fixed board configurations, GPIO policies and compile-time HALs. Ensure the base subobject really belongs to the expected derived type; incorrect downcasts are unsafe. Prefer composition, ordinary templates or C++20 concepts when they express the design more simply.
+
+**Interview takeaway:** CRTP enables a base class to reuse derived behavior through compile-time polymorphism, trading runtime flexibility for potential inlining and simpler dispatch.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
