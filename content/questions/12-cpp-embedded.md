@@ -3314,6 +3314,35 @@ For register masks, prefer constexpr functions and typed constants. Macros remai
 
 **Interview takeaway:** Inline functions provide type safety and ordinary function semantics. Use macros for preprocessing requirements, not as a default replacement for small functions.
 
+### What are lambda expressions in C++? Explain capture by value and capture by reference, along with their memory overhead. {M}
+
+A lambda expression creates a callable object of a unique, unnamed closure type. It is useful for small callbacks, predicates and deferred operations.
+
+```cpp
+int threshold = 100;
+auto above = [threshold](int sample) {
+    return sample > threshold;
+};
+auto update = [&threshold](int value) {
+    threshold = value;
+};
+```
+
+| Capture | Meaning | Typical overhead |
+|---|---|---|
+| [] | No capture | No captured state; standalone closure typically at least one byte |
+| [x] | Copy x into closure | Storage for captured value and padding |
+| [&x] | Refer to original x | Often pointer-sized storage, implementation-dependent |
+| [this] | Capture current object pointer | Typically one pointer; does not extend object lifetime |
+
+A value capture can be expensive for large objects; a reference capture can dangle when callbacks outlive local variables. Capturing a pointer by value does not extend the pointed-to object's lifetime. A noncapturing lambda can convert to a compatible function pointer; a capturing lambda generally needs a context-aware callback API or callable wrapper.
+
+Direct/template invocation can inline with no inherent dispatch overhead. std::function may introduce type erasure, indirect calls and allocation depending on the implementation and closure size.
+
+**Embedded example:** register a statically owned callback for a peripheral, ensure its context outlives asynchronous DMA or interrupt completion, and keep ISR callback work bounded.
+
+**Interview takeaway:** Lambdas are ordinary callable objects. Their storage and timing depend on captures and how they are invoked, not on lambda syntax alone.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
