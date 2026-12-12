@@ -2369,6 +2369,54 @@ Other options include fixed-size memory pools, ring buffers, arenas, bounded con
 
 **Interview takeaway:** Avoid unpredictable allocation in time-critical paths, not necessarily every dynamic allocation in the entire system.
 
+### What is RAII (Resource Acquisition Is Initialization)? How can it be used to manage hardware resources, locks and memory? {M}
+
+RAII ties resource ownership to the lifetime of an object. A constructor establishes ownership (or a valid non-owning/failed state), and the destructor releases the resource when that object's lifetime ends.
+
+This prevents forgotten cleanup on normal returns, early returns and exception unwinding when exceptions are enabled.
+
+```cpp
+#include <mutex>
+
+std::mutex bus_mutex;
+
+void transfer()
+{
+    std::lock_guard<std::mutex> lock(bus_mutex);
+    // Perform SPI transfer; lock is released on scope exit.
+}
+```
+
+A hardware example is a scoped chip-select guard:
+
+```cpp
+class ChipSelect {
+public:
+    explicit ChipSelect(unsigned pin) : pin_(pin)
+    {
+        gpio_write(pin_, false);
+    }
+
+    ~ChipSelect() { gpio_write(pin_, true); }
+
+    ChipSelect(const ChipSelect&) = delete;
+    ChipSelect& operator=(const ChipSelect&) = delete;
+
+private:
+    unsigned pin_;
+};
+
+void spi_transaction()
+{
+    ChipSelect cs(4);
+    spi_transfer(); // Assume board-specific GPIO/SPI APIs.
+}
+```
+
+RAII also works with clocks, power domains, file descriptors, DMA mappings and memory via std::unique_ptr or fixed pools. Disable copying for exclusive resources, or implement safe move operations. Destructors should not throw; account for cleanup latency and ensure peripheral operations happen in an allowed context. RAII does not require exceptions or heap allocation, and does not guarantee cleanup after a reset or abrupt termination.
+
+**Interview takeaway:** RAII makes resource ownership explicit and deterministic at scope exit, making error paths simpler and safer.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
