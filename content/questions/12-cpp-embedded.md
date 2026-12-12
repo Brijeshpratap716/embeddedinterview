@@ -3845,6 +3845,36 @@ CRTP is useful for fixed board configurations, GPIO policies and compile-time HA
 
 **Interview takeaway:** CRTP enables a base class to reuse derived behavior through compile-time polymorphism, trading runtime flexibility for potential inlining and simpler dispatch.
 
+### What are auto, decltype and type inference in C++? Do they introduce runtime overhead? {E}
+
+auto and decltype let the compiler determine types at compile time. They do not introduce dynamic typing, runtime type lookup or inherent runtime overhead.
+
+```cpp
+#include <cstdint>
+
+std::uint32_t value = 10;
+const std::uint32_t& ref = value;
+
+auto a = ref;          // uint32_t: copy, drops top-level const/reference
+auto& b = ref;         // const uint32_t&
+decltype(ref) c = ref; // const uint32_t&
+decltype((value)) d = value; // uint32_t&: parenthesized lvalue expression
+```
+
+| Feature | Meaning |
+|---|---|
+| auto | Deduces a type from the initializer, using template-like deduction rules |
+| decltype(expr) | Determines a type using the expression's declaration or value category |
+| decltype(auto) | Deduces using decltype rules, including references |
+
+For an unparenthesized identifier or member access, decltype generally yields the declared type; otherwise it yields T& for an lvalue, T&& for an xvalue and T for a prvalue.
+
+In embedded systems, these features simplify iterator types, template-based HALs and typed register access. However, plain auto may silently copy large objects or drop top-level volatile. For example, auto snapshot = reg reads a volatile register once and stores an ordinary value, whereas auto& alias = reg preserves the qualified reference.
+
+Be careful with deduced return types and references to local variables. Explicit types can improve readability at hardware and ABI boundaries.
+
+**Interview takeaway:** Type inference occurs at compile time. Runtime cost comes from the resulting type and operations, not from auto or decltype itself.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
