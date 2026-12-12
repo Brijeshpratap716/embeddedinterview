@@ -4053,6 +4053,46 @@ Debug using scheduler traces, lock ownership/wait graphs, watchdog snapshots, th
 
 **Interview takeaway:** Protect both data correctness and progress. Atomic access alone does not make a multi-step operation safe, and deadlock freedom does not guarantee fairness or deadlines.
 
+### How does the C++ compiler reorder memory operations? What are compiler barriers, memory barriers and atomic fences? {H}
+
+Compilers optimize ordinary memory operations under the as-if rule. CPUs may also execute or make memory operations visible in an order different from program order, subject to the architecture's memory model. Correct synchronization constrains these transformations where observable behavior requires it.
+
+| Mechanism | Purpose |
+|---|---|
+| Compiler barrier | Restricts specified compiler reordering; does not inherently emit a CPU barrier |
+| CPU memory barrier | Enforces architectural ordering/completion requirements for specified operations |
+| std::atomic_thread_fence | C++ interthread ordering and synchronization when used with the required atomic operations |
+| std::atomic_signal_fence | Compiler-level ordering for relevant same-thread signal-handler interactions |
+
+```cpp
+#include <atomic>
+
+int payload = 0;
+std::atomic<bool> ready{false};
+
+void publish()
+{
+    payload = 123;
+    std::atomic_thread_fence(std::memory_order_release);
+    ready.store(true, std::memory_order_relaxed);
+}
+
+bool read(int& out)
+{
+    if (!ready.load(std::memory_order_relaxed))
+        return false;
+    std::atomic_thread_fence(std::memory_order_acquire);
+    out = payload;
+    return true;
+}
+```
+
+This one-shot publication works when the relaxed load observes the relevant store; the fences establish synchronization through that atomic object. Direct release-store/acquire-load is usually clearer. A fence alone does not make arbitrary conflicting non-atomic accesses safe.
+
+On Arm, DMB orders relevant memory accesses, DSB additionally waits for required completion, and ISB synchronizes subsequent instruction execution with relevant context changes. Scope and barrier variants matter. A compiler-specific memory clobber is not a replacement for these instructions. In Linux drivers, use documented primitives such as readl/writel, dma_rmb/dma_wmb and other barriers where appropriate, rather than inventing portable ordering from volatile.
+
+**Interview takeaway:** Compiler ordering, CPU ordering and C++ happens-before are distinct. Use atomics for shared C++ objects and platform-specific accessors, cache maintenance and barriers for hardware/DMA.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
