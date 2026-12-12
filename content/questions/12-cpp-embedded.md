@@ -3406,6 +3406,38 @@ Using a fixed underlying type and scoped names is valuable for register fields a
 
 **Interview takeaway:** Prefer enum class for typed hardware configuration and states; use explicit conversions at the hardware boundary.
 
+### How is a C++ object laid out in memory? Explain padding, alignment, member variables and inherited members. {M}
+
+An object representation occupies sizeof(T) bytes, including any padding. Its layout depends on member types, alignment, inheritance, target ABI and compiler options.
+
+```cpp
+#include <cstdint>
+#include <cstddef>
+
+struct Sample {
+    std::uint8_t tag;
+    std::uint32_t value;
+    std::uint16_t flags;
+};
+```
+
+On a common ABI where uint32_t is aligned to 4 bytes:
+
+```text
+Offset 0:    tag (1 byte)
+Offset 1-3:  padding
+Offset 4-7:  value
+Offset 8-9:  flags
+Offset 10-11: tail padding
+sizeof(Sample) = 12; alignof(Sample) = 4
+```
+
+Padding enables correctly aligned members and array elements. Reordering members from larger alignment to smaller may reduce padding. Static data members and ordinary member functions are not stored in each object. Base subobjects contribute to layout, possibly using empty-base optimization or tail padding under ABI rules. Polymorphic classes typically contain hidden virtual-table pointers, and multiple/virtual inheritance can make layout more complex.
+
+Use sizeof, alignof and offsetof for standard-layout types, plus compiler layout reports. Do not assume identical layout across compilers or architectures. Avoid blindly packing structs: unaligned accesses can be slower or fault. For wire protocols use explicit serialization, and for register layouts validate offsets and access semantics.
+
+**Interview takeaway:** C++ object size is not simply the sum of member sizes. ABI, alignment, padding and inheritance must be considered for embedded RAM and hardware interfaces.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
