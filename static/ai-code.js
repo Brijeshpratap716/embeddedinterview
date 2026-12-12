@@ -6,7 +6,7 @@
   const api = panel.dataset.api.replace(/\/$/, "");
   const status = $("ai-code-status"), output = $("ai-code-result");
   const submit = $("ai-code-submit"), unlock = $("ai-unlock");
-  let token = "", test = null, busy = false;
+  let token = "", test = null, busy = false, ready = false;
   const say = message => { status.textContent = message; };
   const languageName = lang => lang === "cpp" ? "C++" : "C";
   function matches(snapshot) {
@@ -44,6 +44,10 @@
     for (const id of ["snapshot","code-test","code-strengths","code-issues","code-improvements"])
       $("ai-" + id).textContent = "";
 
+    ready = false;
+    submit.disabled = true;
+    $("ai-quota").textContent = "";
+    $("ai-save-note").textContent = "Guest submissions are not saved in review history.";
     say("Signed out.");
   }
   async function request(path, data) {
@@ -66,7 +70,7 @@
     catch (error) { say(error.message || "Could not reach the review service."); }
     finally {
       busy = unlock.disabled = $("ai-clear").disabled = $("ai-logout").disabled = false;
-      submit.disabled = !token;
+      submit.disabled = !ready;
     }
   }
   function render(review, code, tests, title) {
@@ -83,11 +87,18 @@
     $("ai-code-space").textContent = review.space_complexity;
     output.hidden = false;
   }
+  function showQuota(info) {
+    $("ai-quota").textContent = info.remaining + " of " + info.limit +
+      (token ? " reviews left today. Saved matches are free." : " guest reviews left on this network today.") +
+      " Resets at 00:00 UTC. Subject to site-wide AI availability.";
+  }
   function account(info) {
+    ready = true;
+    $("ai-save-note").textContent = "Save my submission, test results and feedback for up to 30 days.";
     $("ai-access").hidden = true;
     $("ai-account").hidden = false;
     $("ai-user").textContent = info.kind === "google" ? "Signed in with Google" : info.kind === "email" ? "Signed in with email" : "Private beta · shared invite allowance";
-    $("ai-quota").textContent = info.remaining + " of 3 free reviews left today. Resets at 00:00 UTC. Saved matches are free.";
+    showQuota(info);
     $("ai-count").textContent = "(" + info.items.length + ")";
     $("ai-list").replaceChildren();
     $("ai-clear").hidden = !info.items.length;
@@ -109,6 +120,7 @@
     return perform(async () => {
       say("Signing in…");
       const info = await request("/code/login", data);
+      $("ai-code-consent").checked = false;
       token = info.token;
       try { sessionStorage.setItem("ei-review-session", token); } catch {}
       account(info);
@@ -127,7 +139,7 @@
   };
   $("ai-logout").onclick = () => perform(async () => {
     if (window.eiAccount.token()) return window.eiAccount.logout();
-    try { await request("/code/logout", {}); } finally { signOut(); }
+    try { await request("/code/logout", {}); } finally { signOut(); await start(); }
   });
   $("ai-clear").onclick = () => {
     if (!confirm("Delete all saved reviews and code for this account? This cannot be undone.")) return;
@@ -139,7 +151,7 @@
   };
   $("ai-code-form").onsubmit = event => {
     event.preventDefault();
-    if (!token || submit.disabled) return;
+    if (!ready || submit.disabled) return;
     const code = $("code").value, language = $("codeLang").value;
     const title = panel.dataset.title, tests = observations().slice(0,4000);
     const reference = $("solsrc" + (language === "cpp" ? "-cpp" : "")).value;
@@ -153,7 +165,8 @@
       render(result,code,tests,title + " · " + languageName(language));
       say((result.cached ? "Saved match. No review used." : "Review complete.") +
         (matches({code,language}) ? "" : " The editor has changed since submission."));
-      account(await request("/code/history"));
+      if (token) account(await request("/code/history"));
+      else showQuota({remaining:result.remaining, limit:10});
     });
   };
   $("ai-site-login").onclick = () => window.eiAccount.open();
@@ -162,12 +175,20 @@
     const info = await request("/health");
     if (!info.ready || info.reviews_version !== 2) return say("Review service unavailable. Please try later.");
     unlock.disabled = false;
-    say("Sign in for three free reviews daily.");
+
     token = window.eiAccount.token();
     if (!token) {
       try { token = sessionStorage.getItem("ei-review-session") || ""; } catch {}
     }
-    if (token) await perform(async () => {
+    if (!token) {
+      const quota = await request("/code/quota");
+      showQuota(quota);
+      ready = true;
+      submit.disabled = busy;
+      say("Ready for guest review. No sign-in required.");
+      return;
+    }
+    await perform(async () => {
       const active = token;
       const info = await request("/code/history");
       if (active === token) { account(info); say("Ready to review your code."); }

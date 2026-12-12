@@ -617,16 +617,18 @@ def build_problems(problems):
 <p>Run tests, then check your solution for memory safety, undefined behavior, stack use and interrupt safety. AI feedback is advisory.</p>
 <div id="ai-run"><strong>Compiler and tests</strong><pre id="ai-current">Run tests to see results for this code.</pre><button class="ghost sm" id="ai-run-btn" type="button">Run tests</button></div>
 <div id="ai-access">
-<button type="button" class="btn" id="ai-site-login">Sign in or create account</button><p>Three free reviews daily per account. Or use a beta invite below.</p>
+<button type="button" class="btn" id="ai-site-login">Sign in or create account</button><p>Get 100 reviews per day when signed in, or 10 per network as a guest.</p>
 <form id="ai-login"><label>Beta invite code<input id="ai-code-invite" type="password" maxlength="200" autocomplete="off" required></label>
 <button class="btn" id="ai-unlock" disabled>Use invite code</button></form>
 </div>
 <div id="ai-account" hidden><div class="ai-actions"><b id="ai-user"></b><button id="ai-logout" class="ghost sm">Sign out</button></div>
-<p class="ai-muted" id="ai-quota"></p>
+
 <details id="ai-history"><summary>Review history <span id="ai-count"></span></summary><div id="ai-list"></div><button class="ghost sm" id="ai-clear">Delete review history</button></details>
+</div>
+<p class="ai-muted" id="ai-quota"></p>
 <form id="ai-code-form">
-<label class="ai-consent"><input id="ai-code-consent" type="checkbox" required> I agree to send my code, problem and test observations to the AI provider for evaluation. Save my submission, test results and feedback for up to 30 days. Do not submit confidential code. <a href="../../privacy/">Privacy policy</a>.</label>
-<button class="btn" id="ai-code-submit" type="submit" disabled>Evaluate current code</button></form></div>
+<label class="ai-consent"><input id="ai-code-consent" type="checkbox" required> I agree to send my code, problem and test observations to the AI provider for evaluation. <span id="ai-save-note">Guest submissions are not saved in review history.</span> Do not submit confidential code. <a href="../../privacy/">Privacy policy</a>.</label>
+<button class="btn" id="ai-code-submit" type="submit" disabled>Evaluate current code</button></form>
 <p id="ai-code-status" role="status" aria-live="polite">Checking AI availability…</p>
 <div id="ai-code-result" hidden>
 <p class="ai-muted">AI PRACTICE SCORE</p><div class="ai-score" id="ai-code-total"></div>

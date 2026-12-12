@@ -16,7 +16,8 @@ from google.oauth2 import id_token
 
 CLIENT = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 DATABASE = os.path.join(os.getenv("RAILWAY_VOLUME_MOUNT_PATH", "."), "reviews.sqlite3")
-DAILY = 3
+DAILY = 100
+GUEST_DAILY = 10
 pending = set()
 logins = {}
 attempts = {}
@@ -59,9 +60,15 @@ def prune():
         con.execute("DELETE FROM usage WHERE day < date('now','-1 day')")
 
 
+def daily_limit(owner):
+    if owner.startswith("guest:"):
+        return GUEST_DAILY
+    return 3 if owner == "invite" else DAILY
+
+
 def remaining(con, owner, day):
     row = con.execute("SELECT calls FROM usage WHERE day=? AND owner=?", (day, owner)).fetchone()
-    return max(0, DAILY - (row[0] if row else 0))
+    return max(0, daily_limit(owner) - (row[0] if row else 0))
 
 
 def reserve_global(limit):
@@ -132,7 +139,7 @@ def history(owner):
     with db() as con:
         rows = con.execute("""SELECT fingerprint,created,title,language,result FROM reviews
             WHERE owner=? ORDER BY created DESC,rowid DESC LIMIT 50""", (owner,))
-        return {"remaining": remaining(con, quota(owner), today()),
+        return {"remaining": remaining(con, quota(owner), today()), "limit": daily_limit(quota(owner)),
                 "kind": owner.split(":")[0],
                 "items": [dict(id=k, created=t, title=p, language=l, total=json.loads(r)["total"])
                           for k,t,p,l,r in rows]}
@@ -160,13 +167,15 @@ async def evaluate(owner, submitted, title, version, generate):
     if (account,key) in pending:
         raise HTTPException(409, "This review is already running.")
     if left <= sum(a == account for a,_ in pending):
-        raise HTTPException(429, "Three reviews used or pending. New reviews unlock at 00:00 UTC.")
+        raise HTTPException(429, f"All {daily_limit(account)} reviews used or pending. Daily allowance resets at 00:00 UTC.")
     pending.add((account,key))
     try:
         review = await generate(submitted)
         with db() as con:
             con.execute("""INSERT INTO usage VALUES(?,?,1)
                 ON CONFLICT(day,owner) DO UPDATE SET calls=calls+1""", (day,account))
+            if account.startswith("guest:"):
+                return dict(review, cached=False, remaining=remaining(con, account, today()))
             con.execute("INSERT INTO reviews VALUES(?,?,?,?,?,?,?,?)",
                         (owner,key,int(time.time()),title,submitted["language"],submitted["code"],
                          submitted["test_observation"],json.dumps(review)))

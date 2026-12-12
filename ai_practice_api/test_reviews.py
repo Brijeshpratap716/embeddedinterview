@@ -32,24 +32,47 @@ class Reviews(unittest.TestCase):
     def test_isolation_and_quota(self):
         a,b = self.login("a"),self.login("b")
         self.assertEqual(self.post(a,consent=False).status_code,400)
-        self.assertEqual(self.post(a).json()["remaining"],2)
+        self.assertEqual(self.post(a).json()["remaining"],99)
         self.assertTrue(self.post(a).json()["cached"])
         self.assertEqual(self.ai.call_count,1)
         key = self.client.get("/code/history",headers=a).json()["items"][0]["id"]
         self.assertEqual(self.client.get("/code/history/"+key,headers=b).status_code,404)
         self.assertEqual(self.client.get("/code/history/"+key,headers=a).json()["code"],"return x;")
-        self.assertEqual(self.post(a,language="cpp").json()["remaining"],1)
+        self.assertEqual(self.post(a,language="cpp").json()["remaining"],98)
+        for i in range(97):
+            if i % 20 == 0:
+                reviews.attempts.clear()  # Simulate submissions over several minutes.
+            self.assertEqual(self.post(a,code=f"return {i};").status_code,200)
         self.assertEqual(self.post(a,test_observation="passed").json()["remaining"],0)
         self.assertEqual(self.post(a,code="new").status_code,429)
-        self.assertTrue(self.post(a).json()["cached"])
+        self.assertTrue(self.post(a,test_observation="passed").json()["cached"])
         self.assertFalse(self.post(b).json()["cached"])
         self.client.post("/code/clear",headers=a)
         self.assertEqual(self.client.get("/code/history",headers=a).json()["items"],[])
         self.assertEqual(self.post(self.login("a")).status_code,429)
         with patch.object(reviews,"today",return_value="2099-01-01"):
-            self.assertEqual(self.post(a).json()["remaining"],2)
+            self.assertEqual(self.post(a).json()["remaining"],99)
         self.client.post("/code/logout",headers=a)
         self.assertEqual(self.client.get("/code/history",headers=a).status_code,401)
+
+    def test_guest_quota_and_privacy(self):
+        self.assertEqual(self.client.get("/code/quota").json(), {"remaining":10, "limit":10})
+        self.assertEqual(self.post({},consent=False).status_code,400)
+        self.assertEqual(self.post({"Authorization":"Bearer invalid"}).status_code,401)
+        self.ai.side_effect = HTTPException(502,"upstream error")
+        self.assertEqual(self.post({}).status_code,502)
+        self.ai.side_effect = None
+        for left in reversed(range(10)):
+            self.assertEqual(self.post({}).json()["remaining"],left)
+        self.assertEqual(self.post({}).status_code,429)
+        self.assertEqual(self.client.get("/code/history").status_code,401)
+        with reviews.db() as con:
+            self.assertEqual(con.execute("SELECT count(*) FROM reviews").fetchone()[0],0)
+        with patch.object(reviews,"client_ip",return_value="other-network"):
+            self.assertEqual(self.post({}).json()["remaining"],9)
+        self.assertEqual(self.post(self.login("guest-upgrade")).json()["remaining"],99)
+        with patch.object(reviews,"today",return_value="2099-01-01"):
+            self.assertEqual(self.post({}).json()["remaining"],9)
 
     def test_failures(self):
         self.google.return_value = dict(sub="a",aud="wrong")
@@ -58,7 +81,7 @@ class Reviews(unittest.TestCase):
         a=self.login("a")
         self.ai.side_effect = HTTPException(502,"upstream error")
         self.assertEqual(self.post(a).status_code,502)
-        self.assertEqual(self.client.get("/code/history",headers=a).json()["remaining"],3)
+        self.assertEqual(self.client.get("/code/history",headers=a).json()["remaining"],100)
         reviews.reserve_global(1)
         reviews.init()
         with self.assertRaises(HTTPException):

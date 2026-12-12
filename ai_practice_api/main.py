@@ -188,15 +188,35 @@ async def clear(request: Request):
     return reviews.history(owner)
 
 
+def guest_review_owner(request):
+    if not ready():
+        raise HTTPException(503, "AI practice is not configured.")
+    key = os.environ["AI_INVITE_CODE"].encode()
+    network = "code-review:" + reviews.client_ip(request)
+    return "guest:" + hmac.new(key, network.encode(), "sha256").hexdigest()
+
+
+@app.get("/code/quota")
+async def review_quota(request: Request):
+    reviews.throttle(request)
+    owner = reviews.user(request) if request.headers.get("authorization") else guest_review_owner(request)
+    account = reviews.quota(owner)
+    with reviews.db() as con:
+        return {"remaining": reviews.remaining(con, account, reviews.today()),
+                "limit": reviews.daily_limit(account)}
+
+
 @app.post("/code/evaluate")
 async def evaluate(request: Request):
     data = await body(request)
     reviews.throttle(request)
     if request.headers.get("authorization"):
         owner = reviews.user(request)
-    else:
+    elif data.get("invite"):
         await gate(request, data)
         owner = "invite:legacy"
+    else:
+        owner = guest_review_owner(request)
     if data.get("consent") is not True:
         raise HTTPException(400, "Consent is required.")
     submitted = {k: field(data, k, n, required=k in ("problem", "code", "language"))
