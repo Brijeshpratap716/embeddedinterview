@@ -2855,6 +2855,35 @@ A reference may be implemented as a pointer, but the language does not require a
 
 **Interview takeaway:** Choose based on API semantics: reference for a required alias, pointer for optional/reseatable access, and explicit RAII types for ownership.
 
+### What are C++ exceptions and RTTI? Why are they often disabled in embedded and safety-critical systems? {M}
+
+Exceptions provide nonlocal error propagation via throw, try and catch. When an exception propagates through scopes, stack unwinding normally destroys fully constructed automatic objects. RTTI (run-time type information) supports operations such as typeid and checked dynamic_cast in relevant polymorphic cases.
+
+```cpp
+struct Device {
+    virtual ~Device() = default;
+};
+struct Uart : Device {};
+
+bool is_uart(Device* dev)
+{
+    return dynamic_cast<Uart*>(dev) != nullptr;
+}
+```
+
+Why teams may disable them:
+
+- Exception handling can add unwind tables, runtime support and failure-path latency; throwing may not have a simple worst-case bound.
+- RTTI may add type metadata and runtime type-checking cost.
+- Bare-metal runtimes may not support all features; certification or project coding rules may restrict them.
+- Error handling across ISRs, C boundaries and real-time tasks needs clear, controlled semantics.
+
+GCC/Clang commonly provide -fno-exceptions and -fno-rtti, but verify compatibility with linked libraries and platform policy. Virtual dispatch and RAII work without RTTI or exceptions. Depending on the toolchain, disabling exceptions changes how some allocation or library failures are handled; do not assume ordinary new returns nullptr.
+
+Alternatives include explicit status codes, result types, std::optional or std::expected (C++23), tagged variants and compile-time polymorphism. Safety-critical software does not universally prohibit exceptions or RTTI; follow the applicable project's requirements.
+
+**Interview takeaway:** Disable these features only as part of a deliberate runtime, timing, footprint and safety policy, with consistent error handling across the codebase.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
