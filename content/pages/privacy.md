@@ -22,6 +22,8 @@ desc: Privacy policy for EmbeddedInterview.com.
 
 **Mock interview platform feedback.** After an interview, you may optionally submit a 1–5 rating and a comment. We save the rating, comment, interview duration and submission time privately on Railway for up to 90 days. The feedback is not published or linked to your account, and is not sent to the AI provider. A random one-time feedback receipt expires after 24 hours. Daily free-interview usage counters are retained briefly for abuse prevention. Do not include personal or confidential information in comments. Contact us to request removal.
 
+**Interview usage analytics.** To improve the interview platform, we privately record interview start and end times, session status, selected company and technical domain, duration and a pseudonymous account key for counting unique interview users. These activity records are retained for up to 90 days and are not linked to optional feedback. We do not retain resume text, answers, audio or interview reports in this analytics database. Only authorized administrators can access the dashboard. Contact us for privacy or deletion requests.
+
 **Email.** If you email us, we use your address only to reply.
 
 **Changes.** If this policy changes, the date above will be updated.
