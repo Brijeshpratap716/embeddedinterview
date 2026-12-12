@@ -579,3 +579,13 @@ html.dark .qa summary:hover .qt{color:var(--accent)}
 }
 @media(max-width:960px){.home-actions a{flex:1 1 auto}}
 @media(max-width:480px){.home-actions{display:grid;grid-template-columns:1fr}.home-actions a{width:100%}}
+
+.ei-analytics-notice{position:fixed;bottom:16px;right:16px;z-index:80;max-width:min(440px,calc(100vw - 32px));background:#172635;color:#f2f7fa;border:1px solid #415565;border-radius:12px;padding:14px;box-shadow:0 8px 30px #0005;font-size:13px;line-height:1.5}
+.ei-analytics-notice[hidden],.ei-analytics-notice button[hidden]{display:none!important}
+.ei-analytics-notice p{margin:0 0 10px;color:inherit}
+.ei-analytics-notice div{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.ei-analytics-notice button{background:#24384a;border:1px solid #597081;color:#fff;border-radius:7px;padding:8px 12px;font:inherit;cursor:pointer}
+.ei-analytics-notice .ei-analytics-allow{background:#65dfb3;color:#092b20;border-color:#65dfb3;font-weight:700}
+.ei-analytics-notice a{color:#a5e5d2;text-decoration:underline}
+#analytics-settings{display:block;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer;text-decoration:underline}
+body.iv-meeting-open .ei-analytics-notice{display:none}
