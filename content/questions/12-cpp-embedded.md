@@ -2645,6 +2645,37 @@ For real-time firmware with a fixed hardware configuration, a template-based HAL
 
 **Interview takeaway:** A pure virtual function defines a required interface; an abstract class decouples application logic from hardware-specific implementations.
 
+### Why should a polymorphic base class have a virtual destructor when objects are deleted through base-class pointers? {M}
+
+Deleting a derived object through an ordinary base pointer with a nonvirtual base destructor generally causes undefined behavior. Derived resource cleanup is not guaranteed.
+
+```cpp
+struct Driver {
+    virtual ~Driver() = default;
+};
+
+struct Uart : Driver {
+    ~Uart() override
+    {
+        // Stop UART and release owned resources.
+    }
+};
+
+void example()
+{
+    Driver* driver = new Uart;
+    delete driver; // Uart destructor, then Driver destructor.
+}
+```
+
+A virtual destructor allows the delete expression to invoke the appropriate derived destructor and then base destructors. It also helps the implementation select appropriate deallocation behavior.
+
+If polymorphic deletion must not be supported, a protected nonvirtual base destructor is a useful alternative: external callers cannot delete through the base pointer. A base class used only for static polymorphism usually does not need a virtual destructor.
+
+A virtual destructor may add a vptr if the class was not already polymorphic; in an existing polymorphic class it typically adds vtable entries rather than another per-object pointer.
+
+**Interview takeaway:** Use a public virtual destructor for ordinary deletion through base pointers, or explicitly prohibit such deletion with a protected nonvirtual destructor.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
