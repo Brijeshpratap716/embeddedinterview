@@ -2676,6 +2676,47 @@ A virtual destructor may add a vptr if the class was not already polymorphic; in
 
 **Interview takeaway:** Use a public virtual destructor for ordinary deletion through base pointers, or explicitly prohibit such deletion with a protected nonvirtual destructor.
 
+### What is the diamond problem in C++? How does virtual inheritance solve it? {H}
+
+The diamond problem occurs when a derived class inherits from two classes that themselves inherit from the same base.
+
+```text
+      Device
+      /    \
+    Rx      Tx
+      \    /
+     Uart
+```
+
+Without virtual inheritance, Uart contains two separate Device base subobjects. Access to Device members or conversion to Device* may be ambiguous.
+
+```cpp
+struct Device {
+    int id = 0;
+};
+
+struct Rx : virtual Device {};
+struct Tx : virtual Device {};
+
+struct Uart : Rx, Tx {};
+
+void example()
+{
+    Uart uart;
+    uart.id = 1;      // One shared Device base.
+    Device* d = &uart;
+    (void)d;
+}
+```
+
+Virtual inheritance ensures a single shared virtual Device base subobject in the most-derived Uart object. The most-derived class is responsible for initializing virtual bases.
+
+Depending on the ABI, virtual inheritance can introduce extra pointers or offset tables, more complex object layout and additional address adjustments. It is unrelated to whether member functions are virtual.
+
+In embedded HALs, composition or small independent interfaces often provide simpler layout and ownership than a complex inheritance hierarchy.
+
+**Interview takeaway:** Virtual inheritance resolves duplicated base subobjects in a diamond, but its layout and access costs should be evaluated on the target.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
