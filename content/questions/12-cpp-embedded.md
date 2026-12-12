@@ -2717,6 +2717,43 @@ In embedded HALs, composition or small independent interfaces often provide simp
 
 **Interview takeaway:** Virtual inheritance resolves duplicated base subobjects in a diamond, but its layout and access costs should be evaluated on the target.
 
+### What are the differences between static and dynamic binding? {E}
+
+Binding determines which function implementation a call refers to.
+
+| Feature | Static binding | Dynamic binding |
+|---|---|---|
+| Selection | Compile-time based on static types | Runtime based on dynamic type for virtual calls |
+| Examples | Nonvirtual functions, overload resolution | Virtual function calls |
+| Call implementation | Often direct or inlined | Often indirect |
+| Embedded use | Fixed hardware implementation | Runtime-selectable driver interface |
+
+```cpp
+struct Base {
+    void normal() {}
+    virtual void run() {}
+    virtual ~Base() = default;
+};
+
+struct Derived : Base {
+    void normal() {}
+    void run() override {}
+};
+
+void example()
+{
+    Derived d;
+    Base& b = d;
+
+    b.normal(); // Base::normal: static binding
+    b.run();    // Derived::run: dynamic binding
+}
+```
+
+The compiler resolves overloads using static types even for virtual functions; virtual dispatch then selects the final override of the selected virtual function. A qualified call such as b.Base::run() suppresses virtual dispatch. A compiler may devirtualize a virtual call if it can prove its target.
+
+**Interview takeaway:** Nonvirtual calls bind to the implementation determined by the static type, whereas virtual calls normally select the override belonging to the dynamic type.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
