@@ -3765,6 +3765,41 @@ Include guards prevent repeated inclusion within one translation unit, not dupli
 
 **Interview takeaway:** Keep declarations and definitions appropriately separated, use inline and templates correctly in headers, and ensure compatible build flags and C/C++ linkage across modules.
 
+### What is template specialization? Explain full and partial template specialization. {M}
+
+Template specialization provides a different implementation for particular template arguments.
+
+```cpp
+template<class T>
+struct Traits {
+    static constexpr bool dma_supported = false;
+};
+
+// Full specialization: exact type.
+template<>
+struct Traits<unsigned char> {
+    static constexpr bool dma_supported = true;
+};
+
+// Partial specialization: a family of pointer types.
+template<class T>
+struct Traits<T*> {
+    static constexpr bool dma_supported = false;
+};
+```
+
+| Type | Meaning |
+|---|---|
+| Primary template | Default implementation |
+| Full (explicit) specialization | Implementation for a complete argument list |
+| Partial specialization | Implementation for a pattern of arguments; supported for class and variable templates |
+
+Function templates can be explicitly specialized, but cannot be partially specialized; use function overloads, constraints or a helper class template instead. The compiler selects a matching specialization according to template rules; ambiguous matches can cause errors.
+
+Embedded use cases include compile-time register traits, platform-specific bus policies, different integer-width implementations and optional hardware capabilities. Keep the specialization visible before uses that would implicitly instantiate the corresponding primary template, and respect ODR rules. Different specializations may increase binary size, so share common non-template code when useful.
+
+**Interview takeaway:** Specialization selects type-specific behavior at compile time without requiring runtime dispatch. Use it for meaningful hardware differences rather than duplicating large implementations.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
