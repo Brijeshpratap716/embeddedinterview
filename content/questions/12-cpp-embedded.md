@@ -3066,6 +3066,69 @@ Real-time challenges include priority inversion, deadlock, unbounded blocking, s
 
 **Interview takeaway:** Standard concurrency primitives improve correctness, but deterministic scheduling and bounded latency depend on the OS, implementation and system design.
 
+### How would you design a reusable C++ hardware abstraction layer for UART, SPI, I2C and GPIO without introducing unnecessary runtime overhead? {H}
+
+Separate application logic, peripheral interfaces, platform-specific implementations and low-level register access. Choose static polymorphism when hardware is known at build time, and use virtual interfaces only where runtime substitution is required.
+
+```text
+Application / sensor driver
+          |
+          v
+Typed HAL interfaces (UART / SPI / I2C / GPIO)
+          |
+          v
+Board-specific implementation
+          |
+          v
+Vendor HAL / BSP / MMIO / IRQ / DMA
+```
+
+Example: compile-time SPI abstraction with a reusable sensor driver.
+
+```cpp
+#include <cstdint>
+#include <span>
+
+enum class Status { ok, timeout, io_error };
+
+template<class Spi, class Gpio>
+class Sensor {
+    Spi& spi_;
+    Gpio& cs_;
+
+    struct Select {
+        Gpio& pin;
+        explicit Select(Gpio& p) : pin(p) { pin.low(); }
+        ~Select() { pin.high(); }
+        Select(const Select&) = delete;
+        Select& operator=(const Select&) = delete;
+    };
+
+public:
+    Sensor(Spi& spi, Gpio& cs) : spi_(spi), cs_(cs) {}
+
+    Status read(std::span<const std::uint8_t> tx,
+                std::span<std::uint8_t> rx)
+    {
+        Select guard(cs_);
+        return spi_.transfer(tx, rx); // Synchronous, bounded transfer.
+    }
+};
+```
+
+The same Sensor template can work with different SPI/GPIO implementations or test doubles. The compiler can inline calls without a vtable. For asynchronous DMA, keep buffers and chip-select ownership alive until completion, not just until the initiating function returns.
+
+Design rules:
+
+- Give UART explicit transmit/receive operations, SPI explicit full-duplex transaction semantics, I2C address and combined-transfer support, and GPIO typed direction/level operations.
+- Use fixed buffers and non-owning views; define buffer lifetimes, DMA alignment and cache maintenance.
+- Keep MMIO access in platform-specific code using correct register semantics and memory barriers.
+- Define initialization order, timeouts, error codes, interrupt ownership, bus locking and power management.
+- Avoid unnecessary heap allocation, deep hierarchies and excessive template instantiations.
+- Test against fake buses, then validate on hardware using a logic analyzer and timing measurements.
+
+**Interview takeaway:** A good HAL hides hardware details without hiding ownership, timing or errors. Static polymorphism enables low-overhead abstraction; select dynamic dispatch only when flexibility justifies it.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
