@@ -2449,6 +2449,37 @@ Actual object sizes and timing depend on the implementation, target and deleter.
 
 **Interview takeaway:** Prefer unique_ptr for exclusive ownership, references/pointers for non-owning access, and shared_ptr only when shared lifetime is genuinely needed.
 
+### What is placement new? How is it useful in embedded systems? {M}
+
+Placement new constructs a C++ object in storage already supplied by the caller. The standard non-allocating placement new does not allocate heap memory.
+
+```cpp
+#include <new>
+#include <cstddef>
+
+struct Device {
+    explicit Device(int id) : id_(id) {}
+    ~Device() { /* Release device resources */ }
+    int id_;
+};
+
+void example()
+{
+    alignas(Device) std::byte storage[sizeof(Device)];
+    Device* dev = ::new (static_cast<void*>(storage)) Device(3);
+
+    // Use dev here.
+
+    dev->~Device(); // Explicitly end the object's lifetime.
+}
+```
+
+The supplied storage must be large enough, suitably aligned and valid for the object's lifetime. The destructor must be called when required; do not use ordinary delete for an object constructed in an automatic buffer. Reuse storage only after the relevant lifetime ends, following C++ object-lifetime rules.
+
+Use cases include fixed-size object pools, RTOS static storage, preallocated message buffers and deterministic initialization. It is not a substitute for correct MMIO register access; constructing an ordinary C++ object directly over hardware registers may perform unwanted writes.
+
+**Interview takeaway:** Placement new separates storage allocation from object construction and permits controlled memory usage without a general-purpose heap.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
