@@ -2958,6 +2958,35 @@ The earlier declaration establishes C linkage. Use C-compatible parameter types,
 
 **Interview takeaway:** extern "C" is the standard bridge between C++ and C-based HALs, BSPs, RTOS APIs and interrupt entry points when the platform requires C linkage.
 
+### How are global and static C++ objects initialized before main()? What is the static initialization order fiasco? {M}
+
+Objects with static storage duration undergo static initialization (constant initialization when possible, otherwise zero-initialization), followed where needed by dynamic initialization. On typical bare-metal ELF targets, startup code establishes the execution environment, copies .data, clears .bss and invokes constructor routines (often through .init_array) before main(). Exact details depend on the toolchain; the language permits some dynamic initialization to be deferred.
+
+```text
+Reset handler
+    -> Establish stack and required hardware/runtime state
+    -> Copy .data from load image to RAM
+    -> Zero .bss
+    -> Run required C/C++ initialization routines
+    -> main()
+```
+
+The static initialization order fiasco occurs when initialization of a global object depends on another global object in a different translation unit whose dynamic initialization order is not guaranteed.
+
+A common solution is a function-local static:
+
+```cpp
+Device& get_device()
+{
+    static Device device;
+    return device;
+}
+```
+
+It is initialized on first use, with thread-safe initialization under the usual C++11-and-later rules. Initialization may involve guard synchronization and recursive initialization is unsafe. For MCU firmware, an explicit startup sequence is often better: initialize clocks and pins first, then dependent drivers, then interrupts/tasks. Prefer constant initialization where possible; C++20 constinit enforces static initialization for eligible variables without making them const.
+
+**Interview takeaway:** Do not assume arbitrary globals across translation units are initialized in dependency order. Make hardware startup dependencies explicit.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
