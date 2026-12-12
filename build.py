@@ -724,6 +724,7 @@ def build_home(topics, problems, articles, nquiz):
       <div class="home-actions">
         <a class="home-primary" href="{url('questions/')}">Embedded interview questions <span aria-hidden="true">→</span></a>
         <a class="home-secondary" href="{url('problems/')}"><span aria-hidden="true">&lt;/&gt;</span> Practice C/C++</a>
+        <a class="home-secondary" href="{url('mock-interview/')}">Free AI Mock Interview</a>
       </div>
       <div class="home-metrics" aria-label="Learning resources">
         <div><strong>{total:,}</strong><span>Interview questions</span></div>
