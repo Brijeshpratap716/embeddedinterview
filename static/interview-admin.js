@@ -7,8 +7,8 @@
   function clear(){
     token="";generation++;clearTimeout(expiry);offset=0;total=0;
     $("dashboard").hidden=true;$("login-panel").hidden=false;$("logout").hidden=true;
-    for(const id of ["metrics","ratings","daily","companies","domains","durations","feedback"])$(id).replaceChildren();
-    $("password").value="";
+    for(const id of ["metrics","ratings","daily","companies","domains","durations","feedback","website-metrics","website-daily","website-sections","website-pages"])$(id).replaceChildren();
+    $("password").value="";$("website-coverage").textContent="Loading website statistics…";
   }
   async function call(path,opts={}){
     const headers={...opts.headers};
@@ -39,10 +39,26 @@
     $("page").textContent=total? (offset+1)+"–"+Math.min(offset+50,total)+" of "+total:"0 feedback entries";
     $("prev").disabled=offset===0;$("next").disabled=offset+50>=total;
   }
+  function renderWebsite(data){
+    const metrics=$("website-metrics");metrics.replaceChildren();
+    const values=[["Unique visitors (browsers)",data.visitors],["Returning visitors",data.returning],["First seen in period",data.first_seen],["Repeated visits in period",data.repeat_period],["Visits / sessions",data.visits],["Total page views",data.views],["Unique visitors today",data.today_visitors],["Page views today",data.today_views],["Pages per visit",data.visits?(data.views/data.visits).toFixed(1):"—"]];
+    for(const [label,value] of values){const box=add(metrics,"div","","metric");add(box,"small",label);add(box,"strong",String(value));}
+    $("website-coverage").textContent="Tracking since "+new Date(data.tracking_since*1000).toLocaleString()+". Consenting browsers only, retained for 90 days. A new visit begins after 30 minutes without a page view. Returning means more than one recorded visit in retained history; first seen means first recorded in the selected period (these can overlap). Not exact people counts. Dates use UTC.";
+    bars("website-daily",data.daily.slice(-30).map(x=>({name:x.day,count:x.visitors})));
+    bars("website-sections",data.sections.map(x=>({name:x.name,count:x.views})));
+    const body=$("website-pages");body.replaceChildren();
+    if(!data.pages.length){const tr=add(body,"tr","");const td=add(tr,"td","No consented page views recorded for this period.");td.colSpan=3;}
+    for(const p of data.pages){const tr=add(body,"tr","");const cell=add(tr,"td","");const link=add(cell,"a",p.path);link.href=new URL(p.path,location.origin).href;link.target="_blank";link.rel="noopener noreferrer";add(tr,"td",String(p.views));add(tr,"td",String(p.visitors));}
+  }
   async function load(){
     if(!token)return;const current=++generation;
     status("Loading private analytics…");
-    try{const data=await(await call("/admin/dashboard?"+params())).json();if(current!==generation||!token)return;render(data);status("Updated "+new Date().toLocaleTimeString());}
+    try{
+      const data=await(await call("/admin/dashboard?"+params())).json();if(current!==generation||!token)return;render(data);
+      try{const site=await(await call("/admin/website?days="+encodeURIComponent($("days").value))).json();if(current!==generation||!token)return;renderWebsite(site);}
+      catch(e){if(current!==generation||!token)return;for(const id of ["website-metrics","website-daily","website-sections","website-pages"])$(id).replaceChildren();$("website-coverage").textContent="Website analytics unavailable: "+e.message;}
+      status("Updated "+new Date().toLocaleTimeString());
+    }
     catch(e){if(current===generation||!token)status(e.message);}
   }
   $("login-form").addEventListener("submit",async e=>{
