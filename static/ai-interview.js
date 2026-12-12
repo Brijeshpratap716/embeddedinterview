@@ -41,7 +41,7 @@
       el.inert=open;
     }
     if(open){
-      setChat(!window.matchMedia("(max-width: 700px)").matches);
+      setChat(false);
       renderTranscript();$("question").setAttribute("tabindex","-1");$("question").focus({preventScroll:true});
     }else{
       $("result").scrollIntoView({block:"start"});
