@@ -25,7 +25,7 @@ TODAY = datetime.date.today().isoformat()
 import hashlib
 # version tag for static files, so browsers fetch fresh copies after every change
 ASSET_V = hashlib.sha1(b"".join(open(os.path.join(BASE, "static", f), "rb").read()
-                                for f in ("app.js", "style.css", "account.js", "account.css", "ai-code.js", "ai-interview.js", "ai-practice.css", "interview-admin.js", "interview-admin.css"))).hexdigest()[:10]
+                                for f in ("app.js", "style.css", "account.js", "account.css", "ai-code.js", "ai-interview.js", "ai-practice.css", "interview-admin.js", "interview-admin.css", "site-analytics.js"))).hexdigest()[:10]
 DIFF = {"E": "Easy", "M": "Medium", "H": "Hard"}
 
 
@@ -181,12 +181,13 @@ def page(path, title, body, desc="", active="", schema=None):
       <p class="muted">Free interview preparation for embedded software, firmware and Linux kernel engineers.</p></div>
     <div><h4>Learn</h4><a href="{root}{url('topics/')}">All topics</a><a href="{root}{url('questions/')}">Embedded interview questions</a><a href="{root}{url('topics/embedded-c/')}">Embedded C interview questions</a><a href="{root}{url('roadmap/')}">Roadmap</a></div>
     <div><h4>Practice</h4><a href="{root}{url('problems/')}">Embedded C/C++ coding practice</a><a href="{root}{url('quiz/')}">MCQ quiz</a><a href="{root}{url('articles/')}">Articles</a><a href="{root}{url('companies/')}">Company guides</a><a href="{root}{url('forum/')}">Forum</a></div>
-    <div><h4>Site</h4><a href="{root}{url('about/')}">About</a><a href="{root}{url('contact/')}">Contact</a><a href="{root}{url('privacy/')}">Privacy</a><a href="{root}{url('terms/')}">Terms</a></div>
+    <div><h4>Site</h4><a href="{root}{url('about/')}">About</a><a href="{root}{url('contact/')}">Contact</a><a href="{root}{url('privacy/')}">Privacy</a><a href="{root}{url('terms/')}">Terms</a><button id="analytics-settings" type="button">Analytics preferences</button></div>
   </div>
   <div class="wrap copy">© {datetime.date.today().year} EmbeddedInterview.com. All rights reserved.<p>Unauthorized reproduction, redistribution, commercial reuse, or bulk scraping of original website content and source code is prohibited, except as permitted by law.</p></div>
 </footer>
 <script src="{root}static/account.js?v={ASSET_V}"></script>
 <script src="{root}static/app.js?v={ASSET_V}"></script>
+<script src="{root}static/site-analytics.js?v={ASSET_V}" defer></script>
 <script data-goatcounter="https://embeddedinterview.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>"""
