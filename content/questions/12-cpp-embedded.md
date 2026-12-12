@@ -2303,6 +2303,44 @@ During startup, the startup code typically copies initial values for .data from 
 
 **Interview takeaway:** Understanding memory sections is essential for debugging stack overflow, memory corruption, linker errors and RAM or flash utilization.
 
+### What is the difference between malloc()/free() and new/delete? {E}
+
+Both allocate or release dynamic memory, but malloc/free manage raw storage while new/delete normally manage C++ object lifetimes as well.
+
+| Feature | malloc/free | new/delete |
+|---|---|---|
+| Header | <cstdlib> | Language expressions; <new> for allocation utilities |
+| Result | void* | Typed pointer |
+| Constructor/destructor | Not called | Called for class objects |
+| Allocation failure | Returns nullptr | Ordinary new throws std::bad_alloc; nothrow new may return nullptr |
+| Size | Explicit byte count | Derived from type and array count |
+| Customization | Allocator-specific APIs | Class/global operator new/delete can be overloaded |
+
+```cpp
+#include <cstdlib>
+
+struct Device {
+    Device() { /* Acquire resource */ }
+    ~Device() { /* Release resource */ }
+};
+
+void example()
+{
+    void* raw = std::malloc(sizeof(Device));
+    std::free(raw);              // No Device object was constructed
+
+    Device* dev = new Device;
+    delete dev;                  // Destructor then deallocation
+
+    Device* list = new Device[4];
+    delete[] list;
+}
+```
+
+Never mix malloc with delete or new with free, and match new[] with delete[]. The allocation function operator new is distinct from a new-expression: it supplies storage; the expression also initializes the object. Neither mechanism guarantees deterministic execution. Bare-metal toolchains may use a small custom heap or no heap at all.
+
+**Interview takeaway:** Prefer explicit ownership and bounded storage. In C++, use automatic objects or RAII owners rather than manually pairing allocations and deallocations.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
