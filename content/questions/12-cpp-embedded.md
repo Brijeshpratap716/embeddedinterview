@@ -2793,6 +2793,34 @@ A const volatile register view can model a read-only status register. volatile d
 
 **Interview takeaway:** Use constexpr for compile-time configuration, const for read-only access, volatile for hardware access where appropriate, static for persistent/shared state and mutable sparingly for logical constness.
 
+### What are C++ templates? How can templates provide zero-overhead hardware abstraction, and when can they cause code bloat? {M}
+
+Templates define functions or classes parameterized by types, values or other templates. The compiler instantiates suitable versions for the arguments used.
+
+```cpp
+#include <cstdint>
+
+template<class Bus>
+class Sensor {
+    Bus& bus_;
+public:
+    explicit Sensor(Bus& bus) : bus_(bus) {}
+
+    std::uint8_t read_id()
+    {
+        return bus_.read_register(0x00);
+    }
+};
+```
+
+Instantiate Sensor<SpiBus> or Sensor<I2cBus> with appropriate bus implementations. The application has a common abstraction while the compiler knows the exact bus type, permitting direct calls, inlining and constant propagation. No vtable or allocation is inherently required.
+
+Non-type template parameters can encode register masks, addresses, buffer sizes or hardware configuration. C++20 concepts or static_assert can reject unsupported configurations at compile time.
+
+**Code bloat:** Multiple type or value combinations can generate separate machine-code instantiations, increasing flash usage and build time. Inlining large functions can increase size too. Share non-template implementation code, limit instantiation combinations, use explicit instantiation where useful, and measure linker output with LTO and size optimization.
+
+**Interview takeaway:** Templates can express static polymorphism without inherent runtime dispatch overhead, but zero overhead is a design goal, not a guarantee of smaller code.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
