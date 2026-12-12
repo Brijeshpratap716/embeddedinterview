@@ -2917,6 +2917,47 @@ Algorithms such as std::find and std::copy can work on fixed buffers without all
 
 **Interview takeaway:** STL is not inherently unsuitable for embedded systems. Prefer bounded memory, predictable algorithms and facilities that do not require dynamic allocation.
 
+### What is extern "C"? Explain name mangling and how C++ code interacts with existing C-based device drivers and libraries. {E}
+
+C++ supports overloaded functions and namespaces, so compilers commonly encode additional information in external symbol names. This is called name mangling. C APIs use C language linkage and generally follow the platform's C symbol naming and calling conventions.
+
+extern "C" declares C language linkage, allowing C++ code to link to compatible C functions and expose C-callable entry points.
+
+```cpp
+// driver.h -- usable from C and C++
+#ifndef DRIVER_H
+#define DRIVER_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+int uart_write(uint8_t byte);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
+```
+
+A C++ application can include this header and call uart_write() implemented in a C source file. Conversely, a C++ wrapper can define uart_write() and invoke an internal C++ driver:
+
+```cpp
+#include "driver.h"
+
+int uart_write(uint8_t byte)
+{
+    return cpp_uart_write(byte); // Internal C++ implementation
+}
+```
+
+The earlier declaration establishes C linkage. Use C-compatible parameter types, opaque handles and explicit lifetime APIs. Do not propagate C++ exceptions across a C ABI or assume class layouts are portable. extern "C" does not compile the function body as C or guarantee compatibility across incompatible toolchains.
+
+**Interview takeaway:** extern "C" is the standard bridge between C++ and C-based HALs, BSPs, RTOS APIs and interrupt entry points when the platform requires C linkage.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
