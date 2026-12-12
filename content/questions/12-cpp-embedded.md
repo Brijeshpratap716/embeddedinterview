@@ -3373,6 +3373,39 @@ Use friendship for tightly coupled resource managers, factories, operators and l
 
 **Interview takeaway:** Friendship provides selective compile-time access control. It can preserve a narrow public HAL interface, but excessive use increases coupling.
 
+### What is the difference between enum and enum class? Which is more suitable for hardware register definitions? {E}
+
+Both declare enumeration types. enum class (scoped enumeration) provides stronger scoping and prevents implicit conversion to integers.
+
+| Feature | enum | enum class |
+|---|---|---|
+| Enumerator scope | Enclosing scope (unscoped) | Enumeration scope |
+| Implicit integer conversion | Usually available | No |
+| Underlying type | Can specify; otherwise chosen under language rules | int by default; can specify |
+| Type safety | Easier to mix with integers | Explicit conversion required |
+
+```cpp
+#include <cstdint>
+
+enum class UartParity : std::uint32_t {
+    none = 0u,
+    even = 1u << 4,
+    odd  = 2u << 4
+};
+
+constexpr std::uint32_t parity_mask = 3u << 4;
+
+std::uint32_t set_parity(std::uint32_t value, UartParity parity)
+{
+    return (value & ~parity_mask) |
+           static_cast<std::uint32_t>(parity);
+}
+```
+
+Using a fixed underlying type and scoped names is valuable for register fields and driver states. Scoped enumerations do not automatically support bitwise operators; implement explicit, type-safe flag operations if needed. An enum value is not itself an MMIO access; actual hardware updates must follow register semantics, width and synchronization requirements. Validate values derived from untrusted inputs.
+
+**Interview takeaway:** Prefer enum class for typed hardware configuration and states; use explicit conversions at the hardware boundary.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
