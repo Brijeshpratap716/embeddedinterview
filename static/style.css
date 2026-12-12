@@ -594,18 +594,29 @@ body.iv-meeting-open .ei-analytics-notice{display:none}
 .home-ai-details{margin:-10px 0 22px;display:grid;gap:5px;font-size:13px;line-height:1.5}
 .home-ai-details p{margin:0}
 
-/* Homepage tool previews */
-.home-preview-stack{align-self:start;min-width:0;display:grid;gap:12px;margin-top:-10px}
-.home-preview-stack .home-preview-top{padding:8px 14px}
-.home-preview-stack .home-preview-content{padding:10px 15px 12px}
-.home-preview-stack h2{margin:0 0 7px;font-size:18px;line-height:1.25}
-.home-preview-stack pre{padding:8px 12px;line-height:1.32}
-.home-preview-stack p{margin:8px 0 0;line-height:1.4;color:#d7e3ef}
-.home-preview-stack strong{color:#83ebc4}
-.home-preview-stack .home-preview-bottom{margin-top:7px;line-height:1.4}
-.home-dialog{display:flex;align-items:baseline;gap:9px}
-.home-dialog:first-child{margin-top:0}
-.home-dialog strong{flex:none;width:36px;text-align:center;background:#143f39;border-radius:6px;font:600 12px/22px var(--mono)}
-.home-dialog + .home-dialog strong{background:#243758;color:#bed6ff}
-@media(max-width:960px){.home-preview-stack{margin-top:0}}
-@media(max-width:760px){.home-preview-stack{display:none}}
+/* Homepage hero and coding preview */
+.home-hero{
+  background:radial-gradient(ellipse at 78% 37%,#125045 0,transparent 48%),
+             linear-gradient(125deg,#091523 15%,#102532 100%);
+}
+.home-hero h1 span{color:#72edc2}
+.home-hero .home-preview{
+  border-color:#40756c;
+  background:linear-gradient(155deg,#101f2c,#09131e 75%);
+  box-shadow:0 26px 55px #030b1480,0 0 42px #39dfb018;
+}
+.home-preview .home-preview-top{background:#192c39;color:#dfebf7;border-color:#314855}
+.home-preview .home-lang{
+  padding:2px 9px;border-radius:6px;background:#123d37;
+  color:#91f8d2;border:1px solid #276355;
+}
+.home-preview .home-preview-content pre{
+  background:#07111c;border-color:#283f50;
+  box-shadow:inset 3px 0 #42cda4;
+}
+.home-preview .home-preview-bottom a{font-size:13px}
+.home-hero .home-actions .home-primary{background:linear-gradient(115deg,#7af0c4,#4edbb1)}
+.home-hero .home-actions a{box-shadow:0 4px 12px #030c1633}
+@media(hover:hover){
+  .home-hero .home-actions a:hover{filter:brightness(1.09);box-shadow:0 6px 18px #0004}
+}
