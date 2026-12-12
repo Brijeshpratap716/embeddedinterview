@@ -3530,6 +3530,37 @@ Prefer RAII, unique ownership, fixed buffers and bounded pools. Make non-owning 
 
 **Interview takeaway:** Diagnose the first invalid operation rather than the later crash. Make ownership and lifetime explicit, and use the most suitable memory checker for the target.
 
+### What is object slicing in C++? How can it be prevented? {M}
+
+Object slicing occurs when a derived object is copied or otherwise converted into a separate base object by value. Derived-specific state and dynamic type are not preserved in that base object.
+
+```cpp
+struct Device {
+    virtual int type() const { return 0; }
+    virtual ~Device() = default;
+};
+struct Uart : Device {
+    int baud = 115200;
+    int type() const override { return 1; }
+};
+
+void by_value(Device d) { d.type(); } // Base object
+void by_ref(const Device& d) { d.type(); } // Dynamic type retained
+
+void example()
+{
+    Uart uart;
+    by_value(uart); // Slices UART-specific state
+    by_ref(uart);   // Calls Uart::type()
+}
+```
+
+The same issue occurs when inserting derived objects into a container of base objects. Assigning through a base reference can update just the base subobject, which may also violate invariants.
+
+Use base references or pointers for polymorphic APIs. Use a container of owning smart pointers only if dynamic ownership fits the system; otherwise use statically owned instances and a fixed array of non-owning base pointers. Making a base abstract, restricting its copying or using a tagged variant of concrete types can prevent accidental slicing.
+
+**Interview takeaway:** Pass polymorphic objects by reference or pointer, not by base-class value, unless intentionally copying only the base state.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
