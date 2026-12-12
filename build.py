@@ -719,12 +719,12 @@ def build_home(topics, problems, articles, nquiz):
   <div class="wrap home-hero-grid">
     <div class="home-hero-copy">
       <p class="home-kicker"><span class="home-live"></span> FREE EMBEDDED SYSTEMS INTERVIEW PREPARATION</p>
-      <h1>Embedded systems interview questions <span>and coding practice.</span></h1>
-      <p class="home-intro">Prepare with {total:,} embedded interview questions and answers, {len(problems)} interactive C/C++ coding problems, and company interview guides. Learn Embedded C, ARM, RTOS and Linux device drivers for fresher and experienced roles.</p>
+      <h1>Embedded systems interview questions, <span>coding practice and AI-powered mock interviews.</span></h1>
+      <p class="home-intro">Prepare with {total:,} embedded interview questions and answers, {len(problems)} interactive C/C++ coding problems, company interview guides and free AI-powered mock interviews. Learn Embedded C, ARM, RTOS and Linux device drivers for fresher and experienced roles.</p>
       <div class="home-actions">
         <a class="home-primary" href="{url('questions/')}">Embedded interview questions <span aria-hidden="true">→</span></a>
         <a class="home-secondary" href="{url('problems/')}"><span aria-hidden="true">&lt;/&gt;</span> Practice C/C++</a>
-        <a class="home-secondary" href="{url('mock-interview/')}">Free AI Mock Interview</a>
+        <a class="home-ai-primary" href="{url('mock-interview/')}">Free AI Mock Interview <span aria-hidden="true">→</span></a>
       </div>
       <div class="home-metrics" aria-label="Learning resources">
         <div><strong>{total:,}</strong><span>Interview questions</span></div>
@@ -793,7 +793,7 @@ def build_home(topics, problems, articles, nquiz):
     schema = {"@context": "https://schema.org", "@graph": [
         {"@type": "WebSite", "name": SITE_NAME, "alternateName": "Embedded Interview", "url": SITE_URL, "inLanguage": "en"},
         {"@type": "Organization", "name": SITE_NAME, "url": SITE_URL, "logo": SITE_URL + "/static/og.png", "founder": AUTHOR}]}
-    write("index.html", page("index.html", SITE_NAME, body, f"{total} embedded interview questions and answers, {len(problems)} C/C++ coding problems with animated dry runs. Free Embedded C, ARM, RTOS and Linux preparation.", "", schema))
+    write("index.html", page("index.html", SITE_NAME, body, f"{total} embedded interview questions and answers, {len(problems)} C/C++ coding problems, animated dry runs and free AI-powered mock interviews. Embedded C, ARM, RTOS and Linux preparation.", "", schema))
 
 
 def build_search(topics, problems, articles, companies=()):
