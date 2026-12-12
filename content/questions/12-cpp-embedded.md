@@ -2341,6 +2341,34 @@ Never mix malloc with delete or new with free, and match new[] with delete[]. Th
 
 **Interview takeaway:** Prefer explicit ownership and bounded storage. In C++, use automatic objects or RAII owners rather than manually pairing allocations and deallocations.
 
+### Why is dynamic memory allocation often avoided in embedded and real-time systems? {E}
+
+Dynamic allocation is not inherently forbidden, but general-purpose heap allocators may introduce nondeterministic timing and memory usage.
+
+- **Fragmentation:** Free space may be split into small blocks, so a large allocation fails even with enough total free memory.
+- **Latency:** Searching, splitting or coalescing blocks can take variable time; allocator locks can introduce contention.
+- **Failure and leaks:** Limited RAM makes allocation failures, memory leaks and use-after-free especially costly.
+- **Interrupt safety:** A normal allocator may not be reentrant or safe in an ISR.
+- **Overhead:** Allocation metadata, alignment padding and synchronization consume RAM and CPU cycles.
+
+For example, a periodic motor-control task should not allocate a new buffer on every 1 ms iteration. Allocate fixed storage at initialization instead.
+
+```cpp
+#include <array>
+#include <cstdint>
+
+std::array<std::uint8_t, 256> rx_buffer{};
+
+void receive()
+{
+    // Reuse rx_buffer on every invocation.
+}
+```
+
+Other options include fixed-size memory pools, ring buffers, arenas, bounded containers and initialization-only allocation. A properly designed bounded allocator may be appropriate if its worst-case latency, capacity and failure handling are analyzed. Do not assume stack allocation is unlimited: budget task stacks too.
+
+**Interview takeaway:** Avoid unpredictable allocation in time-critical paths, not necessarily every dynamic allocation in the entire system.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
