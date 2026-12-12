@@ -2987,6 +2987,41 @@ It is initialized on first use, with thread-safe initialization under the usual 
 
 **Interview takeaway:** Do not assume arbitrary globals across translation units are initialized in dependency order. Make hardware startup dependencies explicit.
 
+### What is the difference between volatile, std::atomic and mutexes? Explain their roles in interrupt handling and multithreaded applications. {M}
+
+volatile describes observable accesses, atomic operations synchronize access to an atomic object, and mutexes protect a critical section or shared invariant.
+
+| Feature | volatile | std::atomic | Mutex |
+|---|---|---|---|
+| Typical purpose | MMIO access | Atomic shared-state operations | Mutual exclusion for larger operations |
+| Atomic read-modify-write | No | Yes, for supported operations | Protected by locking |
+| Interthread synchronization | No | Yes, with appropriate memory order | Yes, via lock/unlock |
+| May block | Not a locking mechanism | Some implementations may use locks | Yes |
+| ISR use | Appropriate for MMIO per platform | Only if platform guarantees suitable ISR safety | Generally avoid blocking mutexes |
+
+```cpp
+#include <atomic>
+
+std::atomic<bool> ready{false};
+
+void producer()
+{
+    // Publish data before signaling.
+    ready.store(true, std::memory_order_release);
+}
+
+bool consumer()
+{
+    return ready.load(std::memory_order_acquire);
+}
+```
+
+Release/acquire can publish earlier writes when the acquire observes the release (or appropriate release sequence). The example assumes proper ownership of the data and no concurrent reuse. memory_order_relaxed provides atomicity but not the same publication ordering.
+
+In an ISR-to-task design, prefer the RTOS's documented ISR-safe notification or queue APIs. If using atomics, verify lock freedom, interrupt/platform semantics and bounded timing; even a lock-free operation is not necessarily wait-free. For task-to-task complex data, use a mutex with appropriate priority policy. On bare metal, short interrupt-masked critical sections may be needed; masking local interrupts alone does not synchronize other cores.
+
+**Interview takeaway:** volatile is not a substitute for atomic operations, locks, memory barriers or cache coherency. Select synchronization according to execution context and shared invariant.
+
 ### What is CRTP and how does static polymorphism compare with virtual functions? {H}
 CRTP (Curiously Recurring Template Pattern) uses a derived type as a template argument to its base class, enabling compile-time polymorphism.
 
