@@ -593,3 +593,19 @@ body.iv-meeting-open .ei-analytics-notice{display:none}
 /* Homepage: AI feature descriptions. */
 .home-ai-details{margin:-10px 0 22px;display:grid;gap:5px;font-size:13px;line-height:1.5}
 .home-ai-details p{margin:0}
+
+/* Homepage tool previews */
+.home-preview-stack{align-self:start;min-width:0;display:grid;gap:12px;margin-top:-10px}
+.home-preview-stack .home-preview-top{padding:8px 14px}
+.home-preview-stack .home-preview-content{padding:10px 15px 12px}
+.home-preview-stack h2{margin:0 0 7px;font-size:18px;line-height:1.25}
+.home-preview-stack pre{padding:8px 12px;line-height:1.32}
+.home-preview-stack p{margin:8px 0 0;line-height:1.4;color:#d7e3ef}
+.home-preview-stack strong{color:#83ebc4}
+.home-preview-stack .home-preview-bottom{margin-top:7px;line-height:1.4}
+.home-dialog{display:flex;align-items:baseline;gap:9px}
+.home-dialog:first-child{margin-top:0}
+.home-dialog strong{flex:none;width:36px;text-align:center;background:#143f39;border-radius:6px;font:600 12px/22px var(--mono)}
+.home-dialog + .home-dialog strong{background:#243758;color:#bed6ff}
+@media(max-width:960px){.home-preview-stack{margin-top:0}}
+@media(max-width:760px){.home-preview-stack{display:none}}
