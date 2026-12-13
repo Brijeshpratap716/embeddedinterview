@@ -28,6 +28,16 @@ FUNDAMENTALS = CORE + (
     "Device Tree and Linux driver matching", "MMIO access", "watchdogs", "circular buffers",
     "callback functions", "IOMMU isolation", "timer rollover",
 )
+INTRO_QUESTIONS = {
+    "volatile in C and limits of atomicity and thread safety":
+        "What is the volatile keyword in C, and when would you use it in embedded systems?",
+    "static, const, extern and register in C":
+        "What are the storage classes in C, and how do static, extern, auto and register differ?",
+    "structure padding, alignment and packing":
+        "What is structure padding in C, and why does memory alignment matter?",
+}
+# Prioritize the first three common slots without changing the ten-question mix.
+INTRO_OFFSETS = (0, 2, 4, 1, 3, 5, 6, 7, 8, 9)
 PROJECTS = (
     "personal contribution to a specific project", "a design choice and its alternative",
     "how a result was validated", "a difficult bug and its root cause",
@@ -96,6 +106,8 @@ def coding_tasks(company):
 
 def theory_slot(order, index):
     cycle, offset = divmod(index, len(CYCLE))
+    if cycle == 0 and order.get("intro"):
+        offset = INTRO_OFFSETS[offset]
     kind = CYCLE[offset]
     position = cycle * CYCLE.count(kind) + CYCLE[:offset].count(kind)
     topics = order[kind]

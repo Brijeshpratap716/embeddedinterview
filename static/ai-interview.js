@@ -232,13 +232,122 @@
     }catch(err){sayStatus(err.message||"Could not start.");$("start").disabled=false;refreshQuota();}
     finally{domain.disabled=company.disabled=false;busy=false;controls();updateAccess();}
   });
+  // Bias recognition toward technical vocabulary without changing typed answers,
+  // supplying missing concepts, or correcting a candidate's technical reasoning.
+  const technicalTerms = ("volatile|storage classes|structure padding|memory alignment|structure packing|thread|interrupt|interrupt handler|mutex|semaphore|spinlock|context switch|stack|heap|register|pointer|dereference|endianness|bitwise|atomicity|race condition|deadlock|cache coherency|cache coherence|cache line|memory barrier|DMA|MMIO|IOMMU|MMU|TLB|ISR|IRQ|RTOS|UART|SPI|I2C|GPIO|PWM|ADC|DAC|BSS|BSP|ARM|Cortex-M|Cortex-A|NVIC|EL0|EL1|EL2|EL3|Linux kernel|device driver|Device Tree|ioctl|syscall|scheduler|preemption|priority inversion|watchdog|bootloader|U-Boot|QEMU|KVM|DRM|KMS|PCIe|firmware|bare metal|microcontroller|FreeRTOS|Zephyr|ring buffer|linked list|segmentation fault|page fault|virtual memory|physical address|register map|static|extern|malloc|calloc|realloc|memcpy|memset").split("|");
+  // Unambiguous spelling/spacing errors are safe to normalize in speech.
+  const speechAliases = [
+    [/\b(?:mut[\s-]+ex|mu[\s-]+tex|mute[\s-]+ex|cmutex|mutecks|mutecs)\b/gi,"mutex"],
+    [/\b(?:vola[\s-]+tile|vola[\s-]+t[ai]l|volitile|volit[eai]l)\b/gi,"volatile"],
+    [/\b(?:inter[\s-]+rupts?|interupts?)\b/gi,m=>/s$/i.test(m)?"interrupts":"interrupt"],
+    [/\b(?:sema[\s-]+phore|semaphor)\b/gi,"semaphore"],
+    [/\bspin[\s-]+lock\b/gi,"spinlock"],
+    [/\b(?:boot[\s-]+loader|bootloder)\b/gi,"bootloader"],
+    [/\b(?:micro[\s-]+controller|microcontroler)\b/gi,"microcontroller"],
+    [/\b(?:endian[\s-]+ness|endianess)\b/gi,"endianness"],
+    [/\b(?:cache[\s-]+coherency|cash coherency)\b/gi,"cache coherency"],
+    [/\b(?:eye squared sea|i squared c|i square c|i two c|i 2 c)\b/gi,"I2C"],
+    [/\b(?:d m a|d m a controller)\b/gi,m=>/controller/i.test(m)?"DMA controller":"DMA"],
+    [/\b(?:r t o s|r toss|ar toss)\b/gi,"RTOS"],
+    [/\b(?:g p i o|g p io)\b/gi,"GPIO"],
+    [/\b(?:u a r t|u art)\b/gi,"UART"],
+    [/\b(?:s p i)\b/gi,"SPI"],
+    [/\b(?:i s r)\b/gi,"ISR"],
+    [/\b(?:i r q)\b/gi,"IRQ"],
+    [/\b(?:m m u)\b/gi,"MMU"],
+    [/\b(?:i o m m u)\b/gi,"IOMMU"],
+    [/\b(?:q e m u|q emu)\b/gi,"QEMU"],
+    [/\b(?:k v m)\b/gi,"KVM"]
+  ];
+  // Ambiguous everyday-English words require explicit surrounding evidence.
+  const contextualAliases = [
+    [/\b(?:mute x|mu text)\b/gi,"mutex",/\b(?:mutex|semaphore|spinlock|lock|locking|critical section|synchroni[sz]ation)\b/i],
+    [/\bnew text\b/gi,"mutex",/\b(?:mutex|semaphore|spinlock|lock|locking|critical section)\b/i,true],
+    [/\b(?:wall a tile|volley tile|vola tell)\b/gi,"volatile",/\b(?:volatile|keyword|memory.mapped|compiler optimiz\w*|hardware register)\b/i],
+    [/\b(?:in to rub|into rupt|inter rubt)\b/gi,"interrupt",/\b(?:interrupt|ISR|IRQ|handler|NVIC)\b/i],
+    [/\b(?:threat|tread)\b/gi,"thread",/\b(?:thread|threads|scheduler|multithreading|context switch)\b/i,true],
+    [/\b(?:stuck|stock)\b/gi,"stack",/\b(?:stack|heap|memory layout|call frame)\b/i,true],
+    [/\bred sister\b/gi,"register",/\b(?:register|registers|MMIO|hardware|CPU)\b/i,true],
+    [/\bcontext witch\b/gi,"context switch",/\b(?:context|scheduler|thread|task)\b/i],
+    [/\bcash line\b/gi,"cache line",/\b(?:cache|DMA|coheren\w*|memory)\b/i],
+    [/\b(?:structure peddling|structure patting)\b/gi,"structure padding",/\b(?:structure|struct|padding|alignment)\b/i]
+  ];
+  function normalizeSpeech(raw, context, alternatives=[]){
+    const plain=value=>value.toLowerCase().replace(/[^\w]+/g," ").trim();
+    function spelling(value){
+      for(const [pattern,term] of speechAliases)value=value.replace(pattern,term);
+      return value;
+    }
+    let value=spelling(raw);
+    const candidates=alternatives.map(spelling).map(plain);
+    for(const [pattern,term,hint,needsAlternate] of contextualAliases){
+      if(!hint.test(context+" "+value))continue;
+      const corrected=value.replace(pattern,term);
+      // Real English words such as "threat" or "stuck" may be intentional.
+      // Only replace them when the speech engine independently offers the
+      // same sentence with the technical wording.
+      if(!needsAlternate||candidates.includes(plain(corrected)))value=corrected;
+    }
+    return value;
+  }
+  function technicalTranscript(result){
+    const context=question+" "+$("answer").value.slice(-500);
+    const alternatives=[];
+    const best=result[0];
+    for(let i=1;i<result.length;i++){
+      const alternative=result[i];
+      // Do not promote an extremely low-confidence alternative.
+      if(!best.confidence||!alternative.confidence||best.confidence-alternative.confidence<=0.2)
+        alternatives.push(alternative.transcript);
+    }
+    return normalizeSpeech(best.transcript,context,alternatives);
+  }
+  let phraseBiasUnavailable=false;
+  function startRecognition(useBias=true){
+    const r=new Speech();recognition=r;
+    r.lang=/^en(?:-|$)/i.test(navigator.language||"")?navigator.language:"en-US";
+    r.continuous=true;r.interimResults=false;r.maxAlternatives=5;
+    let biased=false,retry=false,received=false;
+    if(useBias&&!phraseBiasUnavailable&&"phrases" in r&&typeof window.SpeechRecognitionPhrase==="function"){
+      try{
+        const current=question.toLowerCase();
+        r.phrases=technicalTerms.map(term=>new window.SpeechRecognitionPhrase(term,current.includes(term.toLowerCase())?4:1.5));
+        biased=true;
+      }catch{phraseBiasUnavailable=true;}
+    }
+    r.onresult=e=>{
+      if(recognition!==r)return;
+      for(let i=e.resultIndex;i<e.results.length;i++){
+        if(e.results[i].isFinal){
+          received=true;
+          $("answer").value=($("answer").value+" "+technicalTranscript(e.results[i])).trim().slice(0,6000);
+        }
+      }
+    };
+    r.onerror=e=>{
+      if(recognition!==r)return;
+      if(biased&&e.error==="phrases-not-supported"&&!received){phraseBiasUnavailable=true;retry=true;return;}
+      sayStatus("Speech recognition: "+e.error+". You can type your answer.");
+    };
+    r.onend=()=>{
+      if(recognition!==r)return;
+      recognition=null;
+      if(retry&&!busy&&!ended){startRecognition(false);return;}
+      $("stop").disabled=true;micState(false);
+      if(received)sayStatus("Check the technical transcript, edit if needed, then submit.");
+    };
+    try{
+      r.start();$("stop").disabled=false;micState(true);
+      sayStatus("Listening with embedded terminology. Stop when finished, check the text, then submit.");
+    }catch{
+      recognition=null;
+      if(biased&&!received){phraseBiasUnavailable=true;startRecognition(false);return;}
+      $("stop").disabled=true;micState(false);sayStatus("Microphone unavailable. Type your answer instead.");
+    }
+  }
   $("mic").addEventListener("click",()=>{
-    if(!Speech||busy||ended||recognition)return;stopSpeech();
-    const r=new Speech();recognition=r;r.lang="en-US";r.continuous=true;r.interimResults=false;
-    r.onresult=e=>{if(recognition!==r)return;for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){$("answer").value=($("answer").value+" "+e.results[i][0].transcript).trim().slice(0,6000);}}};
-    r.onerror=e=>sayStatus("Speech recognition: "+e.error+". You can type your answer.");
-    r.onend=()=>{if(recognition===r){recognition=null;$("stop").disabled=true;micState(false);}};
-    try{r.start();$("stop").disabled=false;micState(true);sayStatus("Listening. Stop when finished, then submit.");}catch{recognition=null;micState(false);sayStatus("Microphone unavailable. Type your answer instead.");}
+    if(!Speech||busy||ended||recognition)return;
+    stopSpeech();startRecognition();
   });
   $("stop").addEventListener("click",()=>recognition?.stop());
   $("repeat").addEventListener("click",()=>speak());

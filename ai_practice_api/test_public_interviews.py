@@ -68,6 +68,29 @@ class PublicInterviewTests(unittest.TestCase):
         reviews.prune()
         self.assertTrue(main.claim_question(key, "common", "What is DMA?"))
 
+    def test_first_student_demo_prioritizes_three_fundamentals(self):
+        for duration in (5, 10):
+            with self.subTest(duration=duration):
+                browser = ("a" if duration == 5 else "b") * 32
+                result = self.start(duration, experience="junior", practice_id=browser)
+                self.assertEqual(result.status_code, 200)
+                session = main.sessions[result.json()["token"]]
+                headers = {"Authorization": "Bearer " + result.json()["token"]}
+                questions = list(main.plan.INTRO_QUESTIONS.values())
+                self.assertEqual(result.json()["question"], questions[0])
+                for expected in questions[1:]:
+                    turn = self.client.post("/interview/answer", headers=headers,
+                                            json={"answer": "I am not sure."})
+                    self.assertEqual(turn.status_code, 200)
+                    self.assertEqual(turn.json()["question"], expected)
+                self.assertEqual([t["topic"] for t in session["history"]],
+                                 list(main.plan.INTRO_QUESTIONS))
+                slots = [main.plan.theory_slot(session["order"], i) for i in range(10)]
+                self.assertEqual(sum(t["kind"] == "common" for t in slots), 5)
+                self.assertEqual(len({t["topic"] for t in slots}), 10)
+                repeated = main.fresh_order(session["candidate"], "all", "junior", beginner=True)
+                self.assertFalse(repeated.get("intro", False))
+
     def test_guest_demos_and_account_allowance(self):
         self.assertEqual(self.client.get("/interview/quota").json()["remaining"], 2)
         for duration in (5, 10):
