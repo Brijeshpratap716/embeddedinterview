@@ -5,7 +5,7 @@
   const $=id=>document.getElementById("ai-iv-"+id);
   const api=root.dataset.api.replace(/\/$/,""), Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
   let token="", deadline=0, timer, recognition, busy=false, ended=false, question="", report="", transcript=[];
-  let total=0, chosen=false, awaitingMode=false, serviceReady=false, feedbackReceipt="";
+  let total=0, chosen=false, awaitingMode=false, serviceReady=false, feedbackReceipt="", codingRound=false;
   const sayStatus=s=>{$("status").textContent=s;$("live-status").textContent=s;};
   function setChat(open){
     $("chat-panel").hidden=!open;$("chat").setAttribute("aria-expanded",String(open));
@@ -128,7 +128,7 @@
     const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000)), elapsed=total-remaining;
     $("clock").textContent=clock(elapsed)+" / "+clock(total);
     $("progress").value=100*elapsed/total;
-    $("choice").hidden=ended||chosen||total!==3600||elapsed<1800;
+    $("choice").hidden=ended||chosen||!codingRound||total!==3600||elapsed<1800;
     if(!remaining){ended=true;clearInterval(timer);controls();stopSpeech();if(!busy)finish();}
   }
   for(const mode of ["theory","coding"]) $(mode).addEventListener("click",async()=>{
@@ -224,6 +224,7 @@
       const result=await post("/interview/start",{domain:selected,practice_id:account?"":guestPracticeId(),experience:$("experience")?.value || "auto",company:company.value,resume:encoded,filename:f ? f.name : "",role:$("role").value,jd:$("jd").value,duration:Number($("duration").value),invite:$("invite").value,consent:$("consent").checked},account);
       $("active-domain").textContent=[$("role").value,topic].filter(Boolean).join(" · ");
       $("report-domain").textContent=topic;
+      codingRound=result.coding_round??["mixed","embedded-c","coding"].includes(selected);
       total=result.seconds;token=result.token;deadline=Date.now()+result.seconds*1000;transcript=[];ended=false;
       $("setup").hidden=true;meeting(true);$("resume").value=$("invite").value="";
       $("answer").value="";renderQuestion(result.question);

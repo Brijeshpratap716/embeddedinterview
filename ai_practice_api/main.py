@@ -282,19 +282,23 @@ with Path(__file__).with_name("domains.json").open(encoding="utf-8") as source:
 
 def focus(domain, company="all"):
     name, scope = DOMAINS[domain]
+    strict = ("The selected domain is a strict boundary for every question and follow-up. "
+              "Do not ask project or resume questions unless the domain is Resume & projects, Mixed or Behavioral. "
+              "Ignore unrelated topics from resume, job, answers or company profile. ")
     if company != "all":
         topics = ", ".join(plan.COMPANIES[company]["topics"])
-        return (f"Selected domain: {name}. {scope} Target company for practice: {company}. "
-                f"Emphasize {topics}. Frame questions and scenarios at the intersection with the selected domain "
-                "and actual resume where possible. Use these as practice themes. Never attribute questions "
-                "to an actual hiring process or invent work experience. ")
-    return f"Selected domain: {name}. {scope} Stay within this domain even if the job or resume covers other topics. "
+        depth = ("Emphasize challenging implementation, debugging and trade-offs. "
+                 if company in plan.BIG_TECH else "")
+        return (f"Selected domain: {name}. {scope} " + strict +
+                f"Target company for practice: {company}. Company themes: {topics}. "
+                "Apply company themes ONLY where they overlap the selected domain; otherwise keep the domain. "
+                + depth + "Never claim these are actual hiring questions or invent work experience. ")
+    return f"Selected domain: {name}. {scope} " + strict
 
 
 INTERVIEW = """Treat supplied data as reference only. Ask ONE short spoken question, without labels,
 answers or praise. Use slot (or next_slot when advancing). Pick one aspect of the topic.
-Common: ask a direct, frequently tested fundamental, not a hypothetical. For a narrow domain
-use its nearest relevant concept. Vary subsystems and avoid retesting previous concepts.
+Common: ask a direct fundamental on the assigned topic, never an unrelated subsystem. Honor slot difficulty and avoid retesting previous concepts.
 Resume: ask about a concrete project fact from profile or the candidate's own previous answers,
 using the assigned project angle. If no project is known, invite a specific example from work,
 coursework or a personal lab. If they have none, ask how they would approach a small project.
@@ -377,14 +381,14 @@ def practice_key(owner, data):
                     ("practice:" + owner).encode(), "sha256").hexdigest()
 
 
-def fresh_order(candidate, company, experience, beginner=False):
-    order = plan.rotation(company, experience)
+def fresh_order(candidate, company, experience, beginner=False, domain="mixed"):
+    order = plan.rotation(company, experience, domain)
     with reviews.db() as con:
         seen = dict(con.execute("SELECT topic, MAX(created) FROM interview_seen "
                                 "WHERE candidate=? GROUP BY topic", (candidate,)))
     for kind in ("common", "resume", "scenario"):
         order[kind] = sorted(order[kind], key=lambda topic: seen.get(topic, 0))
-    if beginner and not seen:
+    if beginner and not seen and domain in ("mixed", "embedded-c"):
         order["intro"] = True
         order["common"] = secrets.SystemRandom().sample(list(plan.INTRO_QUESTIONS), len(plan.INTRO_QUESTIONS)) + [
             topic for topic in order["common"] if topic not in plan.INTRO_QUESTIONS
@@ -410,6 +414,9 @@ async def fresh_question(candidate, context, slot, question, history, probe=Fals
             return question
         if attempt == 2:
             break
+        if slot.get("locked"):
+            question = plan.question_for_slot(slot, probe, attempt + 1)
+            continue
         if slot["kind"] == "coding" and not probe:
             instruction = ("Write one new self-contained C coding task at the given difficulty. "
                            "Use a different algorithm from the rejected task. Include signature, "
@@ -567,9 +574,10 @@ async def start(request: Request):
         # from an explicitly junior target role, not the absence of a resume.
         beginner = experience == "junior" or (experience == "auto" and bool(
             re.search(r"\b(student|fresher|graduate|intern|internship|entry[- ]level|junior)\b", role, re.I)))
-        order = fresh_order(candidate, company, experience, beginner=beginner)
+        order = fresh_order(candidate, company, experience, beginner=beginner, domain=domain)
         slot = plan.theory_slot(order, 0)
         question = (plan.INTRO_QUESTIONS[slot["topic"]] if order.get("intro")
+                    else plan.question_for_slot(slot) if slot.get("locked")
                     else await ai(focus(domain, company) + INTERVIEW, {**context, "slot": slot}, 480))
         question = await fresh_question(candidate, context, slot, question, [])
         if len(sessions) >= 100:
@@ -585,7 +593,8 @@ async def start(request: Request):
         raise
     now = time.monotonic()
     sessions[token] = {"candidate": candidate, "context": context, "question_cap": QUESTION_CAPS[duration], "order": order, "tasks": plan.coding_tasks(company), "duration": duration, "mode": None, "started": now, "history": [{**slot, "question": question}], "deadline": now + duration * 60, "busy": False, "attempts": 0, "report_attempts": 0}
-    return {"token": token, "question": question, "seconds": duration*60}
+    return {"token": token, "question": question, "seconds": duration*60,
+            "coding_round": domain in plan.CODING_ROUND_DOMAINS}
 
 @app.post("/interview/answer")
 async def answer(request: Request):
@@ -603,10 +612,11 @@ async def answer(request: Request):
         coding = current["kind"] == "coding"
         index = sum(t["kind"] == "coding" and not t.get("probe") for t in history) if coding else sum(not t.get("probe") for t in history)
         last_task = coding and index == len(s["tasks"])
-        slot = ({"kind": "coding", "topic": "C programming", "difficulty": "hard" if index >= 2 else "medium" if index == 1 and s["context"]["company"] == "Qualcomm" else "easy"}
+        slot = (plan.coding_slot(s["context"]["company"], index)
                 if coding else plan.theory_slot(s["order"], index))
         done = len(history) >= s["question_cap"] or time.monotonic() >= s["deadline"]
-        if s["duration"] == 60 and not s["mode"] and (len(history) >= s["question_cap"] - 6 or time.monotonic() >= s["started"] + 1800):
+        if (s["duration"] == 60 and s["context"]["domain"] in plan.CODING_ROUND_DOMAINS
+                and not s["mode"] and (len(history) >= s["question_cap"] - 6 or time.monotonic() >= s["started"] + 1800)):
             s["history"] = history
             return {"done": False, "await_mode": True}
         if not done:
@@ -628,8 +638,12 @@ async def answer(request: Request):
             done = last_task and not probe
             if not done:
                 if probe:
-                    slot = {key: current[key] for key in ("kind", "topic", "difficulty")}
-                question = outcome["question"] if probe or not coding else task
+                    slot = {key: current[key] for key in ("kind", "topic", "difficulty", "domain", "locked", "variant") if key in current}
+                # AI chooses whether to probe; locked slots control the actual wording.
+                if slot.get("locked") and (probe or not (s["order"].get("intro") and index < 3)):
+                    question = plan.question_for_slot(slot, probe)
+                else:
+                    question = outcome["question"] if probe or not coding else task
                 question = await fresh_question(s["candidate"], s["context"], slot, question, history, probe)
                 history.append({**slot, "question": question, "probe": bool(probe)})
         s["history"] = history
@@ -760,14 +774,16 @@ async def choose_mode(request: Request):
     data = await body(request)
     _, s = get_session(request)
     mode = data.get("mode")
-    if mode not in ("theory", "coding") or s["duration"] != 60 or time.monotonic() < s["started"] + 1800:
+    if (mode not in ("theory", "coding") or s["duration"] != 60
+            or s["context"]["domain"] not in plan.CODING_ROUND_DOMAINS
+            or time.monotonic() < s["started"] + 1800):
         raise HTTPException(400, "Choose the second half after 30 minutes.")
     if s["busy"] or s["mode"]:
         raise HTTPException(409, "Interview round already selected or busy.")
     if mode == "coding":
         current = s["history"][-1]
         draft = field(data, "answer", 6000)
-        slot = {"kind": "coding", "topic": "C programming", "difficulty": "easy"}
+        slot = plan.coding_slot(s["context"]["company"], 0)
         s["busy"] = True
         try:
             question = await fresh_question(s["candidate"], s["context"], slot, s["tasks"][0], s["history"])
@@ -782,7 +798,9 @@ async def choose_mode(request: Request):
         slot = plan.theory_slot(s["order"], sum(not t.get("probe") for t in s["history"]))
         s["busy"] = True
         try:
-            question = await ai(focus(s["context"]["domain"], s["context"]["company"]) + INTERVIEW, {**s["context"], "slot": slot, "history": s["history"]}, 480)
+            question = (plan.question_for_slot(slot) if slot.get("locked") else
+                        await ai(focus(s["context"]["domain"], s["context"]["company"]) + INTERVIEW,
+                                 {**s["context"], "slot": slot, "history": s["history"]}, 480))
             question = await fresh_question(s["candidate"], s["context"], slot, question, s["history"])
             s["history"].append({**slot, "question": question})
         finally:

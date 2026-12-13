@@ -51,7 +51,7 @@ class DomainTests(unittest.TestCase):
                 self.assertEqual(follow.status_code, 200)
                 result = self.client.post("/interview/finish",headers=headers,json={})
                 self.assertEqual(result.status_code, 200)
-                self.assertEqual(self.model.await_count, 4 if domain=="resume" else 3)
+                self.assertEqual(self.model.await_count, 4 if domain=="resume" else 3 if domain=="mixed" else 2)
                 for call in self.model.await_args_list:
                     self.assertIn(label,call.args[0])
                 self.assertEqual(self.model.await_args.args[1]["domain"],domain)
@@ -63,8 +63,9 @@ class DomainTests(unittest.TestCase):
         for extra in [{},{"domain":"rtos"}]:
             start = self.client.post("/interview/start",json={**self.data,**self.file,**extra})
             self.assertEqual(start.status_code,200)
-            self.assertEqual(self.model.await_args.args[1]["profile"], "Mock response")
-            self.assertEqual(self.model.await_args.args[1]["domain"],extra.get("domain","resume"))
+            context = main.sessions[start.json()["token"]]["context"]
+            self.assertEqual(context["profile"], "Mock response")
+            self.assertEqual(context["domain"],extra.get("domain","resume"))
 
     def test_durations_and_caps(self):
         for minutes, cap in [(5,10),(10,10),(15,10),(30,20),(60,40)]:
@@ -76,7 +77,7 @@ class DomainTests(unittest.TestCase):
                 if minutes == 60:
                     session = main.sessions[response["token"]]
                     session["started"] -= 1800
-                    self.assertEqual(self.client.post("/interview/mode", headers=auth, json={"mode":"theory"}).status_code,200)
+                    self.assertEqual(self.client.post("/interview/mode", headers=auth, json={"mode":"theory"}).status_code,400)
                 for n in range(1, cap+1):
                     turn = self.client.post("/interview/answer", headers=auth, json={"answer":"test"})
                     self.assertEqual(turn.json()["done"], n == cap)
@@ -109,7 +110,7 @@ class DomainTests(unittest.TestCase):
         self.assertEqual([sum(s["difficulty"] == level for s in slots) for level in ("easy","medium","hard")],[5,3,2])
         self.assertEqual(sum(s["kind"] == "common" for s in slots),5)
         self.assertEqual(len({s["topic"] for s in slots}),10)
-        started = self.client.post("/interview/start",json=dict(self.data,domain="rtos",duration=60)).json()
+        started = self.client.post("/interview/start",json=dict(self.data,domain="mixed",duration=60)).json()
         auth = {"Authorization":"Bearer "+started["token"]}
         def post(path, **data):
             return self.client.post("/interview/"+path,headers=auth,json=data)
@@ -138,19 +139,21 @@ class DomainTests(unittest.TestCase):
         history=main.sessions[token]["history"]
         self.assertTrue(history[1]["probe"])
         self.assertFalse(history[2]["probe"])
-        self.assertEqual(history[2]["kind"],"resume")
+        self.assertIn(history[2]["kind"], ("common", "scenario"))
+        self.assertTrue(all(t["topic"] in main.plan.DOMAIN_TOPICS["rtos"] for t in history))
 
     def test_target_company_catalog_and_session(self):
         self.assertEqual(len(main.plan.COMPANIES), 50)
         for company, profile in main.plan.COMPANIES.items():
             with self.subTest(company=company):
-                response = self.client.post("/interview/start", json=dict(self.data, domain="rtos", company=company))
+                response = self.client.post("/interview/start", json=dict(self.data, domain="mixed", company=company))
                 self.assertEqual(response.status_code, 200)
                 session = main.sessions[response.json()["token"]]
                 self.assertEqual(session["context"]["company"], company)
                 self.assertIn(session["history"][0]["topic"], profile["topics"])
-                self.assertIn(company, self.model.await_args.args[0])
-                self.assertIn(profile["records"], session["tasks"][0])
+                self.assertIn(company, main.focus("mixed", company))
+                if company not in main.plan.BIG_TECH:
+                    self.assertIn(profile["records"], session["tasks"][0])
                 self.assertTrue(any(topic in session["order"]["scenario"][0] for topic in profile["topics"]))
         for company in ("", "Unknown", ["Arm", "Cisco"]):
             result = self.client.post("/interview/start", json=dict(self.data, domain="rtos", company=company))
@@ -158,6 +161,59 @@ class DomainTests(unittest.TestCase):
         for extra in ({}, {"company": "all"}):
             response = self.client.post("/interview/start", json=dict(self.data, domain="rtos", **extra))
             session = main.sessions[response.json()["token"]]
-            self.assertEqual(set(session["order"]["common"]), set(main.plan.FUNDAMENTALS))
+            self.assertEqual(set(session["order"]["common"]), set(main.plan.DOMAIN_TOPICS["rtos"]))
             self.assertEqual(session["tasks"], main.plan.TASKS)
         self.assertIn("contiguous",main.plan.coding_tasks("Qualcomm")[1])
+
+    def test_strict_domain_and_company_pools(self):
+        plan = main.plan
+        self.assertEqual(set(plan.DOMAIN_TOPICS), set(main.DOMAINS) - {"mixed", "resume"})
+        for domain, topics in plan.DOMAIN_TOPICS.items():
+            for company in ("all", *plan.COMPANIES):
+                order = plan.rotation(company, "mid", domain)
+                slots = [plan.theory_slot(order, i) for i in range(40)]
+                self.assertTrue(all(s["topic"] in topics and s["locked"] for s in slots))
+                self.assertFalse(any(s["kind"] == "resume" for s in slots))
+                self.assertEqual(len({s["topic"] for s in slots[:20]}), 20)
+                scores = [plan.company_topic_score(company, t) for t in order["common"]]
+                self.assertEqual(scores, sorted(scores, reverse=True))
+                for slot in slots:
+                    self.assertTrue(plan.question_for_slot(slot))
+            self.assertEqual(plan.theory_slot(plan.rotation(domain="resume"), 0)["kind"], "resume")
+
+    def test_big_tech_difficulty(self):
+        plan = main.plan
+        for level in plan.DIFFICULTIES:
+            base = [plan.theory_slot(plan.rotation("all", level, "embedded-c"), i)["difficulty"] for i in range(10)]
+            for company in plan.BIG_TECH:
+                order = plan.rotation(company, level, "embedded-c")
+                hard = [plan.theory_slot(order, i)["difficulty"] for i in range(10)]
+                self.assertGreater(hard.count("hard"), base.count("hard"))
+                self.assertGreaterEqual(hard.count("hard"), 5)
+
+    def test_off_topic_model_question_is_not_displayed(self):
+        response = self.client.post("/interview/start", json=dict(self.data, domain="embedded-c", company="Google"))
+        self.assertEqual(response.status_code, 200)
+        session = main.sessions[response.json()["token"]]
+        headers = {"Authorization": "Bearer " + response.json()["token"]}
+        self.model.side_effect = [
+            json.dumps({"question": "Tell me about your Android project", "follow_up": True}),
+            json.dumps({"question": "Explain ARM memory barriers", "follow_up": False}),
+        ]
+        for _ in range(2):
+            result = self.client.post("/interview/answer", headers=headers, json={"answer": "I would debug it."})
+            self.assertEqual(result.status_code, 200)
+            current = session["history"][-1]
+            self.assertIn(current["topic"], main.plan.DOMAIN_TOPICS["embedded-c"])
+            self.assertEqual(result.json()["question"], main.plan.question_for_slot(current, current.get("probe", False)))
+            self.assertNotIn("Android project", result.json()["question"])
+            self.assertNotIn("ARM memory barriers", result.json()["question"])
+
+    def test_student_intro_does_not_override_other_domains(self):
+        for domain in ("embedded-c", "rtos", "display", "cpp"):
+            order = main.fresh_order("unused-" + domain, "all", "junior", beginner=True, domain=domain)
+            if domain == "embedded-c":
+                self.assertCountEqual([main.plan.theory_slot(order, i)["topic"] for i in range(3)], main.plan.INTRO_QUESTIONS)
+            else:
+                self.assertFalse(order.get("intro", False))
+                self.assertTrue(all(main.plan.theory_slot(order, i)["topic"] in main.plan.DOMAIN_TOPICS[domain] for i in range(3)))
