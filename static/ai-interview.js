@@ -56,14 +56,73 @@
     if(!r.ok)throw Error(typeof j.detail==="string"?j.detail:"AI service unavailable.");
     return j;
   }
-  function stopSpeech(){if(recognition){recognition.abort();recognition=null;}window.speechSynthesis?.cancel();$("stop").disabled=true;micState(false);speaking(false);}
-  function speak(text=question){
+  let voiceRun=0, voiceRequest=null, voiceAudio=null, voiceUrl="", voiceUtterance=null;
+  const voiceCache=new Map();
+  const synth=window.speechSynthesis;
+  // Load the device's available voices early; some browsers populate these asynchronously.
+  synth?.getVoices();
+  function stopSpeech(){
+    ++voiceRun;
+    if(voiceRequest){voiceRequest.abort();voiceRequest=null;}
+    if(voiceAudio){voiceAudio.pause();voiceAudio.removeAttribute("src");voiceAudio.load();voiceAudio=null;}
+    if(voiceUrl){URL.revokeObjectURL(voiceUrl);voiceUrl="";}
+    if(recognition){const r=recognition;recognition=null;r.abort();}
+    synth?.cancel();voiceUtterance=null;
+    $("stop").disabled=true;micState(false);speaking(false);
+  }
+  function naturalBrowserVoice(){
+    const voices=(synth?.getVoices()||[]).filter(v=>/^en(?:-|_)/i.test(v.lang));
+    const score=v=>(/natural|neural|premium|enhanced/i.test(v.name)?100:0)
+      +(/google us english|samantha|daniel|microsoft (aria|guy|jenny|ryan)/i.test(v.name)?35:0)
+      +(/^en[-_]US$/i.test(v.lang)?15:0)+(v.default?2:0);
+    return voices.sort((a,b)=>score(b)-score(a))[0];
+  }
+  function browserSpeak(text,run){
+    if(!synth||!window.SpeechSynthesisUtterance||run!==voiceRun||ended){speaking(false);return;}
+    const u=new SpeechSynthesisUtterance(text);
+    const v=naturalBrowserVoice();
+    if(v)u.voice=v;
+    u.lang=v?.lang||"en-US";u.rate=.96;u.pitch=1;voiceUtterance=u;
+    u.onstart=()=>{if(run===voiceRun)speaking(true);};
+    u.onend=u.onerror=()=>{if(run===voiceRun){voiceUtterance=null;speaking(false);}};
+    synth.speak(u);
+  }
+  async function speak(text=question){
     stopSpeech();
-    if(!window.speechSynthesis||!question)return;
-    const u=new SpeechSynthesisUtterance(text);u.lang="en-US";u.rate=.95;u.onstart=()=>speaking(true);u.onend=()=>speaking(false);u.onerror=()=>speaking(false);window.speechSynthesis.speak(u);
+    if(!text||ended)return;
+    const run=voiceRun, kind=text===question?"question":"explanation";
+    if(!token||text.length>600){browserSpeak(text,run);return;}
+    $("voice").textContent="Preparing voice…";
+    try{
+      let blob=voiceCache.get(text);
+      if(!blob){
+        const controller=new AbortController();voiceRequest=controller;
+        const timeout=setTimeout(()=>controller.abort(),12500);
+        try{
+          const r=await fetch(api+"/interview/voice",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({kind}),cache:"no-store",signal:controller.signal});
+          if(!r.ok||!r.headers.get("content-type")?.startsWith("audio/wav"))throw Error("Voice unavailable");
+          blob=await r.blob();
+          if(!blob.size||blob.size>1800000)throw Error("Invalid audio");
+          if(run!==voiceRun)return;
+          voiceCache.set(text,blob);
+        }finally{clearTimeout(timeout);if(voiceRequest===controller)voiceRequest=null;}
+      }
+      if(run!==voiceRun||ended)return;
+      const audio=new Audio();voiceAudio=audio;voiceUrl=URL.createObjectURL(blob);audio.src=voiceUrl;
+      const release=()=>{if(run!==voiceRun)return;voiceAudio=null;if(voiceUrl){URL.revokeObjectURL(voiceUrl);voiceUrl="";}speaking(false);};
+      audio.onplaying=()=>{if(run===voiceRun)speaking(true);};
+      audio.onended=release;
+      audio.onerror=()=>{if(run===voiceRun){release();browserSpeak(text,run);}};
+      await audio.play();
+    }catch{
+      if(run!==voiceRun||ended)return;
+      if(voiceAudio){voiceAudio.onerror=null;voiceAudio.pause();voiceAudio=null;}
+      if(voiceUrl){URL.revokeObjectURL(voiceUrl);voiceUrl="";}
+      browserSpeak(text,run);
+    }
   }
   function controls(){ $("next").disabled=busy||ended||awaitingMode;$("explain").disabled=busy||ended||awaitingMode;$("theory").disabled=$("coding").disabled=busy||ended;$("end").disabled=busy;$("discard").disabled=busy;$("mic").disabled=busy||ended||!Speech;$("repeat").disabled=busy||ended; }
-  function renderQuestion(q){$("voice").textContent="Your turn";$("clarification").hidden=true;$("clarification").textContent="";question=q; $("question").textContent=q;transcript.push("Interviewer: "+q);renderTranscript();speak();}
+  function renderQuestion(q){voiceCache.clear();$("voice").textContent="Your turn";$("clarification").hidden=true;$("clarification").textContent="";question=q; $("question").textContent=q;transcript.push("Interviewer: "+q);renderTranscript();speak();}
   function clock(seconds){return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,"0")).join(":");}
   function tick(){
     const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000)), elapsed=total-remaining;
@@ -174,7 +233,7 @@
     finally{domain.disabled=company.disabled=false;busy=false;controls();updateAccess();}
   });
   $("mic").addEventListener("click",()=>{
-    if(!Speech||busy||ended||recognition)return;window.speechSynthesis?.cancel();speaking(false);
+    if(!Speech||busy||ended||recognition)return;stopSpeech();
     const r=new Speech();recognition=r;r.lang="en-US";r.continuous=true;r.interimResults=false;
     r.onresult=e=>{if(recognition!==r)return;for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){$("answer").value=($("answer").value+" "+e.results[i][0].transcript).trim().slice(0,6000);}}};
     r.onerror=e=>sayStatus("Speech recognition: "+e.error+". You can type your answer.");
