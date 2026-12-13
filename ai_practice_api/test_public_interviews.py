@@ -76,7 +76,9 @@ class PublicInterviewTests(unittest.TestCase):
                 self.assertEqual(result.status_code, 200)
                 session = main.sessions[result.json()["token"]]
                 headers = {"Authorization": "Bearer " + result.json()["token"]}
-                questions = list(main.plan.INTRO_QUESTIONS.values())
+                topics = session["order"]["common"][:3]
+                self.assertCountEqual(topics, main.plan.INTRO_QUESTIONS)
+                questions = [main.plan.INTRO_QUESTIONS[topic] for topic in topics]
                 self.assertEqual(result.json()["question"], questions[0])
                 for expected in questions[1:]:
                     turn = self.client.post("/interview/answer", headers=headers,
@@ -84,12 +86,25 @@ class PublicInterviewTests(unittest.TestCase):
                     self.assertEqual(turn.status_code, 200)
                     self.assertEqual(turn.json()["question"], expected)
                 self.assertEqual([t["topic"] for t in session["history"]],
-                                 list(main.plan.INTRO_QUESTIONS))
+                                 topics)
                 slots = [main.plan.theory_slot(session["order"], i) for i in range(10)]
                 self.assertEqual(sum(t["kind"] == "common" for t in slots), 5)
                 self.assertEqual(len({t["topic"] for t in slots}), 10)
                 repeated = main.fresh_order(session["candidate"], "all", "junior", beginner=True)
                 self.assertFalse(repeated.get("intro", False))
+
+    def test_first_student_order_is_shuffled(self):
+        # Force two different permutations to exercise the scheduler without
+        # relying on a probabilistic assertion.
+        original = list(main.plan.INTRO_QUESTIONS)
+        for expected in (original, list(reversed(original))):
+            with patch.object(main.plan.secrets.SystemRandom, "sample", autospec=True,
+                              side_effect=lambda self, population, k, **kw:
+                                  expected if list(population) == original and k == len(original)
+                                  else list(population)[:k]):
+                order = main.fresh_order("new-student", "all", "junior", beginner=True)
+                self.assertEqual([main.plan.theory_slot(order, i)["topic"] for i in range(3)],
+                                 expected)
 
     def test_guest_demos_and_account_allowance(self):
         self.assertEqual(self.client.get("/interview/quota").json()["remaining"], 2)

@@ -386,7 +386,7 @@ def fresh_order(candidate, company, experience, beginner=False):
         order[kind] = sorted(order[kind], key=lambda topic: seen.get(topic, 0))
     if beginner and not seen:
         order["intro"] = True
-        order["common"] = list(plan.INTRO_QUESTIONS) + [
+        order["common"] = secrets.SystemRandom().sample(list(plan.INTRO_QUESTIONS), len(plan.INTRO_QUESTIONS)) + [
             topic for topic in order["common"] if topic not in plan.INTRO_QUESTIONS
         ]
     return order
