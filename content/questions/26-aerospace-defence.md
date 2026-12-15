@@ -3020,3 +3020,716 @@ The **V-model** associates each development phase with corresponding verificatio
 In aerospace development, these activities are performed according to applicable DO-178C objectives, depending on the assigned DAL, with appropriate documentation, configuration management and verification independence.
 
 **The objective of aerospace software development is not only to deliver working software but also to provide sufficient evidence that the software is correct, reliable, traceable and satisfies its applicable safety requirements.**
+
+### What are MISRA C coding guidelines? Why are dynamic memory allocation, recursion, unbounded loops, and unsafe pointer operations often restricted in aerospace software? {M}
+
+## 1. What are MISRA C coding guidelines?
+
+**MISRA C (Motor Industry Software Reliability Association C)** is a set of coding guidelines designed to improve the safety, reliability, portability and maintainability of software written in the C programming language.
+
+Although originally developed for the automotive industry, MISRA C is also widely used in:
+
+- Aerospace and defence.
+- Automotive embedded systems.
+- Medical devices.
+- Industrial automation.
+- Railway control systems.
+- Safety-critical firmware.
+
+The C language provides direct hardware access, pointer manipulation and efficient memory management. However, it also allows programming constructs that can lead to undefined behavior, memory corruption and unpredictable execution.
+
+MISRA C restricts potentially dangerous programming practices to reduce these risks.
+
+## 2. Why is MISRA C important in aerospace?
+
+In aerospace software, a programming error can potentially affect flight control, navigation, engine management or other safety-critical functions.
+
+| Objective | Purpose |
+|---|---|
+| Safety | Reduce potentially hazardous software defects |
+| Determinism | Improve execution-time predictability |
+| Reliability | Prevent unexpected software behavior |
+| Memory safety | Reduce invalid memory accesses |
+| Portability | Reduce compiler and architecture dependencies |
+| Maintainability | Improve code readability and consistency |
+| Testability | Simplify software verification |
+| Certification support | Provide evidence of adherence to coding standards |
+
+MISRA C helps reduce software development risks, but compliance alone does not guarantee software safety or DO-178C compliance.
+
+## 3. Classification of MISRA C guidelines
+
+MISRA C guidelines are divided into rules and directives.
+
+| Type | Description |
+|---|---|
+| Rule | A restriction on source code that can be assessed through analysis or inspection |
+| Directive | A requirement that may need additional design, documentation or process information to verify compliance |
+
+Guidelines are also classified into three categories:
+
+| Category | Requirement |
+|---|---|
+| Mandatory | Must be followed; deviations are not permitted |
+| Required | Must be followed unless a formal deviation is justified and approved |
+| Advisory | Recommended practice, subject to the project's compliance process |
+
+## 4. Important MISRA C guidelines
+
+The following are selected examples using MISRA C:2023 rule numbering.
+
+| Rule / Directive | Purpose |
+|---|---|
+| Rule 1.3 | Prevent undefined behavior |
+| Directive 4.12 | Prohibit dynamic memory allocation |
+| Rule 21.3 | Restrict standard library memory allocation and deallocation functions |
+| Rule 17.2 | Prevent direct and indirect recursion |
+| Rule 18.1 | Restrict pointer arithmetic to valid array bounds |
+| Rule 18.4 | Restrict certain pointer arithmetic operators |
+| Rule 9.1 | Prevent reading uninitialized automatic variables |
+| Rule 10.3 | Restrict unsafe implicit type conversions |
+| Rule 12.2 | Prevent invalid bit-shift operations |
+| Rule 14.2 | Require well-structured `for` loops |
+| Rule 14.4 | Require essentially Boolean controlling expressions |
+| Rule 17.7 | Ensure function return values are appropriately handled |
+
+---
+
+## 5. Why is dynamic memory allocation restricted?
+
+Dynamic memory allocation uses runtime memory allocation functions such as:
+
+```c
+malloc();
+calloc();
+realloc();
+free();
+```
+
+Although these functions are commonly used in general-purpose software, they introduce several risks in safety-critical embedded systems.
+
+#### A. Memory fragmentation
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 250" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="External memory fragmentation prevents a 50 KB allocation despite 60 KB free">
+<text x="5" y="15" text-anchor="start" font-size="11" font-weight="600" fill="currentColor" >Initial heap</text><rect x="5" y="25" width="329" height="30" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="44" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Free: 100 KB</text><text x="5" y="75" text-anchor="start" font-size="11" font-weight="600" fill="currentColor" >After memory allocations</text><rect x="5" y="85" width="65" height="30" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="38" y="104" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >A: 20 KB</text><rect x="71" y="85" width="65" height="30" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="104" y="104" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >B: 20 KB</text><rect x="137" y="85" width="65" height="30" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="104" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >C: 20 KB</text><rect x="203" y="85" width="65" height="30" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="236" y="104" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >D: 20 KB</text><rect x="269" y="85" width="65" height="30" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="302" y="104" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Free 20</text><text x="5" y="135" text-anchor="start" font-size="11" font-weight="600" fill="currentColor" >After freeing B and D</text><rect x="5" y="145" width="65" height="30" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="38" y="164" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >A: 20 KB</text><rect x="71" y="145" width="65" height="30" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="104" y="164" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Free 20</text><rect x="137" y="145" width="65" height="30" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="164" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >C: 20 KB</text><rect x="203" y="145" width="131" height="30" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="269" y="164" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Free: 40 KB</text><rect x="5" y="194" width="330" height="48" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="170" y="211" text-anchor="middle" font-size="11" font-weight="600" fill="#dc2626" >Request: 50 KB contiguous memory — Failed</text><text x="170" y="229" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor" >Total free: 60 KB · Largest free block: 40 KB</text>
+</svg>
+
+Even though sufficient total free memory exists, the allocation may fail because a sufficiently large contiguous block is unavailable.
+
+This is called **external fragmentation**.
+
+#### B. Other problems with dynamic memory
+
+| Problem | Consequence |
+|---|---|
+| Memory fragmentation | Allocation failure |
+| Memory leak | Gradual exhaustion of available memory |
+| Double free | Heap corruption |
+| Use-after-free | Invalid memory access |
+| Allocation failure | Loss of required functionality |
+| Variable allocation time | Difficulty establishing WCET |
+| Allocator lock contention | Unpredictable task blocking |
+| Heap corruption | Unexpected system behavior |
+
+#### Unsafe approach
+
+```c
+void process_sensor_data(void)
+{
+    uint8_t *buffer = malloc(1024U);
+
+    if (buffer != NULL)
+    {
+        process_data(buffer, 1024U);
+
+        free(buffer);
+    }
+}
+```
+
+Even with the NULL check, allocation success and execution time may depend on the current heap state.
+
+#### Preferred approach: Static memory allocation
+
+```c
+#include <stdint.h>
+
+#define BUFFER_SIZE 1024U
+
+static uint8_t sensor_buffer[BUFFER_SIZE];
+
+void process_sensor_data(void)
+{
+    /* Memory is reserved before execution */
+    process_data(sensor_buffer, BUFFER_SIZE);
+}
+```
+
+#### Static vs dynamic memory allocation
+
+| Parameter | Static allocation | Dynamic allocation |
+|---|---|---|
+| Memory reservation | Before runtime | During runtime |
+| Memory requirement | Known in advance | May vary |
+| Allocation time | No runtime heap allocation | Allocator dependent |
+| Heap fragmentation | No | Possible |
+| Memory exhaustion | Analyzed during design | Possible during execution |
+| Timing analysis | Easier | More complex |
+
+Some aerospace project coding standards permit controlled allocation during initialization but prohibit it during operational execution. However, MISRA C's dynamic allocation restriction is broader; such usage requires addressing the applicable compliance and deviation requirements.
+
+Preallocated memory pools are another possible design approach, provided their allocation behavior, synchronization, capacity and applicable coding-standard compliance are addressed.
+
+---
+
+## 6. Why is recursion restricted?
+
+Recursion occurs when a function calls itself directly or indirectly.
+
+#### Direct recursion example
+
+```c
+uint32_t factorial(uint32_t n)
+{
+    if (n <= 1U)
+    {
+        return 1U;
+    }
+
+    return n * factorial(n - 1U);
+}
+```
+
+Every recursive function call may require an additional stack frame.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 255" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Recursive function calls and stack frame growth">
+<text x="80" y="15" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Function calls</text><text x="252" y="15" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Stack memory</text><rect x="10" y="25" width="140" height="30" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="80" y="44" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor" >factorial(5)</text><path d="M80 55 V65 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="185" y="193" width="145" height="41" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="257" y="210" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Stack frame 1</text><text x="257" y="224" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >n = 5</text><rect x="10" y="67" width="140" height="30" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="80" y="86" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor" >factorial(4)</text><path d="M80 97 V107 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="185" y="151" width="145" height="41" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="257" y="168" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Stack frame 2</text><text x="257" y="182" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >n = 4</text><rect x="10" y="109" width="140" height="30" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="80" y="128" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor" >factorial(3)</text><path d="M80 139 V149 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="185" y="109" width="145" height="41" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="257" y="126" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Stack frame 3</text><text x="257" y="140" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >n = 3</text><rect x="10" y="151" width="140" height="30" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="80" y="170" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor" >factorial(2)</text><path d="M80 181 V191 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="185" y="67" width="145" height="41" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="257" y="84" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Stack frame 4</text><text x="257" y="98" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >n = 2</text><rect x="10" y="193" width="140" height="30" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="80" y="212" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor" >factorial(1)</text><rect x="185" y="25" width="145" height="41" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="257" y="42" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Stack frame 5</text><text x="257" y="56" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >n = 1</text><text x="170" y="248" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor" >Stack consumption grows with recursion depth</text>
+</svg>
+
+A stack frame may contain:
+
+- Return address.
+- Local variables.
+- Saved CPU registers.
+- Function parameters and temporary values.
+
+If recursion depth is excessive, stack memory may be exhausted.
+
+#### Problems with recursion
+
+| Problem | Impact |
+|---|---|
+| Unpredictable recursion depth | Difficult stack usage analysis |
+| Stack overflow | Memory corruption or processor exception |
+| Variable execution time | Difficult WCET analysis |
+| Indirect recursion | Difficult control-flow analysis |
+| Missing termination condition | Uncontrolled execution |
+| Complex call graph | Increased verification effort |
+
+#### Preferred approach: Bounded iterative implementation
+
+```c
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+
+#define MAX_FACTORIAL_INPUT 12U
+
+bool factorial(uint32_t n, uint32_t *result)
+{
+    uint32_t value = 1U;
+
+    /* Validate input and output pointer */
+    if ((result == NULL) ||
+        (n > MAX_FACTORIAL_INPUT))
+    {
+        return false;
+    }
+
+    /* Bounded iteration */
+    for (uint32_t i = 2U; i <= n; i++)
+    {
+        value *= i;
+    }
+
+    *result = value;
+
+    return true;
+}
+```
+
+The input is restricted to 12 because `12!` fits within a `uint32_t`, whereas `13!` does not.
+
+**Time complexity:** O(n), with a fixed upper bound.
+
+**Auxiliary space complexity:** O(1).
+
+#### Recursion vs iteration
+
+| Parameter | Recursion | Bounded iteration |
+|---|---|---|
+| Stack consumption | May grow with input | Generally constant |
+| Execution time | Depends on recursion depth | Bounded by loop limit |
+| Static analysis | More complex | Easier |
+| Stack overflow risk | Higher | Lower |
+| Suitability for safety-critical software | Often restricted | Generally preferred |
+
+MISRA C:2023 Rule 17.2 restricts both direct and indirect recursion.
+
+---
+
+## 7. Why are unbounded loops restricted?
+
+An unbounded loop is a loop whose maximum number of iterations cannot be established under the specified operating conditions.
+
+#### Unsafe example
+
+```c
+while ((STATUS_REG & READY_BIT) == 0U)
+{
+    /* Wait for hardware */
+}
+```
+
+If the hardware fails to set `READY_BIT`, the loop may never terminate.
+
+#### What happens when hardware does not respond?
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 220" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Unbounded polling can prevent task completion">
+<rect x="95" y="5" width="150" height="34" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="26" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Read hardware register</text><path d="M170 39 V57 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><path d="M170 57 L255 89 L170 121 L85 89 Z" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="93" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor" >Hardware ready?</text><path d="M255 89 H310 V22 H245 m5 -4 l-5 4 l5 4" fill="none" stroke="#dc2626" stroke-width="2"/><text x="286" y="80" text-anchor="middle" font-size="11" font-weight="400" fill="#dc2626" >No</text><text x="320" y="56" text-anchor="middle" font-size="9" font-weight="400" fill="#dc2626" transform="rotate(-90 320 56)">Repeated indefinitely</text><path d="M170 121 V143" fill="none" stroke="#16a34a" /><text x="183" y="135" text-anchor="start" font-size="11" font-weight="400" fill="#16a34a" >Yes</text><rect x="95" y="143" width="150" height="34" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="164" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor" >Continue execution</text><text x="170" y="207" text-anchor="middle" font-size="11" font-weight="600" fill="#dc2626" >Hardware failure can prevent task completion</text>
+</svg>
+
+This may cause:
+
+- Missed deadlines.
+- CPU starvation.
+- Failure to execute other required operations.
+- Watchdog timeout.
+- Loss of system functionality.
+
+#### Preferred approach: Bounded polling
+
+```c
+#include <stdint.h>
+#include <stdbool.h>
+
+#define MAX_RETRIES 1000U
+
+bool wait_for_hardware(void)
+{
+    for (uint32_t i = 0U; i < MAX_RETRIES; i++)
+    {
+        if ((read_status_register() & READY_BIT) != 0U)
+        {
+            return true;
+        }
+    }
+
+    /* Hardware did not respond */
+    report_fault(HARDWARE_TIMEOUT);
+
+    return false;
+}
+```
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 220" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Bounded polling with success or timeout">
+<rect x="45" y="5" width="250" height="33" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Read hardware status</text><path d="M170 38 V55 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="45" y="57" width="250" height="33" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="74" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Hardware ready?</text><path d="M170 90 V103 H85 V122 M170 103 H255 V122" fill="none" stroke="currentColor" /><text x="70" y="116" text-anchor="middle" font-size="10" font-weight="600" fill="#16a34a" >Yes</text><text x="270" y="116" text-anchor="middle" font-size="10" font-weight="600" fill="#dc2626" >No</text><rect x="5" y="124" width="160" height="36" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="85" y="141" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Return success</text><rect x="175" y="124" width="160" height="36" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="255" y="141" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Retry limit reached?</text><text x="255" y="172" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >No: Continue polling</text><path d="M255 176 V190 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="175" y="192" width="160" height="25" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="255" y="209" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Yes: Report timeout</text>
+</svg>
+
+#### Worst-Case Execution Time (WCET)
+
+Suppose the upper bound for one polling iteration is 2 µs.
+
+<div style="text-align:center;margin:1em 0;font-size:1.15em">1000 × 2 µs = 2 ms</div>
+
+<div class="avionics-poll-calc" style="border:1px solid #94a3b8;border-radius:12px;padding:16px;margin:16px 0">
+<strong>Bounded polling execution-time calculator</strong>
+<label style="display:block;margin:12px 0">Maximum iterations — <output data-retries>1000</output><br><input type="range" min="100" max="5000" step="100" value="1000" data-retry-input style="width:100%" aria-label="Maximum iterations"></label>
+<label style="display:block;margin:12px 0">Worst-case time per iteration — <output data-iteration>2 µs</output><br><input type="range" min="1" max="20" step="1" value="2" data-iteration-input style="width:100%" aria-label="Worst-case time per iteration in microseconds"></label>
+<div>Maximum polling execution time<br><strong data-time style="font-size:1.6em">2.00 ms</strong></div>
+<p><small>Excludes additional function overhead, scheduling interference and fault reporting time.</small></p>
+<button type="button" class="btn ghost" data-reset>Reset example</button>
+</div>
+<script>
+(function(){
+  document.querySelectorAll('.avionics-poll-calc').forEach(function(box){
+    if(box.dataset.initialized) return;
+    box.dataset.initialized='true';
+    const retry=box.querySelector('[data-retry-input]'), iteration=box.querySelector('[data-iteration-input]');
+    function refresh(){
+      const n=Number(retry.value), us=Number(iteration.value), ms=n*us/1000;
+      box.querySelector('[data-retries]').textContent=n;
+      box.querySelector('[data-iteration]').textContent=us+' µs';
+      const output=box.querySelector('[data-time]');
+      output.textContent=ms.toFixed(2)+' ms';
+      output.style.color=ms>10?'#dc2626':'inherit';
+    }
+    retry.addEventListener('input',refresh);
+    iteration.addEventListener('input',refresh);
+    box.querySelector('[data-reset]').addEventListener('click',function(){retry.value=1000;iteration.value=2;refresh();});
+    refresh();
+  });
+})();
+</script>
+
+In actual hardware drivers, timer-based timeouts may also be needed because a fixed retry count does not necessarily guarantee a specific elapsed time.
+
+#### Are infinite loops always prohibited?
+
+No. Embedded applications and RTOS tasks often use intentional continuous execution loops.
+
+```c
+void monitoring_task(void)
+{
+    for (;;)
+    {
+        monitor_system();
+
+        wait_for_next_period();
+    }
+}
+```
+
+Such loops may be acceptable when each iteration has bounded execution time, the task is appropriately scheduled, and the architecture explicitly requires continuous operation.
+
+NASA safety-critical coding guidance emphasizes analyzable loop bounds and avoiding uncontrolled recursion and execution.
+
+---
+
+## 8. Why are unsafe pointer operations restricted?
+
+Pointers provide direct access to memory and hardware registers. Incorrect pointer operations can corrupt critical data or cause unexpected processor exceptions.
+
+#### Common pointer-related problems
+
+| Problem | Description |
+|---|---|
+| NULL pointer dereference | Accessing memory through a NULL pointer |
+| Wild pointer | Using an uninitialized pointer |
+| Dangling pointer | Accessing an object whose lifetime has ended |
+| Use-after-free | Accessing released heap memory |
+| Buffer overflow | Writing outside an allocated object |
+| Invalid pointer arithmetic | Accessing memory outside permitted array bounds |
+| Misaligned access | Accessing memory with incorrect alignment |
+| Unsafe pointer casting | Accessing memory using an incompatible type |
+
+#### A. Buffer overflow
+
+```c
+uint8_t buffer[8];
+
+buffer[10] = 0xFFU;
+```
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 165" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Illustrative out-of-bounds write into adjacent memory">
+<text x="5" y="14" text-anchor="start" font-size="11" font-weight="600" fill="currentColor" >Illustrative adjacent memory layout</text><rect x="5" y="40" width="26" height="42" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="18" y="32" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >0</text><text x="18" y="65" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor" >00</text><rect x="32.5" y="40" width="26" height="42" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="45.5" y="32" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >1</text><text x="45.5" y="65" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor" >00</text><rect x="60" y="40" width="26" height="42" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="73" y="32" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >2</text><text x="73" y="65" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor" >00</text><rect x="87.5" y="40" width="26" height="42" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="100.5" y="32" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >3</text><text x="100.5" y="65" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor" >00</text><rect x="115" y="40" width="26" height="42" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="128" y="32" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >4</text><text x="128" y="65" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor" >00</text><rect x="142.5" y="40" width="26" height="42" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="155.5" y="32" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >5</text><text x="155.5" y="65" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor" >00</text><rect x="170" y="40" width="26" height="42" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="183" y="32" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >6</text><text x="183" y="65" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor" >00</text><rect x="197.5" y="40" width="26" height="42" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="210.5" y="32" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >7</text><text x="210.5" y="65" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor" >00</text><rect x="225" y="40" width="26" height="42" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="238" y="32" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >8</text><text x="238" y="65" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor" >00</text><rect x="252.5" y="40" width="26" height="42" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="265.5" y="32" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >9</text><text x="265.5" y="65" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor" >00</text><rect x="280" y="40" width="26" height="42" rx="5" fill="#dc2626" fill-opacity=".3" stroke="#dc2626"/><text x="293" y="32" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >10</text><text x="293" y="65" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor" >FF</text><rect x="307.5" y="40" width="26" height="42" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="320.5" y="32" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >11</text><text x="320.5" y="65" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor" >00</text><path d="M5 88 V98 H223 V88 M225 88 V98 H335 V88" fill="none" stroke="currentColor" /><text x="114" y="112" text-anchor="middle" font-size="11" font-weight="400" fill="#4085c8" >Valid buffer[0–7]</text><text x="280" y="112" text-anchor="middle" font-size="10" font-weight="400" fill="#d97706" >Other memory</text><path d="M293 137 V84 m-4 5 l4 -5 l4 5" fill="none" stroke="#dc2626" /><text x="170" y="154" text-anchor="middle" font-size="11" font-weight="600" fill="#dc2626" >Out-of-bounds write may corrupt adjacent data</text>
+</svg>
+
+An out-of-bounds write causes undefined behavior. It may corrupt adjacent memory, trigger an exception or produce other unexpected results.
+
+#### Safer implementation
+
+```c
+#include <stdint.h>
+#include <stdbool.h>
+
+#define BUFFER_SIZE 8U
+
+static uint8_t buffer[BUFFER_SIZE];
+
+bool write_buffer(uint32_t index, uint8_t value)
+{
+    /* Validate array bounds */
+    if (index >= BUFFER_SIZE)
+    {
+        return false;
+    }
+
+    buffer[index] = value;
+
+    return true;
+}
+```
+
+#### B. NULL pointer dereference
+
+Unsafe implementation:
+
+```c
+void update_value(uint32_t *ptr)
+{
+    *ptr = 100U;
+}
+```
+
+Safer implementation:
+
+```c
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+
+bool update_value(uint32_t *ptr)
+{
+    if (ptr == NULL)
+    {
+        return false;
+    }
+
+    *ptr = 100U;
+
+    return true;
+}
+```
+
+A NULL check alone does not prove that a pointer is valid. Its lifetime, alignment, permissions and referenced object must also be correct.
+
+#### C. Dangling pointer
+
+```c
+int *get_value(void)
+{
+    int value = 100;
+
+    /* Invalid: object lifetime ends
+       when the function returns */
+    return &value;
+}
+```
+
+Preferred implementation:
+
+```c
+int get_value(void)
+{
+    return 100;
+}
+```
+
+#### D. Unsafe pointer casting in device drivers
+
+```c
+volatile uint32_t *reg =
+    (volatile uint32_t *)0x40000000U;
+
+*reg = 0x01U;
+```
+
+Integer-to-pointer conversions are restricted under MISRA C, but such operations may be necessary in memory-mapped hardware access.
+
+Aerospace projects typically isolate hardware-specific operations within the BSP or device driver layer and document applicable deviations, address ranges, alignment and access permissions.
+
+MMU/MPU protection provides an additional layer of fault containment, but it does not replace correct pointer handling.
+
+---
+
+## 9. Other important MISRA C coding practices
+
+#### A. Initialize variables before use
+
+Incorrect:
+
+```c
+uint32_t counter;
+
+counter++;
+```
+
+Preferred:
+
+```c
+uint32_t counter = 0U;
+
+counter++;
+```
+
+#### B. Avoid signed integer overflow
+
+```c
+int32_t value = INT32_MAX;
+
+value++;
+```
+
+Signed integer overflow results in undefined behavior.
+
+Preferred:
+
+```c
+if (value < INT32_MAX)
+{
+    value++;
+}
+else
+{
+    report_fault(OVERFLOW_FAULT);
+}
+```
+
+#### C. Validate bit-shift operations
+
+Incorrect:
+
+```c
+uint32_t mask = 1U << 32U;
+```
+
+Shifting a 32-bit operand by 32 or more bits results in undefined behavior.
+
+Preferred:
+
+```c
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+
+bool create_mask(uint32_t bit, uint32_t *mask)
+{
+    if ((mask == NULL) || (bit >= 32U))
+    {
+        return false;
+    }
+
+    *mask = UINT32_C(1) << bit;
+
+    return true;
+}
+```
+
+#### D. Check function return values
+
+Incorrect:
+
+```c
+read_sensor(&temperature);
+```
+
+Preferred:
+
+```c
+if (read_sensor(&temperature) != SENSOR_OK)
+{
+    report_fault(SENSOR_READ_FAILURE);
+}
+else
+{
+    process_temperature(temperature);
+}
+```
+
+#### E. Avoid side effects in complex expressions
+
+Incorrect:
+
+```c
+result = i++ + i++;
+```
+
+This expression has undefined behavior because the modifications of `i` are unsequenced.
+
+A possible explicit implementation, if sequential increments are intended:
+
+```c
+uint32_t first = i;
+i++;
+
+uint32_t second = i;
+i++;
+
+result = first + second;
+```
+
+The arithmetic ranges must also be verified against the application requirements.
+
+---
+
+## 10. How these restrictions improve aerospace software safety
+
+| Restricted operation | Primary risk | Preferred alternative |
+|---|---|---|
+| Dynamic memory allocation | Memory exhaustion and fragmentation | Static or appropriately controlled preallocated memory |
+| Recursion | Stack overflow and unpredictable execution | Bounded iteration |
+| Unbounded loops | Deadline misses | Bounded loops and timeouts |
+| Unsafe pointers | Memory corruption | Validated pointers and bounded indexing |
+| Uninitialized variables | Unpredictable values | Explicit initialization |
+| Unsafe type conversion | Data loss | Range-checked conversions |
+| Invalid bit shifts | Undefined behavior | Validated shift count |
+| Unchecked return values | Undetected failures | Explicit error handling |
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 300" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="How coding restrictions support safety">
+<rect x="5" y="3" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Restricted C language features</text><text x="170" y="36" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Avoid hazardous programming constructs</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="63" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Predictable resource usage</text><text x="170" y="96" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Bounded stack, memory and execution time</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="123" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Improved static analysis</text><text x="170" y="156" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >More analyzable code and control flow</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="183" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="200" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Improved software verification</text><text x="170" y="216" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Reviews, testing and timing analysis</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="243" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="260" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Reduced software failure risk</text><text x="170" y="276" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Supports safety and development assurance</text>
+</svg>
+
+## 11. MISRA C vs DO-178C
+
+| Parameter | MISRA C | DO-178C |
+|---|---|---|
+| Type | C programming guidelines | Airborne software development assurance standard |
+| Primary focus | Safe and reliable coding practices | Software lifecycle assurance |
+| Language dependency | C language | Language independent |
+| Code-level restrictions | Yes | Defined through applicable project standards |
+| Requirements traceability | Not its primary purpose | Applicable lifecycle objective |
+| Structural coverage | Not its primary purpose | Required according to software level |
+| Certification evidence | Coding-standard compliance evidence | Complete applicable software assurance evidence |
+
+**DO-178C does not specifically mandate MISRA C.** Organizations can establish appropriate project coding standards using MISRA C, other coding standards or internally developed guidelines.
+
+## 12. How is MISRA C compliance verified?
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 420" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="MISRA C compliance verification workflow">
+<rect x="5" y="3" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Define project coding standards</text><text x="170" y="36" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Select applicable MISRA C edition and guidelines</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="63" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Develop source code</text><text x="170" y="96" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Follow approved coding practices</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="123" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Static analysis</text><text x="170" y="156" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Identify guideline violations</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="183" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="200" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Manual code review</text><text x="170" y="216" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Verify guidelines requiring human analysis</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="243" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="260" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Resolve violations</text><text x="170" y="276" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Correct code or approve permitted deviations</text><path d="M170 287 V300 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="303" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="320" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Regression verification</text><text x="170" y="336" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Verify behavior after modifications</text><path d="M170 347 V360 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="363" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="380" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >Compliance evidence</text><text x="170" y="396" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Reports, review records and deviation records</text>
+</svg>
+
+#### Popular MISRA C static analysis tools
+
+| Tool | Application |
+|---|---|
+| LDRA | Coding standards, static analysis and verification |
+| Polyspace | Static analysis and runtime error analysis |
+| Perforce QAC | MISRA compliance analysis |
+| Helix QAC | Coding-standard enforcement |
+| Coverity | Static defect detection and compliance checking |
+| Parasoft C/C++test | Static analysis and embedded testing |
+| PC-lint Plus | C/C++ static analysis |
+
+Static analysis tools do not necessarily verify every MISRA directive or rule. Manual analysis and supporting design evidence may also be required.
+
+Depending on how the tool is used to satisfy certification objectives, DO-330 tool qualification may be necessary.
+
+## 13. MISRA C deviations
+
+Some restricted programming constructs may be necessary in embedded software.
+
+Examples include memory-mapped register access, hardware-specific compiler extensions and architecture-specific operations.
+
+A formal deviation, where permitted, typically documents:
+
+- Applicable MISRA guideline.
+- Reason the violation is necessary.
+- Associated safety risks.
+- Risk mitigation measures.
+- Scope of the deviation.
+- Verification evidence.
+- Review and approval records.
+
+A deviation does not simply mean suppressing a static analysis warning. It requires an appropriate technical justification and compliance process.
+
+The C examples in this explanation demonstrate individual safer programming techniques; they are not claimed to be fully MISRA-compliant or certification-ready software.
+
+## 14. Interview-ready answer
+
+MISRA C is a set of C programming guidelines used to improve software safety, reliability, portability, maintainability and predictability in embedded and safety-critical systems.
+
+**Dynamic memory allocation** is restricted because it can cause memory fragmentation, memory leaks, allocation failures and unpredictable allocation times.
+
+**Recursion** is restricted because it can make stack consumption and worst-case execution time difficult to analyze and may cause stack overflow.
+
+**Unbounded loops** are restricted because they can prevent tasks from completing within their deadlines and cause uncontrolled execution.
+
+**Unsafe pointer operations** are restricted because they can cause memory corruption, invalid memory accesses, buffer overflows and undefined behavior.
+
+Aerospace software generally prefers static memory allocation, bounded iterative algorithms, explicit timeouts, validated pointers and predictable control flow.
+
+MISRA C supports DO-178C software development assurance objectives, but MISRA compliance alone does not establish software certification.
+
+**The primary objective of MISRA C in aerospace software is to make software behavior predictable, analyzable, verifiable and less susceptible to hazardous programming errors.**
