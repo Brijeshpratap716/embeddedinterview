@@ -1550,3 +1550,503 @@ An RTOS is an operating system designed to execute tasks within predictable timi
 In aerospace systems, RTOS applications must also support memory protection, fault containment, deterministic resource utilization and applicable safety assurance requirements such as DO-178C and ARINC 653.
 
 **The primary objective of an aerospace RTOS is not simply to execute tasks quickly, but to execute them correctly, predictably and within their required deadlines.**
+
+### How do you implement fault detection, fault isolation, redundancy, and fault recovery in safety-critical avionics software? Explain Triple Modular Redundancy (TMR). {M}
+
+## 1. Fault management in safety-critical avionics software
+
+Safety-critical avionics systems must be designed to detect failures, prevent their propagation and maintain essential functionality even when certain hardware or software components fail.
+
+A commonly used approach is **FDIR (Fault Detection, Isolation and Recovery)**, combined with hardware and software redundancy.
+
+| Mechanism | Purpose | Example |
+|---|---|---|
+| Fault detection | Identify abnormal system behavior | Watchdog detects a hung task |
+| Fault isolation | Identify and contain the faulty component | Isolate a faulty sensor |
+| Redundancy | Provide alternative components or execution channels | Multiple flight control computers |
+| Fault recovery | Restore functionality or maintain a safe operating condition | Switch to a redundant controller |
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 360" width="100%" style="max-width:500px;display:block;margin:1em auto;color:inherit" role="img" aria-label="FDIR fault management workflow">
+<rect x="15" y="3" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="20" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Normal System Operation</text><text x="170" y="36" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Continuous monitoring</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="63" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="80" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Fault Detection</text><text x="170" y="96" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Identify abnormal behavior</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="123" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="140" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Fault Isolation</text><text x="170" y="156" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Identify and contain faulty component</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="183" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="200" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Fault Recovery</text><text x="170" y="216" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Failover, restart or reconfiguration</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="243" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="260" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >System Validation</text><text x="170" y="276" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Verify recovered functionality</text><path d="M170 287 V300 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="303" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="320" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Normal / Degraded Operation</text><text x="170" y="336" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Continue essential services</text>
+</svg>
+
+The primary objective is to prevent a single fault from resulting in an unacceptable system-level hazard.
+
+## 2. Fault detection
+
+Fault detection identifies abnormal conditions in hardware, software, sensors, memory and communication interfaces.
+
+#### Common fault detection mechanisms
+
+| Mechanism | Detects |
+|---|---|
+| Hardware watchdog | Software hangs or missed health checkpoints |
+| Software watchdog | Task failures and missed deadlines |
+| CRC | Communication and data corruption |
+| ECC memory | Supported memory bit errors |
+| Heartbeat monitoring | Unresponsive processors or applications |
+| Range checking | Invalid sensor values |
+| Plausibility checking | Physically inconsistent sensor values |
+| Stack monitoring | Stack overflow |
+| Built-In Test (BIT) | Hardware and software faults |
+| Sequence number checking | Missing, repeated or out-of-order messages |
+| Timeout monitoring | Communication or execution failures |
+| Cross-channel comparison | Inconsistent redundant channel outputs |
+
+#### Types of Built-In Test (BIT)
+
+| Type | Description |
+|---|---|
+| PBIT | Power-On Built-In Test performed during startup |
+| CBIT | Continuous Built-In Test performed during operation |
+| IBIT | Initiated Built-In Test performed on request |
+
+#### Example: Sensor fault detection in C
+
+```c
+#include <stdbool.h>
+
+#define MIN_TEMP  (-50)
+#define MAX_TEMP  150
+
+bool validate_sensor(int temperature)
+{
+    /* Check whether the sensor value is valid */
+    if (temperature < MIN_TEMP ||
+        temperature > MAX_TEMP)
+    {
+        report_fault(SENSOR_FAULT);
+        return false;
+    }
+
+    return true;
+}
+```
+
+In an actual avionics system, fault detection also considers sensor accuracy, rate of change, data freshness and consistency with other sensors.
+
+Fault indications may be filtered using persistence thresholds to avoid triggering unnecessary recovery actions due to temporary disturbances.
+
+## 3. Fault isolation
+
+Fault isolation identifies the faulty component and prevents its failure from affecting other components.
+
+Consider three redundant temperature sensors:
+
+| Sensor | Reading | Status |
+|---|---:|---|
+| Sensor A | 25°C | Normal |
+| Sensor B | 26°C | Normal |
+| Sensor C | 95°C | Suspected faulty |
+
+If the expected maximum difference between healthy sensors is 2°C, Sensor C can be identified as a suspected faulty channel under a single-fault assumption.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 255" width="100%" style="max-width:500px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Cross-channel comparison and isolation of faulty sensor C">
+<rect x="5" y="5" width="98" height="53" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="54" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Sensor A</text><text x="54" y="44" text-anchor="middle" font-size="14" font-weight="600" fill="#16a34a" >25°C</text><path d="M54 58 V74 H170 V90" fill="none" stroke="currentColor" opacity=".5"/><rect x="121" y="5" width="98" height="53" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="170" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Sensor B</text><text x="170" y="44" text-anchor="middle" font-size="14" font-weight="600" fill="#16a34a" >26°C</text><path d="M170 58 V74 H170 V90" fill="none" stroke="currentColor" opacity=".5"/><rect x="237" y="5" width="98" height="53" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626" /><text x="286" y="24" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Sensor C</text><text x="286" y="44" text-anchor="middle" font-size="14" font-weight="600" fill="#dc2626" >95°C</text><path d="M286 58 V74 H170 V90" fill="none" stroke="currentColor" opacity=".5"/><rect x="70" y="90" width="200" height="45" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="107" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Cross-channel comparison</text><text x="170" y="123" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Detect inconsistent readings</text><path d="M170 135 V151 H85 V170 M170 151 H255 V170" fill="none" stroke="currentColor" /><rect x="5" y="170" width="160" height="46" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="85" y="187" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Use A and B</text><text x="85" y="203" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Consistent readings</text><rect x="175" y="170" width="160" height="46" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626" /><text x="255" y="187" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Isolate Sensor C</text><text x="255" y="203" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Suspected faulty channel</text><text x="170" y="244" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor" >Continue operation with reduced redundancy</text>
+</svg>
+
+#### Fault isolation techniques
+
+| Technique | Purpose |
+|---|---|
+| MMU/MPU protection | Prevent unauthorized memory access |
+| ARINC 653 partitioning | Provide time and space isolation |
+| IOMMU | Restrict unauthorized DMA accesses |
+| Cross-channel comparison | Identify inconsistent redundant channels |
+| Bus isolation | Disconnect faulty communication interfaces |
+| Process isolation | Contain failures within an application |
+| Power isolation | Prevent electrical faults from propagating |
+
+Fault containment is particularly important because a faulty component must not compromise its redundant backup.
+
+## 4. Redundancy
+
+Redundancy provides additional components, resources or execution channels to maintain functionality during failures.
+
+#### Types of redundancy
+
+| Type | Description | Example |
+|---|---|---|
+| Hardware redundancy | Multiple hardware components | Redundant processors |
+| Software redundancy | Multiple software implementations | Independent implementations of an algorithm |
+| Information redundancy | Additional information for error detection or correction | ECC and CRC |
+| Time redundancy | Repeat an operation to detect or recover from transient errors | Re-execution |
+| Communication redundancy | Multiple communication paths | Dual AFDX networks |
+| Power redundancy | Independent power sources | Redundant power supplies |
+
+#### Active vs standby redundancy
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 168" width="100%" style="max-width:500px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Active redundancy compared with standby redundancy">
+<text x="82" y="13" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Active redundancy</text><text x="257" y="13" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Standby redundancy</text><rect x="5" y="20" width="70" height="48" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><rect x="85" y="20" width="70" height="48" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="40" y="39" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >CPU A</text><text x="40" y="55" text-anchor="middle" font-size="10" font-weight="400" fill="#16a34a" >Active</text><text x="120" y="39" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >CPU B</text><text x="120" y="55" text-anchor="middle" font-size="10" font-weight="400" fill="#16a34a" >Active</text><path d="M40 68 V85 H80 V100" fill="none" stroke="currentColor" /><path d="M120 68 V85 H80" fill="none" stroke="currentColor" /><rect x="10" y="100" width="140" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="80" y="117" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Comparison /</text><text x="80" y="133" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >output selection</text><rect x="180" y="20" width="70" height="48" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><rect x="260" y="20" width="70" height="48" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="215" y="39" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >CPU A</text><text x="215" y="55" text-anchor="middle" font-size="10" font-weight="400" fill="#16a34a" >Active</text><text x="295" y="39" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor" >CPU B</text><text x="295" y="55" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Standby</text><path d="M215 68 V85 H255 V100" fill="none" stroke="currentColor" /><path d="M295 68 V85 H255" fill="none" stroke="currentColor" stroke-dasharray="4 3"/><rect x="185" y="100" width="140" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="255" y="117" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Failover logic</text><text x="82" y="159" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor" >Simultaneous operation</text><text x="257" y="159" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor" >Backup takes over</text>
+</svg>
+
+**Active redundancy:** Multiple channels operate simultaneously.
+
+**Standby redundancy:** Backup channel takes over when required.
+
+| Redundancy type | Working principle |
+|---|---|
+| Hot standby | Backup is running and maintains synchronized state |
+| Warm standby | Backup is partially initialized and requires some activation |
+| Cold standby | Backup is inactive until required |
+| Active redundancy | Multiple channels process information simultaneously |
+
+## 5. What is Triple Modular Redundancy (TMR)?
+
+**Triple Modular Redundancy (TMR)** is a fault-tolerant architecture in which three redundant modules execute the same logical function and a majority voter determines the final output.
+
+TMR is designed to mask a single faulty module, provided the remaining two modules produce correct, consistent outputs and the voting mechanism operates correctly.
+
+#### TMR architecture
+
+<div class="avionics-tmr-sim" style="border:1px solid #94a3b8;border-radius:12px;padding:16px;margin:16px 0">
+<strong>Interactive Triple Modular Redundancy simulation</strong>
+<p>Change each processor's output and observe majority voting.</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 270" width="100%" style="max-width:500px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Interactive TMR majority voting">
+<rect x="105" y="5" width="130" height="32" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="22" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Common input</text><path d="M170 37 V54 H58 V72" fill="none" stroke="currentColor" opacity=".5"/><rect x="9" y="73" width="98" height="66" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" data-channel-box="0"/><text x="58" y="91" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >CPU A</text><text x="58" y="112" text-anchor="middle" font-size="17" font-weight="600" fill="currentColor" data-channel-value="0">20</text><text x="58" y="129" text-anchor="middle" font-size="9" font-weight="400" fill="#16a34a" data-channel-state="0">Agrees</text><path d="M58 139 V158 H170 V176" fill="none" stroke="currentColor" opacity=".5"/><path d="M170 37 V54 H170 V72" fill="none" stroke="currentColor" opacity=".5"/><rect x="121" y="73" width="98" height="66" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" data-channel-box="1"/><text x="170" y="91" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >CPU B</text><text x="170" y="112" text-anchor="middle" font-size="17" font-weight="600" fill="currentColor" data-channel-value="1">20</text><text x="170" y="129" text-anchor="middle" font-size="9" font-weight="400" fill="#16a34a" data-channel-state="1">Agrees</text><path d="M170 139 V158 H170 V176" fill="none" stroke="currentColor" opacity=".5"/><path d="M170 37 V54 H282 V72" fill="none" stroke="currentColor" opacity=".5"/><rect x="233" y="73" width="98" height="66" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626" data-channel-box="2"/><text x="282" y="91" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >CPU C</text><text x="282" y="112" text-anchor="middle" font-size="17" font-weight="600" fill="currentColor" data-channel-value="2">35</text><text x="282" y="129" text-anchor="middle" font-size="9" font-weight="400" fill="#dc2626" data-channel-state="2">Disagrees</text><path d="M282 139 V158 H170 V176" fill="none" stroke="currentColor" opacity=".5"/><rect x="95" y="176" width="150" height="35" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="193" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Majority voter</text><path d="M170 211 V227 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="75" y="228" width="190" height="35" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" data-output-box="true"/><text x="170" y="250" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor" data-vote-output="true">Final output: 20</text>
+</svg>
+<label style="display:block;margin:12px 0">CPU A — <output data-val="0">20</output><br><input type="range" min="0" max="50" step="5" value="20" data-cpu="0" style="width:100%" aria-label="CPU A output"></label>
+<label style="display:block;margin:12px 0">CPU B — <output data-val="1">20</output><br><input type="range" min="0" max="50" step="5" value="20" data-cpu="1" style="width:100%" aria-label="CPU B output"></label>
+<label style="display:block;margin:12px 0">CPU C — <output data-val="2">35</output><br><input type="range" min="0" max="50" step="5" value="35" data-cpu="2" style="width:100%" aria-label="CPU C output"></label>
+<p data-status role="status">Two channels agree — majority selected</p>
+<button type="button" class="btn ghost" data-reset>Reset simulation</button>
+</div>
+
+#### How does TMR work?
+
+1. All three processing modules receive equivalent input data.
+2. Each module independently executes its computation.
+3. The three outputs are sent to a majority voter.
+4. The voter compares the outputs.
+5. If two or more outputs agree, the majority result is selected.
+6. A disagreeing channel can be reported to the health monitoring system.
+7. The system continues operating according to its fault management policy.
+
+#### TMR majority voting scenarios
+
+| CPU A | CPU B | CPU C | Voter output |
+|---:|---:|---:|---|
+| 20 | 20 | 20 | 20 |
+| 20 | 20 | 35 | 20 |
+| 20 | 35 | 20 | 20 |
+| 35 | 20 | 20 | 20 |
+| 20 | 30 | 40 | No majority |
+| 20 | 35 | 35 | 35 — potentially incorrect |
+
+The last scenario demonstrates why TMR cannot generally tolerate two faulty modules.
+
+## 6. TMR majority voting implementation in C
+
+#### A. Boolean majority voter
+
+```c
+#include <stdbool.h>
+
+bool majority_vote(bool a, bool b, bool c)
+{
+    /* Return the value agreed upon
+       by at least two channels */
+    return (a && b) ||
+           (b && c) ||
+           (a && c);
+}
+```
+
+The Boolean equation is:
+
+<div style="text-align:center;margin:1em 0;font-size:1.15em">Y = AB + BC + AC</div>
+
+#### Truth table
+
+| A | B | C | Output |
+|---:|---:|---:|---:|
+| 0 | 0 | 0 | 0 |
+| 0 | 0 | 1 | 0 |
+| 0 | 1 | 0 | 0 |
+| 0 | 1 | 1 | 1 |
+| 1 | 0 | 0 | 0 |
+| 1 | 0 | 1 | 1 |
+| 1 | 1 | 0 | 1 |
+| 1 | 1 | 1 | 1 |
+
+#### B. Integer majority voter
+
+```c
+#include <stdbool.h>
+#include <stddef.h>
+
+bool tmr_vote(int a, int b, int c,
+              int *result)
+{
+    if (result == NULL)
+        return false;
+
+    /* CPU A agrees with CPU B */
+    if (a == b)
+    {
+        *result = a;
+        return true;
+    }
+
+    /* CPU B agrees with CPU C */
+    if (b == c)
+    {
+        *result = b;
+        return true;
+    }
+
+    /* CPU A agrees with CPU C */
+    if (a == c)
+    {
+        *result = a;
+        return true;
+    }
+
+    /* No majority available */
+    return false;
+}
+```
+
+Example:
+
+```c
+int output;
+
+bool status = tmr_vote(20, 20, 35,
+                       &output);
+
+/* status = true */
+/* output = 20 */
+```
+
+**Time complexity:** O(1)
+
+**Space complexity:** O(1)
+
+These examples demonstrate voting logic only. Actual avionics implementations must also validate data freshness, channel health, synchronization, numerical tolerances and fault response requirements.
+
+## 7. Reliability improvement using TMR
+
+Assume each module has reliability R, module failures are statistically independent, and the majority voter is perfectly reliable.
+
+TMR operates correctly when either all three modules work correctly or exactly two modules work correctly.
+
+<div style="text-align:center;margin:1em 0;font-size:1.15em">R<sub>TMR</sub> = R<sup>3</sup> + 3R<sup>2</sup>(1 − R)</div>
+
+Simplifying:
+
+<div style="text-align:center;margin:1em 0;font-size:1.15em;font-weight:600">R<sub>TMR</sub> = 3R<sup>2</sup> − 2R<sup>3</sup></div>
+
+<div class="avionics-tmr-reliability" style="border:1px solid #94a3b8;border-radius:12px;padding:16px;margin:16px 0">
+<strong>TMR reliability calculator</strong>
+<label style="display:block;margin:12px 0">Individual module reliability — <output data-rel>99.00%</output><br><input type="range" min="90" max="99.99" step="0.01" value="99" data-rel-input style="width:100%" aria-label="Individual module reliability"></label>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:16px 0">
+<div>Single module<br><strong data-single>99.0000%</strong></div>
+<div>TMR system<br><strong data-tmr>99.9702%</strong></div>
+<div>Single module failure probability<br><strong data-single-fail>1.000000%</strong></div>
+<div>TMR failure probability<br><strong data-tmr-fail>0.029800%</strong></div>
+</div>
+<p><small>Assumes independent module failures and a perfect voter. Actual system reliability also depends on shared resources, voter reliability and common-cause failures.</small></p>
+</div>
+<script>
+(function(){
+  document.querySelectorAll('.avionics-tmr-sim').forEach(function(box){
+    if(box.dataset.initialized) return;
+    box.dataset.initialized='true';
+    const inputs=Array.from(box.querySelectorAll('[data-cpu]'));
+    function refresh(){
+      const values=inputs.map(function(input){return Number(input.value);});
+      const [a,b,c]=values;
+      const majority=a===b?a:b===c?b:a===c?a:null;
+      values.forEach(function(v,i){
+        const color=majority===null?'#d97706':v===majority?'#16a34a':'#dc2626';
+        box.querySelector('[data-val="'+i+'"]').textContent=v;
+        box.querySelector('[data-channel-value="'+i+'"]').textContent=v;
+        const rect=box.querySelector('[data-channel-box="'+i+'"]');
+        rect.setAttribute('fill',color);rect.setAttribute('stroke',color);
+        const state=box.querySelector('[data-channel-state="'+i+'"]');
+        state.textContent=majority===null?'Unresolved':v===majority?'Agrees':'Disagrees';
+        state.setAttribute('fill',color);
+      });
+      const output=box.querySelector('[data-output-box]');
+      const color=majority===null?'#dc2626':'#16a34a';
+      output.setAttribute('fill',color);output.setAttribute('stroke',color);
+      box.querySelector('[data-vote-output]').textContent=majority===null?'No majority':'Final output: '+majority;
+      box.querySelector('[data-status]').textContent=majority===null?'No agreement — invoke configured fault handling':a===b&&b===c?'All three channels agree':'Two channels agree — majority selected';
+    }
+    inputs.forEach(function(input){input.addEventListener('input',refresh);});
+    box.querySelector('[data-reset]').addEventListener('click',function(){inputs.forEach(function(input,i){input.value=[20,20,35][i];});refresh();});
+    refresh();
+  });
+  document.querySelectorAll('.avionics-tmr-reliability').forEach(function(box){
+    if(box.dataset.initialized) return;
+    box.dataset.initialized='true';
+    const input=box.querySelector('[data-rel-input]');
+    function refresh(){
+      const rel=Number(input.value),r=rel/100,tmr=(3*r*r-2*r*r*r)*100;
+      [['rel',rel,2],['single',rel,4],['tmr',tmr,4],['single-fail',100-rel,6],['tmr-fail',100-tmr,6]].forEach(function(item){box.querySelector('[data-'+item[0]+']').textContent=item[1].toFixed(item[2])+'%';});
+    }
+    input.addEventListener('input',refresh);refresh();
+  });
+})();
+</script>
+
+For example, if each module has a reliability of 99%, the theoretical TMR reliability becomes **99.9702%**.
+
+## 8. DMR vs TMR vs QMR
+
+| Parameter | DMR | TMR | QMR (Quintuple) |
+|---|---|---|---|
+| Full form | Dual Modular Redundancy | Triple Modular Redundancy | Quintuple Modular Redundancy |
+| Number of modules | 2 | 3 | 5 |
+| Detect disagreement | Yes | Yes | Yes |
+| Majority voting | No | 2 out of 3 | 3 out of 5 |
+| Fault masking capability | None through comparison alone | One faulty module | Two faulty modules |
+| Hardware cost | Lower | Higher | Very high |
+| Power consumption | Lower | Higher | Very high |
+
+These fault masking capabilities assume independent faults, correct remaining modules and a reliable voter.
+
+## 9. Limitations of TMR
+
+TMR does not eliminate every type of failure.
+
+#### Common-cause failures
+
+If all three processors execute identical software containing the same bug, all three may produce the same incorrect output.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 200" width="100%" style="max-width:500px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Common-cause software failure defeats TMR">
+<rect x="9" y="5" width="98" height="65" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626" /><text x="58" y="23" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >CPU A</text><text x="58" y="41" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Same software bug</text><text x="58" y="57" text-anchor="middle" font-size="11" font-weight="400" fill="#dc2626" >Output: 99</text><path d="M58 70 V88 H170 V108" fill="none" stroke="currentColor" opacity=".5"/><rect x="121" y="5" width="98" height="65" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626" /><text x="170" y="23" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >CPU B</text><text x="170" y="41" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Same software bug</text><text x="170" y="57" text-anchor="middle" font-size="11" font-weight="400" fill="#dc2626" >Output: 99</text><path d="M170 70 V88 H170 V108" fill="none" stroke="currentColor" opacity=".5"/><rect x="233" y="5" width="98" height="65" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626" /><text x="282" y="23" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >CPU C</text><text x="282" y="41" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Same software bug</text><text x="282" y="57" text-anchor="middle" font-size="11" font-weight="400" fill="#dc2626" >Output: 99</text><path d="M282 70 V88 H170 V108" fill="none" stroke="currentColor" opacity=".5"/><rect x="95" y="108" width="150" height="33" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="125" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Majority voter</text><path d="M170 141 V158 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="65" y="158" width="210" height="35" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626" /><text x="170" y="180" text-anchor="middle" font-size="12" font-weight="600" fill="#dc2626" >Incorrect output accepted: 99</text>
+</svg>
+
+Other common-cause failures include shared power supply failure, shared clock failure, incorrect common sensor input and environmental disturbances.
+
+NASA also identifies identical software and firmware across redundant avionics units as a potential source of common-cause failures.
+
+#### Other limitations
+
+- Increased hardware cost, weight and power consumption.
+- Additional synchronization requirements.
+- Voting latency.
+- Majority voter can become a single point of failure.
+- Two faulty channels may outvote a healthy channel.
+- Increased verification and integration complexity.
+
+#### How to improve redundancy?
+
+Use independent power supplies, independent communication paths, fault containment regions, dissimilar hardware or software where justified, redundant voting mechanisms and independent safety monitoring.
+
+## 10. Fault recovery
+
+Fault recovery restores required functionality or transitions the system into a predefined safe or degraded operating condition.
+
+| Recovery mechanism | Purpose |
+|---|---|
+| Task restart | Recover from a failed software task |
+| Partition restart | Recover an isolated ARINC 653 application |
+| Processor reset | Recover from certain processor or software failures |
+| Failover | Switch to a redundant component |
+| Communication retry | Recover from transient communication errors |
+| Bus switching | Switch to an alternative communication path |
+| Checkpoint recovery | Restore a previously validated execution state |
+| Degraded mode | Continue essential functionality with reduced capabilities |
+| Safe state | Prevent unacceptable system hazards |
+
+The recovery strategy must be selected according to the system safety requirements. Recovery itself must not introduce additional hazards.
+
+#### Fault recovery state machine
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 330" width="100%" style="max-width:500px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Fault recovery state machine">
+<rect x="45" y="5" width="250" height="45" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="170" y="22" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >NORMAL</text><text x="170" y="38" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >All channels healthy</text><path d="M170 50 V68 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="45" y="70" width="250" height="45" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706" /><text x="170" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >FAULT DETECTED</text><text x="170" y="103" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Validate and identify fault</text><path d="M170 115 V133 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="45" y="135" width="250" height="45" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706" /><text x="170" y="152" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >FAULT ISOLATED</text><text x="170" y="168" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Contain faulty component</text><path d="M170 180 V198 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="45" y="200" width="250" height="45" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb" /><text x="170" y="217" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >RECOVERY</text><text x="170" y="233" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Restart / failover / reconfiguration</text><path d="M170 245 V260 H85 V281 M170 260 H255 V281" fill="none" stroke="currentColor" /><rect x="5" y="281" width="160" height="44" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="85" y="298" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Recovery successful</text><text x="85" y="314" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Normal operation</text><rect x="175" y="281" width="160" height="44" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626" /><text x="255" y="298" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" >Recovery unsuccessful</text><text x="255" y="314" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor" >Degraded / safe mode</text>
+</svg>
+
+## 11. Watchdog-based fault recovery
+
+A watchdog timer detects situations where software stops operating correctly.
+
+A typical implementation works as follows:
+
+1. Initialize the hardware watchdog timer.
+2. Each critical task periodically reports its health status.
+3. A supervisory task verifies all required health checkpoints.
+4. If all tasks are healthy, the supervisor refreshes the watchdog.
+5. If a required task becomes unresponsive, the supervisor stops refreshing the watchdog.
+6. The configured watchdog timeout triggers the recovery mechanism.
+
+#### Example in C
+
+```c
+void health_monitor_task(void)
+{
+    while (1)
+    {
+        /* Check all required task checkpoints */
+        if (all_critical_tasks_healthy())
+        {
+            /* Refresh hardware watchdog */
+            watchdog_refresh();
+        }
+        else
+        {
+            report_system_fault();
+
+            /* Execute defined fault response */
+            initiate_fault_recovery();
+        }
+
+        wait_for_next_period();
+    }
+}
+```
+
+A watchdog should not be refreshed unconditionally from a periodic interrupt because application tasks could be deadlocked while the interrupt continues executing.
+
+## 12. Fault injection testing
+
+Fault injection deliberately introduces controlled faults in a test environment to verify that the system detects, isolates and recovers from failures.
+
+| Injected fault | Expected behavior |
+|---|---|
+| Sensor failure | Detect invalid data and isolate the sensor |
+| Processor hang | Watchdog detection and configured recovery |
+| Memory corruption | ECC detection or correction |
+| Invalid communication CRC | Reject corrupted message |
+| Communication timeout | Retry or switch communication path |
+| Task deadline miss | Health monitoring and fault response |
+| Unauthorized memory access | Protection exception and fault containment |
+| Incorrect redundant channel output | Majority voting and fault reporting |
+| Loss of redundant channels | Transition to the required degraded or safe mode |
+
+Testing can be performed using Software-in-the-Loop (SIL), Hardware-in-the-Loop (HIL), simulators and controlled target hardware environments.
+
+## 13. Aerospace safety standards
+
+| Standard | Purpose |
+|---|---|
+| DO-178C | Airborne software development assurance |
+| DO-254 | Airborne electronic hardware development assurance |
+| ARP4754B | Aircraft and system development assurance |
+| ARP4761A | Aircraft and system safety assessment |
+| ARINC 653 | Avionics application partitioning and health monitoring |
+
+Engineers use techniques such as FHA, FMEA, FTA and Common Cause Analysis (CCA) to determine the required fault tolerance architecture.
+
+Redundancy alone does not establish compliance with DO-178C or guarantee system safety.
+
+## 14. Interview-ready answer
+
+Fault detection, fault isolation, redundancy and fault recovery are essential mechanisms used in safety-critical avionics to prevent component failures from causing unacceptable system-level hazards.
+
+**Fault detection** identifies abnormal conditions using watchdog timers, ECC, CRC, heartbeat monitoring, sensor validation and Built-In Tests.
+
+**Fault isolation** prevents failures from propagating using memory protection, ARINC 653 partitioning, cross-channel comparison and resource isolation.
+
+**Redundancy** provides multiple hardware or software channels to maintain essential functionality during failures.
+
+**Fault recovery** restores functionality through failover, restart, reconfiguration or transition to a predefined safe or degraded operating mode.
+
+**Triple Modular Redundancy (TMR)** uses three independent processing modules and a majority voter. If one module produces an incorrect result, the remaining two healthy modules can outvote it, allowing continued correct operation under the assumed fault model.
+
+However, TMR cannot generally tolerate two faulty modules or common-cause failures.
+
+**The primary objective of fault-tolerant avionics software is not to guarantee that failures never occur, but to ensure that failures do not lead to unacceptable safety consequences.**
