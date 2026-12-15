@@ -675,3 +675,449 @@ Communication between partitions is achieved through sampling ports, which retai
 ARINC 653 also provides standardized APEX APIs, process management, synchronization and health monitoring services.
 
 **The primary objective of ARINC 653 is to enable deterministic execution, application isolation, fault containment and software portability in safety-critical avionics systems.**
+
+### Explain ARINC 429, ARINC 664 (AFDX), MIL-STD-1553, and CAN communication protocols. What are their differences and aerospace use cases? {M}
+
+## 1. Introduction
+
+Aircraft contain multiple electronic systems, such as flight control computers, navigation systems, sensors, cockpit displays, engine controllers and communication systems.
+
+These systems require reliable, predictable and fault-tolerant communication protocols to exchange information.
+
+Four important communication protocols used in aerospace are:
+
+| Protocol | Full name / description | Primary application |
+|---|---|---|
+| ARINC 429 | Digital avionics data bus | Traditional commercial avionics |
+| ARINC 664 Part 7 | Avionics Full-Duplex Switched Ethernet (AFDX) | Modern integrated avionics |
+| MIL-STD-1553 | Military standard serial data bus | Military avionics and spacecraft |
+| CAN | Controller Area Network | Distributed sensors, actuators and subsystem controllers |
+
+## 2. ARINC 429
+
+**ARINC 429 (Mark 33 Digital Information Transfer System)** is a serial, unidirectional communication protocol widely used in commercial aircraft to exchange data between avionics equipment.
+
+#### Architecture
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 180" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="One ARINC 429 transmitter to multiple receivers">
+<rect x="5" y="65" width="112" height="48" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="61" y="82" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Transmitter</text><text x="61" y="97" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Navigation system</text><path d="M117 89 H170 M170 28 V151" fill="none" stroke="currentColor" stroke-width="2"/><path d="M170 29 H211 m-5 -4 l5 4 l-5 4" fill="none" stroke="currentColor" stroke-width="1"/><rect x="212" y="5" width="123" height="48" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="273.5" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Receiver</text><text x="273.5" y="37" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Flight computer</text><path d="M170 90 H211 m-5 -4 l5 4 l-5 4" fill="none" stroke="currentColor" stroke-width="1"/><rect x="212" y="66" width="123" height="48" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="273.5" y="83" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Receiver</text><text x="273.5" y="98" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Cockpit display</text><path d="M170 151 H211 m-5 -4 l5 4 l-5 4" fill="none" stroke="currentColor" stroke-width="1"/><rect x="212" y="127" width="123" height="48" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="273.5" y="144" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Receiver</text><text x="273.5" y="159" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Data recorder</text>
+</svg>
+
+*One transmitter can communicate with up to 20 receivers.*
+
+#### Key characteristics
+
+| Parameter | Specification |
+|---|---|
+| Communication | Unidirectional (simplex) |
+| Low speed | Nominally 12.5 Kbps |
+| High speed | 100 Kbps |
+| Word size | 32 bits |
+| Physical medium | Shielded twisted pair |
+| Encoding | Bipolar Return-to-Zero (BPRZ) |
+| Transmitters per bus | 1 |
+| Receivers per bus | Up to 20 |
+| Error detection | Odd parity |
+| Arbitration | Not required |
+
+#### ARINC 429 word format
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 95" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="32-bit ARINC 429 word">
+<rect x="5" y="25" width="79" height="40" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="45" y="49" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Label</text><text x="45" y="17" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">1–8</text><rect x="85" y="25" width="31" height="40" rx="5" fill="#9333ea" fill-opacity=".12" stroke="#9333ea"/><text x="101" y="49" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">SDI</text><text x="101" y="17" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">9–10</text><rect x="117" y="25" width="152" height="40" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="193.5" y="49" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Data</text><text x="193.5" y="17" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">11–29</text><rect x="270" y="25" width="38" height="40" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="289.5" y="49" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">SSM</text><text x="289.5" y="17" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">30–31</text><rect x="309" y="25" width="25" height="40" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="322" y="49" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">P</text><text x="322" y="17" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">32</text><text x="170" y="86" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">32-bit ARINC 429 word</text>
+</svg>
+
+| Field | Bits | Purpose |
+|---|---:|---|
+| Label | 8 | Identifies the type of information |
+| SDI | 2 | Source/Destination Identifier |
+| Data | 19 | Actual information |
+| SSM | 2 | Sign/Status Matrix |
+| Parity | 1 | Error detection |
+
+This is the conventional word layout. Individual label definitions may use some fields differently.
+
+Data can be represented using BNR (Binary Number Representation), BCD (Binary Coded Decimal) or discrete values.
+
+#### How does ARINC 429 work?
+
+1. The transmitting application obtains sensor data.
+2. It encodes the information into a 32-bit word.
+3. The transmitter serializes the word using BPRZ encoding.
+4. All connected receivers monitor the transmitted word.
+5. Receivers validate parity and filter the required labels.
+6. Relevant data is decoded and delivered to the application.
+
+There is no acknowledgment or arbitration mechanism at the basic protocol level.
+
+For bidirectional communication, two separate unidirectional channels are required.
+
+#### Aerospace use cases
+
+- GPS and navigation data.
+- Airspeed and altitude information.
+- Cockpit instrument displays.
+- Flight management systems.
+- Aircraft engine monitoring.
+
+**Advantages:** Simple architecture, predictable communication, electrical robustness and mature technology.
+
+**Disadvantages:** Low bandwidth, separate channels for bidirectional communication and increased wiring requirements in large systems.
+
+---
+
+## 3. ARINC 664 (AFDX)
+
+**AFDX (Avionics Full-Duplex Switched Ethernet)**, standardized through ARINC 664 Part 7, is an Ethernet-based avionics networking technology designed to provide high-bandwidth communication with bounded latency and redundancy.
+
+It is widely used in modern Integrated Modular Avionics (IMA) architectures.
+
+#### Architecture
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 240" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="AFDX dual redundant switched Ethernet networks">
+<rect x="5" y="5" width="98" height="40" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="54" y="29" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Flight control</text><path d="M45 45 V65 H85 V92" fill="none" stroke="#2563eb" stroke-width="1.5"/><path d="M63 45 V77 H255 V92" fill="none" stroke="#16a34a" stroke-width="1.5"/><rect x="121" y="5" width="98" height="40" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="29" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Navigation</text><path d="M161 45 V65 H85 V92" fill="none" stroke="#2563eb" stroke-width="1.5"/><path d="M179 45 V77 H255 V92" fill="none" stroke="#16a34a" stroke-width="1.5"/><rect x="237" y="5" width="98" height="40" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="286" y="29" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Display system</text><path d="M277 45 V65 H85 V92" fill="none" stroke="#2563eb" stroke-width="1.5"/><path d="M295 45 V77 H255 V92" fill="none" stroke="#16a34a" stroke-width="1.5"/><rect x="20" y="92" width="130" height="54" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="85" y="109" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">AFDX Switch A</text><text x="85" y="124" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Network A</text><rect x="190" y="92" width="130" height="54" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="255" y="109" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">AFDX Switch B</text><text x="255" y="124" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Network B</text><path d="M85 146 V165 H145 V190" fill="none" stroke="#2563eb" stroke-width="1.5"/><path d="M255 146 V165 H195 V190" fill="none" stroke="#16a34a" stroke-width="1.5"/><rect x="95" y="190" width="150" height="40" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="214" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Avionics end system</text>
+</svg>
+
+*Two independent Ethernet networks provide communication redundancy.*
+
+#### Key characteristics
+
+| Parameter | Specification |
+|---|---|
+| Communication | Full duplex |
+| Typical link speed | 100 Mbps |
+| Network topology | Switched Ethernet |
+| Communication mechanism | Virtual Links |
+| Transport protocol | Typically UDP/IP |
+| Redundancy | Independent networks A and B |
+| Traffic control | Traffic shaping and policing |
+| Determinism | Bounded latency through network configuration and analysis |
+| Error detection | Ethernet FCS, sequence and integrity checks |
+
+#### What is a Virtual Link (VL)?
+
+A **Virtual Link** is a logical, unidirectional communication path from one transmitting end system to one or more predefined receiving end systems.
+
+Multiple Virtual Links can share the same physical Ethernet network.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 175" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Virtual links share a physical Ethernet network">
+<rect x="5" y="58" width="94" height="48" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="52" y="75" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Navigation</text><text x="52" y="90" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">End system</text><rect x="126" y="58" width="83" height="48" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="167" y="85" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Switch</text><path d="M99 72 H126 M209 72 H224 V28 H240" fill="none" stroke="#2563eb" stroke-width="2"/><rect x="240" y="8" width="95" height="40" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="287" y="32" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Flight control</text><path d="M99 94 H126 M209 94 H224 V144 H240" fill="none" stroke="#16a34a" stroke-width="2"/><rect x="240" y="124" width="95" height="40" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="287" y="148" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Display</text><text x="112" y="60" text-anchor="middle" font-size="9" font-weight="400" fill="#2563eb">VL 1</text><text x="112" y="118" text-anchor="middle" font-size="9" font-weight="400" fill="#16a34a">VL 2</text>
+</svg>
+
+Each Virtual Link has configured parameters, including:
+
+- Virtual Link identifier (VLID).
+- Bandwidth Allocation Gap (BAG).
+- Maximum frame size.
+- Source and destination end systems.
+
+#### What is Bandwidth Allocation Gap (BAG)?
+
+BAG specifies the minimum nominal interval between consecutive frame transmissions for a Virtual Link, subject to permitted jitter.
+
+Supported BAG values are:
+
+```text
+1, 2, 4, 8, 16, 32, 64, 128 ms
+```
+
+For example:
+
+| Virtual Link | BAG | Maximum frame size |
+|---|---:|---:|
+| VL 1 – Flight control | 4 ms | 512 bytes |
+| VL 2 – Navigation | 8 ms | 1024 bytes |
+| VL 3 – Diagnostics | 32 ms | 1024 bytes |
+
+For VL 1, the maximum nominal frame traffic rate, excluding additional physical-layer overhead, is:
+
+**(512 × 8) / 0.004 = 1.024 Mbps**
+
+This allows network engineers to calculate bandwidth requirements and analyze worst-case communication latency.
+
+#### How does AFDX redundancy work?
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 250" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="AFDX redundancy: accept first valid frame and discard duplicate">
+<rect x="40" y="5" width="260" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Transmitting end system</text><text x="170" y="37" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Frame with sequence number 42</text><path d="M110 48 V68 m-4 -4 l4 4 l4 -4 M230 48 V68 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" stroke-width="1"/><rect x="15" y="70" width="150" height="43" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="90" y="87" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Network A</text><text x="90" y="102" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Frame 42</text><rect x="175" y="70" width="150" height="43" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="250" y="87" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Network B</text><text x="250" y="102" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Frame 42</text><path d="M90 113 V132 m-4 -4 l4 4 l4 -4 M250 113 V132 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" stroke-width="1"/><rect x="15" y="134" width="310" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="151" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Receiving end system</text><text x="170" y="166" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Validate frames and identify duplicates</text><path d="M170 177 V197 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" stroke-width="1"/><rect x="40" y="199" width="260" height="43" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="216" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Accept first valid frame</text><text x="170" y="231" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Discard redundant duplicate</text>
+</svg>
+
+If one network fails, communication can continue through the other network.
+
+#### Aerospace use cases
+
+- Integrated Modular Avionics.
+- Flight management systems.
+- Cockpit display systems.
+- Central maintenance systems.
+- High-bandwidth communication between avionics computers.
+- Remote data concentrators.
+
+AFDX is used in aircraft such as Airbus A380 and A350. The Boeing 787 also uses an ARINC 664-based network architecture.
+
+**Advantages:** High bandwidth, reduced wiring, redundancy, traffic isolation and predictable communication latency.
+
+**Disadvantages:** Greater configuration complexity, specialized Ethernet switches and more complex verification.
+
+---
+
+## 4. MIL-STD-1553
+
+**MIL-STD-1553** is a serial, command-response, time-division multiplexed communication standard widely used in military avionics, helicopters, spacecraft and other aerospace systems.
+
+Unlike ARINC 429, multiple devices communicate over a shared bus under the control of a central controller.
+
+#### Architecture
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 230" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Typical dual redundant MIL-STD-1553 bus architecture">
+<rect x="105" y="5" width="130" height="43" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Bus Controller</text><text x="170" y="37" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">BC</text><path d="M160 48 V81 M180 48 V111" fill="none" stroke="currentColor" stroke-width="1"/><path d="M15 81 H325" fill="none" stroke="#2563eb" stroke-width="4"/><path d="M15 111 H325" fill="none" stroke="#16a34a" stroke-width="4"/><text x="35" y="72" text-anchor="middle" font-size="10" font-weight="400" fill="#2563eb">Bus A</text><text x="35" y="103" text-anchor="middle" font-size="10" font-weight="400" fill="#16a34a">Bus B</text><path d="M36 81 V158 M54 111 V158" fill="none" stroke="currentColor" stroke-width="1"/><rect x="5" y="158" width="75" height="52" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="42.5" y="175" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">RT 1</text><text x="42.5" y="190" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Navigation</text><path d="M121 81 V158 M139 111 V158" fill="none" stroke="currentColor" stroke-width="1"/><rect x="90" y="158" width="75" height="52" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="127.5" y="175" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">RT 2</text><text x="127.5" y="190" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Sensor unit</text><path d="M206 81 V158 M224 111 V158" fill="none" stroke="currentColor" stroke-width="1"/><rect x="175" y="158" width="75" height="52" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="212.5" y="175" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">RT 3</text><text x="212.5" y="190" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Display</text><path d="M291 81 V158 M309 111 V158" fill="none" stroke="currentColor" stroke-width="1"/><rect x="260" y="158" width="75" height="52" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="297.5" y="175" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">BM</text><text x="297.5" y="190" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Bus monitor</text>
+</svg>
+
+*Typical dual-redundant MIL-STD-1553 bus architecture.*
+
+#### Main components
+
+| Component | Responsibility |
+|---|---|
+| BC – Bus Controller | Initiates and schedules communication |
+| RT – Remote Terminal | Sends or receives data when commanded |
+| BM – Bus Monitor | Observes and records bus communication |
+
+Only one bus controller actively controls communication at a given time.
+
+#### Key characteristics
+
+| Parameter | Specification |
+|---|---|
+| Data rate | 1 Mbps |
+| Communication | Half duplex |
+| Encoding | Manchester II |
+| Word size | 20 bit times |
+| Remote terminal addresses | Up to 31 individually addressable RTs |
+| Bus access | Centralized command-response |
+| Physical medium | Shielded twisted pair |
+| Redundancy | Typically dual standby buses |
+| Error detection | Parity, synchronization and message validation |
+
+#### MIL-STD-1553 word format
+
+Each word consists of 20 bit times:
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 95" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="20 bit times">
+<rect x="5" y="25" width="59" height="40" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="35" y="49" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">SYNC</text><text x="35" y="17" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">3</text><rect x="65" y="25" width="239" height="40" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="185" y="49" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Information / Data</text><text x="185" y="17" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">16</text><rect x="305" y="25" width="29" height="40" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="320" y="49" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">P</text><text x="320" y="17" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">1</text><text x="170" y="86" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">20 bit times</text>
+</svg>
+
+There are three types of words:
+
+- **Command word:** Specifies the remote terminal address, transfer direction, subaddress and word count or mode code.
+- **Data word:** Contains 16 bits of application data.
+- **Status word:** Reports remote terminal status and communication errors.
+
+#### How does MIL-STD-1553 communication work?
+
+Consider a bus controller requesting sensor data from a remote terminal.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 230" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Bus controller requests sensor data from a remote terminal">
+<rect x="10" y="5" width="105" height="32" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><rect x="225" y="5" width="105" height="32" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="62" y="25" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Bus Controller</text><text x="277" y="25" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Remote Terminal</text><path d="M62 37 V220 M277 37 V220" stroke="currentColor" stroke-dasharray="4 4" opacity=".35"/><path d="M62 75 H277 m-5 -4 l5 4 l-5 4" fill="none" stroke="#2563eb" stroke-width="1.5"/><text x="170" y="66" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Transmit command</text><path d="M277 125 H62 m5 -4 l-5 4 l5 4" fill="none" stroke="#16a34a" stroke-width="1.5"/><text x="170" y="116" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Status word</text><path d="M277 165 H62 m5 -4 l-5 4 l5 4" fill="none" stroke="#16a34a" stroke-width="1.5"/><text x="170" y="156" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Data word 1</text><path d="M277 205 H62 m5 -4 l-5 4 l5 4" fill="none" stroke="#16a34a" stroke-width="1.5"/><text x="170" y="196" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Data word 2</text>
+</svg>
+
+1. The BC sends a transmit command to the selected RT.
+2. The RT validates the command.
+3. The RT sends its status word.
+4. The RT transmits the requested data words.
+5. The BC validates and processes the response.
+6. The BC initiates the next scheduled transfer.
+
+A normal data transfer can contain up to 32 data words, each carrying 16 bits.
+
+#### How does redundancy work?
+
+MIL-STD-1553 typically uses two independent communication buses, Bus A and Bus B.
+
+If communication fails on one bus, the bus controller can retry the transfer on the alternative bus according to the configured recovery policy.
+
+Unlike AFDX, MIL-STD-1553 dual-standby operation does not normally transmit duplicate messages simultaneously on both buses.
+
+#### Aerospace use cases
+
+- Military aircraft avionics.
+- Satellite onboard communication.
+- Spacecraft subsystem monitoring.
+- Helicopter avionics.
+- Navigation and aircraft equipment integration.
+- Aerospace system testing and simulation.
+
+**Advantages:** Highly predictable scheduling, robust communication, redundant architecture and extensive aerospace heritage.
+
+**Disadvantages:** Limited bandwidth, centralized communication management and specialized interface hardware.
+
+---
+
+## 5. CAN (Controller Area Network)
+
+**CAN** is a multi-master, message-oriented serial communication protocol originally developed for automotive systems but also widely used in aerospace, industrial automation and embedded systems.
+
+**ARINC 825** defines the standardization of CAN for airborne applications.
+
+#### CAN bus architecture
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 195" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="CAN differential bus with 120 ohm termination at both ends">
+<rect x="5" y="5" width="98" height="36" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="54" y="27" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Sensor ECU</text><rect x="5" y="54" width="98" height="34" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="54" y="75" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">CAN transceiver</text><path d="M54 41 V54 M45 88 V122 M63 88 V149" fill="none" stroke="currentColor" stroke-width="1"/><rect x="121" y="5" width="98" height="36" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="27" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Control ECU</text><rect x="121" y="54" width="98" height="34" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="75" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">CAN transceiver</text><path d="M170 41 V54 M161 88 V122 M179 88 V149" fill="none" stroke="currentColor" stroke-width="1"/><rect x="237" y="5" width="98" height="36" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="286" y="27" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Actuator ECU</text><rect x="237" y="54" width="98" height="34" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="286" y="75" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">CAN transceiver</text><path d="M286 41 V54 M277 88 V122 M295 88 V149" fill="none" stroke="currentColor" stroke-width="1"/><path d="M10 122 H330" fill="none" stroke="#2563eb" stroke-width="3"/><path d="M10 149 H330" fill="none" stroke="#16a34a" stroke-width="3"/><path d="M10 122 V128 l-3 3 l6 3 l-6 3 l6 3 l-3 3 V149 M330 122 V128 l-3 3 l6 3 l-6 3 l6 3 l-3 3 V149" fill="none" stroke="currentColor" stroke-width="1"/><text x="170" y="116" text-anchor="middle" font-size="10" font-weight="400" fill="#2563eb">CAN High</text><text x="170" y="164" text-anchor="middle" font-size="10" font-weight="400" fill="#16a34a">CAN Low</text><text x="170" y="185" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">120 Ω termination at both ends</text>
+</svg>
+
+#### Key characteristics
+
+| Parameter | Specification |
+|---|---|
+| Classical CAN speed | Up to 1 Mbps |
+| Classical CAN payload | Up to 8 bytes |
+| CAN FD payload | Up to 64 bytes |
+| Communication | Multi-master |
+| Identifier | 11-bit or 29-bit |
+| Physical medium | Typically differential twisted pair |
+| Arbitration | Non-destructive bitwise arbitration |
+| Error detection | CRC, bit monitoring, frame checks and ACK checks |
+| Redundancy | System architecture dependent |
+
+CAN FD supports a faster data phase, depending on network topology and transceiver capabilities.
+
+#### Classical CAN frame format
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 95" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Simplified Classical CAN data frame">
+<rect x="5" y="15" width="26" height="40" rx="5" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="18.5" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">SOF</text><rect x="32" y="15" width="64" height="40" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="64.5" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">Arbitration</text><rect x="97" y="15" width="41" height="40" rx="5" fill="#9333ea" fill-opacity=".12" stroke="#9333ea"/><text x="118" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">Control</text><rect x="139" y="15" width="87" height="40" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="183" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">Data</text><rect x="227" y="15" width="37" height="40" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="246" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">CRC</text><rect x="265" y="15" width="34" height="40" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="282.5" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">ACK</text><rect x="300" y="15" width="34" height="40" rx="5" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="317.5" y="39" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">EOF</text><text x="183" y="70" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">0–8 bytes</text><text x="170" y="91" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Simplified Classical CAN data frame</text>
+</svg>
+
+#### How does CAN arbitration work?
+
+CAN uses two logical bus states:
+
+- Dominant bit: `0`
+- Recessive bit: `1`
+
+If two nodes start transmitting simultaneously, each node monitors the bus while transmitting. A node transmitting a recessive bit but detecting a dominant bit during arbitration loses arbitration and stops transmitting.
+
+Consider three nodes using standard 11-bit identifiers:
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 190" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="CAN arbitration example: Node A wins at the second identifier bit">
+<text x="75" y="15" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Node A — 0x100</text><text x="270" y="15" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Wins arbitration</text><rect x="8" y="21" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="21.5" y="37" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="38" y="21" width="27" height="23" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="51.5" y="37" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="68" y="21" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="81.5" y="37" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">1</text><rect x="98" y="21" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="111.5" y="37" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="128" y="21" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="141.5" y="37" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="158" y="21" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="171.5" y="37" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="188" y="21" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="201.5" y="37" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="218" y="21" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="231.5" y="37" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="248" y="21" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="261.5" y="37" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="278" y="21" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="291.5" y="37" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="308" y="21" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="321.5" y="37" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><text x="75" y="65" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Node B — 0x200</text><text x="270" y="65" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Loses arbitration</text><rect x="8" y="71" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="21.5" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="38" y="71" width="27" height="23" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="51.5" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">1</text><rect x="68" y="71" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="81.5" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="98" y="71" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="111.5" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="128" y="71" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="141.5" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="158" y="71" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="171.5" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="188" y="71" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="201.5" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="218" y="71" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="231.5" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="248" y="71" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="261.5" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="278" y="71" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="291.5" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="308" y="71" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="321.5" y="87" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><text x="75" y="115" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Node C — 0x300</text><text x="270" y="115" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Loses arbitration</text><rect x="8" y="121" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="21.5" y="137" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="38" y="121" width="27" height="23" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="51.5" y="137" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">1</text><rect x="68" y="121" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="81.5" y="137" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">1</text><rect x="98" y="121" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="111.5" y="137" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="128" y="121" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="141.5" y="137" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="158" y="121" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="171.5" y="137" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="188" y="121" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="201.5" y="137" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="218" y="121" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="231.5" y="137" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="248" y="121" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="261.5" y="137" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="278" y="121" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="291.5" y="137" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><rect x="308" y="121" width="27" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="321.5" y="137" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">0</text><text x="170" y="163" text-anchor="middle" font-size="12" font-weight="600" fill="#16a34a">Winner: Node A (0x100)</text><text x="170" y="181" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Second identifier bit: dominant 0 beats recessive 1</text>
+</svg>
+
+At the second identifier bit, Node A transmits a dominant 0, while Nodes B and C transmit a recessive 1.
+
+For competing messages with the same identifier format, the lower numerical identifier has higher arbitration priority.
+
+The winning message continues without being corrupted. Losing nodes retry when the bus becomes available.
+
+#### CAN error handling
+
+CAN provides several built-in error detection and fault confinement mechanisms.
+
+| Mechanism | Purpose |
+|---|---|
+| CRC | Detect corrupted frames |
+| ACK | Detect whether at least one receiver acknowledged the frame |
+| Bit monitoring | Detect unexpected bus levels |
+| Bit stuffing check | Detect violations of bit stuffing rules |
+| Error counters | Track communication errors |
+| Error passive | Restrict error signaling by faulty nodes |
+| Bus-off | Disconnect persistently faulty transmitters from normal bus participation |
+
+An ACK confirms reception at the protocol level by at least one node; it does not guarantee that the intended application processed the message.
+
+#### Aerospace use cases
+
+- Distributed sensor communication.
+- Cabin management systems.
+- Environmental control systems.
+- Electrical power monitoring.
+- Actuator subsystem communication.
+- Aircraft health monitoring.
+- UAV and spacecraft subsystem communication.
+
+**Advantages:** Low cost, reduced wiring, distributed control, built-in error handling and priority-based arbitration.
+
+**Disadvantages:** Limited bandwidth, possible delays for lower-priority messages under heavy bus load and no inherent network redundancy.
+
+---
+
+## 6. ARINC 429 vs AFDX vs MIL-STD-1553 vs CAN
+
+| Parameter | ARINC 429 | AFDX | MIL-STD-1553 | CAN |
+|---|---|---|---|---|
+| Speed | 12.5/100 Kbps | 100 Mbps typical | 1 Mbps | Up to 1 Mbps (Classical) |
+| Communication | Simplex | Full duplex | Half duplex | Half duplex |
+| Architecture | Single transmitter | Switched Ethernet | Centralized controller | Distributed multi-master |
+| Topology | Point-to-point or one-to-many | Switched network | Shared bus | Shared bus |
+| Bus access | Dedicated transmitter | Virtual Links and traffic shaping | Command-response | Priority arbitration |
+| Data format | 32-bit word | Ethernet frame | 16-bit data words | Message frames |
+| Determinism | Predictable dedicated link | Engineered bounded latency | Scheduled transfers | Priority-based, requires timing analysis |
+| Redundancy | External implementation | Dual active networks | Typically dual standby buses | External implementation |
+| Error detection | Odd parity | Ethernet FCS and integrity checks | Parity and word validation | CRC and multiple error checks |
+| Wiring | High in large systems | Reduced through networking | Shared redundant bus | Relatively low |
+| Primary usage | Traditional avionics | Modern commercial avionics | Military avionics and space | Distributed embedded subsystems |
+
+#### Data rate comparison
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 234" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Data rate comparison using a logarithmic scale">
+<text x="5" y="17" font-size="11" fill="currentColor">ARINC 664 (AFDX)</text><text x="335" y="17" text-anchor="end" font-size="11" font-weight="600" fill="currentColor">100 Mbps</text><rect x="5" y="24" width="330" height="13" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="24" width="330" height="13" rx="3" fill="#4085c8"/><text x="5" y="62" font-size="11" fill="currentColor">MIL-STD-1553</text><text x="335" y="62" text-anchor="end" font-size="11" font-weight="600" fill="currentColor">1 Mbps</text><rect x="5" y="69" width="330" height="13" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="69" width="165" height="13" rx="3" fill="#4085c8"/><text x="5" y="107" font-size="11" fill="currentColor">Classical CAN</text><text x="335" y="107" text-anchor="end" font-size="11" font-weight="600" fill="currentColor">1 Mbps</text><rect x="5" y="114" width="330" height="13" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="114" width="165" height="13" rx="3" fill="#4085c8"/><text x="5" y="152" font-size="11" fill="currentColor">ARINC 429 (high speed)</text><text x="335" y="152" text-anchor="end" font-size="11" font-weight="600" fill="currentColor">100 Kbps</text><rect x="5" y="159" width="330" height="13" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="159" width="82.5" height="13" rx="3" fill="#4085c8"/><text x="5" y="197" font-size="11" fill="currentColor">ARINC 429 (low speed)</text><text x="335" y="197" text-anchor="end" font-size="11" font-weight="600" fill="currentColor">12.5 Kbps</text><rect x="5" y="204" width="330" height="13" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="204" width="7.919999999999999" height="13" rx="3" fill="#4085c8"/>
+</svg>
+
+*Logarithmic scale for visibility. Nominal link speeds, not effective application throughput.*
+
+AFDX has a nominal link rate 100 times higher than MIL-STD-1553 and 1,000 times higher than high-speed ARINC 429.
+
+## 7. How can all four protocols coexist in an aircraft?
+
+Modern aircraft can use multiple communication technologies based on subsystem requirements.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 270" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Illustrative mixed protocol aircraft architecture">
+<rect x="5" y="5" width="160" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="85" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Navigation sensors</text><text x="85" y="37" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">ARINC 429</text><rect x="175" y="5" width="160" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="255" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Distributed sensors</text><text x="255" y="37" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">CAN / ARINC 825</text><path d="M85 48 V68 m-4 -4 l4 4 l4 -4 M255 48 V68 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" stroke-width="1"/><rect x="5" y="70" width="330" height="47" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="87" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Remote Data Concentrator / Gateway</text><text x="170" y="102" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Protocol conversion and data aggregation</text><path d="M170 117 V137 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" stroke-width="1"/><rect x="5" y="139" width="330" height="48" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="156" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">ARINC 664 / AFDX backbone</text><text x="170" y="171" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">High-speed redundant network</text><path d="M85 187 V207 m-4 -4 l4 4 l4 -4 M255 187 V207 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" stroke-width="1"/><rect x="5" y="209" width="160" height="48" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="85" y="226" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">IMA computers</text><text x="85" y="241" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">ARINC 653 applications</text><rect x="175" y="209" width="160" height="48" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="255" y="226" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">1553 gateway</text><text x="255" y="241" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Legacy avionics bus</text>
+</svg>
+
+This is an illustrative mixed-protocol architecture, not the architecture of a specific aircraft.
+
+Gateways and remote data concentrators can collect information from low-speed communication buses and transfer it to high-speed avionics networks.
+
+## 8. How do you choose a communication protocol?
+
+| Requirement | Suitable protocol |
+|---|---|
+| Simple, unidirectional sensor data transmission | ARINC 429 |
+| High-bandwidth avionics backbone | AFDX |
+| Centrally scheduled, redundant communication | MIL-STD-1553 |
+| Low-cost distributed sensor network | CAN |
+| Multiple high-bandwidth avionics applications | AFDX |
+| Integration with legacy military avionics | MIL-STD-1553 |
+| Priority-based distributed communication | CAN |
+
+Protocol selection also depends on safety requirements, worst-case latency, reliability, wiring weight, environmental conditions, certification requirements and compatibility with existing equipment.
+
+## 9. Embedded software driver development considerations
+
+When developing a device driver for these communication interfaces, an embedded software engineer generally needs to consider:
+
+- Controller register configuration.
+- DMA and interrupt handling.
+- Transmit and receive buffers.
+- Message encoding and decoding.
+- Label or identifier filtering.
+- Timeout and error handling.
+- Bus recovery and redundancy management.
+- Timestamping and data freshness.
+- Worst-case communication latency.
+- Hardware-in-the-Loop (HIL) testing.
+- DO-178C development assurance objectives, where applicable.
+
+A communication protocol alone does not guarantee system safety. Its hardware, driver, application software and fault-handling mechanisms must collectively satisfy the system safety requirements.
+
+## 10. Interview-ready answer
+
+ARINC 429, ARINC 664, MIL-STD-1553 and CAN are communication protocols used to exchange information between aerospace embedded systems.
+
+**ARINC 429** is a unidirectional serial protocol operating at nominally 12.5 or 100 Kbps, mainly used in traditional commercial avionics.
+
+**ARINC 664 Part 7 (AFDX)** is a high-speed, typically 100 Mbps, switched Ethernet-based avionics network that uses Virtual Links, bandwidth allocation and redundant networks to provide predictable communication.
+
+**MIL-STD-1553** is a 1 Mbps command-response protocol that uses a centralized bus controller, remote terminals and typically dual-redundant buses. It is widely used in military avionics and spacecraft.
+
+**CAN** is a multi-master communication protocol that uses non-destructive priority-based arbitration and supports up to 1 Mbps in Classical CAN. Its aerospace adaptation is standardized through ARINC 825.
+
+The major difference is their communication architecture: **ARINC 429 uses dedicated transmitters, AFDX uses switched networking, MIL-STD-1553 uses centralized scheduling, and CAN uses distributed arbitration.**
