@@ -88,16 +88,14 @@
     output.hidden = false;
   }
   function showQuota(info) {
-    $("ai-quota").textContent = info.remaining + " of " + info.limit +
-      (token ? " reviews left today. Saved matches are free." : " guest reviews left on this network today.") +
-      " Resets at 00:00 UTC. Subject to site-wide AI availability.";
+    $("#ai-quota").textContent = info.limit === null ? "Unlimited free code reviews · no daily limit." : info.remaining + " of " + info.limit + " reviews left today (server limit).";
   }
   function account(info) {
     ready = true;
     $("ai-save-note").textContent = "Save my submission, test results and feedback for up to 30 days.";
     $("ai-access").hidden = true;
     $("ai-account").hidden = false;
-    $("ai-user").textContent = info.kind === "google" ? "Signed in with Google" : info.kind === "email" ? "Signed in with email" : "Private beta · shared invite allowance";
+    $("ai-user").textContent = info.kind === "google" ? "Signed in with Google" : info.kind === "email" ? "Signed in with email" : "Private beta";
     showQuota(info);
     $("ai-count").textContent = "(" + info.items.length + ")";
     $("ai-list").replaceChildren();
@@ -166,7 +164,7 @@
       say((result.cached ? "Saved match. No review used." : "Review complete.") +
         (matches({code,language}) ? "" : " The editor has changed since submission."));
       if (token) account(await request("/code/history"));
-      else showQuota({remaining:result.remaining, limit:10});
+      else showQuota({remaining:result.remaining, limit:result.remaining === null ? null : 10});
     });
   };
   $("ai-site-login").onclick = () => window.eiAccount.open();

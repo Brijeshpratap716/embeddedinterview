@@ -617,7 +617,7 @@ def build_problems(problems):
 <p>Run tests, then check your solution for memory safety, undefined behavior, stack use and interrupt safety. AI feedback is advisory.</p>
 <div id="ai-run"><strong>Compiler and tests</strong><pre id="ai-current">Run tests to see results for this code.</pre><button class="ghost sm" id="ai-run-btn" type="button">Run tests</button></div>
 <div id="ai-access">
-<button type="button" class="btn" id="ai-site-login">Sign in or create account</button><p>Get 100 reviews per day when signed in, or 10 per network as a guest.</p>
+<button type="button" class="btn" id="ai-site-login">Sign in or create account</button><p>Unlimited free code reviews for guests and signed-in users. Sign in to save your review history.</p>
 <form id="ai-login"><label>Beta invite code<input id="ai-code-invite" type="password" maxlength="200" autocomplete="off" required></label>
 <button class="btn" id="ai-unlock" disabled>Use invite code</button></form>
 </div>
@@ -652,9 +652,9 @@ def build_problems(problems):
 <div class="edwrap"><pre class="gutter" id="gutter" aria-hidden="true">1</pre><div class="code-layer"><pre id="codeHighlight" aria-hidden="true"></pre><textarea id="code" aria-label="Solution code editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off">{html.escape(user_code)}</textarea></div></div>
 <div class="editor-footer"><span id="editorPosition">Ln 1, Col 1</span><span>Tabs: 8 · Ctrl / ⌘ + Enter to run</span></div>
 <div class="test-panel">
-<div class="workspace-label test-label"><span>✓ &nbsp; Test cases</span><span id="testCount">Sample checks</span></div>
-<div class="test-intro">The first three checks are shown. Run tests to execute the full suite; additional checks appear only when they fail.</div>
-<div id="testCases" class="case-list" aria-label="Sample checks and failed hidden checks"></div>
+<div class="workspace-label test-label"><span>✓ &nbsp; Test cases</span><span id="testCount">Hidden checks</span></div>
+<div class="test-intro">All test cases are hidden. Run tests to see aggregate results.</div>
+<div id="testCases" class="case-list" hidden aria-hidden="true"></div>
 <p id="hiddenCaseNote" class="hidden-case-note" aria-live="polite" hidden></p>
 <div class="out" id="out"><div class="outhead"><span>Test result / Console</span><span class="muted" id="outStatus" role="status" aria-live="polite">Press Run tests to compile and execute.</span></div><pre id="outText"></pre></div>
 </div>

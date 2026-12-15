@@ -16,8 +16,6 @@ from google.oauth2 import id_token
 
 CLIENT = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 DATABASE = os.path.join(os.getenv("RAILWAY_VOLUME_MOUNT_PATH", "."), "reviews.sqlite3")
-DAILY = 100
-GUEST_DAILY = 10
 pending = set()
 logins = {}
 attempts = {}
@@ -61,14 +59,11 @@ def prune():
 
 
 def daily_limit(owner):
-    if owner.startswith("guest:"):
-        return GUEST_DAILY
-    return 3 if owner == "invite" else DAILY
+    return None  # Unlimited code reviews.
 
 
 def remaining(con, owner, day):
-    row = con.execute("SELECT calls FROM usage WHERE day=? AND owner=?", (day, owner)).fetchone()
-    return max(0, daily_limit(owner) - (row[0] if row else 0))
+    return None
 
 
 def reserve_global(limit):
@@ -166,8 +161,10 @@ async def evaluate(owner, submitted, title, version, generate):
     # No await between quota checks and reservation. One worker, one event loop.
     if (account,key) in pending:
         raise HTTPException(409, "This review is already running.")
-    if left <= sum(a == account for a,_ in pending):
-        raise HTTPException(429, f"All {daily_limit(account)} reviews used or pending. Daily allowance resets at 00:00 UTC.")
+    if any(a == account for a, _ in pending):
+        raise HTTPException(429, "Finish your current review before starting another.")
+    if len(pending) >= 12:
+        raise HTTPException(429, "Review service is busy. Please retry shortly.")
     pending.add((account,key))
     try:
         review = await generate(submitted)

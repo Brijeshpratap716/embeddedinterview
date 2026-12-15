@@ -34,7 +34,7 @@ jobs:
         run: |
           pip install -r ai_practice_api/requirements.txt
           cd ai_practice_api
-          python -m unittest test_public_interviews
+          python -m unittest test_public_interviews test_reviews
       - name: Validate interview JavaScript syntax
         run: |
           node --check static/ai-interview.js

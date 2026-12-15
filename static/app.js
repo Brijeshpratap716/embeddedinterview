@@ -248,21 +248,21 @@
     }
 
     var caseNodes;
-    var PUBLIC_CASE_LIMIT = 3;
+    var PUBLIC_CASE_LIMIT = 0;
     function updateCaseVisibility() {
       var cases = Object.keys(caseNodes || {}).map(function (k) { return caseNodes[k]; });
       var hidden = cases.filter(function (c) { return !c.isPublic; });
       var revealed = hidden.filter(function (c) { return c.failed; });
       var notice = $("#hiddenCaseNote");
       if (notice) {
-        notice.hidden = !hidden.length;
+        notice.hidden = true;
         notice.textContent = hidden.length + " hidden check" + (hidden.length === 1 ? "" : "s") +
           (revealed.length ? " · " + revealed.length + " failed and revealed" : " · revealed only on failure");
       }
     }
     function initialCaseCount() {
       var total = Object.keys(caseNodes || {}).length;
-      return Math.min(total, PUBLIC_CASE_LIMIT) + " visible · " + total + " total checks";
+      return total + " hidden checks";
     }
     function renderCases() {
       var panel = $("#testCases");
@@ -311,7 +311,7 @@
       stdout.replace(/^FAIL line (\d+):[^\r\n]*/gm, function (message, line) {
         var c = caseNodes && caseNodes[line];
         if (c) {
-          c.failed = true; c.card.hidden = false;
+          c.failed = true; c.card.hidden = true;
           c.card.className = "case-card case-fail"; c.status.textContent = "Failed";
         }
         return message;
@@ -321,7 +321,7 @@
         if (c) {
           passed += +ok; failed += +bad; reported++;
           c.failed = +bad > 0;
-          c.card.hidden = !c.isPublic && !c.failed;
+          c.card.hidden = true;
           c.card.className = "case-card " + (c.failed ? "case-fail" : "case-pass");
           c.status.textContent = c.failed ? "Failed · " + bad + " / " + (+ok + +bad) : "Passed" + (+ok > 1 ? " × " + ok : "");
         }
@@ -329,7 +329,7 @@
       }).replace(/\n{3,}/g, "\n\n").trim();
       if (reported) $("#testCount").textContent = passed + " passed · " + failed + " failed (assertions)";
       updateCaseVisibility();
-      return clean;
+      return clean.replace(/^FAIL line \d+:[^\r\n]*/gm, "").replace(/\n{3,}/g, "\n\n").trim();
     }
     function position() {
       var prefix = code.value.slice(0, code.selectionStart).split("\n");
@@ -504,13 +504,13 @@
       }).then(function (r) {
         var b = r.buildResult || {};
         if (b.code && b.code !== 0) {
-          show("bad", "Compile error", texts(b.stderr).replace(/<source>/g, cfg.file));
+          show("bad", "Compile error", texts(b.stderr).split(/\r?\n/).filter(function(line){return !/test_harness|CHECK\(|ei_(?:pass|fail)_counts/.test(line);}).join("\n").replace(/<source>/g, cfg.file));
           return;
         }
         var stdout = readCaseResults(texts(r.stdout)), stderr = texts(r.stderr);
-        var txt = stdout + (stderr ? "\n" + stderr : "");
+        var txt = r.code === 0 && /All tests passed/.test(stdout) ? "All tests passed" : "Hidden tests did not all pass.";
         var warn = texts(b.stderr);
-        if (warn) txt += "\n\nCompiler warnings:\n" + warn.replace(/<source>/g, cfg.file);
+        // Hide test output and compiler warnings from the test harness.
         if (r.code === 0 && /All tests passed/.test(stdout)) {
           show("good", "✓ All tests passed", txt);
           var id = "p/" + location.pathname.replace(/\/$/, "").split("/").pop();

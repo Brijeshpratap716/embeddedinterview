@@ -620,3 +620,5 @@ body.iv-meeting-open .ei-analytics-notice{display:none}
 @media(hover:hover){
   .home-hero .home-actions a:hover{filter:brightness(1.09);box-shadow:0 6px 18px #0004}
 }
+
+#testCases[hidden],#hiddenCaseNote[hidden]{display:none!important}
