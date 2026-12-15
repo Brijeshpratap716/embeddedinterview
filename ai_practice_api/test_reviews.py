@@ -94,3 +94,21 @@ class Reviews(unittest.TestCase):
         self.post(access("x"))
         self.assertEqual(self.client.get("/code/history",headers=access("y")).json()["items"],[])
         self.assertTrue(self.post(access("x")).json()["cached"])
+
+
+class CompactReview(unittest.IsolatedAsyncioTestCase):
+    async def test_corrected_code_and_compact_prompt(self):
+        import json
+        review = dict(correctness=100, complexity=100, edge_cases=100, code_quality=100,
+                      time_complexity="O(1)", space_complexity="O(1)", strengths="Correct XOR.",
+                      issues="No issues found.", improvements="No required changes.",
+                      corrected_code="// Toggle the nth bit using XOR\nreturn v ^ (UINT32_C(1) << n);")
+        with patch.object(main, "ai", return_value=json.dumps(review)) as model:
+            result = await main.generate_review({"code": "return v;", "language": "c"})
+        self.assertEqual(result["total"], 100)
+        self.assertEqual(result["corrected_code"], review["corrected_code"])
+        self.assertIn("ONE short sentence", model.call_args.args[0])
+        self.assertIn("corrected_code", main.REVIEW_SCHEMA["required"])
+        self.assertTrue(model.call_args.kwargs["unlimited_review"])
+        with self.assertRaises(ValueError):
+            main.review_score({k: v for k, v in review.items() if k != "corrected_code"})

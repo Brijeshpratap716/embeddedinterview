@@ -131,3 +131,6 @@ body.iv-meeting-open{overflow:hidden}
   .iv-composer-actions{flex:1 1 100%;gap:8px}
   #ai-iv-live .iv-speak-action{padding:8px 10px;font-size:12px}
 }
+
+/* Compact one-click code review. */
+.ai-toolbar-notice{margin:0;padding:5px 12px;color:#a5b5c7;background:#111a25;font-size:11px;line-height:1.4}.ai-toolbar-notice a{color:#b6d9ff;text-decoration:underline}#ai-code-panel .ai-quick-score{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0}#ai-code-total{font-size:1.55rem;color:var(--accent);font-weight:800}#ai-code-panel .ai-quick-feedback p{margin:.45rem 0;line-height:1.45;overflow-wrap:anywhere}#ai-code-panel .ai-corrected-heading{justify-content:space-between;align-items:center;margin-top:12px}#ai-code-panel .ai-corrected-heading h3{margin:0}#ai-code-panel pre.ai-corrected-code{white-space:pre;overflow-wrap:normal;max-height:30rem;background:#0d1117;color:#e6edf3;font-family:var(--mono);line-height:1.55}#ai-code-panel .ai-corrected-code code{white-space:pre;color:inherit;background:transparent;padding:0}#ai-code-panel details{margin:.5rem 0}

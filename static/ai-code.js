@@ -6,7 +6,7 @@
   const api = panel.dataset.api.replace(/\/$/, "");
   const status = $("ai-code-status"), output = $("ai-code-result");
   const submit = $("ai-code-submit"), unlock = $("ai-unlock");
-  let token = "", test = null, busy = false, ready = false;
+  let token = "", test = null, busy = false, ready = false, initializing, reviewRequested = false;
   const say = message => { status.textContent = message; };
   const languageName = lang => lang === "cpp" ? "C++" : "C";
   function matches(snapshot) {
@@ -33,14 +33,15 @@
   });
   $("ai-run-btn").onclick = () => $("runCode").click();
   const tab = document.querySelector('[data-tab="t-ai"]');
-  $("ai-code-open").onclick = () => tab?.click();
+  $("ai-code-open").onclick = () => { tab?.click(); requestReview(); };
   function signOut() {
     token = "";
     try { sessionStorage.removeItem("ei-review-session"); } catch {}
-    $("ai-code-consent").checked = false;
     $("ai-list").replaceChildren();
     $("ai-access").hidden = false;
     $("ai-account").hidden = output.hidden = true;
+    $("ai-corrected").hidden = true;
+    $("ai-corrected-code").textContent = "";
     for (const id of ["snapshot","code-test","code-strengths","code-issues","code-improvements"])
       $("ai-" + id).textContent = "";
 
@@ -85,14 +86,22 @@
     for (const k of ["strengths","issues","improvements"]) $("ai-code-" + k).textContent = review[k];
     $("ai-code-time").textContent = review.time_complexity;
     $("ai-code-space").textContent = review.space_complexity;
+    const corrected = typeof review.corrected_code === "string" ? review.corrected_code.trim() : "";
+    $("ai-corrected-code").textContent = corrected;
+    $("ai-corrected").hidden = !corrected;
+    $("ai-copy-corrected").textContent = "Copy code";
     output.hidden = false;
   }
+  $("ai-copy-corrected").onclick = async () => {
+    try { await navigator.clipboard.writeText($("ai-corrected-code").textContent); $("ai-copy-corrected").textContent = "Copied"; }
+    catch { say("Could not copy automatically. Select and copy the suggested code."); }
+  };
   function showQuota(info) {
-    $("#ai-quota").textContent = info.limit === null ? "Unlimited free code reviews · no daily limit." : info.remaining + " of " + info.limit + " reviews left today (server limit).";
+    $("ai-quota").textContent = info.limit === null ? "Unlimited free code reviews · no daily limit." : info.remaining + " of " + info.limit + " reviews left today (server limit).";
   }
   function account(info) {
     ready = true;
-    $("ai-save-note").textContent = "Save my submission, test results and feedback for up to 30 days.";
+    $("ai-save-note").textContent = "Signed-in submissions and feedback are saved for up to 30 days.";
     $("ai-access").hidden = true;
     $("ai-account").hidden = false;
     $("ai-user").textContent = info.kind === "google" ? "Signed in with Google" : info.kind === "email" ? "Signed in with email" : "Private beta";
@@ -118,7 +127,6 @@
     return perform(async () => {
       say("Signing in…");
       const info = await request("/code/login", data);
-      $("ai-code-consent").checked = false;
       token = info.token;
       try { sessionStorage.setItem("ei-review-session", token); } catch {}
       account(info);
@@ -144,29 +152,44 @@
     perform(async () => {
       account(await request("/code/clear", {}));
       output.hidden = true;
-      say("History deleted. Today's allowance is unchanged.");
+      say("History deleted.");
     });
   };
-  $("ai-code-form").onsubmit = event => {
-    event.preventDefault();
-    if (!ready || submit.disabled) return;
+  async function requestReview() {
+    if (reviewRequested || busy) return;
     const code = $("code").value, language = $("codeLang").value;
+    if (!code.trim()) return say("Write some code before requesting a review.");
     const title = panel.dataset.title, tests = observations().slice(0,4000);
     const reference = $("solsrc" + (language === "cpp" ? "-cpp" : "")).value;
-    perform(async () => {
-      output.hidden = true;
-      say("Evaluating your submission…");
-      const result = await request("/code/evaluate", {
-        consent:$("ai-code-consent").checked, problem:$("t-problem").textContent.trim().slice(0,12000),
-        title, code, language, reference:reference.slice(0,16000), test_observation:tests
+    reviewRequested = true;
+    $("ai-code-open").disabled = true;
+    try {
+      if (!ready) {
+        say("Connecting to the review service…");
+        await initializing;
+      }
+      if (!ready) return say("Review service unavailable. Please try again.");
+      if (busy) return say("Please finish the current account action, then try again.");
+      await perform(async () => {
+        output.hidden = true;
+        say("Reviewing your code…");
+        const result = await request("/code/evaluate", {
+          consent:true, problem:$("t-problem").textContent.trim().slice(0,12000),
+          title, code, language, reference:reference.slice(0,16000), test_observation:tests
+        });
+        render(result,code,tests,title + " · " + languageName(language));
+        say((result.cached ? "Saved review." : "Review complete.") +
+          (matches({code,language}) ? "" : " The editor has changed since submission."));
+        if (token) account(await request("/code/history"));
+        else showQuota({remaining:result.remaining, limit:result.remaining === null ? null : 10});
+        output.scrollIntoView({block:"nearest"});
       });
-      render(result,code,tests,title + " · " + languageName(language));
-      say((result.cached ? "Saved match. No review used." : "Review complete.") +
-        (matches({code,language}) ? "" : " The editor has changed since submission."));
-      if (token) account(await request("/code/history"));
-      else showQuota({remaining:result.remaining, limit:result.remaining === null ? null : 10});
-    });
-  };
+    } finally {
+      reviewRequested = false;
+      $("ai-code-open").disabled = false;
+    }
+  }
+  $("ai-code-form").onsubmit = event => { event.preventDefault(); requestReview(); };
   $("ai-site-login").onclick = () => window.eiAccount.open();
   async function start() {
     if (!api.startsWith("https://")) return say("AI evaluation unavailable.");
@@ -194,8 +217,8 @@
   }
   function reloadAccount() {
     signOut();
-    start().catch(() => say("Review service unavailable. You can still run tests."));
+    initializing = start().catch(() => say("Review service unavailable. You can still run tests."));
   }
   document.addEventListener("ei:account", reloadAccount);
-  start().catch(() => say("Review service unavailable. You can still run tests."));
+  initializing = start().catch(() => say("Review service unavailable. You can still run tests."));
 })();

@@ -21,7 +21,7 @@ Set the HTTPS service origin in content/ai-practice-config.json, rebuild and dep
 
 ## Features
 
-Coding: press Run tests first, then AI review. The reviewer receives the exact code, language, problem and reference, plus the latest browser test output only when the exact code/language matches. It estimates complexity and gives 4 rubric scores (40/20/20/20). The backend calculates the total. Test observations are client-reported and not trusted as proof; compilation remains separate. No server-side execution of submitted C/C++.
+Coding: click AI review to immediately submit the current code after the adjacent disclosure; Run tests is optional. The reviewer receives the exact code, language, problem and reference, plus the latest browser test output only when the exact code/language matches. It estimates complexity, gives 4 rubric scores (40/20/20/20), three short feedback sentences and a commented suggested solution. The backend calculates the total. Test observations are client-reported and not trusted as proof; compilation remains separate. No server-side execution of submitted C/C++.
 
 Interview: upload text PDF (max 10 pages), DOCX or TXT, max 2 MB; choose role/duration and optionally JD. The server extracts text and builds a technical profile. Browser speech synthesis reads questions; speech recognition transcribes answers where supported. The user can edit the transcript and explicitly submit, or type instead. The server keeps history, asks adaptive follow-ups, limits duration/turn count and produces a report. It is not full-duplex Realtime audio. Browser audio processing may be remote; review data terms and consent. Scanned PDFs need OCR elsewhere.
 

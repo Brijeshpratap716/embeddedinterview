@@ -612,15 +612,15 @@ def build_problems(problems):
 </div>
 <div class="tabpane prose" id="t-exp">{guide_html}<h2>Explanation and trade-offs</h2>{md(s.get('explanation',''))}</div>
 <div class="tabpane prose" id="t-ai">
-<link rel="stylesheet" href="../../static/ai-practice.css">
+<link rel="stylesheet" href="../../static/ai-practice.css?v={ASSET_V}">
 <div class="ai-panel" id="ai-code-panel" data-api="{ai_api}" data-title="{html.escape(p["title"])}">
 <h2>AI Code Evaluation</h2>
-<p>Run tests, then check your solution for memory safety, undefined behavior, stack use and interrupt safety. AI feedback is advisory.</p>
-<div id="ai-run"><strong>Compiler and tests</strong><pre id="ai-current">Run tests to see results for this code.</pre><button class="ghost sm" id="ai-run-btn" type="button">Run tests</button></div>
+<p class="ai-muted">Quick feedback and a suggested solution. Tests are optional; AI feedback is advisory.</p>
+<details id="ai-run"><summary>Compiler and tests</summary><pre id="ai-current">Run tests to see results for this code.</pre><button class="ghost sm" id="ai-run-btn" type="button">Run tests</button></details>
 <div id="ai-access">
 <button type="button" class="btn" id="ai-site-login">Sign in or create account</button><p>Unlimited free code reviews for guests and signed-in users. Sign in to save your review history.</p>
-<form id="ai-login"><label>Beta invite code<input id="ai-code-invite" type="password" maxlength="200" autocomplete="off" required></label>
-<button class="btn" id="ai-unlock" disabled>Use invite code</button></form>
+<details><summary>Beta invite</summary><form id="ai-login"><label>Beta invite code<input id="ai-code-invite" type="password" maxlength="200" autocomplete="off" required></label>
+<button class="btn" id="ai-unlock" disabled>Use invite code</button></form></details>
 </div>
 <div id="ai-account" hidden><div class="ai-actions"><b id="ai-user"></b><button id="ai-logout" class="ghost sm">Sign out</button></div>
 
@@ -628,20 +628,19 @@ def build_problems(problems):
 </div>
 <p class="ai-muted" id="ai-quota"></p>
 <form id="ai-code-form">
-<label class="ai-consent"><input id="ai-code-consent" type="checkbox" required> I agree to send my code, problem and test observations to the AI provider for evaluation. <span id="ai-save-note">Guest submissions are not saved in review history.</span> Do not submit confidential code. <a href="../../privacy/">Privacy policy</a>.</label>
-<button class="btn" id="ai-code-submit" type="submit" disabled>Evaluate current code</button></form>
+<p class="ai-muted" id="ai-review-notice">By clicking AI review, you send your code, problem and test observations to OpenAI for evaluation. <span id="ai-save-note">Guest submissions are not saved in review history.</span> Do not submit confidential code. <a href="../../privacy/">Privacy policy</a>.</p>
+<button class="btn" id="ai-code-submit" type="submit" disabled>AI review</button></form>
 <p id="ai-code-status" role="status" aria-live="polite">Checking AI availability…</p>
 <div id="ai-code-result" hidden>
-<p class="ai-muted">AI PRACTICE SCORE</p><div class="ai-score" id="ai-code-total"></div>
-<div class="ai-scores"><div class="ai-score-row"><span>Correctness (40%)</span><progress id="ai-bar-correctness" max="100" value="0" aria-label="Correctness"></progress><strong id="ai-val-correctness">—</strong></div>
+<div class="ai-quick-score"><strong id="ai-code-total"></strong><span>AI score</span><span>Time: <b id="ai-code-time"></b> · Space: <b id="ai-code-space"></b></span></div>
+<details><summary>Score breakdown</summary><div class="ai-scores"><div class="ai-score-row"><span>Correctness (40%)</span><progress id="ai-bar-correctness" max="100" value="0" aria-label="Correctness"></progress><strong id="ai-val-correctness">—</strong></div>
 <div class="ai-score-row"><span>Complexity (20%)</span><progress id="ai-bar-complexity" max="100" value="0" aria-label="Complexity"></progress><strong id="ai-val-complexity">—</strong></div>
 <div class="ai-score-row"><span>Edge cases (20%)</span><progress id="ai-bar-edge_cases" max="100" value="0" aria-label="Edge cases"></progress><strong id="ai-val-edge_cases">—</strong></div>
 <div class="ai-score-row"><span>Code quality (20%)</span><progress id="ai-bar-code_quality" max="100" value="0" aria-label="Code quality"></progress><strong id="ai-val-code_quality">—</strong></div></div>
-<p><b>Estimated time:</b> <span id="ai-code-time"></span> · <b>Estimated space:</b> <span id="ai-code-space"></span></p>
-<h3 id="ai-reviewed-title">Reviewed submission</h3><details><summary>Submitted code</summary><pre id="ai-snapshot"></pre></details><h3>Compiler and tests at submission</h3><pre id="ai-code-test"></pre>
-<h3>What you did well</h3><div id="ai-code-strengths" class="ai-feedback"></div>
-<h3>Issues and edge cases</h3><div id="ai-code-issues" class="ai-feedback"></div>
-<h3>How to improve</h3><div id="ai-code-improvements" class="ai-feedback"></div>
+</details>
+<div class="ai-quick-feedback"><p><b>Good:</b> <span id="ai-code-strengths"></span></p><p><b>Issue:</b> <span id="ai-code-issues"></span></p><p><b>Fix:</b> <span id="ai-code-improvements"></span></p></div>
+<div id="ai-corrected" hidden><div class="ai-actions ai-corrected-heading"><h3>Suggested code</h3><button class="ghost sm" id="ai-copy-corrected" type="button">Copy code</button></div><pre class="ai-corrected-code"><code id="ai-corrected-code"></code></pre><p class="ai-muted">AI suggestion — run tests to verify.</p></div>
+<details><summary id="ai-reviewed-title">Reviewed submission</summary><pre id="ai-snapshot"></pre><b>Test observations</b><pre id="ai-code-test"></pre></details>
 </div></div></div>
 <script src="../../static/ai-code.js?v={ASSET_V}" defer></script>
 {pn}
@@ -649,7 +648,8 @@ def build_problems(problems):
 <section class="ide-right">
 <div class="workspace-label code-label"><span>&lt;/&gt; &nbsp; Code</span><span id="editorSaved">Saved locally</span></div>
 <div class="edtop"><select id="codeLang" aria-label="Programming language" title="Select programming language"><option value="c">C (GCC)</option><option value="cpp">C++ (G++)</option></select><span class="file" id="codeFile">solution.c</span>
-<span class="sp"></span><button class="ghost sm" id="resetCode" title="Restore the starter code">Reset</button><button class="ghost sm" id="copyCode">Copy</button><button class="btn run" id="runCode">▶ Run tests</button><button class="ghost sm" id="ai-code-open" type="button">AI review</button></div>
+<span class="sp"></span><button class="ghost sm" id="resetCode" title="Restore the starter code">Reset</button><button class="ghost sm" id="copyCode">Copy</button><button class="btn run" id="runCode">▶ Run tests</button><button class="ghost sm" id="ai-code-open" type="button" aria-describedby="ai-toolbar-notice" title="Review sends your code to OpenAI">AI review</button></div>
+<p class="ai-toolbar-notice" id="ai-toolbar-notice">AI review sends code to OpenAI; signed-in reviews are saved. <a href="../../privacy/">Privacy</a></p>
 <div class="edwrap"><pre class="gutter" id="gutter" aria-hidden="true">1</pre><div class="code-layer"><pre id="codeHighlight" aria-hidden="true"></pre><textarea id="code" aria-label="Solution code editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off">{html.escape(user_code)}</textarea></div></div>
 <div class="editor-footer"><span id="editorPosition">Ln 1, Col 1</span><span>Spaces: 4 · Ctrl / ⌘ + Space: suggest · Ctrl / ⌘ + Enter: run</span></div>
 <div class="test-panel">

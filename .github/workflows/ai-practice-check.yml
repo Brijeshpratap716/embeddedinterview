@@ -36,7 +36,7 @@ jobs:
           from unittest.mock import patch
           from fastapi.testclient import TestClient
           import main
-          review = dict(correctness=95, complexity=100, edge_cases=90, code_quality=75, time_complexity='O(n)', space_complexity='O(1)', strengths='Good', issues='Overflow', improvements='Use wider type')
+          review = dict(correctness=95, complexity=100, edge_cases=90, code_quality=75, time_complexity='O(n)', space_complexity='O(1)', strengths='Good', issues='Overflow', improvements='Use wider type', corrected_code='// Use a wider type')
           assert main.review_score(review) == 91
           assert main.extract_resume('resume.txt', base64.b64encode(b'Embedded C').decode()) == 'Embedded C'
           with patch.dict('os.environ', {}, clear=True):
