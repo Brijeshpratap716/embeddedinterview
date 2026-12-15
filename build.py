@@ -25,7 +25,7 @@ TODAY = datetime.date.today().isoformat()
 import hashlib
 # version tag for static files, so browsers fetch fresh copies after every change
 ASSET_V = hashlib.sha1(b"".join(open(os.path.join(BASE, "static", f), "rb").read()
-                                for f in ("app.js", "style.css", "account.js", "account.css", "ai-code.js", "ai-interview.js", "ai-practice.css", "interview-admin.js", "interview-admin.css", "site-analytics.js"))).hexdigest()[:10]
+                                for f in ("app.js", "editor.js", "style.css", "account.js", "account.css", "ai-code.js", "ai-interview.js", "ai-practice.css", "interview-admin.js", "interview-admin.css", "site-analytics.js"))).hexdigest()[:10]
 DIFF = {"E": "Easy", "M": "Medium", "H": "Hard"}
 
 
@@ -186,6 +186,7 @@ def page(path, title, body, desc="", active="", schema=None):
   <div class="wrap copy">© {datetime.date.today().year} EmbeddedInterview.com. All rights reserved.<p>Unauthorized reproduction, redistribution, commercial reuse, or bulk scraping of original website content and source code is prohibited, except as permitted by law.</p></div>
 </footer>
 <script src="{root}static/account.js?v={ASSET_V}"></script>
+<script src="{root}static/editor.js?v={ASSET_V}"></script>
 <script src="{root}static/app.js?v={ASSET_V}"></script>
 <script src="{root}static/site-analytics.js?v={ASSET_V}" defer></script>
 <script data-goatcounter="https://embeddedinterview.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
@@ -650,7 +651,7 @@ def build_problems(problems):
 <div class="edtop"><select id="codeLang" aria-label="Programming language" title="Select programming language"><option value="c">C (GCC)</option><option value="cpp">C++ (G++)</option></select><span class="file" id="codeFile">solution.c</span>
 <span class="sp"></span><button class="ghost sm" id="resetCode" title="Restore the starter code">Reset</button><button class="ghost sm" id="copyCode">Copy</button><button class="btn run" id="runCode">▶ Run tests</button><button class="ghost sm" id="ai-code-open" type="button">AI review</button></div>
 <div class="edwrap"><pre class="gutter" id="gutter" aria-hidden="true">1</pre><div class="code-layer"><pre id="codeHighlight" aria-hidden="true"></pre><textarea id="code" aria-label="Solution code editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off">{html.escape(user_code)}</textarea></div></div>
-<div class="editor-footer"><span id="editorPosition">Ln 1, Col 1</span><span>Tabs: 8 · Ctrl / ⌘ + Enter to run</span></div>
+<div class="editor-footer"><span id="editorPosition">Ln 1, Col 1</span><span>Spaces: 4 · Ctrl / ⌘ + Space: suggest · Ctrl / ⌘ + Enter: run</span></div>
 <div class="test-panel">
 <div class="workspace-label test-label"><span>✓ &nbsp; Test cases</span><span id="testCount">Hidden checks</span></div>
 <div class="test-intro">All test cases are hidden. Run tests to see aggregate results.</div>

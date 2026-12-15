@@ -431,7 +431,7 @@ html.dark .qa summary:hover .qt{color:var(--accent)}
 .practice-ide .edtop{padding:10px 12px;background:#111a25}.practice-ide .edwrap{height:clamp(300px,43vh,530px);min-height:300px;flex:none}
 .practice-ide .gutter{color:#8192a5;background:#0d1117;border-right:1px solid #202b36;min-width:48px;padding-right:10px}
 .code-layer{flex:1;min-width:0;position:relative;overflow:hidden}
-.code-layer #codeHighlight,.code-layer #code{position:absolute;inset:0;margin:0;width:100%;height:100%;font:13.5px/1.6 var(--mono);padding:14px 16px 14px 8px;tab-size:8;white-space:pre;letter-spacing:normal;border:0;border-radius:0;box-sizing:border-box;overflow:auto;font-variant-ligatures:none}
+.code-layer #codeHighlight,.code-layer #code{position:absolute;inset:0;margin:0;width:100%;height:100%;font:13.5px/1.6 var(--mono);padding:14px 16px 14px 8px;tab-size:4;white-space:pre;letter-spacing:normal;border:0;border-radius:0;box-sizing:border-box;overflow:auto;font-variant-ligatures:none}
 .code-layer #codeHighlight{pointer-events:none;overflow:hidden;color:#e6edf3;background:var(--code-bg)}
 .code-layer #code{display:block;caret-color:#e6edf3;min-height:0}
 .code-layer #code.highlighted{color:transparent;background:transparent;-webkit-text-fill-color:transparent}
@@ -622,3 +622,5 @@ body.iv-meeting-open .ei-analytics-notice{display:none}
 }
 
 #testCases[hidden],#hiddenCaseNote[hidden]{display:none!important}
+
+.editor-caret-mirror{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;white-space:pre;box-sizing:border-box;font-variant-ligatures:none;overflow:visible;max-height:0}.editor-suggestions{position:absolute;z-index:5;width:min(310px,calc(100% - 8px));max-height:204px;overflow:auto;background:#172330;color:#e6edf3;border:1px solid #40566d;border-radius:7px;box-shadow:0 8px 24px #0008;font:13px/1.4 var(--mono);padding:3px}.editor-suggestions[hidden]{display:none!important}.editor-suggestion{display:flex;justify-content:space-between;gap:10px;padding:5px 8px;cursor:pointer;border-radius:4px}.editor-suggestion span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.editor-suggestion small{color:#a5b5c7;flex-shrink:0}.editor-suggestion.selected,.editor-suggestion:hover{background:#294966;color:#fff}

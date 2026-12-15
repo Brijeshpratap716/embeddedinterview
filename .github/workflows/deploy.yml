@@ -48,6 +48,12 @@ jobs:
         run: python3 scripts/check_problem_starters.py
       - name: Validate all C and C++ reference solutions (visible and hidden tests)
         run: python3 scripts/check_problem_solutions.py
+      - name: Validate smart C/C++ editor
+        run: |
+          node --check static/app.js
+          node --check static/editor.js
+          node --check static/ai-code.js
+          node scripts/check_editor.js
       - name: Validate interactive visual dry-run controls
         run: node scripts/check_visual_traces.js
       - name: Validate combined topic and star priority filters
