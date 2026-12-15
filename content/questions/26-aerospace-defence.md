@@ -2519,3 +2519,504 @@ Under DO-178C, DAL C requires statement coverage, DAL B requires decision covera
 MC/DC is required for DAL A because software failures at this assurance level could contribute to catastrophic aircraft failure conditions. It provides rigorous verification of complex decision logic while avoiding the exponential testing effort of exhaustive condition-combination testing.
 
 **Statement coverage verifies what code executes, decision coverage verifies which decisions are taken, and MC/DC verifies why a decision changes.**
+
+### Explain the aerospace software development lifecycle, V-model, requirements traceability, software verification, and validation. {M}
+
+## 1. Aerospace software development lifecycle (SDLC)
+
+The **aerospace software development lifecycle** is a structured process used to develop, verify, validate and maintain airborne software while satisfying applicable safety, reliability and certification requirements.
+
+Unlike conventional software development, aerospace software development places greater emphasis on:
+
+- Safety-critical requirements.
+- Bidirectional requirements traceability.
+- Deterministic software behavior.
+- Rigorous verification and validation.
+- Independent reviews and testing.
+- Configuration management.
+- Software quality assurance.
+- Certification evidence.
+
+**DO-178C** defines software lifecycle processes and development assurance objectives for airborne software according to its assigned Design Assurance Level (DAL).
+
+## 2. Aerospace software development lifecycle phases
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 540" width="100%" style="max-width:540px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Aerospace software development lifecycle phases">
+<rect x="5" y="3" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">System Requirements and Safety Assessment</text><text x="170" y="36" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Identify functionality, hazards and assurance levels</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="63" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Software Planning</text><text x="170" y="96" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Development, verification and certification plans</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="123" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Software Requirements</text><text x="170" y="156" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">High-Level Requirements (HLR)</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="183" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="200" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Software Design</text><text x="170" y="216" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Architecture and Low-Level Requirements (LLR)</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="243" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="260" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Software Implementation</text><text x="170" y="276" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Source code and coding standards</text><path d="M170 287 V300 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="303" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="320" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Software Integration</text><text x="170" y="336" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Executable object code and target integration</text><path d="M170 347 V360 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="363" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="380" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Verification and Validation</text><text x="170" y="396" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Reviews, testing and coverage analysis</text><path d="M170 407 V420 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="423" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="440" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Certification and Release</text><text x="170" y="456" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Compliance evidence and approved configuration</text><path d="M170 467 V480 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="483" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="500" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Maintenance</text><text x="170" y="516" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Change management and regression testing</text>
+</svg>
+
+These phases are a simplified representation. Verification, configuration management, quality assurance and certification coordination occur throughout the lifecycle, rather than only at the end.
+
+#### Phase-wise activities and deliverables
+
+| Phase | Activities | Deliverables |
+|---|---|---|
+| Planning | Define development processes, standards and verification strategies | PSAC, SDP, SVP, SCMP, SQAP |
+| Requirements | Define software functionality, interfaces and timing requirements | High-Level Requirements (HLR) |
+| Design | Define software architecture, algorithms and interfaces | Low-Level Requirements (LLR), architecture documents |
+| Implementation | Develop software according to requirements and coding standards | Source code |
+| Integration | Integrate software components with target hardware | Executable object code |
+| Verification | Reviews, analysis, testing and structural coverage | Test procedures, results and coverage reports |
+| Certification | Demonstrate satisfaction of applicable assurance objectives | Software Accomplishment Summary (SAS) |
+| Maintenance | Fix defects, manage changes and perform regression testing | Updated software baseline and verification evidence |
+
+The FAA recognizes DO-178C through Advisory Circular AC 20-115D as an acceptable means of demonstrating airborne software development assurance.
+
+---
+
+## 3. What is the V-model?
+
+The **V-model (Verification and Validation Model)** is a software development lifecycle model in which development activities are associated with corresponding verification and validation activities.
+
+The left side represents requirements decomposition and design, the bottom represents implementation, and the right side represents integration and verification.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 350" width="100%" style="max-width:540px;display:block;margin:1em auto;color:inherit" role="img" aria-label="V-model showing corresponding development, verification and validation activities">
+<text x="80" y="16" text-anchor="middle" font-size="11" font-weight="600" fill="#4085c8">Development</text><text x="280" y="16" text-anchor="middle" font-size="11" font-weight="600" fill="#16a34a">Verification &amp; Validation</text><rect x="5" y="30" width="135" height="38" rx="5" fill="#4085c8" fill-opacity=".12" stroke="#4085c8"/><text x="72.5" y="52" text-anchor="middle" font-size="9.5" font-weight="600" fill="currentColor">Operational needs</text><rect x="220" y="30" width="135" height="38" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="287.5" y="52" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">System validation</text><path d="M140 49 H220" fill="none" stroke="currentColor" opacity=".35" stroke-dasharray="4 3"/><path d="M72.5 68 L86.5 90" fill="none" stroke="#4085c8" stroke-width="1.5"/><path d="M273.5 90 L287.5 68" fill="none" stroke="#16a34a" stroke-width="1.5"/><rect x="19" y="90" width="135" height="38" rx="5" fill="#4085c8" fill-opacity=".12" stroke="#4085c8"/><text x="86.5" y="112" text-anchor="middle" font-size="9.5" font-weight="600" fill="currentColor">System requirements</text><rect x="206" y="90" width="135" height="38" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="273.5" y="112" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">System verification</text><path d="M154 109 H206" fill="none" stroke="currentColor" opacity=".35" stroke-dasharray="4 3"/><path d="M86.5 128 L100.5 150" fill="none" stroke="#4085c8" stroke-width="1.5"/><path d="M259.5 150 L273.5 128" fill="none" stroke="#16a34a" stroke-width="1.5"/><rect x="33" y="150" width="135" height="38" rx="5" fill="#4085c8" fill-opacity=".12" stroke="#4085c8"/><text x="100.5" y="172" text-anchor="middle" font-size="9.5" font-weight="600" fill="currentColor">High-level requirements</text><rect x="192" y="150" width="135" height="38" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="259.5" y="172" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">Software requirements tests</text><path d="M168 169 H192" fill="none" stroke="currentColor" opacity=".35" stroke-dasharray="4 3"/><path d="M100.5 188 L114.5 210" fill="none" stroke="#4085c8" stroke-width="1.5"/><path d="M245.5 210 L259.5 188" fill="none" stroke="#16a34a" stroke-width="1.5"/><rect x="47" y="210" width="135" height="38" rx="5" fill="#4085c8" fill-opacity=".12" stroke="#4085c8"/><text x="114.5" y="232" text-anchor="middle" font-size="9.5" font-weight="600" fill="currentColor">Architecture / LLR</text><rect x="178" y="210" width="135" height="38" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="245.5" y="232" text-anchor="middle" font-size="9" font-weight="600" fill="currentColor">Unit &amp; integration tests</text><path d="M182 229 H178" fill="none" stroke="currentColor" opacity=".35" stroke-dasharray="4 3"/><path d="M114 248 L180 285" fill="none" stroke="#4085c8" stroke-width="1.5"/><path d="M180 285 L246 248" fill="none" stroke="#16a34a" stroke-width="1.5"/><rect x="110" y="285" width="140" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="180" y="302" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Implementation</text><text x="180" y="318" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Source code</text><text x="180" y="344" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Dashed lines indicate corresponding verification activities</text>
+</svg>
+
+#### Left side of the V-model
+
+- Operational needs.
+- System requirements.
+- Software High-Level Requirements (HLR).
+- Software architecture.
+- Low-Level Requirements (LLR).
+
+#### Bottom of the V-model
+
+- Source code implementation.
+- Compilation and linking.
+- Executable object code generation.
+
+#### Right side of the V-model
+
+- Unit testing.
+- Software integration testing.
+- Software requirements-based testing.
+- Hardware/software integration testing.
+- System verification and validation.
+
+#### Relationship between development and testing
+
+| Development activity | Corresponding verification or validation |
+|---|---|
+| Operational needs | System validation |
+| System requirements | System verification |
+| Software HLR | High-level requirements-based testing |
+| Software architecture | Software integration testing |
+| Software LLR | Low-level requirements-based testing |
+| Source code | Code reviews and structural coverage analysis |
+
+**Important:** DO-178C does not mandate the V-model specifically. Organizations can use iterative or other lifecycle models, provided all applicable assurance objectives are satisfied.
+
+## 4. Software requirements: HLR vs LLR
+
+#### High-Level Requirements (HLR)
+
+HLRs define **what the software must do**.
+
+They describe functionality, input/output behavior, performance, interfaces, fault handling and timing constraints.
+
+For example:
+
+```text
+HLR-001:
+
+The software shall activate a high-temperature
+warning when a valid sensor temperature
+exceeds 100°C.
+
+The warning shall be updated within 10 ms
+of receiving a valid sensor measurement.
+```
+
+#### Low-Level Requirements (LLR)
+
+LLRs define detailed software behavior required to implement the high-level requirements.
+
+```text
+LLR-001:
+Compare the valid sensor temperature with
+the configured threshold of 100°C.
+
+LLR-002:
+Set the warning output to TRUE when the
+temperature is greater than the threshold.
+
+LLR-003:
+Set the warning output to FALSE when the
+temperature is less than or equal to
+the threshold.
+```
+
+#### Source code implementation
+
+```c
+#include <stdbool.h>
+
+#define TEMP_THRESHOLD 100
+
+bool check_temperature(int temperature)
+{
+    /* Implements LLR-001, LLR-002 and LLR-003 */
+
+    if (temperature > TEMP_THRESHOLD)
+    {
+        return true;
+    }
+
+    return false;
+}
+```
+
+This simplified example implements the threshold logic only. Sensor validity and the 10 ms timing requirement must be addressed through additional requirements, implementation and verification.
+
+#### HLR vs LLR comparison
+
+| Parameter | HLR | LLR |
+|---|---|---|
+| Focus | What software must do | Detailed software behavior |
+| Abstraction | Higher | Lower |
+| Content | Functionality, interfaces and performance | Algorithms, state transitions and detailed logic |
+| Derived from | System requirements allocated to software | HLR and software architecture |
+| Implementation | May require further decomposition | Sufficiently detailed for coding |
+| Verification | HLR-based testing and reviews | LLR-based testing and reviews |
+
+## 5. What is requirements traceability?
+
+**Requirements traceability** establishes relationships between requirements, software design, source code, test cases and verification results throughout the software lifecycle.
+
+It helps demonstrate that software requirements have been implemented and adequately verified, and that implementation elements are justified by requirements.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 360" width="100%" style="max-width:540px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Simplified bidirectional traceability chain">
+<rect x="5" y="3" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">System Requirement</text><text x="170" y="36" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">SYS-001</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4 M166 51 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="63" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">High-Level Requirement</text><text x="170" y="96" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">HLR-001</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4 M166 111 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="123" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Low-Level Requirements</text><text x="170" y="156" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">LLR-001, LLR-002, LLR-003</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4 M166 171 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="183" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="200" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Source Code</text><text x="170" y="216" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">temperature_monitor.c</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4 M166 231 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="243" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="260" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Test Cases</text><text x="170" y="276" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">TC-001, TC-002, TC-003</text><path d="M170 287 V300 m-4 -4 l4 4 l4 -4 M166 291 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="303" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="320" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Test Results</text><text x="170" y="336" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">PASS / FAIL and verification evidence</text>
+</svg>
+
+*Simplified bidirectional traceability chain. Test cases also trace directly to the requirements they verify.*
+
+#### Forward traceability
+
+Forward traceability ensures that a requirement can be traced to its implementation and verification evidence.
+
+```text
+Requirement → Design → Code → Verification
+```
+
+It helps identify missing implementation or verification activities.
+
+#### Backward traceability
+
+Backward traceability ensures that implementation and verification artifacts can be traced back to their originating requirements.
+
+```text
+Verification → Requirements
+Source Code → Design → Requirements
+```
+
+It helps identify unintended functionality, unnecessary code and unjustified requirements.
+
+#### Bidirectional traceability
+
+Bidirectional traceability combines forward and backward traceability.
+
+| Forward traceability | Backward traceability |
+|---|---|
+| Is every requirement implemented? | Why does this code exist? |
+| Is every requirement verified? | Which requirement does this test verify? |
+| Detects missing functionality | Detects unintended functionality |
+| Requirements to implementation | Implementation to requirements |
+
+Derived requirements that do not directly originate from higher-level requirements must be identified, justified and communicated to the appropriate system and safety processes.
+
+## 6. Requirements Traceability Matrix (RTM)
+
+A **Requirements Traceability Matrix (RTM)** records the relationships between requirements, implementation and verification artifacts.
+
+#### Example
+
+| HLR | LLR | Source code | Test case | Result |
+|---|---|---|---|---|
+| HLR-001 | LLR-001 | check_temperature() | TC-001 | Pass |
+| HLR-001 | LLR-002 | check_temperature() | TC-002 | Pass |
+| HLR-001 | LLR-003 | check_temperature() | TC-003 | Pass |
+| HLR-001 | Timing requirement | Temperature processing task | TC-004 | Pending |
+
+#### Corresponding test cases
+
+| Test ID | Input | Expected output |
+|---|---|---|
+| TC-001 | Temperature = 100°C | Warning OFF |
+| TC-002 | Temperature = 101°C | Warning ON |
+| TC-003 | Temperature = 99°C | Warning OFF |
+| TC-004 | Valid sensor measurement | Warning updated within 10 ms |
+
+<div style="border:1px solid #94a3b8;border-radius:10px;padding:16px;margin:16px 0"><small>Illustrative verification status</small><p><strong style="font-size:1.7em;color:#16a34a">75%</strong> — 3 of 4 test cases passed</p><progress value="75" max="100" style="width:100%;accent-color:#16a34a" aria-label="75 percent of test cases passed"></progress><div style="display:flex;justify-content:space-between"><span>3 Passed</span><span>1 Pending</span></div></div>
+
+Even though the functional test cases passed, the complete HLR cannot yet be considered fully verified because its timing requirement remains unverified.
+
+NASA software engineering guidance also emphasizes bidirectional traceability as part of software verification planning.
+
+#### Benefits of requirements traceability
+
+- Identifies missing requirements and test cases.
+- Detects unintended software functionality.
+- Supports change impact analysis.
+- Simplifies regression testing.
+- Supports software certification.
+- Improves requirements and verification completeness.
+
+---
+
+## 7. What is software verification?
+
+**Software verification** determines whether software lifecycle outputs satisfy their specified requirements and applicable development standards.
+
+It answers the question:
+
+**Are we building the product correctly?**
+
+Verification includes testing, reviews and analyses throughout software development.
+
+| Verification technique | Purpose |
+|---|---|
+| Requirements review | Verify correctness, consistency and completeness |
+| Design review | Verify architecture and detailed design |
+| Code review | Verify implementation and coding standards |
+| Static analysis | Detect potential defects without executing code |
+| Unit testing | Verify individual software components |
+| Integration testing | Verify interactions between components |
+| Requirements-based testing | Verify specified software behavior |
+| Structural coverage | Analyze which code structures were exercised |
+| WCET analysis | Verify execution timing constraints |
+| Robustness testing | Verify behavior under abnormal conditions |
+
+#### Normal range and robustness testing
+
+Consider an illustrative temperature monitoring application with separately specified sensor validity requirements.
+
+| Test category | Input | Expected behavior |
+|---|---|---|
+| Normal input | 80°C | Warning OFF |
+| Normal input | 120°C | Warning ON |
+| Boundary condition | 100°C | Warning OFF |
+| Boundary condition | 101°C | Warning ON |
+| Invalid input | Outside permitted sensor range | Configured fault response |
+| Communication failure | Sensor timeout | Report sensor fault |
+| Timing failure | Processing deadline exceeded | Configured health monitoring response |
+
+DO-178C emphasizes requirements-based testing, including normal-range and robustness test cases.
+
+## 8. What is software validation?
+
+**Software validation** determines whether software satisfies its intended use and operational needs in its intended environment.
+
+It answers the question:
+
+**Are we building the correct product?**
+
+Validation considers whether the specified behavior is actually suitable for the aircraft, crew and operational environment.
+
+#### Example
+
+Suppose the software requirement states:
+
+```text
+Activate a temperature warning when
+the temperature exceeds 100°C.
+```
+
+Verification confirms that the software correctly activates the warning at temperatures above 100°C.
+
+Validation determines whether:
+
+- 100°C is an appropriate safety threshold.
+- The warning is provided sufficiently early.
+- The warning is useful to the pilot or control system.
+- The sensor provides sufficiently accurate information.
+- The overall behavior satisfies the aircraft safety objectives.
+
+The software may pass every implementation test but still fail validation if the original requirement is incorrect.
+
+Validation of operational needs and system requirements is primarily addressed through system-level engineering processes, with software development and verification contributing supporting evidence.
+
+## 9. Verification vs validation
+
+| Parameter | Verification | Validation |
+|---|---|---|
+| Main question | Are we building the product correctly? | Are we building the correct product? |
+| Focus | Specified requirements | Intended use and operational needs |
+| Activities | Reviews, analysis and testing | Operational evaluation, analysis and testing |
+| Reference | Requirements and design specifications | Stakeholder needs and operational objectives |
+| Performed | Throughout development | Throughout requirements definition and product development |
+| Example | Verify warning activates above 100°C | Confirm 100°C is the correct warning threshold |
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 150" width="100%" style="max-width:540px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Verification and validation both contribute to correct and suitable software">
+<rect x="5" y="5" width="160" height="64" rx="5" fill="#4085c8" fill-opacity=".12" stroke="#4085c8"/><text x="85" y="23" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Verification</text><text x="85" y="40" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Software conforms to</text><text x="85" y="53" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">specified requirements</text><rect x="175" y="5" width="160" height="64" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="255" y="23" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Validation</text><text x="255" y="40" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Software satisfies its intended</text><text x="255" y="53" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">operational purpose</text><path d="M85 69 V91 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><path d="M255 69 V91 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="94" width="310" height="48" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="111" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Correct and suitable software</text><text x="170" y="127" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Both verification and validation are necessary</text>
+</svg>
+
+NASA distinguishes verification of specified requirements from validation of intended use and stakeholder needs.
+
+## 10. Testing levels in aerospace software
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 218" width="100%" style="max-width:540px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Testing levels in aerospace software">
+<rect x="5" y="5" width="330" height="45" rx="5" fill="#4085c8" fill-opacity=".12" stroke="#4085c8"/><text x="170" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">System testing</text><text x="170" y="38" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Complete aircraft or avionics system</text><rect x="20" y="58" width="300" height="45" rx="5" fill="#4085c8" fill-opacity=".12" stroke="#4085c8"/><text x="170" y="75" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Hardware/software integration testing</text><text x="170" y="91" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Software running with target hardware</text><rect x="32.5" y="111" width="275" height="45" rx="5" fill="#4085c8" fill-opacity=".12" stroke="#4085c8"/><text x="170" y="128" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Software integration testing</text><text x="170" y="144" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Interactions between software components</text><rect x="57.5" y="164" width="225" height="45" rx="5" fill="#4085c8" fill-opacity=".12" stroke="#4085c8"/><text x="170" y="181" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Unit testing</text><text x="170" y="197" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Individual functions and modules</text>
+</svg>
+
+#### Software-in-the-Loop (SIL) vs Hardware-in-the-Loop (HIL)
+
+| SIL | HIL |
+|---|---|
+| Software executes in a simulated environment | Software executes on actual target hardware connected to a simulated environment |
+| Hardware behavior may be simulated | Real processor and hardware interfaces are exercised |
+| Useful for early functional testing | Useful for hardware interaction and timing verification |
+| Easier to automate | More complex test infrastructure |
+| Lower infrastructure cost | Higher infrastructure cost |
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 180" width="100%" style="max-width:540px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Hardware-in-the-Loop testing architecture">
+<rect x="5" y="3" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Real-time environment simulator</text><text x="170" y="36" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Simulated sensors and aircraft dynamics</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4 M166 51 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="63" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Hardware interfaces</text><text x="170" y="96" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">CAN · ARINC 429 · AFDX · Digital I/O</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4 M166 111 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="123" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Actual avionics target hardware</text><text x="170" y="156" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Processor · RTOS · Device drivers · Application software</text>
+</svg>
+
+*Hardware-in-the-Loop testing architecture*
+
+HIL testing allows engineers to evaluate software behavior under normal, abnormal and simulated fault conditions without requiring every test to be performed on an actual aircraft.
+
+## 11. Structural coverage analysis
+
+After executing requirements-based tests, structural coverage analysis determines whether the required code structures have been exercised.
+
+| Coverage | Required DO-178C software levels |
+|---|---|
+| Statement coverage | DAL A, B, C |
+| Decision coverage | DAL A, B |
+| MC/DC | DAL A |
+
+If uncovered code is identified, engineers investigate whether it is caused by:
+
+- Missing test cases.
+- Incomplete requirements.
+- Dead code.
+- Deactivated code.
+- Unintended functionality.
+
+Achieving 100% structural coverage alone does not establish that all software requirements are correct or adequately verified.
+
+## 12. Important DO-178C lifecycle documents
+
+| Document | Full name | Purpose |
+|---|---|---|
+| PSAC | Plan for Software Aspects of Certification | Defines certification approach and compliance strategy |
+| SDP | Software Development Plan | Defines software development processes |
+| SVP | Software Verification Plan | Defines verification activities |
+| SCMP | Software Configuration Management Plan | Defines configuration and change management |
+| SQAP | Software Quality Assurance Plan | Defines quality assurance processes |
+| SRS | Software Requirements Standards | Defines requirements development rules |
+| SDS | Software Design Standards | Defines software design rules |
+| SCS | Software Code Standards | Defines coding guidelines |
+| SCI | Software Configuration Index | Identifies software baseline and configuration |
+| SAS | Software Accomplishment Summary | Summarizes software lifecycle compliance and accomplishments |
+
+Document abbreviations and packaging may vary between organizations, provided the applicable lifecycle data objectives are satisfied.
+
+## 13. Configuration management and change impact analysis
+
+Software Configuration Management (SCM) ensures that software artifacts are uniquely identified, version-controlled and protected from unauthorized modifications.
+
+It manages:
+
+- Requirements versions.
+- Source code versions.
+- Test procedures and results.
+- Compiler and toolchain versions.
+- Build configurations.
+- Software baselines.
+- Problem reports.
+- Change requests.
+
+#### Example of requirement change
+
+Suppose the temperature warning threshold changes from 100°C to 110°C.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 420" width="100%" style="max-width:540px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Requirement change impact analysis workflow">
+<rect x="5" y="3" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Change request</text><text x="170" y="36" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Threshold: 100°C → 110°C</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="63" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Impact analysis</text><text x="170" y="96" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Identify affected requirements, code and tests</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="123" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Safety assessment</text><text x="170" y="156" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Evaluate impact on aircraft safety</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="183" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="200" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Update requirements and design</text><text x="170" y="216" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Modify affected HLR and LLR</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="243" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="260" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Update source code</text><text x="170" y="276" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">TEMP_THRESHOLD = 110</text><path d="M170 287 V300 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="303" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="320" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Update and execute tests</text><text x="170" y="336" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Boundary tests and regression testing</text><path d="M170 347 V360 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/>
+<rect x="5" y="363" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="380" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Review and approve baseline</text><text x="170" y="396" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Update traceability and certification evidence</text>
+</svg>
+
+Bidirectional traceability helps engineers identify which software components and verification artifacts are affected by a requirement modification.
+
+## 14. Software Quality Assurance (SQA)
+
+Software Quality Assurance ensures that development and verification activities follow approved plans, standards and procedures.
+
+SQA responsibilities include:
+
+- Auditing software development processes.
+- Verifying adherence to approved plans.
+- Monitoring lifecycle data completeness.
+- Reviewing process deviations.
+- Ensuring appropriate configuration management.
+- Verifying that required reviews and approvals are completed.
+- Supporting certification activities.
+
+SQA primarily provides process assurance, whereas software verification evaluates the correctness of software lifecycle outputs.
+
+## 15. Independent verification
+
+Independent verification means that applicable verification activities are performed with the independence required by the assigned software level.
+
+For example, the engineer who develops a software requirement or source code may not be the person responsible for independently verifying that artifact.
+
+Higher software assurance levels generally require greater verification independence.
+
+The purpose is to reduce confirmation bias and improve the likelihood of detecting requirements, design and implementation defects.
+
+## 16. Popular aerospace software development tools
+
+| Tool | Purpose |
+|---|---|
+| IBM DOORS / DOORS Next | Requirements management and traceability |
+| Siemens Polarion | Requirements and application lifecycle management |
+| Jama Connect | Requirements management and traceability |
+| MATLAB/Simulink | Model-based development |
+| Git / ClearCase | Software configuration management |
+| LDRA | Static analysis, testing and code coverage |
+| VectorCAST | Unit testing and structural coverage |
+| dSPACE | Hardware-in-the-Loop testing |
+| NI TestStand | Automated test execution |
+
+Depending on the intended use of a tool, qualification under DO-330 may be required.
+
+## 17. Interview-ready answer
+
+The aerospace software development lifecycle is a structured development and verification process that includes planning, requirements analysis, architecture design, coding, integration, verification, configuration management, quality assurance and certification.
+
+The **V-model** associates each development phase with corresponding verification and validation activities, ensuring that testing is planned alongside requirements and design.
+
+**Requirements traceability** establishes bidirectional links between system requirements, high-level requirements, low-level requirements, source code, test cases and verification results. It helps identify missing functionality, unintended code and unverified requirements.
+
+**Verification** ensures that software satisfies its specified requirements through reviews, static analysis, requirements-based testing and structural coverage analysis.
+
+**Validation** ensures that the software satisfies its intended operational needs and system objectives.
+
+In aerospace development, these activities are performed according to applicable DO-178C objectives, depending on the assigned DAL, with appropriate documentation, configuration management and verification independence.
+
+**The objective of aerospace software development is not only to deliver working software but also to provide sufficient evidence that the software is correct, reliable, traceable and satisfies its applicable safety requirements.**
