@@ -3733,3 +3733,803 @@ Aerospace software generally prefers static memory allocation, bounded iterative
 MISRA C supports DO-178C software development assurance objectives, but MISRA compliance alone does not establish software certification.
 
 **The primary objective of MISRA C in aerospace software is to make software behavior predictable, analyzable, verifiable and less susceptible to hazardous programming errors.**
+
+### How do you design and debug a safety-critical embedded system that experiences intermittent crashes, memory corruption, missed deadlines, or communication failures? Explain watchdog timers, ECC, MPU/MMU protection, and exception handling. {H}
+
+## 1. Designing and debugging safety-critical embedded systems
+
+A safety-critical embedded system must be designed not only to perform its intended functionality but also to detect abnormal behavior, contain failures, preserve diagnostic information and recover according to predefined safety requirements.
+
+In aerospace systems, common software and hardware failures include:
+
+| Failure | Possible causes |
+|---|---|
+| Intermittent crash | Race condition, stack overflow, invalid pointer |
+| Memory corruption | Buffer overflow, DMA corruption, memory bit errors |
+| Missed deadline | CPU overload, priority inversion, excessive interrupt latency |
+| Communication failure | Bus errors, hardware faults, corrupted messages, timeouts |
+| System hang | Deadlock, infinite loop, peripheral failure |
+| Unexpected reset | Watchdog expiration, power failure, processor exception |
+
+A systematic debugging approach is essential because intermittent failures may occur only under specific timing, workload, environmental or hardware conditions.
+
+## 2. Safety-critical embedded system architecture
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 358" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Safety-critical embedded system architecture">
+<rect x="5" y="5" width="106" height="32" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="58" y="25" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">Flight control</text><path d="M58 37 V54 m-4 -4 l4 4 l4 -4 M54 41 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/><rect x="117" y="5" width="106" height="32" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="25" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">Navigation</text><path d="M170 37 V54 m-4 -4 l4 4 l4 -4 M166 41 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/><rect x="229" y="5" width="106" height="32" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="282" y="25" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">Health monitoring</text><path d="M282 37 V54 m-4 -4 l4 4 l4 -4 M278 41 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="56" width="330" height="100" rx="5" fill="#4085c8" fill-opacity=".12" stroke="#4085c8"/><text x="170" y="72" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Safety-critical RTOS</text><rect x="12" y="80" width="156" height="20" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="90" y="94" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Deterministic scheduler</text><rect x="172" y="80" width="156" height="20" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="250" y="94" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Partition isolation</text><rect x="12" y="103" width="156" height="20" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="90" y="117" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Exception handling</text><rect x="172" y="103" width="156" height="20" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="250" y="117" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Deadline monitoring</text><rect x="12" y="126" width="156" height="20" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="90" y="140" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Health management</text><rect x="172" y="126" width="156" height="20" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="250" y="140" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Diagnostic logging</text><path d="M170 156 V171 m-4 -4 l4 4 l4 -4 M166 160 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="173" width="330" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="190" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">BSP and device drivers</text><text x="170" y="206" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">DMA · Interrupts · Timers · Communication controllers</text><path d="M170 216 V231 m-4 -4 l4 4 l4 -4 M166 220 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="233" width="330" height="119" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="250" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Hardware safety mechanisms</text><rect x="12" y="260" width="156" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="90" y="276" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Hardware watchdog</text><rect x="172" y="260" width="156" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="250" y="276" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">ECC memory</text><rect x="12" y="287" width="156" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="90" y="303" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">MPU / MMU / IOMMU</text><rect x="172" y="287" width="156" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="250" y="303" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Redundant communication</text><rect x="12" y="314" width="156" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="90" y="330" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Independent power</text><rect x="172" y="314" width="156" height="23" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="250" y="330" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Fault detection hardware</text>
+</svg>
+
+A robust architecture implements multiple layers of protection so that the failure of one mechanism does not necessarily result in a system-level failure.
+
+## 3. Systematic debugging approach
+
+When debugging an intermittent failure, the first objective is to collect evidence before restarting the system or modifying the software.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 480" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Systematic debugging approach">
+<rect x="5" y="3" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Failure detected</text><text x="170" y="36" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Crash, timeout, memory corruption or deadline miss</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="63" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Preserve diagnostic information</text><text x="170" y="96" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Registers, stack, logs, timestamps and reset reason</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="123" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Identify the failing subsystem</text><text x="170" y="156" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Application, RTOS, driver or hardware</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="183" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="200" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Analyze the failure</text><text x="170" y="216" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Disassembly, memory, timing and communication traces</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="243" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="260" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Reproduce under controlled conditions</text><text x="170" y="276" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Stress testing, simulation or fault injection</text><path d="M170 287 V300 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="303" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="320" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Identify root cause</text><text x="170" y="336" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Establish evidence of the actual failure mechanism</text><path d="M170 347 V360 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="363" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="380" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Implement corrective action</text><text x="170" y="396" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Fix the defect and improve fault containment</text><path d="M170 407 V420 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="423" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="440" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Verify the fix</text><text x="170" y="456" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Regression, robustness, timing and coverage testing</text>
+</svg>
+
+Simply resetting the processor may restore functionality temporarily, but it does not resolve the underlying defect.
+
+---
+
+## 4. How do you debug intermittent crashes?
+
+#### Step 1: Collect crash information
+
+Capture as much relevant diagnostic information as possible:
+
+| Information | Purpose |
+|---|---|
+| Program Counter (PC) | Identify the instruction associated with the exception |
+| Stack Pointer (SP) | Inspect stack usage and corruption |
+| Link Register (LR) | Investigate function return addresses |
+| General-purpose registers | Identify register values and function arguments |
+| Exception syndrome | Determine the exception type |
+| Fault address | Identify the associated memory access |
+| Stack backtrace | Reconstruct the function call sequence |
+| Current task ID | Identify the affected RTOS task |
+| Reset reason | Determine whether a watchdog, power failure or other event caused reset |
+| Timestamp | Correlate the failure with other system events |
+
+#### Step 2: Analyze processor exception registers
+
+For an ARM Cortex-A processor running AArch64, important exception-related registers include:
+
+| Register | Purpose |
+|---|---|
+| `ESR_EL1` | Exception Syndrome Register |
+| `FAR_EL1` | Fault Address Register |
+| `ELR_EL1` | Exception Link Register |
+| `SPSR_EL1` | Saved Processor Status Register |
+| `SP_EL0` / `SP_EL1` | Stack pointers |
+| `VBAR_EL1` | Exception vector table base address |
+
+These registers are associated with exceptions handled at EL1. Exceptions handled at other exception levels have corresponding registers.
+
+#### Example: Data abort analysis
+
+```text
+ESR_EL1 = 0x96000005
+FAR_EL1 = 0x00000000
+ELR_EL1 = 0x80001234
+```
+
+The example ESR indicates a Data Abort from the current exception level, with a level-1 translation fault.
+
+A fault address of zero suggests a possible NULL pointer dereference.
+
+The disassembly at the exception address might contain:
+
+```asm
+LDR W1, [X0]
+```
+
+If register `X0` contains zero, the processor attempts to load data from virtual address zero.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 300" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Data abort analysis">
+<rect x="5" y="3" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">LDR W1, [X0]</text><text x="170" y="36" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">X0 = 0x00000000</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="63" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">MMU address translation</text><text x="170" y="96" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">No valid mapping for the address</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="123" width="330" height="44" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="170" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Data Abort exception</text><text x="170" y="156" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Processor transfers control to exception handler</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="183" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="200" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Exception register analysis</text><text x="170" y="216" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">ESR · FAR · ELR · SPSR</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="243" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="260" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Identify faulty C statement</text><text x="170" y="276" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Possible NULL pointer dereference</text>
+</svg>
+
+The validity of the fault address and the precise exception interpretation must be checked using the processor architecture documentation.
+
+#### Step 3: Map the crash address to source code
+
+Useful debugging commands include:
+
+```bash
+aarch64-none-elf-addr2line -f -C \
+    -e firmware.elf 0x80001234
+```
+
+```bash
+aarch64-none-elf-objdump -d -S firmware.elf
+```
+
+Using GDB:
+
+```bash
+info registers
+
+bt
+
+x/16i $pc
+
+x/32gx $sp
+```
+
+These commands help identify the instruction, source file, function, register state and stack contents.
+
+The ELF file and debug symbols must correspond to the exact software binary that experienced the crash.
+
+## 5. Exception handling
+
+An exception is an event that interrupts normal processor execution and transfers control to an exception handler.
+
+#### ARM AArch64 exception types
+
+| Exception | Description |
+|---|---|
+| Synchronous exception | Caused by instruction execution, such as a memory access fault |
+| IRQ | Normal hardware interrupt |
+| FIQ | Fast interrupt exception class |
+| SError | System error exception, commonly associated with asynchronous hardware errors |
+
+#### Exception handling flow
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 480" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Exception handling flow">
+<rect x="5" y="3" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Normal application execution</text><text x="170" y="36" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">CPU executes instructions</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="63" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Exception occurs</text><text x="170" y="96" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Invalid memory access or other processor fault</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="123" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">CPU exception entry</text><text x="170" y="156" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Save architectural exception state</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="183" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="200" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Exception vector table</text><text x="170" y="216" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Select appropriate exception entry</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="243" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="260" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Exception handler</text><text x="170" y="276" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Save additional registers and decode fault</text><path d="M170 287 V300 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="303" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="320" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Diagnostic information capture</text><text x="170" y="336" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Store fault address, register context and task state</text><path d="M170 347 V360 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="363" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="380" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Health monitoring</text><text x="170" y="396" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Evaluate configured recovery policy</text><path d="M170 407 V420 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="423" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="440" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Recovery or fault containment</text><text x="170" y="456" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Restart partition, failover or enter safe mode</text>
+</svg>
+
+On AArch64, exception return uses `ERET`, which restores processor state from `SPSR_ELx` and resumes execution at the address in `ELR_ELx`.
+
+Returning from an exception is appropriate only when the exception has been safely handled and execution can legitimately continue.
+
+#### ARM Cortex-M exception debugging
+
+For Cortex-M processors, commonly inspected registers include:
+
+| Register | Purpose |
+|---|---|
+| CFSR | Configurable Fault Status Register |
+| HFSR | HardFault Status Register |
+| MMFAR | Memory Management Fault Address Register |
+| BFAR | Bus Fault Address Register |
+| MSP | Main Stack Pointer |
+| PSP | Process Stack Pointer |
+| Stacked PC | Exception-associated instruction address |
+| Stacked xPSR | Saved processor status |
+
+Register availability varies across Cortex-M implementations.
+
+#### Illustrative exception record in C
+
+```c
+#include <stdint.h>
+
+typedef struct
+{
+    uint64_t pc;
+    uint64_t sp;
+    uint64_t lr;
+    uint64_t esr;
+    uint64_t far;
+    uint64_t spsr;
+
+    uint32_t task_id;
+    uint32_t reset_reason;
+
+} crash_record_t;
+
+static crash_record_t crash_record;
+```
+
+The low-level exception entry code captures the CPU context and passes it to the diagnostic handler.
+
+The handler should avoid dynamic allocation, uncontrolled blocking operations and dependencies on potentially corrupted subsystems.
+
+---
+
+## 6. Watchdog timers
+
+A **watchdog timer (WDT)** is a hardware or software monitoring mechanism that detects when a system stops operating correctly or fails to report expected progress.
+
+A hardware watchdog typically uses a counter that expires unless software refreshes it within the configured timeout.
+
+#### Watchdog architecture
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 260" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Hardware watchdog health monitoring architecture">
+<rect x="5" y="5" width="98" height="38" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="54" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Task A</text><text x="54" y="38" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Health checkpoint</text><path d="M54 43 V60 H170 V77" fill="none" stroke="currentColor" opacity=".6"/><rect x="121" y="5" width="98" height="38" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Task B</text><text x="170" y="38" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Health checkpoint</text><path d="M170 43 V60 H170 V77" fill="none" stroke="currentColor" opacity=".6"/><rect x="237" y="5" width="98" height="38" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="286" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Task C</text><text x="286" y="38" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Health checkpoint</text><path d="M286 43 V60 H170 V77" fill="none" stroke="currentColor" opacity=".6"/><rect x="55" y="77" width="230" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="94" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Health monitoring task</text><text x="170" y="110" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Verify progress of all critical tasks</text><path d="M170 121 V137 H80 V153 M170 137 H255 V153" fill="none" stroke="currentColor" /><rect x="5" y="153" width="150" height="42" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="80" y="170" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">All tasks healthy</text><text x="80" y="186" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Refresh watchdog</text><rect x="175" y="153" width="160" height="42" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="255" y="170" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Task failure detected</text><text x="255" y="186" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Stop refreshing watchdog</text><path d="M80 195 V215 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><path d="M255 195 V215 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><text x="80" y="232" text-anchor="middle" font-size="11" font-weight="600" fill="#16a34a">Normal operation</text><text x="255" y="232" text-anchor="middle" font-size="11" font-weight="600" fill="#dc2626">Watchdog expires</text><text x="255" y="248" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Configured recovery</text>
+</svg>
+
+#### Types of watchdog timers
+
+| Watchdog | Description |
+|---|---|
+| Hardware watchdog | Independent hardware timer that detects missing refreshes |
+| Software watchdog | Software-based monitoring of task progress |
+| Window watchdog | Requires refresh within a permitted timing window |
+| External watchdog | Separate hardware device providing additional independence |
+
+An external watchdog may provide protection against certain faults affecting the main processor or its internal watchdog.
+
+#### Interactive watchdog simulation
+
+<div class="avionics-watchdog-sim" style="border:1px solid #94a3b8;border-radius:12px;padding:16px;margin:16px 0">
+<strong>Watchdog timer simulation</strong>
+<label style="display:block;margin:12px 0">Watchdog timeout — <output data-timeout>100 ms</output><br><input type="range" min="20" max="200" step="10" value="100" data-wdt-timeout style="width:100%" aria-label="Watchdog timeout in milliseconds"></label>
+<label style="display:block;margin:12px 0">Time since last refresh — <output data-elapsed>60 ms</output><br><input type="range" min="0" max="250" step="5" value="60" data-wdt-elapsed style="width:100%" aria-label="Time since last refresh in milliseconds"></label>
+<progress data-meter max="100" value="60" style="width:100%;accent-color:#16a34a" aria-label="Watchdog timeout progress"></progress>
+<div style="display:flex;flex-wrap:wrap;gap:24px;margin:12px 0"><div>Remaining time<br><strong data-remaining>40 ms</strong></div><div>Watchdog state<br><strong data-state>Running</strong></div></div>
+<p data-message role="status">The watchdog must be refreshed before the timeout expires.</p>
+<button type="button" class="btn ghost" data-refresh>Refresh watchdog</button>
+</div>
+
+#### Watchdog implementation in C
+
+```c
+void health_monitor_task(void)
+{
+    for (;;)
+    {
+        if (flight_control_healthy() &&
+            navigation_healthy() &&
+            communication_healthy())
+        {
+            /* Refresh only when required
+               applications are healthy */
+            watchdog_refresh();
+        }
+        else
+        {
+            record_system_fault();
+
+            initiate_fault_recovery();
+        }
+
+        wait_for_next_period();
+    }
+}
+```
+
+A common design mistake is refreshing the watchdog unconditionally from a timer interrupt. The interrupt may continue executing even when important application tasks are deadlocked.
+
+Watchdog refresh should depend on meaningful task progress, deadline compliance and validated health checkpoints.
+
+NASA software reliability guidance includes watchdogs and timeout mechanisms as part of fault management design.
+
+---
+
+## 7. ECC (Error-Correcting Code) memory
+
+ECC memory uses additional check bits to detect and, for supported error patterns, correct corruption in stored memory data.
+
+It is particularly important in aerospace and spacecraft systems because memory corruption can result from electrical disturbances, hardware degradation and radiation-induced bit upsets.
+
+#### SECDED ECC
+
+A commonly used ECC mechanism is **SECDED (Single Error Correction, Double Error Detection)**.
+
+| Error | SECDED capability |
+|---|---|
+| No bit error | Return normal data |
+| Single-bit error | Detect and correct |
+| Double-bit error | Detect, but cannot correct |
+| Three or more bit errors | Not generally guaranteed to detect or correct |
+
+For example, some memory controllers use eight additional ECC bits to protect 64 bits of data.
+
+#### How does ECC work?
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 294" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="ECC encoding, decoding and SECDED error outcomes">
+<rect x="5" y="5" width="330" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">CPU writes memory</text><text x="170" y="38" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">64-bit application data</text><path d="M170 48 V63 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="65" width="330" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="82" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">ECC encoder</text><text x="170" y="98" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Generate eight additional check bits</text><path d="M170 108 V123 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="125" width="258" height="35" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><rect x="266" y="125" width="69" height="35" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="134" y="146" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">64-bit data</text><text x="300" y="146" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">8-bit ECC</text><path d="M170 160 V175 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="177" width="330" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="194" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">CPU reads memory</text><text x="170" y="210" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">ECC decoder calculates error syndrome</text><path d="M170 220 V234 H58 V248 M170 234 V248 M170 234 H282 V248" fill="none" stroke="currentColor" /><rect x="5" y="250" width="106" height="40" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="58" y="267" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">No error</text><text x="58" y="283" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Return data</text><rect x="117" y="250" width="106" height="40" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="170" y="267" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Single-bit</text><text x="170" y="283" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Correct data</text><rect x="229" y="250" width="106" height="40" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="282" y="267" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Double-bit</text><text x="282" y="283" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Report error</text>
+</svg>
+
+#### Interactive ECC demonstration
+
+<div class="avionics-ecc-sim" style="border:1px solid #94a3b8;border-radius:12px;padding:16px;margin:16px 0">
+<strong>SECDED error detection demonstration</strong>
+<p>Tap individual data bits to simulate memory corruption.</p>
+<small>Original data</small>
+<div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:8px 0"><span style="text-align:center;border:1px solid #94a3b8;border-radius:4px;padding:8px 0">1</span><span style="text-align:center;border:1px solid #94a3b8;border-radius:4px;padding:8px 0">0</span><span style="text-align:center;border:1px solid #94a3b8;border-radius:4px;padding:8px 0">1</span><span style="text-align:center;border:1px solid #94a3b8;border-radius:4px;padding:8px 0">1</span><span style="text-align:center;border:1px solid #94a3b8;border-radius:4px;padding:8px 0">0</span><span style="text-align:center;border:1px solid #94a3b8;border-radius:4px;padding:8px 0">0</span><span style="text-align:center;border:1px solid #94a3b8;border-radius:4px;padding:8px 0">1</span><span style="text-align:center;border:1px solid #94a3b8;border-radius:4px;padding:8px 0">0</span></div>
+<small>Stored data after bit corruption</small>
+<div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:8px 0"><button type="button" data-bit="0" aria-label="Toggle bit 1" aria-pressed="false" style="border:1px solid #94a3b8;border-radius:4px;padding:8px 0;background:transparent;color:inherit">1</button><button type="button" data-bit="1" aria-label="Toggle bit 2" aria-pressed="false" style="border:1px solid #94a3b8;border-radius:4px;padding:8px 0;background:transparent;color:inherit">0</button><button type="button" data-bit="2" aria-label="Toggle bit 3" aria-pressed="false" style="border:1px solid #94a3b8;border-radius:4px;padding:8px 0;background:transparent;color:inherit">1</button><button type="button" data-bit="3" aria-label="Toggle bit 4" aria-pressed="true" style="border:1px solid #dc2626;border-radius:4px;padding:8px 0;background:transparent;color:#dc2626">0</button><button type="button" data-bit="4" aria-label="Toggle bit 5" aria-pressed="false" style="border:1px solid #94a3b8;border-radius:4px;padding:8px 0;background:transparent;color:inherit">0</button><button type="button" data-bit="5" aria-label="Toggle bit 6" aria-pressed="false" style="border:1px solid #94a3b8;border-radius:4px;padding:8px 0;background:transparent;color:inherit">0</button><button type="button" data-bit="6" aria-label="Toggle bit 7" aria-pressed="false" style="border:1px solid #94a3b8;border-radius:4px;padding:8px 0;background:transparent;color:inherit">1</button><button type="button" data-bit="7" aria-label="Toggle bit 8" aria-pressed="false" style="border:1px solid #94a3b8;border-radius:4px;padding:8px 0;background:transparent;color:inherit">0</button></div>
+<p>Number of corrupted bits: <strong data-count>1</strong></p>
+<p data-result role="status">Single-bit error: correctable</p>
+<p><small>This is a conceptual demonstration, not an implementation of the ECC encoding algorithm.</small></p>
+<button type="button" class="btn ghost" data-restore>Restore original data</button>
+</div>
+
+#### How to handle ECC errors?
+
+For a correctable error:
+
+1. Hardware corrects the data.
+2. Record the affected memory address and error syndrome.
+3. Increment the correctable error counter.
+4. Perform memory scrubbing where supported.
+5. Monitor repeated errors in the same memory region.
+
+For an uncorrectable error:
+
+1. Detect and report the uncorrectable error.
+2. Prevent consumption of corrupted data.
+3. Isolate the affected component or memory region.
+4. Activate the configured recovery or redundancy mechanism.
+5. Preserve diagnostic information.
+
+#### What is memory scrubbing?
+
+Memory scrubbing periodically reads ECC-protected memory and corrects detected correctable errors, typically writing the corrected data back.
+
+This helps prevent multiple accumulated bit errors from exceeding ECC correction capabilities.
+
+**Important:** ECC cannot detect every form of software memory corruption. If a faulty program writes incorrect data through a normal memory transaction, the memory controller may generate valid ECC bits for that incorrect data.
+
+---
+
+## 8. MPU, MMU and IOMMU protection
+
+#### MPU (Memory Protection Unit)
+
+An MPU controls memory access permissions using configured memory regions.
+
+It can restrict:
+
+- Read access.
+- Write access.
+- Instruction execution.
+- Privileged and unprivileged access.
+- Access to protected peripheral regions.
+
+MPUs are commonly used in microcontrollers and real-time embedded processors.
+
+#### MMU (Memory Management Unit)
+
+An MMU performs virtual-to-physical address translation and enforces memory access permissions using translation tables.
+
+It provides capabilities such as:
+
+- Virtual address spaces.
+- Process and partition isolation.
+- Read-only memory protection.
+- Execute-never protection.
+- Unmapped guard pages.
+- Privilege-based access control.
+
+#### IOMMU (Input/Output Memory Management Unit)
+
+An IOMMU restricts and translates memory accesses initiated by DMA-capable devices.
+
+This is important because CPU MMU or MPU protection alone may not prevent unauthorized DMA accesses.
+
+#### Memory protection architecture
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 265" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="CPU and DMA memory protection architecture">
+<rect x="5" y="5" width="155" height="38" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="82.5" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">CPU</text><text x="82.5" y="38" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Application access</text><rect x="180" y="5" width="155" height="38" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="257.5" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">DMA device</text><text x="257.5" y="38" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Peripheral access</text><path d="M82 43 V65 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><path d="M257 43 V65 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="67" width="155" height="44" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="82.5" y="84" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">MMU / MPU</text><text x="82.5" y="100" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">CPU access protection</text><rect x="180" y="67" width="155" height="44" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="257.5" y="84" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">IOMMU</text><text x="257.5" y="100" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">DMA access protection</text><path d="M82 111 V137 H170 V155 M257 111 V137 H170" fill="none" stroke="currentColor" /><rect x="5" y="155" width="330" height="105" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="172" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Physical memory</text><rect x="13" y="185" width="102" height="52" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="64" y="202" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Partition A</text><text x="64" y="218" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Protected region</text><rect x="119" y="185" width="102" height="52" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="202" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Partition B</text><text x="170" y="218" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Protected region</text><rect x="225" y="185" width="102" height="52" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="276" y="202" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">DMA buffer</text><text x="276" y="218" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Protected region</text>
+</svg>
+
+#### MPU vs MMU vs IOMMU
+
+| Parameter | MPU | MMU | IOMMU |
+|---|---|---|---|
+| Primary purpose | Memory region protection | Address translation and protection | Device memory protection |
+| Address translation | Generally no | Yes | Yes, or protection-only modes |
+| Access initiator | CPU | CPU | DMA-capable devices |
+| Configuration | Memory regions | Translation tables | Device contexts and mappings |
+| Typical application | MCU and RTOS | Cortex-A, partitioned OS | DMA isolation |
+
+#### Example memory protection configuration
+
+| Memory region | Read | Write | Execute |
+|---|:---:|:---:|:---:|
+| Application code | Yes | No | Yes |
+| Application data | Yes | Yes | No |
+| Stack | Yes | Yes | No |
+| Guard region | No | No | No |
+| Other partition memory | No | No | No |
+| Authorized device registers | As required | As required | No |
+
+Such configurations help contain faults and detect invalid accesses before they propagate to other components.
+
+---
+
+## 9. How do you debug memory corruption?
+
+Memory corruption is particularly difficult to debug because the crash may occur long after the original invalid memory write.
+
+#### Common causes
+
+- Buffer overflow.
+- Stack overflow.
+- Use-after-free.
+- Dangling pointers.
+- Invalid array indexing.
+- Race conditions.
+- Incorrect DMA buffer addresses or lengths.
+- Cache coherency issues.
+- Invalid structure size or alignment assumptions.
+- Hardware memory faults.
+
+#### Example: Buffer overflow
+
+```c
+uint8_t buffer[8];
+
+buffer[10] = 0xFFU;
+```
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 145" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Out-of-bounds write corrupting adjacent memory">
+<rect x="5" y="30" width="26" height="40" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="18" y="22" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">0</text><text x="18" y="54" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">00</text><rect x="32.5" y="30" width="26" height="40" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="45.5" y="22" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">1</text><text x="45.5" y="54" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">00</text><rect x="60" y="30" width="26" height="40" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="73" y="22" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">2</text><text x="73" y="54" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">00</text><rect x="87.5" y="30" width="26" height="40" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="100.5" y="22" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">3</text><text x="100.5" y="54" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">00</text><rect x="115" y="30" width="26" height="40" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="128" y="22" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">4</text><text x="128" y="54" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">00</text><rect x="142.5" y="30" width="26" height="40" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="155.5" y="22" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">5</text><text x="155.5" y="54" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">00</text><rect x="170" y="30" width="26" height="40" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="183" y="22" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">6</text><text x="183" y="54" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">00</text><rect x="197.5" y="30" width="26" height="40" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="210.5" y="22" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">7</text><text x="210.5" y="54" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">00</text><rect x="225" y="30" width="26" height="40" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="238" y="22" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">8</text><text x="238" y="54" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">00</text><rect x="252.5" y="30" width="26" height="40" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="265.5" y="22" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">9</text><text x="265.5" y="54" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">00</text><rect x="280" y="30" width="26" height="40" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="293" y="22" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">10</text><text x="293" y="54" text-anchor="middle" font-size="10" font-weight="600" fill="#dc2626">FF</text><rect x="307.5" y="30" width="26" height="40" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="320.5" y="22" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">11</text><text x="320.5" y="54" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">00</text><path d="M5 78 V88 H223 V78 M225 78 V88 H335 V78" fill="none" stroke="currentColor" /><text x="114" y="103" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Valid buffer</text><text x="280" y="103" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Adjacent memory</text><text x="170" y="134" text-anchor="middle" font-size="11" font-weight="600" fill="#dc2626">Invalid write may corrupt unrelated data</text>
+</svg>
+
+#### Debugging techniques
+
+| Technique | Purpose |
+|---|---|
+| Hardware watchpoint | Stop execution when a particular address is accessed or modified |
+| Stack canary | Detect corruption near stack protection markers |
+| Stack watermark | Estimate maximum stack consumption |
+| MPU/MMU guard region | Trap unauthorized memory accesses |
+| AddressSanitizer | Detect supported memory safety violations in test builds |
+| Static analysis | Identify potential pointer and array errors |
+| ECC error logs | Investigate physical memory corruption |
+| JTAG debugger | Inspect CPU registers and memory |
+| DMA tracing | Verify DMA addresses, transfer sizes and ownership |
+
+Example GDB hardware watchpoint:
+
+```bash
+watch *(uint32_t *)0x20001000
+
+continue
+```
+
+If supported by the hardware, the debugger stops when the watched memory location changes due to a monitored CPU access.
+
+CPU watchpoints do not necessarily detect writes initiated by DMA devices.
+
+#### Stack overflow prevention
+
+- Analyze worst-case stack usage.
+- Allocate sufficient stack space for every task.
+- Use stack guard regions.
+- Avoid uncontrolled recursion.
+- Monitor stack high-water marks.
+- Include interrupt nesting in stack calculations.
+
+---
+
+## 10. How do you debug missed deadlines?
+
+A deadline miss occurs when a task fails to complete its required execution before the specified deadline.
+
+#### Example
+
+A flight control task has:
+
+```text
+Period   = 10 ms
+Deadline = 10 ms
+WCET     =  3 ms
+```
+
+However, under a particular workload, the task completes after 12 ms.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 145" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Illustrative response time of 12 ms and deadline of 10 ms">
+<rect x="15" y="40" width="49" height="35" rx="3" fill="#b45309"/><text x="40" y="61" text-anchor="middle" font-size="9" font-weight="400" fill="white">Blocking</text><rect x="65" y="40" width="99" height="35" rx="3" fill="#64748b"/><text x="115" y="61" text-anchor="middle" font-size="9" font-weight="400" fill="white">Interference</text><rect x="165" y="40" width="74" height="35" rx="3" fill="#2563eb"/><text x="202.5" y="61" text-anchor="middle" font-size="9" font-weight="400" fill="white">Execution</text><rect x="240" y="40" width="74" height="35" rx="3" fill="#dc2626"/><text x="277.5" y="61" text-anchor="middle" font-size="9" font-weight="400" fill="white">Preemption</text><path d="M265 15 V105" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="4 3"/><text x="265" y="12" text-anchor="middle" font-size="10" font-weight="600" fill="#dc2626">Deadline</text><text x="15" y="91" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">0</text><text x="65" y="91" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">2</text><text x="115" y="91" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">4</text><text x="165" y="91" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">6</text><text x="215" y="91" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">8</text><text x="265" y="91" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">10</text><text x="315" y="91" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">12</text><text x="170" y="111" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Time (ms)</text><text x="170" y="135" text-anchor="middle" font-size="11" font-weight="600" fill="#dc2626">Response time: 12 ms — Deadline missed by 2 ms</text>
+</svg>
+
+#### Possible causes
+
+| Cause | Investigation |
+|---|---|
+| CPU overload | Measure CPU utilization and task execution times |
+| Priority inversion | Inspect mutex ownership and task priorities |
+| High interrupt latency | Measure interrupt-disabled periods |
+| Long ISR execution | Profile interrupt handlers |
+| Excessive context switching | Inspect RTOS scheduler traces |
+| Cache misses | Analyze CPU performance counters |
+| Memory contention | Monitor shared memory and interconnect activity |
+| Blocking communication | Inspect driver and IPC timeouts |
+| Multicore interference | Analyze shared hardware resources |
+
+#### Deadline analysis
+
+A task's response time includes its execution time and all relevant delays.
+
+For a simplified example:
+
+<div style="text-align:center;margin:1em 0;font-size:1.15em">R = C + B + I</div>
+
+Where:
+
+- R = Worst-case response time.
+- C = Execution time.
+- B = Blocking time.
+- I = Interference from other execution activities.
+
+<div class="avionics-deadline-calc" style="border:1px solid #94a3b8;border-radius:12px;padding:16px;margin:16px 0">
+<strong>Deadline analysis calculator</strong>
+<p>Assumed task deadline: 10 ms</p>
+<label style="display:block;margin:12px 0">Execution time — <output data-value="0">3.0 ms</output><br><input type="range" min="0" max="15" step="0.5" value="3" data-delay="0" style="width:100%" aria-label="Execution time"></label>
+<label style="display:block;margin:12px 0">Blocking time — <output data-value="1">2.0 ms</output><br><input type="range" min="0" max="15" step="0.5" value="2" data-delay="1" style="width:100%" aria-label="Blocking time"></label>
+<label style="display:block;margin:12px 0">Interference — <output data-value="2">7.0 ms</output><br><input type="range" min="0" max="15" step="0.5" value="7" data-delay="2" style="width:100%" aria-label="Interference"></label>
+<div style="display:flex;flex-wrap:wrap;gap:24px;margin:12px 0"><div>Response time<br><strong data-response>12.0 ms</strong></div><div><span data-margin-label>Deadline exceeded by</span><br><strong data-margin>2.0 ms</strong></div></div>
+<p data-status role="status">Deadline missed</p>
+<p><small>Illustrative calculation. Actual worst-case interference must be established through appropriate schedulability analysis.</small></p>
+</div>
+
+#### Useful timing debugging tools
+
+- ARM Performance Monitoring Unit (PMU).
+- ARM CoreSight and ETM instruction trace.
+- Lauterbach TRACE32.
+- SEGGER SystemView.
+- Percepio Tracealyzer.
+- Logic analyzer.
+- Oscilloscope.
+- RTOS task scheduling traces.
+- Hardware cycle counters.
+
+For hard real-time systems, worst-case timing is more important than average execution time.
+
+---
+
+## 11. How do you debug communication failures?
+
+Aerospace systems may use ARINC 429, AFDX, MIL-STD-1553, CAN and other communication interfaces.
+
+Communication failures can originate from the physical layer, controller, driver, operating system or application.
+
+#### Layer-by-layer debugging
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 300" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Layer-by-layer communication debugging">
+<rect x="5" y="3" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Application layer</text><text x="170" y="36" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Incorrect data, stale messages, invalid encoding</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4 M166 51 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="63" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Protocol layer</text><text x="170" y="96" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">CRC, sequence numbers, addressing, timeouts</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4 M166 111 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="123" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Device driver</text><text x="170" y="156" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">DMA descriptors, interrupt handling, buffer ownership</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4 M166 171 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="183" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="200" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Communication controller</text><text x="170" y="216" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Status registers, error counters, controller configuration</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4 M166 231 l4 -4 l4 4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="243" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="260" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Physical layer</text><text x="170" y="276" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Signal integrity, wiring, transceiver, termination</text>
+</svg>
+
+#### Communication debugging checklist
+
+| Failure | Check |
+|---|---|
+| No transmitted data | Clock, pinmux, controller and transceiver configuration |
+| Missing receive messages | Filters, interrupts, RX buffers and addressing |
+| CRC or parity errors | Signal integrity and protocol configuration |
+| Lost messages | Queue overflow, DMA descriptors and bus utilization |
+| Communication timeout | Remote device health and response time |
+| Duplicate messages | Sequence handling and redundancy management |
+| Incorrect data | Endianness, alignment and encoding |
+| Intermittent bus errors | Wiring, termination, electromagnetic interference |
+| Stale sensor data | Timestamp, refresh period and application scheduling |
+
+#### Example: Communication timeout handling
+
+```c
+#include <stdbool.h>
+#include <stdint.h>
+
+#define MAX_RETRIES 3U
+
+bool receive_sensor_data(void)
+{
+    for (uint32_t retry = 0U;
+         retry < MAX_RETRIES;
+         retry++)
+    {
+        if (receive_message_with_timeout())
+        {
+            if (validate_received_message())
+            {
+                return true;
+            }
+        }
+    }
+
+    /* All permitted attempts failed */
+    report_fault(COMMUNICATION_FAILURE);
+
+    return false;
+}
+```
+
+Retries must be bounded by the application's deadline. Retrying indefinitely may create an additional timing failure.
+
+For redundant communication networks, the fault management policy may switch to another path when the primary path fails.
+
+## 12. Crash dump and persistent logging
+
+Intermittent failures are easier to investigate when the system retains diagnostic data across resets.
+
+#### Important information to preserve
+
+| Diagnostic data | Purpose |
+|---|---|
+| Exception registers | Determine exception cause |
+| CPU register context | Identify faulty instruction inputs |
+| Stack snapshot | Analyze function execution |
+| Task scheduling history | Identify timing and concurrency issues |
+| Communication error counters | Investigate protocol failures |
+| ECC error records | Identify memory hardware problems |
+| Watchdog reset reason | Determine why the watchdog expired |
+| Software version | Match the exact executable and source |
+| System uptime | Identify failure frequency and operating conditions |
+
+#### Persistent diagnostic architecture
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 360" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Persistent diagnostic architecture">
+<rect x="5" y="3" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Runtime diagnostic events</text><text x="170" y="36" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Task execution, communication and health information</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="63" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Preallocated ring buffer</text><text x="170" y="96" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Store recent events with timestamps</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="123" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Crash / watchdog event</text><text x="170" y="156" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Capture available failure context</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="183" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="200" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Retained memory or persistent storage</text><text x="170" y="216" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Preserve diagnostic record across reset</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="243" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="260" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Next boot</text><text x="170" y="276" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Validate and extract previous failure record</text><path d="M170 287 V300 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="303" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="320" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Offline analysis</text><text x="170" y="336" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Correlate logs, symbols and hardware traces</text>
+</svg>
+
+Persistent logging must itself have bounded resource consumption and should not interfere with safety-critical deadlines.
+
+Retained RAM contents must be validated after reset because not every type of reset preserves memory.
+
+---
+
+## 13. Fault injection testing
+
+Fault injection deliberately introduces controlled failures in a test environment to verify that safety mechanisms work as intended.
+
+| Injected fault | Expected response |
+|---|---|
+| Critical task stops reporting progress | Watchdog or health monitoring response |
+| Single-bit memory error | ECC correction and fault reporting |
+| Double-bit memory error | ECC detection and configured recovery |
+| Unauthorized memory access | MPU/MMU protection exception |
+| Stack overflow | Guard-region exception or stack monitoring detection |
+| Invalid communication CRC | Reject corrupted message |
+| Communication timeout | Bounded retry or alternate communication path |
+| Task deadline miss | Deadline monitoring and recovery |
+| Redundant processor failure | Fault isolation and failover |
+| Incorrect DMA access | IOMMU protection fault |
+
+Fault injection may be performed using:
+
+- Software-in-the-Loop (SIL).
+- Hardware-in-the-Loop (HIL).
+- Virtual platforms such as QEMU and Simics.
+- JTAG-based debugging.
+- Hardware-supported ECC fault injection.
+- Controlled communication fault simulation.
+
+Virtual platforms can help test software fault-handling logic, but target hardware verification remains important for hardware-specific timing, ECC behavior and electrical characteristics.
+
+## 14. Fault recovery strategy
+
+Fault recovery must be based on the system safety assessment and the criticality of the affected function.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 225" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Fault recovery strategy">
+<rect x="45" y="5" width="250" height="33" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Fault detected</text><path d="M170 38 V53 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="45" y="55" width="250" height="33" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="72" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Classify and isolate fault</text><path d="M170 88 V102 H85 V118 M170 102 H255 V118" fill="none" stroke="currentColor" /><rect x="5" y="120" width="160" height="54" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="85" y="137" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Recoverable fault</text><text x="85" y="151" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Retry, restart or</text><text x="85" y="164" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">correct error</text><rect x="175" y="120" width="160" height="54" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="255" y="137" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Unrecoverable fault</text><text x="255" y="151" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Isolate component</text><text x="255" y="164" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">or activate backup</text><path d="M85 174 V185 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><path d="M255 174 V185 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="187" width="330" height="36" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="204" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Validate resulting system state</text><text x="170" y="220" text-anchor="middle" font-size="9.5" font-weight="400" fill="currentColor">Normal, degraded or predefined safe operation</text>
+</svg>
+
+#### Recovery levels
+
+| Recovery level | Example |
+|---|---|
+| Operation level | Retry a failed communication |
+| Task level | Restart an isolated application task |
+| Partition level | Restart an ARINC 653 partition |
+| Device level | Reinitialize a communication controller |
+| Processor level | Perform a controlled processor reset |
+| System level | Switch to a redundant computer |
+| Operational level | Enter a predefined degraded or safe mode |
+
+Restarting a flight-critical processor is not necessarily the safest response. NASA guidance also highlights the importance of mitigating erroneous software behavior rather than relying only on reboot-based recovery.
+
+## 15. Safety mechanism comparison
+
+| Mechanism | Primary purpose | Typical fault detected or contained |
+|---|---|---|
+| Watchdog | Monitor system progress | Hang, deadlock, missed health checkpoint |
+| ECC | Memory data integrity | Supported physical memory bit errors |
+| MPU | Memory region isolation | Unauthorized CPU memory access |
+| MMU | Address translation and isolation | Translation and permission faults |
+| IOMMU | Device memory isolation | Unauthorized DMA access |
+| Exception handler | Capture and handle processor faults | Illegal instruction, memory fault |
+| CRC | Communication integrity | Corrupted message |
+| Stack guard | Stack protection | Stack overflow |
+| Deadline monitor | Timing verification | Missed execution deadline |
+| Redundancy | Maintain functionality after faults | Failure of an individual channel |
+| Diagnostic logging | Preserve failure evidence | Supports root-cause analysis |
+
+No individual mechanism provides complete system safety. These mechanisms must operate together as part of a defined fault management architecture.
+
+## 16. Aerospace software design best practices
+
+| Design area | Recommended approach |
+|---|---|
+| Memory management | Static or appropriately bounded allocation |
+| Task scheduling | Deterministic real-time scheduling |
+| Interrupt handling | Short, bounded ISRs |
+| Hardware polling | Explicit timeouts |
+| Pointer operations | Address, lifetime and bounds validation |
+| Shared resources | Controlled synchronization |
+| Fault detection | Watchdogs, ECC, CRC and health monitoring |
+| Fault containment | MPU/MMU/IOMMU and partition isolation |
+| Fault tolerance | Appropriate independent redundancy |
+| Debugging | Persistent logs and processor trace |
+| Verification | Requirements-based testing and structural coverage |
+| Robustness | Controlled fault injection and stress testing |
+| Coding standards | MISRA C or approved project-specific guidelines |
+| Development assurance | Applicable DO-178C objectives |
+
+## 17. Interview-ready answer
+
+To design and debug a safety-critical embedded system experiencing intermittent crashes, memory corruption, missed deadlines or communication failures, I would first capture diagnostic information, including CPU registers, exception syndrome, fault address, stack backtrace, task state, timestamps and reset reason.
+
+For intermittent crashes, I would analyze the exception registers, inspect the disassembly, map the failing instruction to source code and use hardware watchpoints or processor tracing to identify the root cause.
+
+For memory corruption, I would investigate buffer overflows, stack overflow, invalid pointers, DMA accesses and hardware memory errors using memory protection, stack monitoring and ECC diagnostics.
+
+For missed deadlines, I would analyze WCET, CPU utilization, interrupt latency, priority inversion, blocking time and scheduling interference.
+
+For communication failures, I would investigate controller registers, DMA descriptors, interrupt handling, protocol error counters, message integrity and physical signal quality.
+
+**Watchdog timers** detect failures in expected system progress.
+
+**ECC** detects and corrects supported memory bit errors.
+
+**MPU/MMU protection** prevents unauthorized CPU memory access and provides fault containment.
+
+**IOMMU protection** restricts unauthorized DMA access.
+
+**Exception handling** captures processor fault information and initiates the configured fault response.
+
+Finally, I would verify the corrective action using regression testing, fault injection, stress testing, timing analysis and applicable DO-178C verification activities.
+
+**The objective is not merely to restart a failed system, but to identify the root cause, contain the fault, maintain essential functionality and prevent the failure from recurring.**
+
+<script>
+(function(){
+  function each(selector,init){
+    document.querySelectorAll(selector).forEach(function(box){
+      if(box.dataset.initialized)return;
+      box.dataset.initialized='true';init(box);
+    });
+  }
+  each('.avionics-watchdog-sim',function(box){
+    const timeout=box.querySelector('[data-wdt-timeout]'),elapsed=box.querySelector('[data-wdt-elapsed]');
+    function refresh(){
+      const t=Number(timeout.value),e=Number(elapsed.value),expired=e>=t,color=expired?'#dc2626':'#16a34a';
+      box.querySelector('[data-timeout]').textContent=t+' ms';
+      box.querySelector('[data-elapsed]').textContent=e+' ms';
+      const meter=box.querySelector('[data-meter]');meter.value=Math.min(e/t*100,100);meter.style.accentColor=color;
+      box.querySelector('[data-remaining]').textContent=Math.max(t-e,0)+' ms';
+      const state=box.querySelector('[data-state]');state.textContent=expired?'Expired':'Running';state.style.color=color;
+      box.querySelector('[data-message]').textContent=expired?'The configured watchdog timeout response is triggered.':'The watchdog must be refreshed before the timeout expires.';
+    }
+    timeout.addEventListener('input',refresh);elapsed.addEventListener('input',refresh);
+    box.querySelector('[data-refresh]').addEventListener('click',function(){elapsed.value=0;refresh();});refresh();
+  });
+  each('.avionics-ecc-sim',function(box){
+    const original=[1,0,1,1,0,0,1,0],flipped=new Set([3]),bits=Array.from(box.querySelectorAll('[data-bit]'));
+    function refresh(){
+      bits.forEach(function(btn,i){
+        const changed=flipped.has(i);
+        btn.textContent=changed?1-original[i]:original[i];
+        btn.setAttribute('aria-pressed',String(changed));
+        btn.style.color=changed?'#dc2626':'inherit';btn.style.borderColor=changed?'#dc2626':'#94a3b8';
+      });
+      const n=flipped.size;box.querySelector('[data-count]').textContent=n;
+      const result=box.querySelector('[data-result]');
+      result.textContent=n===0?'No error':n===1?'Single-bit error: correctable':n===2?'Double-bit error: detected, not correctable':'Multiple-bit error: SECDED guarantees exceeded';
+      result.style.color=n===0?'#16a34a':n===1?'#b45309':'#dc2626';
+    }
+    bits.forEach(function(btn,i){btn.addEventListener('click',function(){if(flipped.has(i))flipped.delete(i);else flipped.add(i);refresh();});});
+    box.querySelector('[data-restore]').addEventListener('click',function(){flipped.clear();refresh();});refresh();
+  });
+  each('.avionics-deadline-calc',function(box){
+    const inputs=Array.from(box.querySelectorAll('[data-delay]'));
+    function refresh(){
+      let total=0;
+      inputs.forEach(function(input,i){const v=Number(input.value);total+=v;box.querySelector('[data-value="'+i+'"]').textContent=v.toFixed(1)+' ms';});
+      const missed=total>10,color=missed?'#dc2626':'#16a34a',out=box.querySelector('[data-response]');
+      out.textContent=total.toFixed(1)+' ms';out.style.color=color;
+      box.querySelector('[data-margin-label]').textContent=missed?'Deadline exceeded by':'Timing margin';
+      box.querySelector('[data-margin]').textContent=Math.abs(10-total).toFixed(1)+' ms';
+      const status=box.querySelector('[data-status]');status.textContent=missed?'Deadline missed':'Deadline satisfied';status.style.color=color;
+    }
+    inputs.forEach(function(input){input.addEventListener('input',refresh);});refresh();
+  });
+})();
+</script>
