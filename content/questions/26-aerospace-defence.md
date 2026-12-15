@@ -2050,3 +2050,472 @@ Fault detection, fault isolation, redundancy and fault recovery are essential me
 However, TMR cannot generally tolerate two faulty modules or common-cause failures.
 
 **The primary objective of fault-tolerant avionics software is not to guarantee that failures never occur, but to ensure that failures do not lead to unacceptable safety consequences.**
+
+### What are statement coverage, decision coverage, and Modified Condition/Decision Coverage (MC/DC)? Why is MC/DC required for DAL A software? {M}
+
+## 1. What is code coverage?
+
+**Code coverage (structural coverage)** is a software verification technique used to determine how thoroughly the structure of the source code has been exercised during testing.
+
+In aerospace software development, DO-178C defines different structural coverage objectives based on the assigned software assurance level.
+
+| Coverage type | What it verifies | Required software level |
+|---|---|---|
+| Statement coverage | Every executable statement is exercised | DAL A, B, C |
+| Decision coverage | Every decision produces both True and False outcomes | DAL A, B |
+| Modified Condition/Decision Coverage (MC/DC) | Every individual condition independently affects the decision outcome | DAL A |
+
+Higher-criticality software requires more rigorous structural coverage analysis because software defects can have more severe consequences for aircraft safety.
+
+## 2. Statement coverage
+
+Statement coverage measures whether every executable statement in the source code has been executed at least once during testing.
+
+<div style="text-align:center;margin:1em 0;font-size:1.1em">Statement coverage = (Executed statements / Total executable statements) × 100</div>
+
+#### Example in C
+
+```c
+void check_altitude(int altitude)
+{
+    if (altitude > 10000)
+    {
+        activate_warning();
+    }
+
+    update_display();
+}
+```
+
+Consider the following test case:
+
+| Test case | Altitude | Condition | Executed functions |
+|---|---:|---|---|
+| TC1 | 12000 | True | activate_warning(), update_display() |
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 250" width="100%" style="max-width:500px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Statement coverage: true path exercised, false path untested">
+<rect x="115" y="5" width="110" height="30" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="170" y="24" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">Start</text><path d="M170 35 V50" fill="none" stroke="#16a34a" stroke-width="2"/><path d="M170 50 L270 85 L170 120 L70 85 Z" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="89" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">altitude &gt; 10000?</text><path d="M70 85 H40 V135 H85" fill="none" stroke="#16a34a" stroke-width="2"/><text x="38" y="75" text-anchor="middle" font-size="11" font-weight="400" fill="#16a34a">True</text><path d="M270 85 H310 V192 H255" fill="none" stroke="#94a3b8" stroke-dasharray="5 4"/><text x="307" y="75" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">False</text><rect x="85" y="120" width="170" height="30" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="170" y="139" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">activate_warning()</text><path d="M170 150 V177" fill="none" stroke="#16a34a" stroke-width="2"/><rect x="85" y="177" width="170" height="30" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="170" y="196" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">update_display()</text><path d="M170 207 V225" fill="none" stroke="#16a34a" stroke-width="2"/><rect x="27" y="232" width="10" height="10" fill="#16a34a"/><rect x="185" y="232" width="10" height="10" fill="#94a3b8"/><text x="43" y="241" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">Executed path</text><text x="201" y="241" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">Untested path</text>
+</svg>
+
+| Statement coverage | Decision coverage |
+|---:|---:|
+| **100%** | **50%** |
+
+All executable statements have been exercised, but the False outcome of the `if` decision has not been tested.
+
+**Limitation:** Statement coverage does not guarantee that all decision outcomes or logical conditions have been verified.
+
+## 3. Decision coverage
+
+Decision coverage, often referred to as branch coverage, verifies that every possible outcome of a decision is exercised at least once.
+
+For a Boolean decision, both True and False outcomes must be tested.
+
+<div style="text-align:center;margin:1em 0;font-size:1.1em">Decision coverage = (Tested decision outcomes / Total decision outcomes) × 100</div>
+
+#### Example in C
+
+```c
+void check_altitude(int altitude)
+{
+    if (altitude > 10000)
+    {
+        activate_warning();
+    }
+
+    update_display();
+}
+```
+
+| Test case | Altitude | Decision | Executed functions |
+|---|---:|---|---|
+| TC1 | 12000 | True | activate_warning(), update_display() |
+| TC2 | 8000 | False | update_display() |
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 250" width="100%" style="max-width:500px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Both decision outcomes are exercised">
+<rect x="115" y="5" width="110" height="30" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="170" y="24" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">Start</text><path d="M170 35 V50" fill="none" stroke="#16a34a" stroke-width="2"/><path d="M170 50 L270 85 L170 120 L70 85 Z" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="89" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">altitude &gt; 10000?</text><path d="M70 85 H40 V135 H85" fill="none" stroke="#16a34a" stroke-width="2"/><text x="38" y="75" text-anchor="middle" font-size="11" font-weight="400" fill="#16a34a">True</text><path d="M270 85 H310 V192 H255" fill="none" stroke="#2563eb" stroke-width="2"/><text x="307" y="75" text-anchor="middle" font-size="11" font-weight="400" fill="#2563eb">False</text><rect x="85" y="120" width="170" height="30" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="170" y="139" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">activate_warning()</text><path d="M170 150 V177" fill="none" stroke="#16a34a" stroke-width="2"/><rect x="85" y="177" width="170" height="30" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" /><text x="170" y="196" text-anchor="middle" font-size="12" font-weight="400" fill="currentColor">update_display()</text><path d="M170 207 V225" fill="none" stroke="#16a34a" stroke-width="2"/><rect x="27" y="232" width="10" height="10" fill="#16a34a"/><rect x="185" y="232" width="10" height="10" fill="#2563eb"/><text x="43" y="241" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">Test case 1</text><text x="201" y="241" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">Test case 2</text>
+</svg>
+
+| Statement coverage | Decision coverage |
+|---:|---:|
+| **100%** | **100%** |
+
+#### Limitation of decision coverage
+
+Consider a decision containing multiple conditions:
+
+```c
+if (A && B)
+{
+    activate_warning();
+}
+```
+
+| Test case | A | B | Decision |
+|---|---|---|---|
+| TC1 | True | True | True |
+| TC2 | False | False | False |
+
+These two test cases achieve 100% decision coverage.
+
+However, they do not demonstrate whether condition A or condition B individually affects the decision outcome.
+
+This limitation is addressed by MC/DC.
+
+## 4. Modified Condition/Decision Coverage (MC/DC)
+
+**MC/DC** is a structural coverage criterion that verifies that every individual condition within a decision can independently influence the overall decision outcome.
+
+MC/DC requires that:
+
+- Every entry and exit point is exercised.
+- Every decision takes all possible outcomes.
+- Every condition takes both True and False outcomes.
+- Each condition is demonstrated to independently affect the decision outcome.
+
+MC/DC is more rigorous than statement coverage or decision coverage and is required for DO-178C Level A software.
+
+#### Example 1: Decision with two conditions
+
+```c
+void check_warning(bool altitude_low,
+                   bool speed_low)
+{
+    if (altitude_low && speed_low)
+    {
+        activate_warning();
+    }
+}
+```
+
+Here:
+
+- Condition A = `altitude_low`
+- Condition B = `speed_low`
+- Decision = `A && B`
+
+#### Complete truth table
+
+| Test case | A | B | Decision | Selected for MC/DC |
+|---|---:|---:|---:|---|
+| TC1 | 0 | 0 | 0 | No |
+| TC2 | 0 | 1 | 0 | Yes |
+| TC3 | 1 | 0 | 0 | Yes |
+| TC4 | 1 | 1 | 1 | Yes |
+
+To demonstrate the independent effect of A, compare TC2 and TC4.
+
+To demonstrate the independent effect of B, compare TC3 and TC4.
+
+**Independent effect of condition A**
+
+| Test case | A | B | Output |
+|---|---:|---:|---:|
+| TC2 | **0** | 1 | 0 |
+| TC4 | **1** | 1 | 1 |
+
+Only A changes. B remains constant. The decision changes from False to True.
+
+**Independent effect of condition B**
+
+| Test case | A | B | Output |
+|---|---:|---:|---:|
+| TC3 | 1 | **0** | 0 |
+| TC4 | 1 | **1** | 1 |
+
+Only B changes. A remains constant. The decision changes from False to True.
+
+Therefore, three test cases are sufficient to demonstrate MC/DC for this decision.
+
+## 5. MC/DC example with three conditions
+
+Consider an illustrative avionics warning application.
+
+```c
+void check_aircraft_warning(bool A,
+                            bool B,
+                            bool C)
+{
+    /*
+     * A = Aircraft is airborne
+     * B = Altitude is below threshold
+     * C = Speed is below threshold
+     */
+
+    if (A && (B || C))
+    {
+        activate_warning();
+    }
+}
+```
+
+The decision is:
+
+<div style="text-align:center;margin:1em 0;font-size:1.15em">D = A ∧ (B ∨ C)</div>
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 185" width="100%" style="max-width:500px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Logic diagram for A AND (B OR C)">
+<rect x="5" y="11" width="42" height="28" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="26" y="29" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">A</text><rect x="5" y="76" width="42" height="28" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="26" y="94" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">B</text><rect x="5" y="136" width="42" height="28" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="26" y="154" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">C</text><path d="M47 90 H90 V108 H120 M47 150 H90 V132 H120" fill="none" stroke="currentColor" /><path d="M115 92 Q143 120 115 148 Q165 148 185 120 Q165 92 115 92 Z" fill="#2563eb" fill-opacity=".12" stroke="#2563eb" stroke-width="1.5"/><text x="148" y="124" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">OR</text><path d="M185 120 H205 V90 H225 M47 25 H205 V65 H225" fill="none" stroke="currentColor" /><path d="M225 50 H250 A28 28 0 0 1 250 106 H225 Z" fill="#16a34a" fill-opacity=".12" stroke="#16a34a" stroke-width="1.5"/><text x="248" y="82" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">AND</text><path d="M278 78 H330" fill="none" stroke="currentColor" /><text x="304" y="68" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Output</text>
+</svg>
+
+#### Complete truth table
+
+| Test case | A | B | C | Decision | MC/DC test |
+|---|---:|---:|---:|---:|---|
+| TC1 | 0 | 0 | 0 | 0 | — |
+| TC2 | 0 | 0 | 1 | 0 | — |
+| TC3 | 0 | 1 | 0 | 0 | ✓ |
+| TC4 | 0 | 1 | 1 | 0 | — |
+| TC5 | 1 | 0 | 0 | 0 | ✓ |
+| TC6 | 1 | 0 | 1 | 1 | ✓ |
+| TC7 | 1 | 1 | 0 | 1 | ✓ |
+| TC8 | 1 | 1 | 1 | 1 | — |
+
+#### Independent condition pairs
+
+| Condition | Test pair | Fixed conditions | Output change |
+|---|---|---|---|
+| A | TC3 and TC7 | B = 1, C = 0 | 0 → 1 |
+| B | TC5 and TC7 | A = 1, C = 0 | 0 → 1 |
+| C | TC5 and TC6 | A = 1, B = 0 | 0 → 1 |
+
+Only four test cases are required for this example.
+
+#### Interactive MC/DC demonstration
+
+Select test cases from the truth table and observe how statement, decision and MC/DC coverage change.
+
+<div class="avionics-mcdc-sim" style="border:1px solid #94a3b8;border-radius:12px;padding:16px;margin:16px 0">
+<strong>MC/DC coverage simulator</strong>
+<table style="width:100%">
+<thead><tr><th>Test</th><th>A</th><th>B</th><th>C</th><th>Output</th></tr></thead>
+<tbody>
+<tr><td><label><input type="checkbox" data-case="0" > TC1</label></td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td><label><input type="checkbox" data-case="1" > TC2</label></td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
+<tr><td><label><input type="checkbox" data-case="2" checked> TC3</label></td><td>0</td><td>1</td><td>0</td><td>0</td></tr>
+<tr><td><label><input type="checkbox" data-case="3" > TC4</label></td><td>0</td><td>1</td><td>1</td><td>0</td></tr>
+<tr><td><label><input type="checkbox" data-case="4" checked> TC5</label></td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td><label><input type="checkbox" data-case="5" checked> TC6</label></td><td>1</td><td>0</td><td>1</td><td>1</td></tr>
+<tr><td><label><input type="checkbox" data-case="6" checked> TC7</label></td><td>1</td><td>1</td><td>0</td><td>1</td></tr>
+<tr><td><label><input type="checkbox" data-case="7" > TC8</label></td><td>1</td><td>1</td><td>1</td><td>1</td></tr>
+</tbody></table>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:12px;margin:16px 0">
+<div>Action statement<br><strong data-score="stmt">100%</strong><progress max="100" value="100" data-meter="stmt" style="width:100%" aria-label="Action statement coverage"></progress></div><div>Decision<br><strong data-score="decision">100%</strong><progress max="100" value="100" data-meter="decision" style="width:100%" aria-label="Decision coverage"></progress></div><div>MC/DC<br><strong data-score="mcdc">100%</strong><progress max="100" value="100" data-meter="mcdc" style="width:100%" aria-label="MC/DC coverage"></progress></div>
+</div>
+<div>Condition A: <span data-pair="0">TC3 and TC7</span></div><div>Condition B: <span data-pair="1">TC5 and TC7</span></div><div>Condition C: <span data-pair="2">TC5 and TC6</span></div>
+<p><small>Selected test cases: <span data-count>4</span> out of 8. This simulator evaluates logical independence for the example decision.</small></p>
+<div style="display:flex;flex-wrap:wrap;gap:8px">
+<button type="button" class="btn ghost" data-select="2,4,5,6">MC/DC test set</button><button type="button" class="btn ghost" data-select="0,7">Decision coverage only</button><button type="button" class="btn ghost" data-select="0,1,2,3,4,5,6,7">Select all</button><button type="button" class="btn ghost" data-select="">Clear</button>
+</div>
+</div>
+<script>
+(function(){
+  document.querySelectorAll('.avionics-mcdc-sim').forEach(function(box){
+    if(box.dataset.initialized) return;
+    box.dataset.initialized='true';
+    const inputs=Array.from(box.querySelectorAll('[data-case]'));
+    const cases=Array.from({length:8},function(_,i){
+      const a=(i>>2)&1,b=(i>>1)&1,c=i&1;
+      return {i,a,b,c,d:a&&(b||c)?1:0};
+    });
+    function refresh(){
+      const active=cases.filter(function(c){return inputs[c.i].checked;});
+      const keys=['a','b','c'];
+      const pairs=keys.map(function(k){
+        for(const x of active) for(const y of active)
+          if(x[k]!==y[k]&&x.d!==y.d&&keys.filter(function(v){return v!==k;}).every(function(v){return x[v]===y[v];}))
+            return [x.i+1,y.i+1];
+        return null;
+      });
+      const scores={stmt:active.some(function(x){return x.d===1;})?100:0,decision:new Set(active.map(function(x){return x.d;})).size*50,mcdc:pairs.filter(Boolean).length/3*100};
+      Object.keys(scores).forEach(function(k){
+        box.querySelector('[data-score="'+k+'"]').textContent=Math.round(scores[k])+'%';
+        const meter=box.querySelector('[data-meter="'+k+'"]');
+        meter.value=scores[k];
+        meter.style.accentColor=scores[k]===100?'#16a34a':'#d97706';
+      });
+      pairs.forEach(function(pair,i){
+        box.querySelector('[data-pair="'+i+'"]').textContent=pair?'TC'+pair[0]+' and TC'+pair[1]:'No independence pair';
+      });
+      box.querySelector('[data-count]').textContent=active.length;
+    }
+    inputs.forEach(function(input){input.addEventListener('change',refresh);});
+    box.querySelectorAll('[data-select]').forEach(function(btn){
+      btn.addEventListener('click',function(){
+        const values=btn.dataset.select?btn.dataset.select.split(',').map(Number):[];
+        inputs.forEach(function(input,i){input.checked=values.includes(i);});
+        refresh();
+      });
+    });
+    refresh();
+  });
+})();
+</script>
+
+## 6. Condition coverage vs decision coverage vs MC/DC
+
+Condition coverage verifies that each individual Boolean condition takes both True and False values. However, it does not necessarily demonstrate that the condition independently affects the overall decision.
+
+| Coverage type | All statements executed | All decision outcomes | Individual conditions tested | Independent condition effect |
+|---|:---:|:---:|:---:|:---:|
+| Statement | Yes | No | No | No |
+| Decision | Yes | Yes | No | No |
+| Condition | Not guaranteed | Not guaranteed | Yes | No |
+| MC/DC | Yes | Yes | Yes | Yes |
+| Multiple condition coverage | Yes | Yes | Yes | Yes, for independently controllable conditions |
+
+Multiple Condition Coverage (MCC) additionally requires testing all possible condition combinations.
+
+## 7. How many test cases are required for MC/DC?
+
+For many decisions containing N independently controllable Boolean conditions, MC/DC can be achieved using N+1 carefully selected test cases.
+
+Exhaustive multiple condition coverage requires testing all 2<sup>N</sup> combinations.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 335" width="100%" style="max-width:500px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Comparison of N+1 example MC/DC tests and 2 to the power N exhaustive tests on a logarithmic scale">
+<rect x="5" y="7" width="10" height="10" fill="#2563eb"/><rect x="185" y="7" width="10" height="10" fill="#d97706"/><text x="20" y="16" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">MC/DC (N+1 example)</text><text x="200" y="16" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">Exhaustive (2ᴺ)</text><text x="5" y="36" text-anchor="start" font-size="11" font-weight="600" fill="currentColor">2 conditions</text><rect x="5" y="41" width="275" height="9" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="41" width="43.58646876983179" height="9" rx="3" fill="#2563eb"/><rect x="5" y="55" width="275" height="9" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="55" width="55" height="9" rx="3" fill="#d97706"/><text x="335" y="50" text-anchor="end" font-size="10" font-weight="400" fill="currentColor">3</text><text x="335" y="64" text-anchor="end" font-size="10" font-weight="400" fill="currentColor">4</text><text x="5" y="86" text-anchor="start" font-size="11" font-weight="600" fill="currentColor">3 conditions</text><rect x="5" y="91" width="275" height="9" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="91" width="55" height="9" rx="3" fill="#2563eb"/><rect x="5" y="105" width="275" height="9" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="105" width="82.5" height="9" rx="3" fill="#d97706"/><text x="335" y="100" text-anchor="end" font-size="10" font-weight="400" fill="currentColor">4</text><text x="335" y="114" text-anchor="end" font-size="10" font-weight="400" fill="currentColor">8</text><text x="5" y="136" text-anchor="start" font-size="11" font-weight="600" fill="currentColor">4 conditions</text><rect x="5" y="141" width="275" height="9" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="141" width="63.85302260940246" height="9" rx="3" fill="#2563eb"/><rect x="5" y="155" width="275" height="9" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="155" width="110" height="9" rx="3" fill="#d97706"/><text x="335" y="150" text-anchor="end" font-size="10" font-weight="400" fill="currentColor">5</text><text x="335" y="164" text-anchor="end" font-size="10" font-weight="400" fill="currentColor">16</text><text x="5" y="186" text-anchor="start" font-size="11" font-weight="600" fill="currentColor">5 conditions</text><rect x="5" y="191" width="275" height="9" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="191" width="71.0864687698318" height="9" rx="3" fill="#2563eb"/><rect x="5" y="205" width="275" height="9" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="205" width="137.5" height="9" rx="3" fill="#d97706"/><text x="335" y="200" text-anchor="end" font-size="10" font-weight="400" fill="currentColor">6</text><text x="335" y="214" text-anchor="end" font-size="10" font-weight="400" fill="currentColor">32</text><text x="5" y="236" text-anchor="start" font-size="11" font-weight="600" fill="currentColor">8 conditions</text><rect x="5" y="241" width="275" height="9" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="241" width="87.17293753966358" height="9" rx="3" fill="#2563eb"/><rect x="5" y="255" width="275" height="9" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="255" width="220" height="9" rx="3" fill="#d97706"/><text x="335" y="250" text-anchor="end" font-size="10" font-weight="400" fill="currentColor">9</text><text x="335" y="264" text-anchor="end" font-size="10" font-weight="400" fill="currentColor">256</text><text x="5" y="286" text-anchor="start" font-size="11" font-weight="600" fill="currentColor">10 conditions</text><rect x="5" y="291" width="275" height="9" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="291" width="95.13436951252568" height="9" rx="3" fill="#2563eb"/><rect x="5" y="305" width="275" height="9" rx="3" fill="#94a3b8" fill-opacity=".15"/><rect x="5" y="305" width="275" height="9" rx="3" fill="#d97706"/><text x="335" y="300" text-anchor="end" font-size="10" font-weight="400" fill="currentColor">11</text><text x="335" y="314" text-anchor="end" font-size="10" font-weight="400" fill="currentColor">1024</text>
+</svg>
+
+*Logarithmic scale. N+1 illustrates an achievable MC/DC test-set size for many simple decisions, not a universal guarantee.*
+
+| Number of conditions | MC/DC (N+1 example) | Exhaustive testing |
+|---:|---:|---:|
+| 2 | 3 | 4 |
+| 3 | 4 | 8 |
+| 4 | 5 | 16 |
+| 5 | 6 | 32 |
+| 10 | 11 | 1024 |
+| 20 | 21 | 1,048,576 |
+
+Complex decisions, coupled conditions and infeasible input combinations may require additional analysis or more test cases.
+
+MC/DC provides a practical balance between verification rigor and testing effort.
+
+## 8. Why is MC/DC required for DAL A software?
+
+DAL A is the highest software assurance level under DO-178C. A failure associated with Level A software could contribute to catastrophic aircraft failure conditions.
+
+Examples of potentially DAL A software include flight control, critical engine control and other functions necessary for continued safe flight and landing.
+
+MC/DC is required for several reasons:
+
+- **Detect hidden logical defects:** Identifies conditions whose individual behavior was not adequately verified.
+- **Verify complex decision logic:** Ensures each condition can independently affect a decision.
+- **Improve verification rigor:** Goes beyond simply executing every statement or branch.
+- **Reduce testing complexity:** Provides stronger coverage without necessarily testing every possible combination.
+- **Support certification:** Provides structural coverage evidence for the highest-criticality software.
+
+NASA and FAA-related guidance identify MC/DC as an important verification criterion for the most critical airborne software.
+
+## 9. DO-178C structural coverage requirements
+
+| Coverage objective | DAL A | DAL B | DAL C | DAL D | DAL E |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Statement coverage | ✓ | ✓ | ✓ | — | — |
+| Decision coverage | ✓ | ✓ | — | — | — |
+| MC/DC | ✓ | — | — | — | — |
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 190" width="100%" style="max-width:500px;display:block;margin:1em auto;color:inherit" role="img" aria-label="DO-178C structural coverage levels">
+<text x="5" y="20" text-anchor="start" font-size="11" font-weight="600" fill="currentColor">DAL A</text><rect x="82" y="8" width="250" height="12" rx="3" fill="#dc2626"/><text x="82" y="36" text-anchor="start" font-size="11" font-weight="400" fill="currentColor">Modified Condition/Decision Coverage</text><text x="5" y="66" text-anchor="start" font-size="11" font-weight="600" fill="currentColor">DAL B</text><rect x="82" y="54" width="175" height="12" rx="3" fill="#d97706"/><text x="82" y="82" text-anchor="start" font-size="11" font-weight="400" fill="currentColor">Decision coverage</text><text x="5" y="112" text-anchor="start" font-size="11" font-weight="600" fill="currentColor">DAL C</text><rect x="82" y="100" width="100" height="12" rx="3" fill="#16a34a"/><text x="82" y="128" text-anchor="start" font-size="11" font-weight="400" fill="currentColor">Statement coverage</text><text x="5" y="158" text-anchor="start" font-size="11" font-weight="600" fill="currentColor">DAL D / E</text><text x="82" y="174" text-anchor="start" font-size="11" font-weight="400" fill="currentColor">No structural coverage objective</text>
+</svg>
+
+## 10. How is MC/DC performed in aerospace software development?
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 420" width="100%" style="max-width:500px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Requirements-based testing and structural coverage analysis workflow">
+<rect x="15" y="3" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="20" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Software Requirements</text><text x="170" y="36" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">HLR and LLR</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="63" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="80" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Requirements-Based Test Cases</text><text x="170" y="96" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Normal and robustness test cases</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="123" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="140" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Execute Tests</text><text x="170" y="156" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Target or justified test environment</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="183" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="200" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Collect Structural Coverage</text><text x="170" y="216" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Instrumented code or execution traces</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="243" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="260" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Analyze Coverage</text><text x="170" y="276" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Statement, decision and MC/DC</text><path d="M170 287 V300 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="303" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="320" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Resolve Coverage Gaps</text><text x="170" y="336" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Missing tests, requirements or unintended code</text><path d="M170 347 V360 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="363" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8" /><text x="170" y="380" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Verification Evidence</text><text x="170" y="396" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Coverage report and certification evidence</text>
+</svg>
+
+DO-178C emphasizes **requirements-based testing**, not simply writing tests to achieve 100% code coverage.
+
+If uncovered code is identified, engineers must investigate whether it results from missing test cases, incomplete requirements, dead code, deactivated code or unintended functionality.
+
+For Level A software, additional verification is also necessary when compiler-generated object code cannot be directly traced to source code.
+
+## 11. Impact of short-circuit evaluation in C
+
+Consider:
+
+```c
+if (A && B)
+{
+    activate_warning();
+}
+```
+
+In C, if A is False, condition B is not evaluated.
+
+Similarly:
+
+```c
+if (A || B)
+{
+    activate_warning();
+}
+```
+
+If A is True, condition B is not evaluated.
+
+This is known as **short-circuit evaluation**.
+
+| Expression | A | Is B evaluated? |
+|---|---|---|
+| A && B | False | No |
+| A && B | True | Yes |
+| A &#124;&#124; B | False | Yes |
+| A &#124;&#124; B | True | No |
+
+MC/DC coverage tools must correctly account for short-circuit evaluation and the applicable MC/DC interpretation.
+
+Two common approaches are:
+
+| Approach | Description |
+|---|---|
+| Unique-cause MC/DC | Change one condition while keeping all other condition values fixed |
+| Masking MC/DC | Allows certain other conditions to change when their effects on the decision are logically masked |
+
+The examples above demonstrate unique-cause independence using logical input values.
+
+## 12. Popular code coverage tools
+
+| Tool | Application |
+|---|---|
+| LDRA Testbed | Structural coverage and static analysis |
+| VectorCAST | Unit testing and structural coverage analysis |
+| Parasoft C/C++test | Embedded software testing and coverage |
+| Rapita RapiCover | Structural coverage for embedded systems |
+| GNATcoverage | Structural coverage including MC/DC |
+| Qt Coco | C/C++ code coverage analysis |
+
+When a tool is used to satisfy certification objectives, tool qualification under DO-330 may be necessary depending on its intended use and whether its results are independently verified.
+
+## 13. Does 100% MC/DC guarantee bug-free software?
+
+**No.** Achieving 100% MC/DC does not guarantee that software is free of defects.
+
+MC/DC alone cannot guarantee the absence of:
+
+- Incorrect or incomplete requirements.
+- Race conditions and deadlocks.
+- Memory corruption.
+- Timing violations.
+- Integer overflow.
+- Incorrect boundary handling.
+- Hardware interaction failures.
+- Common-cause software defects.
+
+Therefore, MC/DC must be combined with requirements-based testing, static analysis, code reviews, integration testing, robustness testing, timing analysis and other applicable DO-178C verification activities.
+
+## 14. Interview-ready answer
+
+Statement coverage ensures that every executable statement is executed at least once during testing.
+
+Decision coverage ensures that every decision produces both True and False outcomes.
+
+Modified Condition/Decision Coverage (MC/DC) additionally ensures that every individual condition within a decision independently affects the overall decision outcome.
+
+For example, for a decision `A && B`, three test cases — `(1,1)`, `(0,1)` and `(1,0)` — demonstrate the independent effects of A and B.
+
+Under DO-178C, DAL C requires statement coverage, DAL B requires decision coverage, and DAL A requires MC/DC.
+
+MC/DC is required for DAL A because software failures at this assurance level could contribute to catastrophic aircraft failure conditions. It provides rigorous verification of complex decision logic while avoiding the exponential testing effort of exhaustive condition-combination testing.
+
+**Statement coverage verifies what code executes, decision coverage verifies which decisions are taken, and MC/DC verifies why a decision changes.**
