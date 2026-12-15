@@ -1121,3 +1121,432 @@ ARINC 429, ARINC 664, MIL-STD-1553 and CAN are communication protocols used to e
 **CAN** is a multi-master communication protocol that uses non-destructive priority-based arbitration and supports up to 1 Mbps in Classical CAN. Its aerospace adaptation is standardized through ARINC 825.
 
 The major difference is their communication architecture: **ARINC 429 uses dedicated transmitters, AFDX uses switched networking, MIL-STD-1553 uses centralized scheduling, and CAN uses distributed arbitration.**
+
+### What is a Real-Time Operating System (RTOS)? Explain deterministic scheduling, interrupt latency, priority inversion, and deadline management in aerospace systems. {M}
+
+## 1. What is a Real-Time Operating System (RTOS)?
+
+A **Real-Time Operating System (RTOS)** is an operating system designed to execute tasks within predictable timing constraints and ensure that time-critical operations complete within their specified deadlines.
+
+Unlike a general-purpose operating system, an RTOS focuses on **deterministic behavior rather than maximum average throughput**.
+
+In aerospace systems, producing a correct result is not sufficient. The result must also be produced within the required time.
+
+For example, if a flight control application must calculate a control response every 10 ms, completing the calculation after 15 ms may be considered a system failure, even if the calculated value is correct.
+
+#### RTOS vs general-purpose operating system
+
+| Parameter | RTOS | General-purpose OS |
+|---|---|---|
+| Primary objective | Predictable timing | Throughput and responsiveness |
+| Scheduling | Real-time priority or time-based | Generally fairness and throughput based |
+| Interrupt latency | Designed to be bounded | May vary significantly |
+| Deadline management | Important | Usually not guaranteed |
+| Memory allocation | Often static or bounded | Frequently dynamic |
+| Timing predictability | High when properly designed | Implementation dependent |
+| Examples | VxWorks, FreeRTOS, QNX | Standard Linux, Windows |
+| Applications | Avionics, automotive, industrial control | Desktop, web servers, general computing |
+
+Linux with PREEMPT_RT can also support real-time applications when appropriately configured and validated.
+
+## 2. RTOS architecture in aerospace systems
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 270" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Aerospace RTOS architecture: tasks, kernel, drivers and hardware">
+<rect x="5" y="5" width="106" height="42" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="58" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Flight control</text><text x="58" y="38" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Periodic task</text><path d="M58 47 V63 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="117" y="5" width="106" height="42" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Navigation</text><text x="170" y="38" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Periodic task</text><path d="M170 47 V63 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="229" y="5" width="106" height="42" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="282" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Health monitor</text><text x="282" y="38" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Monitoring task</text><path d="M282 47 V63 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="65" width="330" height="89" rx="5" fill="#4085c8" fill-opacity=".12" stroke="#4085c8"/><text x="170" y="81" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">RTOS Kernel</text><rect x="12" y="87" width="156" height="19" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="90" y="100" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Real-time scheduler</text><rect x="172" y="87" width="156" height="19" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="250" y="100" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Interrupt management</text><rect x="12" y="108" width="156" height="19" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="90" y="121" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Task synchronization</text><rect x="172" y="108" width="156" height="19" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="250" y="121" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Memory management</text><rect x="12" y="129" width="156" height="19" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="90" y="142" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Timers and deadlines</text><rect x="172" y="129" width="156" height="19" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="250" y="142" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Health monitoring</text><path d="M170 154 V169 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="171" width="330" height="40" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="188" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">BSP and Device Drivers</text><text x="170" y="204" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Interrupts · DMA · UART · CAN · Ethernet · Timers</text><path d="M170 211 V226 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="228" width="330" height="40" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="245" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Hardware</text><text x="170" y="261" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">CPU · RAM · MMU/MPU · Interrupt controller · Peripherals</text>
+</svg>
+
+## 3. Types of real-time systems
+
+| Type | Consequence of missing a deadline | Example |
+|---|---|---|
+| Hard real-time | May cause an unacceptable system failure | Aircraft flight control |
+| Firm real-time | Late result becomes useless | Time-sensitive sensor data processing |
+| Soft real-time | Performance or quality degrades | In-flight entertainment audio |
+
+Aerospace safety-critical control applications commonly have hard real-time requirements.
+
+## 4. Deterministic scheduling
+
+Deterministic scheduling ensures that task execution and response times are predictable and bounded, even under worst-case operating conditions.
+
+Determinism does not necessarily mean faster execution. It means that the maximum execution and response times are known or can be bounded.
+
+#### Common RTOS scheduling algorithms
+
+| Scheduling algorithm | Working principle |
+|---|---|
+| Fixed-priority preemptive | Highest-priority ready task executes first |
+| Rate Monotonic Scheduling (RMS) | Tasks with shorter periods receive higher priorities |
+| Earliest Deadline First (EDF) | Task with the nearest absolute deadline executes first |
+| Round Robin | Tasks of equal priority share CPU time |
+| Time-triggered scheduling | Tasks execute according to predefined time slots |
+| ARINC 653 scheduling | Partitions execute within predefined execution windows |
+
+Fixed-priority scheduling and deadline-based scheduling are supported by various real-time operating systems, including RTEMS.
+
+#### Example of preemptive scheduling
+
+Consider three avionics tasks:
+
+| Task | Priority | Period | Execution time |
+|---|---|---:|---:|
+| Flight control | High | 5 ms | 1 ms |
+| Navigation | Medium | 10 ms | 2 ms |
+| Health monitoring | Low | 20 ms | 3 ms |
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 180" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Preemptive scheduling example over 20 ms">
+<text x="5" y="30" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">Flight control</text><rect x="5" y="36" width="320" height="20" rx="5" fill="#94a3b8" fill-opacity=".09" stroke="#94a3b8"/><rect x="5" y="36" width="15" height="20" rx="2" fill="#2563eb"/><rect x="85" y="36" width="15" height="20" rx="2" fill="#2563eb"/><rect x="165" y="36" width="15" height="20" rx="2" fill="#2563eb"/><rect x="245" y="36" width="15" height="20" rx="2" fill="#2563eb"/><text x="5" y="75" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">Navigation</text><rect x="5" y="81" width="320" height="20" rx="5" fill="#94a3b8" fill-opacity=".09" stroke="#94a3b8"/><rect x="21" y="81" width="31" height="20" rx="2" fill="#16a34a"/><rect x="181" y="81" width="31" height="20" rx="2" fill="#16a34a"/><text x="5" y="120" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">Monitoring</text><rect x="5" y="126" width="320" height="20" rx="5" fill="#94a3b8" fill-opacity=".09" stroke="#94a3b8"/><rect x="53" y="126" width="31" height="20" rx="2" fill="#d97706"/><rect x="101" y="126" width="15" height="20" rx="2" fill="#d97706"/><path d="M5 35 V151" fill="none" stroke="currentColor" stroke-dasharray="3 3" opacity=".18"/><text x="5" y="164" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">0</text><path d="M85 35 V151" fill="none" stroke="currentColor" stroke-dasharray="3 3" opacity=".18"/><text x="85" y="164" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">5</text><path d="M165 35 V151" fill="none" stroke="currentColor" stroke-dasharray="3 3" opacity=".18"/><text x="165" y="164" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">10</text><path d="M245 35 V151" fill="none" stroke="currentColor" stroke-dasharray="3 3" opacity=".18"/><text x="245" y="164" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">15</text><path d="M325 35 V151" fill="none" stroke="currentColor" stroke-dasharray="3 3" opacity=".18"/><text x="325" y="164" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">20</text><text x="170" y="178" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Time (ms)</text>
+</svg>
+
+*Flight control preempts health monitoring at 5 ms. Health monitoring resumes at 6 ms.*
+
+When a higher-priority task becomes ready:
+
+1. The scheduler suspends the currently running lower-priority task.
+2. The RTOS saves its CPU context.
+3. The higher-priority task's context is restored.
+4. The higher-priority task starts executing.
+5. After completion or blocking, the scheduler selects the next highest-priority ready task.
+
+This is called **preemptive scheduling**.
+
+## 5. Interrupt latency
+
+**Interrupt latency** is the time between the generation of a hardware interrupt and the beginning of execution of its Interrupt Service Routine (ISR).
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 420" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Interrupt handling flow">
+<rect x="15" y="3" width="310" height="44" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Hardware interrupt generated</text><text x="170" y="36" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Sensor, timer or peripheral</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="63" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Interrupt controller</text><text x="170" y="96" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Interrupt detection and prioritization</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="123" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">CPU exception entry</text><text x="170" y="156" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Save architectural context</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="183" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="200" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Interrupt vector and dispatch</text><text x="170" y="216" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Identify the interrupt handler</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="243" width="310" height="44" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="260" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">ISR execution begins</text><text x="170" y="276" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Service the hardware interrupt</text><path d="M170 287 V300 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="303" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="320" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">RTOS scheduler</text><text x="170" y="336" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Wake and schedule the required task</text><path d="M170 347 V360 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="15" y="363" width="310" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="380" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">High-priority task executes</text><text x="170" y="396" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Process the received event</text>
+</svg>
+
+#### Interrupt latency vs response time
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 143" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Interrupt latency, ISR execution and scheduling delay">
+<rect x="5" y="48" width="89" height="35" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="50" y="69" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">IRQ latency</text><rect x="95" y="48" width="104" height="35" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="147.5" y="69" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">ISR execution</text><rect x="200" y="48" width="134" height="35" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="267.5" y="69" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">Scheduling delay</text><text x="5" y="17" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">IRQ occurs</text><text x="95" y="35" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">ISR starts</text><text x="200" y="35" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">ISR ends</text><text x="335" y="17" text-anchor="end" font-size="10" font-weight="400" fill="currentColor">Task starts</text><path d="M5 93 V103 H335 V93" fill="none" stroke="currentColor" /><text x="170" y="120" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Interrupt-to-task response time</text><text x="170" y="136" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Time →</text>
+</svg>
+
+For example:
+
+| Operation | Time |
+|---|---:|
+| Interrupt latency | 3 µs |
+| ISR execution | 5 µs |
+| Scheduling and context switch | 2 µs |
+| Total interrupt-to-task response time | **10 µs** |
+
+#### Factors affecting interrupt latency
+
+- Interrupt-disabled sections.
+- Higher-priority interrupts.
+- CPU context saving.
+- Interrupt controller configuration.
+- Cache misses and TLB misses.
+- Memory and bus contention.
+- RTOS critical sections.
+- CPU low-power state exit latency.
+
+#### How to reduce interrupt latency?
+
+- Keep ISRs short.
+- Minimize interrupt-disabled sections.
+- Configure interrupt priorities correctly.
+- Avoid blocking operations inside ISRs.
+- Defer complex processing to high-priority tasks.
+- Use DMA where appropriate.
+- Measure worst-case latency on target hardware.
+
+In aerospace systems, **worst-case interrupt latency is more important than average interrupt latency**.
+
+## 6. Priority inversion
+
+Priority inversion occurs when a high-priority task is blocked because a lower-priority task holds a shared resource required by the high-priority task.
+
+The problem becomes more severe when a medium-priority task preempts the low-priority task, indirectly delaying the high-priority task.
+
+Consider three tasks:
+
+| Task | Priority |
+|---|---|
+| Task H – Flight control | High |
+| Task M – Navigation | Medium |
+| Task L – Data logging | Low |
+
+#### Priority inversion without priority inheritance
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 205" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Priority inversion without priority inheritance">
+<text x="5" y="30" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">High priority</text><path d="M5 59 H335" fill="none" stroke="currentColor" opacity=".16"/><text x="5" y="73" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">Medium priority</text><path d="M5 102 H335" fill="none" stroke="currentColor" opacity=".16"/><text x="5" y="116" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">Low priority</text><path d="M5 145 H335" fill="none" stroke="currentColor" opacity=".16"/><rect x="55" y="35" width="235" height="24" rx="3" fill="#dc2626" fill-opacity=".13" stroke="#dc2626" stroke-dasharray="4 3"/><text x="172.5" y="50" text-anchor="middle" font-size="10" font-weight="400" fill="#dc2626">Blocked waiting for mutex</text><rect x="105" y="78" width="130" height="24" rx="3" fill="#b45309"/><text x="170" y="93" text-anchor="middle" font-size="10" font-weight="400" fill="white">Executing</text><rect x="5" y="121" width="100" height="24" rx="3" fill="#15803d"/><text x="55" y="136" text-anchor="middle" font-size="10" font-weight="400" fill="white">Holds mutex</text><rect x="235" y="121" width="55" height="24" rx="3" fill="#15803d"/><rect x="290" y="35" width="45" height="24" rx="3" fill="#2563eb"/><text x="312.5" y="50" text-anchor="middle" font-size="10" font-weight="400" fill="white">Runs</text><path d="M55 23 V155" fill="none" stroke="currentColor" opacity=".22" stroke-dasharray="3 3"/><path d="M105 23 V155" fill="none" stroke="currentColor" opacity=".22" stroke-dasharray="3 3"/><path d="M235 23 V155" fill="none" stroke="currentColor" opacity=".22" stroke-dasharray="3 3"/><path d="M290 23 V155" fill="none" stroke="currentColor" opacity=".22" stroke-dasharray="3 3"/><text x="280" y="170" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Mutex released</text><text x="170" y="195" text-anchor="middle" font-size="11" font-weight="400" fill="#dc2626">High-priority task is indirectly delayed by Task M</text>
+</svg>
+
+#### How does it occur?
+
+1. Task L acquires a mutex.
+2. Task H becomes ready and preempts Task L.
+3. Task H attempts to acquire the same mutex.
+4. Task H gets blocked because Task L owns the mutex.
+5. Task L resumes execution.
+6. Task M becomes ready and preempts Task L.
+7. Task H remains blocked until Task L gets CPU time and releases the mutex.
+
+Although Task H has the highest priority, Task M is indirectly preventing it from executing.
+
+## 7. How to solve priority inversion?
+
+#### A. Priority inheritance protocol (PIP)
+
+When a high-priority task waits for a mutex owned by a lower-priority task, the lower-priority task temporarily inherits the higher priority.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 185" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Priority inversion mitigated with priority inheritance">
+<text x="5" y="30" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">High-priority task H</text><path d="M5 59 H335" fill="none" stroke="currentColor" opacity=".16"/><text x="5" y="73" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">Medium-priority task M</text><path d="M5 102 H335" fill="none" stroke="currentColor" opacity=".16"/><text x="5" y="116" text-anchor="start" font-size="10" font-weight="400" fill="currentColor">Low-priority task L</text><path d="M5 145 H335" fill="none" stroke="currentColor" opacity=".16"/><rect x="75" y="35" width="100" height="24" rx="3" fill="#dc2626" fill-opacity=".13" stroke="#dc2626" stroke-dasharray="4 3"/><text x="125" y="50" text-anchor="middle" font-size="10" font-weight="400" fill="#dc2626">Blocked</text><rect x="175" y="35" width="80" height="24" rx="3" fill="#2563eb"/><text x="215" y="50" text-anchor="middle" font-size="10" font-weight="400" fill="white">Executing</text><rect x="255" y="78" width="80" height="24" rx="3" fill="#b45309"/><text x="295" y="93" text-anchor="middle" font-size="10" font-weight="400" fill="white">Executing</text><rect x="5" y="121" width="70" height="24" rx="3" fill="#15803d"/><text x="40" y="136" text-anchor="middle" font-size="10" font-weight="400" fill="white">Mutex held</text><rect x="75" y="121" width="100" height="24" rx="5" fill="#2563eb" fill-opacity=".18" stroke="#2563eb"/><text x="125" y="136" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Priority boosted</text><path d="M175 25 V153" fill="none" stroke="currentColor" opacity=".4" stroke-dasharray="3 3"/><text x="175" y="167" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Mutex released; original priority restored</text>
+</svg>
+
+Task M can no longer preempt Task L while Task L inherits Task H's priority.
+
+Once Task L releases the mutex, its original priority is restored, assuming no other priority inheritance requirements remain.
+
+#### B. Priority ceiling protocol (PCP)
+
+Each shared resource is assigned a priority ceiling based on the highest-priority task that may access it.
+
+Priority ceiling protocols control resource acquisition and priority changes to bound blocking and, under appropriate assumptions, prevent certain deadlocks.
+
+In an immediate priority ceiling implementation, a task's effective priority is raised to the resource's ceiling when it acquires the resource.
+
+#### Priority inheritance vs priority ceiling
+
+| Parameter | Priority inheritance | Priority ceiling |
+|---|---|---|
+| Priority elevation | When a higher-priority task is blocked | Based on configured resource ceiling and protocol |
+| Resource configuration | Less advance configuration | Requires knowledge of resource users |
+| Blocking | Can bound priority inversion | Provides more structured blocking bounds |
+| Complexity | Relatively simple | Requires additional design analysis |
+
+RTOS implementations such as RTEMS provide synchronization protocols supporting priority inheritance and priority ceiling.
+
+#### Example using FreeRTOS mutex
+
+```c
+SemaphoreHandle_t resource_mutex;
+
+void init_resources(void)
+{
+    /* Mutex supports priority inheritance */
+    resource_mutex = xSemaphoreCreateMutex();
+
+    configASSERT(resource_mutex != NULL);
+}
+
+void low_priority_task(void *arg)
+{
+    for (;;)
+    {
+        if (xSemaphoreTake(resource_mutex,
+                           pdMS_TO_TICKS(5)) == pdTRUE)
+        {
+            /* Access shared resource */
+            update_shared_data();
+
+            /* Release mutex */
+            xSemaphoreGive(resource_mutex);
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+```
+
+A mutex should be used instead of a binary semaphore when resource ownership and priority inheritance are required.
+
+This example is illustrative, not certification-ready aerospace software.
+
+## 8. Deadline management
+
+A deadline specifies the maximum allowed time by which a task must complete its execution after release.
+
+#### Important timing parameters
+
+| Parameter | Symbol | Meaning |
+|---|---|---|
+| Period | T | Time between periodic task releases |
+| Execution time | C | CPU time required to execute the task |
+| Deadline | D | Maximum allowed completion time after release |
+| Response time | R | Time from task release to completion |
+| Blocking time | B | Delay caused by shared resources |
+| Jitter | J | Variation in task release or execution timing |
+
+A task satisfies its timing requirement when:
+
+**R ≤ D**
+
+#### Worst-Case Execution Time (WCET)
+
+WCET represents a safe upper bound on the execution time of a task under specified hardware and software operating conditions.
+
+For example:
+
+```text
+Flight control task:
+
+Period           = 10 ms
+Deadline         = 10 ms
+WCET             = 3 ms
+Worst-case delay = 2 ms
+
+Worst-case response time = 5 ms
+Remaining timing margin  = 5 ms
+```
+
+WCET and worst-case response time are different because response time also includes blocking, preemption and other relevant scheduling delays.
+
+## 9. CPU utilization and schedulability analysis
+
+Before deploying an aerospace RTOS application, engineers must analyze whether its tasks can meet their deadlines.
+
+For periodic tasks, CPU utilization is calculated as:
+
+<div style="text-align:center;margin:1em 0;font-size:1.15em">U = ∑<sub>i=1</sub><sup>n</sup> (C<sub>i</sub>/T<sub>i</sub>)</div>
+
+Consider the following tasks:
+
+| Task | WCET | Period | Utilization |
+|---|---:|---:|---:|
+| Flight control | 1 ms | 5 ms | 20% |
+| Navigation | 2 ms | 10 ms | 20% |
+| Health monitoring | 3 ms | 20 ms | 15% |
+| **Total** | | | **55%** |
+
+<div class="rtos-util-calc" style="border:1px solid #94a3b8;border-radius:12px;padding:16px;margin:16px 0">
+<strong>Interactive RTOS CPU utilization calculator</strong>
+<p>Change the worst-case execution time of each task.</p>
+<label style="display:block;margin:12px 0">Flight control — <output data-ms>1.0 ms</output><br><input type="range" min="0.5" max="5" step="0.5" value="1" data-period="5" style="width:100%" aria-label="Flight control worst-case execution time"><small>Period: 5 ms · Utilization: <output data-task-util>20.0%</output></small></label>
+<label style="display:block;margin:12px 0">Navigation — <output data-ms>2.0 ms</output><br><input type="range" min="0.5" max="10" step="0.5" value="2" data-period="10" style="width:100%" aria-label="Navigation worst-case execution time"><small>Period: 10 ms · Utilization: <output data-task-util>20.0%</output></small></label>
+<label style="display:block;margin:12px 0">Health monitoring — <output data-ms>3.0 ms</output><br><input type="range" min="0.5" max="20" step="0.5" value="3" data-period="20" style="width:100%" aria-label="Health monitoring worst-case execution time"><small>Period: 20 ms · Utilization: <output data-task-util>15.0%</output></small></label>
+<div style="display:flex;flex-wrap:wrap;gap:24px;margin:12px 0"><div>Total CPU utilization<br><strong data-total>55.0%</strong></div><div>RMS sufficient bound<br><strong data-bound>78.0%</strong></div></div>
+<progress data-meter max="100" value="55" style="width:100%" aria-label="Total CPU utilization"></progress>
+<p data-result role="status">Passes the RMS utilization bound under ideal assumptions</p>
+<button type="button" class="btn ghost" data-reset>Reset example</button>
+</div>
+<script>
+(function(){
+  document.querySelectorAll('.rtos-util-calc').forEach(function(box){
+    if(box.dataset.initialized) return;
+    box.dataset.initialized='true';
+    const inputs=Array.from(box.querySelectorAll('input[data-period]'));
+    const bound=3*(Math.pow(2,1/3)-1)*100;
+    function refresh(){
+      let total=0;
+      inputs.forEach(function(input){
+        const value=Number(input.value), period=Number(input.dataset.period), percent=value/period*100;
+        total+=percent;
+        input.closest('label').querySelector('[data-ms]').textContent=value.toFixed(1)+' ms';
+        input.closest('label').querySelector('[data-task-util]').textContent=percent.toFixed(1)+'%';
+      });
+      box.querySelector('[data-total]').textContent=total.toFixed(1)+'%';
+      box.querySelector('[data-bound]').textContent=bound.toFixed(1)+'%';
+      const meter=box.querySelector('[data-meter]');
+      meter.value=Math.min(total,100);
+      meter.style.accentColor=total>100?'#dc2626':total>bound?'#d97706':'#16a34a';
+      box.querySelector('[data-result]').textContent=total>100?'CPU overloaded':total>bound?'RMS sufficient test inconclusive — further analysis required':'Passes the RMS utilization bound under ideal assumptions';
+    }
+    inputs.forEach(function(input){input.addEventListener('input',refresh);});
+    box.querySelector('[data-reset]').addEventListener('click',function(){inputs.forEach(function(input,i){input.value=[1,2,3][i];});refresh();});
+    refresh();
+  });
+})();
+</script>
+
+#### Rate Monotonic Scheduling utilization bound
+
+For independent, preemptible periodic tasks on a single processor, with deadlines equal to periods and negligible scheduling overhead:
+
+<div style="text-align:center;margin:1em 0;font-size:1.15em">U ≤ n(2<sup>1/n</sup> − 1)</div>
+
+For three tasks:
+
+<div style="text-align:center;margin:1em 0;font-size:1.15em">U<sub>max</sub> = 3(2<sup>1/3</sup> − 1) = 77.98%</div>
+
+Since the example utilization is 55%, it passes this sufficient schedulability test under the stated assumptions.
+
+Exceeding 77.98% does not necessarily mean the tasks are unschedulable. More precise response-time analysis may establish schedulability at higher utilization.
+
+#### Worst-case response-time analysis
+
+For a simplified fixed-priority preemptive system:
+
+<div style="text-align:center;margin:1em 0;font-size:1.15em">R<sub>i</sub> = C<sub>i</sub> + B<sub>i</sub> + ∑<sub>j ∈ hp(i)</sub> ⌈R<sub>i</sub>/T<sub>j</sub>⌉ C<sub>j</sub></div>
+
+Where:
+
+- C<sub>i</sub>: WCET of the task.
+- B<sub>i</sub>: Maximum blocking time.
+- hp(i): Set of higher-priority tasks.
+- T<sub>j</sub>: Period of a higher-priority task.
+- C<sub>j</sub>: WCET of a higher-priority task.
+
+The equation is solved iteratively to determine whether the worst-case response time satisfies the deadline.
+
+Actual aerospace analysis must also account for applicable interrupt overhead, release jitter, partition scheduling and shared hardware interference.
+
+## 10. What happens when a task misses its deadline?
+
+In aerospace systems, deadline misses should be detected and handled according to predefined safety requirements.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 235" width="100%" style="max-width:520px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Deadline monitoring and configured fault recovery">
+<rect x="40" y="5" width="260" height="33" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Task execution begins</text><path d="M170 38 V51 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="40" y="53" width="260" height="33" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="70" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Deadline monitoring</text><path d="M170 86 V99 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="40" y="101" width="260" height="33" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="118" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Completed before deadline?</text><path d="M170 134 V146 H85 V165 M170 146 H255 V165" fill="none" stroke="currentColor" /><text x="70" y="160" text-anchor="middle" font-size="10" font-weight="600" fill="#16a34a">Yes</text><text x="270" y="160" text-anchor="middle" font-size="10" font-weight="600" fill="#dc2626">No</text><rect x="5" y="167" width="160" height="29" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="85" y="184" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Normal operation</text><rect x="175" y="167" width="160" height="29" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="255" y="184" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Health monitoring</text><path d="M255 196 V208 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="175" y="210" width="160" height="24" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="255" y="227" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Configured fault recovery</text>
+</svg>
+
+Possible recovery mechanisms include:
+
+- Report and log the deadline violation.
+- Discard stale or invalid output.
+- Activate a redundant controller.
+- Restart the faulty task or partition.
+- Enter a degraded operating mode.
+- Activate a predefined safe state.
+- Trigger watchdog recovery when appropriate.
+
+The correct recovery action depends on the system safety assessment. Restarting a flight-critical computer is not always the safest response.
+
+## 11. RTOS design considerations in aerospace
+
+| Requirement | Implementation approach |
+|---|---|
+| Deterministic execution | Predictable real-time scheduling |
+| Bounded interrupt latency | Short ISRs and critical sections |
+| Priority inversion handling | Priority inheritance or priority ceiling |
+| Deadline guarantees | WCET and schedulability analysis |
+| Fault containment | Memory protection and partitioning |
+| Fault detection | Watchdog and health monitoring |
+| Predictable memory usage | Static or bounded memory allocation |
+| Mixed-criticality applications | ARINC 653 time and space partitioning |
+| Multicore interference | Analyze shared caches, memory and bus contention |
+| Software certification | Applicable DO-178C objectives |
+
+Multicore processors introduce additional timing challenges because applications executing on different cores can interfere through shared hardware resources. FAA AC 20-193 provides guidance for addressing multicore processor concerns in airborne systems.
+
+## 12. Popular RTOS used in aerospace
+
+| RTOS | Application |
+|---|---|
+| VxWorks 653 | Partitioned commercial and military avionics |
+| INTEGRITY-178 | Safety-critical and high-assurance avionics |
+| PikeOS | Partitioned and mixed-criticality embedded systems |
+| RTEMS | Satellites and spacecraft |
+| Deos | Safety-critical avionics |
+| LynxOS-178 | Safety-critical embedded applications |
+
+The suitability of an RTOS for a particular DAL depends on its version, configuration, certification evidence and system integration.
+
+## 13. Interview-ready answer
+
+An RTOS is an operating system designed to execute tasks within predictable timing constraints and meet specified deadlines.
+
+**Deterministic scheduling** ensures predictable task execution using scheduling mechanisms such as fixed-priority preemptive scheduling, Rate Monotonic Scheduling, Earliest Deadline First and time partitioning.
+
+**Interrupt latency** is the time between hardware interrupt generation and the beginning of ISR execution. In aerospace systems, worst-case interrupt latency must be bounded.
+
+**Priority inversion** occurs when a high-priority task waits for a resource held by a low-priority task. It can be mitigated using priority inheritance and priority ceiling protocols.
+
+**Deadline management** ensures that tasks complete within their required time limits using WCET analysis, schedulability analysis, deadline monitoring and fault recovery mechanisms.
+
+In aerospace systems, RTOS applications must also support memory protection, fault containment, deterministic resource utilization and applicable safety assurance requirements such as DO-178C and ARINC 653.
+
+**The primary objective of an aerospace RTOS is not simply to execute tasks quickly, but to execute them correctly, predictably and within their required deadlines.**
