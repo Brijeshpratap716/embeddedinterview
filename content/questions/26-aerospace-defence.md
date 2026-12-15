@@ -4533,3 +4533,492 @@ Finally, I would verify the corrective action using regression testing, fault in
   });
 })();
 </script>
+
+### What are the differences between DO-178B, DO-178C, DO-254, ARP4754B, and ARP4761A? How do these standards and guidelines work together during aircraft development? {M}
+
+## 1. Overview of aerospace development and safety standards
+
+Aircraft development involves multiple standards and guidelines that address different aspects of system safety, software development, electronic hardware development and certification.
+
+**DO-178B, DO-178C, DO-254, ARP4754B and ARP4761A** work together to provide a structured development and safety assurance framework.
+
+| Standard | Primary focus | Applicable area |
+|---|---|---|
+| DO-178B | Software development assurance | Airborne software (earlier revision) |
+| DO-178C | Software development assurance | Airborne software |
+| DO-254 | Electronic hardware development assurance | FPGA, ASIC and airborne electronic hardware |
+| ARP4754B | Aircraft and system development assurance | Aircraft and avionics systems |
+| ARP4761A | Safety assessment processes | Aircraft and system safety |
+
+The fundamental difference is that **ARP4754B addresses system development, ARP4761A addresses safety assessment, DO-178C addresses software assurance, and DO-254 addresses electronic hardware assurance.**
+
+## 2. DO-178B — Airborne software development assurance
+
+**Full name:** Software Considerations in Airborne Systems and Equipment Certification.
+
+**Published:** 1992.
+
+DO-178B provides guidelines for developing and verifying airborne software according to its safety criticality.
+
+It defines objectives for:
+
+- Software development planning.
+- High-level and low-level requirements.
+- Software architecture and implementation.
+- Requirements-based testing.
+- Structural coverage analysis.
+- Requirements traceability.
+- Configuration management.
+- Software quality assurance.
+- Certification evidence.
+
+#### Software Design Assurance Levels (DAL)
+
+| DAL | Failure condition severity | Example of potentially applicable software |
+|---|---|---|
+| A | Catastrophic | Flight control software |
+| B | Hazardous | Critical aircraft monitoring software |
+| C | Major | Certain navigation functions |
+| D | Minor | Certain non-critical display functions |
+| E | No safety effect | Passenger entertainment software |
+
+Actual software levels depend on the aircraft safety assessment, system architecture and allocation of safety requirements.
+
+DO-178B is an earlier revision that has been superseded by DO-178C, although previously approved systems may continue to use DO-178B under applicable certification arrangements.
+
+## 3. DO-178C — Modern airborne software development assurance
+
+**Full name:** Software Considerations in Airborne Systems and Equipment Certification.
+
+**Published:** December 2011.
+
+DO-178C retains the fundamental development assurance principles of DO-178B while clarifying objectives and addressing modern software development technologies.
+
+#### DO-178B vs DO-178C
+
+| Parameter | DO-178B | DO-178C |
+|---|---|---|
+| Publication year | 1992 | 2011 |
+| Software assurance levels | A to E | A to E |
+| Requirements traceability | Required as applicable | Clarified guidance |
+| Structural coverage | Required according to DAL | Same fundamental coverage criteria |
+| Tool qualification | Included in core guidance | Separate DO-330 document |
+| Model-based development | Limited technology-specific guidance | DO-331 |
+| Object-oriented programming | Limited technology-specific guidance | DO-332 |
+| Formal methods | Limited technology-specific guidance | DO-333 |
+| Terminology and objectives | Original definitions | Refined and clarified definitions |
+
+#### DO-178C supporting documents
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 220" width="100%" style="max-width:540px;display:block;margin:1em auto;color:inherit" role="img" aria-label="DO-178C and supporting documents">
+<rect x="85" y="5" width="170" height="47" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="24" text-anchor="middle" font-size="15" font-weight="600" fill="currentColor">DO-178C</text><text x="170" y="40" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Core software assurance</text><path d="M170 52 V70 H82 V88 M170 70 H258 V88 M170 70 V150 H82 V165 M170 150 H258 V165" fill="none" stroke="currentColor" opacity=".5"/><rect x="5" y="88" width="155" height="50" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="82.5" y="103" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">DO-330</text><text x="82.5" y="117" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Software tool</text><text x="82.5" y="130" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">qualification</text><rect x="180" y="88" width="155" height="50" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="257.5" y="103" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">DO-331</text><text x="257.5" y="117" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Model-based development</text><text x="257.5" y="130" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">and verification</text><rect x="5" y="165" width="155" height="50" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="82.5" y="180" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">DO-332</text><text x="82.5" y="194" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Object-oriented</text><text x="82.5" y="207" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">technology</text><rect x="180" y="165" width="155" height="50" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="257.5" y="180" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">DO-333</text><text x="257.5" y="194" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Formal methods</text><text x="257.5" y="207" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">verification</text>
+</svg>
+
+| Document | Purpose |
+|---|---|
+| DO-330 | Software Tool Qualification Considerations |
+| DO-331 | Model-Based Development and Verification |
+| DO-332 | Object-Oriented Technology and Related Techniques |
+| DO-333 | Formal Methods |
+| DO-248C | Supporting information and clarification of DO-178C |
+
+The supporting documents are applied according to the development techniques and tools used in the project.
+
+#### Structural coverage requirements
+
+| Coverage objective | DAL A | DAL B | DAL C | DAL D | DAL E |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Statement coverage | ✓ | ✓ | ✓ | — | — |
+| Decision coverage | ✓ | ✓ | — | — | — |
+| MC/DC | ✓ | — | — | — | — |
+
+Both DO-178B and DO-178C require MC/DC for Level A software.
+
+## 4. DO-254 — Airborne electronic hardware development assurance
+
+**Full name:** Design Assurance Guidance for Airborne Electronic Hardware.
+
+**Published:** April 2000.
+
+DO-254 addresses the development assurance of airborne electronic hardware, particularly complex electronic hardware whose correct behavior cannot be comprehensively established through testing alone.
+
+#### Applicable hardware
+
+| Hardware | Example |
+|---|---|
+| FPGA | Flight control signal processing |
+| ASIC | Custom avionics communication controller |
+| CPLD | Hardware interface and control logic |
+| Programmable logic | Hardware state machines |
+| Electronic circuit assemblies | Avionics processing boards |
+
+DO-254 activities may include requirements capture, conceptual design, detailed design, implementation, verification, production transition and configuration management.
+
+#### Hardware development lifecycle
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 420" width="100%" style="max-width:540px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Hardware development lifecycle">
+<rect x="5" y="3" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Hardware requirements</text><text x="170" y="36" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Functionality, interfaces and timing constraints</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="63" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Conceptual design</text><text x="170" y="96" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Hardware architecture and functional blocks</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="123" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Detailed design</text><text x="170" y="156" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">RTL, logic design and schematics</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="183" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="200" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Implementation</text><text x="170" y="216" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Synthesis, placement and routing</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="243" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="260" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Hardware verification</text><text x="170" y="276" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Simulation, timing analysis and target testing</text><path d="M170 287 V300 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="303" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="320" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Production transition</text><text x="170" y="336" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Controlled hardware configuration</text><path d="M170 347 V360 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="363" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="380" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Assurance evidence</text><text x="170" y="396" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Hardware verification and compliance records</text>
+</svg>
+
+#### Important DO-254 documents
+
+| Document | Purpose |
+|---|---|
+| PHAC | Plan for Hardware Aspects of Certification |
+| Hardware Design Plan | Defines hardware development processes |
+| Hardware Verification Plan | Defines verification activities |
+| Hardware Requirements Data | Specifies hardware functionality |
+| Hardware Design Data | Describes hardware implementation |
+| Hardware Configuration Index | Identifies the hardware baseline |
+| HAS | Hardware Accomplishment Summary |
+
+The FAA recognizes DO-254 through Advisory Circular AC 20-152A, which also provides additional guidance for airborne electronic hardware.
+
+## 5. DO-178C vs DO-254
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 240" width="100%" style="max-width:540px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Illustrative avionics control computer software and hardware assurance">
+<rect x="5" y="5" width="330" height="230" rx="5" fill="#94a3b8" fill-opacity=".05" stroke="#94a3b8"/><text x="170" y="25" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Avionics Control Computer</text><rect x="15" y="40" width="310" height="85" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="58" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">DO-178C — Software</text><rect x="22" y="73" width="96" height="37" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="70" y="95" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Application</text><rect x="122" y="73" width="96" height="37" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="95" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">RTOS</text><rect x="222" y="73" width="96" height="37" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="270" y="95" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Device drivers</text><path d="M170 125 V146 M166 130 L170 125 L174 130 M166 141 L170 146 L174 141" fill="none" stroke="currentColor" /><rect x="15" y="147" width="310" height="76" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="170" y="164" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">DO-254 — Electronic hardware</text><rect x="22" y="177" width="96" height="33" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="70" y="197" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">FPGA</text><rect x="122" y="177" width="96" height="33" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="170" y="197" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">ASIC</text><rect x="222" y="177" width="96" height="33" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="270" y="197" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Circuit design</text>
+</svg>
+
+*Illustrative allocation of software and electronic hardware assurance activities within an avionics computer.*
+
+| Parameter | DO-178C | DO-254 |
+|---|---|---|
+| Focus | Airborne software | Airborne electronic hardware |
+| Implementation languages | C, C++, Ada, assembly | VHDL, Verilog, SystemVerilog, schematics |
+| Development output | Executable object code | Implemented electronic hardware |
+| Primary certification plan | PSAC | PHAC |
+| Accomplishment summary | SAS | HAS |
+| Verification | Software testing, reviews and analysis | Hardware simulation, testing, reviews and analysis |
+| Coverage analysis | Statement, decision and MC/DC as applicable | Hardware-specific verification and coverage analysis |
+| Criticality | Software levels A–E | Hardware assurance levels A–E |
+| Typical engineer | Embedded software engineer | FPGA or electronic hardware engineer |
+
+An FPGA containing a soft-core processor may involve both standards: programmable hardware logic under DO-254 and software executing on the processor under DO-178C, according to the agreed assurance approach.
+
+## 6. ARP4754B — Aircraft and system development assurance
+
+**Full name:** Guidelines for Development of Civil Aircraft and Systems.
+
+**Published:** December 2023.
+
+**European equivalent:** EUROCAE ED-79B.
+
+ARP4754B provides aircraft-level and system-level development assurance guidance. It addresses the decomposition of aircraft functions into systems and the allocation of system requirements to hardware and software items.
+
+#### Major activities
+
+| Activity | Purpose |
+|---|---|
+| Aircraft function definition | Identify required aircraft capabilities |
+| System requirements | Define expected system behavior |
+| System architecture | Design system components and their interactions |
+| Requirements allocation | Allocate functionality to hardware and software |
+| Safety assessment integration | Incorporate safety objectives into the design |
+| Development assurance allocation | Determine required development rigor |
+| Requirements validation | Confirm correctness and completeness of requirements |
+| Implementation verification | Confirm that the implemented system satisfies requirements |
+| Configuration management | Control system development artifacts |
+| Process assurance | Ensure adherence to development processes |
+
+#### Aircraft requirements decomposition
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 290" width="100%" style="max-width:540px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Aircraft requirements decomposition and allocation to hardware and software">
+<rect x="65" y="5" width="210" height="38" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Aircraft requirements</text><text x="170" y="38" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">ARP4754B</text><path d="M170 43 V57 H58 V72 M170 57 V72 M170 57 H282 V72" fill="none" stroke="currentColor" /><rect x="5" y="72" width="106" height="40" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="58" y="96" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Flight control</text><rect x="117" y="72" width="106" height="40" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="96" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Navigation</text><rect x="229" y="72" width="106" height="40" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="282" y="96" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Engine control</text><path d="M58 112 V132 H170 V151" fill="none" stroke="currentColor" /><rect x="65" y="151" width="210" height="42" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="168" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">System requirements</text><text x="170" y="184" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Allocation to implementation items</text><path d="M170 193 V210 H82 V228 M170 210 H258 V228" fill="none" stroke="currentColor" /><rect x="5" y="228" width="155" height="54" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="82.5" y="245" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Software requirements</text><text x="82.5" y="261" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">DO-178C</text><rect x="180" y="228" width="155" height="54" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="257.5" y="245" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Hardware requirements</text><text x="257.5" y="261" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">DO-254</text>
+</svg>
+
+#### FDAL vs IDAL
+
+ARP4754B addresses development assurance allocation at both functional and item levels.
+
+| Level | Full form | Purpose |
+|---|---|---|
+| FDAL | Functional Development Assurance Level | Determines assurance rigor associated with a function |
+| IDAL | Item Development Assurance Level | Determines assurance rigor associated with an implementation item |
+
+An aircraft function may be implemented using multiple hardware and software items. The architecture, independence and safety assessment influence the assurance levels allocated to those items.
+
+An FDAL A function does not automatically mean every component implementing that function must individually be Level A. Any alternative allocation must be appropriately justified.
+
+---
+
+## 7. ARP4761A — Aircraft safety assessment
+
+**Full name:** Guidelines and Methods for Conducting the Safety Assessment Process on Civil Aircraft, Systems, and Equipment.
+
+**Published:** December 2023.
+
+**European equivalent:** EUROCAE ED-135.
+
+ARP4761A provides methodologies for identifying aircraft hazards, evaluating failure conditions, establishing safety objectives and assessing whether the implemented architecture satisfies its safety requirements.
+
+It answers questions such as:
+
+- What happens if a particular aircraft function fails?
+- How severe are the consequences?
+- Can a single component failure cause a catastrophic condition?
+- What redundancy or fault containment is necessary?
+- Does the final implemented system satisfy its safety objectives?
+
+#### Safety assessment processes
+
+| Process | Full form | Purpose |
+|---|---|---|
+| AFHA | Aircraft Functional Hazard Assessment | Identify aircraft-level failure conditions |
+| PASA | Preliminary Aircraft Safety Assessment | Evaluate proposed aircraft architecture |
+| SFHA | System Functional Hazard Assessment | Identify system-level failure conditions |
+| PSSA | Preliminary System Safety Assessment | Evaluate proposed system architecture and establish safety requirements |
+| SSA | System Safety Assessment | Assess whether the implemented system satisfies safety requirements |
+| ASA | Aircraft Safety Assessment | Confirm satisfaction of aircraft-level safety objectives |
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 420" width="100%" style="max-width:540px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Illustrative safety assessment workflow">
+<rect x="5" y="3" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="20" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">AFHA</text><text x="170" y="36" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Identify aircraft-level hazards</text><path d="M170 47 V60 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="63" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="80" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">PASA</text><text x="170" y="96" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Evaluate aircraft architecture</text><path d="M170 107 V120 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="123" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="140" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">SFHA</text><text x="170" y="156" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Identify system-level hazards</text><path d="M170 167 V180 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="183" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="200" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">PSSA</text><text x="170" y="216" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Evaluate architecture and allocate safety requirements</text><path d="M170 227 V240 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="243" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="260" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Hardware and software implementation</text><text x="170" y="276" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">DO-254 and DO-178C</text><path d="M170 287 V300 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="303" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="320" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">SSA</text><text x="170" y="336" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Assess implemented system safety</text><path d="M170 347 V360 m-4 -4 l4 4 l4 -4" fill="none" stroke="currentColor" opacity=".6"/><rect x="5" y="363" width="330" height="44" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="380" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">ASA</text><text x="170" y="396" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Assess overall aircraft safety</text>
+</svg>
+
+*Illustrative flow. Actual safety assessment activities are iterative and interact continuously with system development.*
+
+## 8. Safety analysis techniques used in ARP4761A
+
+| Technique | Full form | Purpose |
+|---|---|---|
+| FHA | Functional Hazard Assessment | Identify functional failures and their consequences |
+| FTA | Fault Tree Analysis | Analyze combinations of faults causing an undesirable event |
+| FMEA | Failure Modes and Effects Analysis | Analyze individual component failure modes and effects |
+| FMES | Failure Modes and Effects Summary | Summarize relevant failure modes and effects |
+| CCA | Common Cause Analysis | Identify failures affecting multiple supposedly independent components |
+| ZSA | Zonal Safety Analysis | Analyze risks associated with physical installation zones |
+| PRA | Particular Risk Analysis | Evaluate risks such as fire, lightning and external hazards |
+| CMA | Common Mode Analysis | Identify common dependencies and failures |
+| MA | Markov Analysis | Analyze probabilistic system state transitions |
+
+#### Fault Tree Analysis example
+
+Consider a simplified redundant flight control system in which either independent control channel can provide the required function.
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 260" width="100%" style="max-width:540px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Fault tree: loss of flight control from loss of both channels or common cause">
+<rect x="65" y="5" width="210" height="46" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="170" y="22" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Loss of flight control function</text><text x="170" y="38" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Top event</text><path d="M170 51 V70" fill="none" stroke="currentColor" /><path d="M145 105 Q170 75 195 105 Q170 96 145 105 Z" fill="#94a3b8" fill-opacity=".2" stroke="currentColor"/><text x="170" y="119" text-anchor="middle" font-size="10" font-weight="600" fill="currentColor">OR</text><path d="M170 122 V132 H90 V146 M170 132 H260 V194" fill="none" stroke="currentColor" /><rect x="65" y="146" width="50" height="26" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="90" y="163" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">AND</text><path d="M90 172 V182 H45 V194 M90 182 H135 V194" fill="none" stroke="currentColor" /><rect x="5" y="194" width="80" height="51" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="45" y="211" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Channel A</text><text x="45" y="227" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Failure</text><rect x="95" y="194" width="80" height="51" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="135" y="211" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Channel B</text><text x="135" y="227" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Failure</text><rect x="185" y="194" width="150" height="51" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="260" y="211" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Common-cause</text><text x="260" y="227" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Failure</text>
+</svg>
+
+The example illustrates why independent redundancy is important. Losing both independent channels or experiencing a common-cause failure could result in loss of the required function.
+
+#### Failure condition classification
+
+| Classification | Consequence |
+|---|---|
+| Catastrophic | Prevents continued safe flight and landing, typically involving multiple fatalities |
+| Hazardous | Very large reduction in safety margins or serious adverse consequences |
+| Major | Significant reduction in safety margins or operational capabilities |
+| Minor | Slight reduction in safety margins |
+| No safety effect | No effect on aircraft safety |
+
+The classification helps establish appropriate safety objectives and development assurance rigor.
+
+---
+
+## 9. How do all these standards work together?
+
+Consider the development of a Flight Control Computer (FCC).
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 405" width="100%" style="max-width:540px;display:block;margin:1em auto;color:inherit" role="img" aria-label="Aircraft system development and safety assessment integrated with software and hardware assurance">
+<rect x="45" y="5" width="250" height="36" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="27" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">Aircraft operational requirements</text><path d="M170 41 V60 H82 V77 M170 60 H258 V77" fill="none" stroke="currentColor" /><rect x="5" y="77" width="155" height="76" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="82" y="95" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">ARP4754B</text><text x="82" y="113" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Aircraft and system</text><text x="82" y="128" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">development</text><text x="82" y="142" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Requirements &amp; architecture</text><rect x="180" y="77" width="155" height="76" rx="5" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="257" y="95" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">ARP4761A</text><text x="257" y="113" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Safety assessment</text><text x="257" y="128" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">FHA · PSSA · SSA</text><text x="257" y="142" text-anchor="middle" font-size="9" font-weight="400" fill="currentColor">Safety objectives &amp; feedback</text><path d="M160 115 H180 M165 111 L160 115 L165 119 M175 111 L180 115 L175 119" fill="none" stroke="currentColor" /><path d="M82 153 V170 H170 V185 M257 153 V170 H170" fill="none" stroke="currentColor" /><rect x="45" y="185" width="250" height="43" rx="5" fill="#94a3b8" fill-opacity=".12" stroke="#94a3b8"/><text x="170" y="202" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Requirements and DAL allocation</text><text x="170" y="218" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Hardware and software items</text><path d="M170 228 V243 H82 V258 M170 243 H258 V258" fill="none" stroke="currentColor" /><rect x="5" y="258" width="155" height="57" rx="5" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="82" y="277" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">DO-178C</text><text x="82" y="292" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Software development</text><text x="82" y="305" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Code and verification</text><rect x="180" y="258" width="155" height="57" rx="5" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="257" y="277" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">DO-254</text><text x="257" y="292" text-anchor="middle" font-size="11" font-weight="400" fill="currentColor">Hardware development</text><text x="257" y="305" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Design and verification</text><path d="M82 315 V332 H170 V347 M257 315 V332 H170" fill="none" stroke="currentColor" /><rect x="35" y="347" width="270" height="50" rx="5" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="365" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor">System integration and verification</text><text x="170" y="380" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Final safety assessment</text><text x="170" y="392" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Aircraft certification evidence</text>
+</svg>
+
+#### Step 1: Define aircraft requirements — ARP4754B
+
+Define aircraft functions and operational requirements, including flight control, navigation and monitoring functions.
+
+#### Step 2: Identify hazards — ARP4761A
+
+Perform functional hazard assessments to evaluate the effects of failure conditions.
+
+For example, complete loss of a necessary flight control function could be classified as catastrophic.
+
+#### Step 3: Design system architecture — ARP4754B and ARP4761A
+
+Develop the architecture and evaluate its ability to satisfy safety objectives.
+
+The architecture may include redundant processors, independent communication paths, monitoring mechanisms and fault containment.
+
+#### Step 4: Allocate requirements and assurance levels
+
+Allocate system and safety requirements to software and electronic hardware items, together with justified development assurance levels.
+
+#### Step 5: Develop software — DO-178C
+
+Develop the embedded software according to its allocated requirements.
+
+Activities may include:
+
+- RTOS configuration.
+- Device driver development.
+- Application implementation.
+- Requirements traceability.
+- Requirements-based testing.
+- Structural coverage analysis.
+
+#### Step 6: Develop hardware — DO-254
+
+Develop and verify the airborne electronic hardware, including applicable FPGA logic, communication interfaces and hardware monitoring functions.
+
+#### Step 7: Perform system integration — ARP4754B
+
+Integrate the developed software and hardware, and verify system-level functionality, interfaces and timing requirements.
+
+#### Step 8: Perform final safety assessment — ARP4761A
+
+Use SSA and ASA activities to assess whether the implemented aircraft and its systems satisfy their safety requirements.
+
+#### Step 9: Certification
+
+Submit applicable software, hardware, system development and safety assessment evidence to support the certification process.
+
+---
+
+## 10. Practical example: Flight control actuator command validation
+
+Suppose an aircraft system requires that invalid actuator commands must be detected and handled within the specified response time.
+
+This is a simplified educational example.
+
+| Standard | Responsibility |
+|---|---|
+| ARP4754B | Define system requirements and allocate command validation functionality |
+| ARP4761A | Analyze hazards associated with erroneous commands and determine safety objectives |
+| DO-178C | Implement and verify software command validation |
+| DO-254 | Implement and verify any allocated electronic hardware monitoring functionality |
+| ARP4754B | Verify integrated hardware and software behavior |
+| ARP4761A | Assess whether the resulting system satisfies safety objectives |
+
+#### Illustrative software implementation in C
+
+```c
+#include <stdint.h>
+#include <stdbool.h>
+
+#define MIN_COMMAND (-100)
+#define MAX_COMMAND   100
+
+bool validate_command(int32_t command)
+{
+    /* Validate command against permitted range */
+    if ((command < MIN_COMMAND) ||
+        (command > MAX_COMMAND))
+    {
+        report_fault(INVALID_COMMAND);
+
+        return false;
+    }
+
+    return true;
+}
+```
+
+#### DO-178C verification test cases
+
+| Test case | Command | Expected result |
+|---|---:|---|
+| TC1 | -101 | Reject |
+| TC2 | -100 | Accept |
+| TC3 | 0 | Accept |
+| TC4 | 100 | Accept |
+| TC5 | 101 | Reject |
+
+The test cases provide boundary testing and independent condition pairs for the range-checking decision.
+
+#### Interactive command validation demonstration
+
+<div class="avionics-command-sim" style="border:1px solid #94a3b8;border-radius:12px;padding:16px;margin:16px 0">
+<strong>Actuator command validation simulator</strong>
+<label style="display:block;margin:12px 0">Input command — <output data-command-value>50</output><br><input type="range" min="-150" max="150" step="1" value="50" data-command style="width:100%" aria-label="Input command"></label>
+<div style="display:flex;justify-content:space-between;font-size:.8em"><span>-150</span><span>-100</span><span>0</span><span>100</span><span>150</span></div>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 65" width="100%" role="img" aria-label="Command permitted range from negative 100 to positive 100">
+<rect x="10" y="23" width="50" height="18" rx="3" fill="#dc2626" fill-opacity=".6"/><rect x="60" y="23" width="200" height="18" fill="#16a34a" fill-opacity=".6"/><rect x="260" y="23" width="50" height="18" rx="3" fill="#dc2626" fill-opacity=".6"/>
+<path data-marker d="M210 5 V47" stroke="currentColor" stroke-width="2"/><circle data-dot cx="210" cy="32" r="5" fill="currentColor"/>
+<text x="35" y="58" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Invalid</text><text x="160" y="58" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Permitted range</text><text x="285" y="58" text-anchor="middle" font-size="10" font-weight="400" fill="currentColor">Invalid</text>
+</svg>
+<table style="width:100%"><tbody><tr><td>Condition A: Below minimum</td><td data-low>False</td></tr><tr><td>Condition B: Above maximum</td><td data-high>False</td></tr><tr><td>Decision: A OR B</td><td data-decision>False</td></tr></tbody></table>
+<p data-result role="status" style="font-weight:600;color:#16a34a">Command accepted</p>
+<div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn ghost" data-example="-101">-101</button><button type="button" class="btn ghost" data-example="-100">-100</button><button type="button" class="btn ghost" data-example="0">0</button><button type="button" class="btn ghost" data-example="100">100</button><button type="button" class="btn ghost" data-example="101">101</button></div>
+<p><small>This demonstration verifies range checking only, not the complete safety requirements of a real actuator controller.</small></p>
+</div>
+<script>
+(function(){
+  document.querySelectorAll('.avionics-command-sim').forEach(function(box){
+    if(box.dataset.initialized)return;
+    box.dataset.initialized='true';
+    const input=box.querySelector('[data-command]');
+    function refresh(){
+      const v=Number(input.value),low=v < -100,high=v>100,rejected=low||high;
+      box.querySelector('[data-command-value]').textContent=v;
+      box.querySelector('[data-marker]').setAttribute('d','M'+(v+160)+' 5 V47');
+      box.querySelector('[data-dot]').setAttribute('cx',v+160);
+      box.querySelector('[data-low]').textContent=low?'True':'False';
+      box.querySelector('[data-high]').textContent=high?'True':'False';
+      box.querySelector('[data-decision]').textContent=rejected?'True':'False';
+      const result=box.querySelector('[data-result]');
+      result.textContent=rejected?'Command rejected — Fault reported':'Command accepted';
+      result.style.color=rejected?'#dc2626':'#16a34a';
+    }
+    input.addEventListener('input',refresh);
+    box.querySelectorAll('[data-example]').forEach(function(btn){btn.addEventListener('click',function(){input.value=btn.dataset.example;refresh();});});
+    refresh();
+  });
+})();
+</script>
+
+In an actual aerospace application, additional verification would be required for timing, data freshness, command sequencing, communication integrity and appropriate fault response.
+
+## 11. Complete comparison
+
+| Parameter | DO-178B | DO-178C | DO-254 | ARP4754B | ARP4761A |
+|---|---|---|---|---|---|
+| Published | 1992 | 2011 | 2000 | 2023 | 2023 |
+| Organization | RTCA | RTCA | RTCA | SAE | SAE |
+| Scope | Software | Software | Hardware | Aircraft and systems | Safety assessment |
+| Requirements development | Software | Software | Hardware | System | Safety requirements |
+| Architecture | Software | Software | Hardware | Aircraft and system | Safety evaluation |
+| Source code verification | Yes | Yes | Not its focus | Not its focus | Not its focus |
+| FPGA design verification | No | No | Yes | System-level verification | Safety assessment |
+| Hazard identification | Not its focus | Not its focus | Not its focus | Integrates safety assessment | Primary activity |
+| Assurance allocation | Receives software level | Receives software level | Receives hardware level | FDAL and IDAL allocation | Safety assessment inputs |
+| Primary objective | Software assurance | Software assurance | Hardware assurance | System development assurance | Demonstrate satisfaction of safety objectives |
+
+#### Are these standards legally mandatory?
+
+These industry documents provide recognized or proposed means of supporting compliance with applicable aviation regulations; they are not themselves aviation regulations.
+
+The applicable revision depends on the certification authority and agreed project certification basis.
+
+For example:
+
+- FAA AC 20-115D recognizes DO-178C.
+- FAA AC 20-152A recognizes DO-254.
+- FAA AC 20-174 explicitly references ARP4754A, rather than ARP4754B.
+
+Therefore, publication of a newer revision does not automatically make that revision mandatory for every aircraft development program.
+
+## 12. Interview-ready answer
+
+DO-178B and DO-178C provide development assurance guidance for airborne software. DO-178C supersedes DO-178B and provides improved guidance for modern development techniques, including model-based development, object-oriented programming, formal methods and tool qualification.
+
+**DO-254** provides development assurance guidance for airborne electronic hardware, including FPGAs, ASICs and other applicable electronic hardware.
+
+**ARP4754B** addresses aircraft and system development, requirements decomposition, system architecture, requirements allocation, development assurance levels, validation and verification.
+
+**ARP4761A** addresses aircraft and system safety assessment using techniques such as FHA, FTA, FMEA, PSSA, SSA and Common Cause Analysis.
+
+During aircraft development, ARP4754B and ARP4761A work together to establish system requirements, safety objectives, architecture and development assurance allocations.
+
+Software is then developed according to DO-178C, and electronic hardware is developed according to DO-254. The resulting components are integrated and verified at the system level, followed by assessment of overall aircraft safety.
+
+**The easiest way to remember these standards is:**
+
+| Standard | Remember as |
+|---|---|
+| ARP4754B | Develop the aircraft and its systems |
+| ARP4761A | Assess aircraft and system safety |
+| DO-178B | Assure airborne software using earlier guidance |
+| DO-178C | Assure airborne software using updated guidance |
+| DO-254 | Assure airborne electronic hardware |
+
+Together, these guidelines support the development of safe, reliable, traceable and verifiable aircraft systems.
