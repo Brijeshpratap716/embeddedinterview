@@ -156,7 +156,7 @@
     });
   };
   async function requestReview() {
-    if (reviewRequested || busy) return;
+    if (reviewRequested || (busy && ready)) return;
     const code = $("code").value, language = $("codeLang").value;
     if (!code.trim()) return say("Write some code before requesting a review.");
     const title = panel.dataset.title, tests = observations().slice(0,4000);
