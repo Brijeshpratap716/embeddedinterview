@@ -363,6 +363,621 @@ minicom -D /dev/ttyUSB0 -b 115200
 })();
 </script>
 
+
+### all about I2C {M}
+
+# All About I2C (Inter-Integrated Circuit)
+
+## 1. What is I2C?
+
+**I2C is a synchronous, serial, half-duplex communication protocol** used to communicate between microcontrollers, processors, sensors, EEPROMs, display controllers, RTCs and other peripherals using only two signal wires.
+
+- **SDA (Serial Data):** Transfers data bidirectionally.
+- **SCL (Serial Clock):** Synchronizes data transfer.
+- **GND:** Common ground between devices.
+
+I2C supports multiple masters (controllers) and multiple slaves (targets) on the same bus. Each slave is normally identified by a unique address.
+
+## 2. Why do we use I2C?
+
+- Only two signal wires are required.
+- Multiple devices can share the same bus.
+- No separate chip-select pin is required for each device.
+- Hardware-based addressing and acknowledgement.
+- Suitable for short-distance, board-level communication.
+- Reduces GPIO usage and PCB complexity.
+
+## 3. How are multiple slaves connected?
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 240" width="100%" style="display:block;color:inherit;max-width:680px;margin:auto" role="img"><rect x="112" y="5" width="116" height="45" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="170" y="23" text-anchor="middle" font-size="13" fill="currentColor">Master</text><text x="170" y="39" text-anchor="middle" font-size="11" fill="currentColor">MCU / Processor</text><path d="M145 50V100H15 M145 100H325" stroke="#16a34a" stroke-width="2" fill="none"/><path d="M195 50V140H15 M195 140H325" stroke="#3b82f6" stroke-width="2" fill="none"/><text x="30" y="92" text-anchor="middle" font-size="11" fill="currentColor">SDA</text><text x="30" y="132" text-anchor="middle" font-size="11" fill="currentColor">SCL</text><text x="270" y="15" text-anchor="middle" font-size="9" fill="currentColor">VCC</text><path d="M270 20V32l-5 4 10 6 -10 6 10 6 -5 4V100" stroke="#16a34a" stroke-width="2" fill="none"/><text x="300" y="15" text-anchor="middle" font-size="9" fill="currentColor">VCC</text><path d="M300 20V32l-5 4 10 6 -10 6 10 6 -5 4V140" stroke="#3b82f6" stroke-width="2" fill="none"/><path d="M44 100V180" stroke="#16a34a" stroke-width="2" fill="none"/><path d="M78 140V180" stroke="#3b82f6" stroke-width="2" fill="none"/><circle cx="44" cy="100" r="3" fill="#16a34a"/><circle cx="78" cy="140" r="3" fill="#3b82f6"/><rect x="10" y="180" width="100" height="50" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="60" y="198" text-anchor="middle" font-size="12" fill="currentColor">Sensor</text><text x="60" y="216" text-anchor="middle" font-size="11" fill="currentColor">0x48</text><path d="M156 100V180" stroke="#16a34a" stroke-width="2" fill="none"/><path d="M190 140V180" stroke="#3b82f6" stroke-width="2" fill="none"/><circle cx="156" cy="100" r="3" fill="#16a34a"/><circle cx="190" cy="140" r="3" fill="#3b82f6"/><rect x="122" y="180" width="100" height="50" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="172" y="198" text-anchor="middle" font-size="12" fill="currentColor">EEPROM</text><text x="172" y="216" text-anchor="middle" font-size="11" fill="currentColor">0x50</text><path d="M268 100V180" stroke="#16a34a" stroke-width="2" fill="none"/><path d="M302 140V180" stroke="#3b82f6" stroke-width="2" fill="none"/><circle cx="268" cy="100" r="3" fill="#16a34a"/><circle cx="302" cy="140" r="3" fill="#3b82f6"/><rect x="234" y="180" width="100" height="50" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="284" y="198" text-anchor="middle" font-size="12" fill="currentColor">RTC</text><text x="284" y="216" text-anchor="middle" font-size="11" fill="currentColor">0x68</text></svg><small>All devices share SDA, SCL and common ground (ground connections omitted for clarity). Both signal lines have pull-up resistors.</small></div>
+
+Suppose three slaves are connected:
+
+| Device | 7-bit address |
+|---|---|
+| Temperature sensor | `0x48` |
+| EEPROM | `0x50` |
+| RTC | `0x68` |
+
+When the master transmits address `0x50`, all slaves receive the address, but only the EEPROM acknowledges and participates in the transaction.
+
+## 4. I2C live data flow animation
+
+The following simulation demonstrates how a master selects a slave, transmits a register address, writes data and receives acknowledgements.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div data-i2c-sim=""><strong>Interactive I2C data transfer simulator</strong><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><label>Select slave: <select data-i2c-target><option value="0">Sensor — 0x48</option><option value="1" selected>EEPROM — 0x50</option><option value="2">RTC — 0x68</option></select></label><button type="button" data-i2c-play>▶ Play</button><button type="button" data-i2c-step>Step</button><button type="button" data-i2c-reset>Reset</button></div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 225" width="100%" style="display:block;color:inherit;max-width:680px;margin:auto" role="img"><rect x="120" y="5" width="110" height="45" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="175" y="24" text-anchor="middle" font-size="13" fill="currentColor">I2C Master</text><text x="175" y="39" text-anchor="middle" font-size="11" fill="currentColor">MCU / CPU</text><path d="M175 50V85H15 M15 85H335 M60 85V145 M175 85V145 M290 85V145" stroke="#16a34a" stroke-width="2" fill="none"/><path d="M195 50V115H15 M15 115H335 M80 115V145 M195 115V145 M310 115V145" stroke="#3b82f6" stroke-width="2" fill="none"/><text x="30" y="78" text-anchor="middle" font-size="11" fill="currentColor">SDA</text><text x="30" y="108" text-anchor="middle" font-size="11" fill="currentColor">SCL</text><g data-i2c-slave="0"><rect x="10" y="145" width="100" height="55" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="60" y="166" text-anchor="middle" font-size="12" fill="currentColor">Sensor</text><text x="60" y="185" text-anchor="middle" font-size="11" fill="currentColor">0x48</text></g><g data-i2c-slave="1"><rect x="125" y="145" width="100" height="55" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="175" y="166" text-anchor="middle" font-size="12" fill="currentColor">EEPROM</text><text x="175" y="185" text-anchor="middle" font-size="11" fill="currentColor">0x50</text></g><g data-i2c-slave="2"><rect x="240" y="145" width="100" height="55" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="290" y="166" text-anchor="middle" font-size="12" fill="currentColor">RTC</text><text x="290" y="185" text-anchor="middle" font-size="11" fill="currentColor">0x68</text></g><g data-i2c-packet visibility="hidden"><rect x="-19" y="-9" width="38" height="18" rx="6" fill="#16a34a"/><text data-i2c-byte x="0" y="4" text-anchor="middle" font-size="10" fill="white">0xA0</text></g><text x="170" y="219" text-anchor="middle" font-size="10" fill="currentColor">Shared bus · Address selects responding device</text></svg><div data-i2c-frames style="display:flex;flex-wrap:wrap;gap:4px;margin:10px 0"></div><p><strong data-i2c-stage>Bus idle</strong><br><span data-i2c-detail>SDA = HIGH, SCL = HIGH. Press Play to start the transaction.</span></p><svg data-i2c-wave viewBox="0 0 350 100" width="100%" style="max-width:680px;color:inherit"></svg><small>Illustrative byte-level animation, with bit-level timing for each transmitted byte. Register formats are simplified.</small></div></div>
+
+## 5. How does I2C work?
+
+Suppose the master wants to write `0xAB` into register `0x10` of slave `0x50`.
+
+| Step | Operation | Description |
+|---|---|---|
+| 1 | START | Master initiates communication |
+| 2 | `0xA0` | Slave address + Write bit |
+| 3 | ACK | Slave acknowledges |
+| 4 | `0x10` | Master sends register address |
+| 5 | ACK | Slave acknowledges |
+| 6 | `0xAB` | Master sends data |
+| 7 | ACK | Slave acknowledges |
+| 8 | STOP | Master terminates communication |
+
+The register-address format depends on the peripheral's datasheet.
+
+## 6. I2C packet format
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div style="display:flex;flex-wrap:wrap;gap:4px"><span style="padding:8px;border:1px solid #94a3b8;border-radius:4px;background:#16a34a18">S</span><span style="padding:8px;border:1px solid #94a3b8;border-radius:4px;background:#2563eb18">7-bit address</span><span style="padding:8px;border:1px solid #94a3b8;border-radius:4px;background:#9333ea18">R/W</span><span style="padding:8px;border:1px solid #94a3b8;border-radius:4px;background:#16a34a18">ACK</span><span style="padding:8px;border:1px solid #94a3b8;border-radius:4px;background:#2563eb18">8-bit data</span><span style="padding:8px;border:1px solid #94a3b8;border-radius:4px;background:#16a34a18">ACK</span><span style="padding:8px;border:1px solid #94a3b8;border-radius:4px;background:#dc262618">P</span></div><small>S = START · P = STOP · R/W = Read/Write</small></div>
+
+- Address: Usually 7 bits, optionally 10 bits.
+- R/W bit: `0` means write, `1` means read.
+- Data: 8 bits, MSB transmitted first.
+- ACK/NACK: Ninth clock pulse.
+- START and STOP: Indicate transaction boundaries.
+
+## 7. How are START, STOP and data bits generated?
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 245" width="100%" style="display:block;color:inherit;max-width:680px;margin:auto" role="img"><g transform="translate(0 0)"><text x="100" y="12" text-anchor="middle" font-size="12" fill="currentColor">START condition</text><text x="20" y="35" text-anchor="middle" font-size="11" fill="currentColor">SDA</text><text x="20" y="58" text-anchor="middle" font-size="11" fill="currentColor">SCL</text><path d="M58 25H168V45H327" stroke="#16a34a" stroke-width="2" fill="none"/><path d="M58 54H245V69H327" stroke="#3b82f6" stroke-width="2" fill="none"/><text x="190" y="81" text-anchor="middle" font-size="10" fill="currentColor">SDA falls while SCL is HIGH</text></g><g transform="translate(0 85)"><text x="100" y="12" text-anchor="middle" font-size="12" fill="currentColor">STOP condition</text><text x="20" y="35" text-anchor="middle" font-size="11" fill="currentColor">SDA</text><text x="20" y="58" text-anchor="middle" font-size="11" fill="currentColor">SCL</text><path d="M58 45H168V25H327" stroke="#16a34a" stroke-width="2" fill="none"/><path d="M58 69H115V54H327" stroke="#3b82f6" stroke-width="2" fill="none"/><text x="190" y="81" text-anchor="middle" font-size="10" fill="currentColor">SDA rises while SCL is HIGH</text></g><text x="110" y="184" text-anchor="middle" font-size="12" fill="currentColor">Normal data transfer</text><text x="20" y="204" text-anchor="middle" font-size="11" fill="currentColor">SDA</text><text x="20" y="232" text-anchor="middle" font-size="11" fill="currentColor">SCL</text><path d="M58 193H140V210H230V193H327" stroke="#16a34a" stroke-width="2" fill="none"/><path d="M58 237H78V220H118V237H168V220H208V237H258V220H298V237H327" stroke="#3b82f6" stroke-width="2" fill="none"/><text x="98" y="217" text-anchor="middle" font-size="10" fill="currentColor">1</text><text x="188" y="217" text-anchor="middle" font-size="10" fill="currentColor">0</text><text x="278" y="217" text-anchor="middle" font-size="10" fill="currentColor">1</text></svg></div>
+
+Green: SDA (data). Blue: SCL (clock).
+
+| Condition | SDA | SCL |
+|---|---|---|
+| Idle | HIGH | HIGH |
+| START | HIGH → LOW | HIGH |
+| STOP | LOW → HIGH | HIGH |
+| Data change | May change | LOW |
+| Data sampling | Stable | HIGH |
+
+Changing SDA while SCL is HIGH normally indicates START or STOP, rather than a regular data bit.
+
+## 8. Why does I2C use open-drain instead of push-pull?
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 205" width="100%" style="display:block;color:inherit;max-width:680px;margin:auto" role="img"><text x="170" y="15" text-anchor="middle" font-size="12" fill="currentColor">VCC (3.3 V)</text><path d="M170 22V35l-7 5 14 7 -14 7 14 7 -7 5V94" stroke="#64748b" stroke-width="2" fill="none"/><text x="250" y="55" text-anchor="middle" font-size="11" fill="currentColor">Pull-up resistor</text><path d="M35 94H305 M85 94V118 M255 94V118" stroke="#16a34a" stroke-width="2" fill="none"/><text x="20" y="85" text-anchor="middle" font-size="11" fill="currentColor">SDA</text><circle cx="85" cy="121" r="3" fill="currentColor"/><circle cx="85" cy="151" r="3" fill="currentColor"/><path d="M85 124l-16 21" stroke="#64748b" stroke-width="2" fill="none"/><path d="M85 154V166 M72 166H98 M77 171H93 M82 176H88" stroke="#64748b" stroke-width="2" fill="none"/><text x="85" y="190" text-anchor="middle" font-size="11" fill="currentColor">Master: Released</text><circle cx="255" cy="121" r="3" fill="currentColor"/><circle cx="255" cy="151" r="3" fill="currentColor"/><path d="M255 124V148" stroke="#dc2626" stroke-width="2" fill="none"/><path d="M255 154V166 M242 166H268 M247 171H263 M252 176H258" stroke="#64748b" stroke-width="2" fill="none"/><text x="255" y="190" text-anchor="middle" font-size="11" fill="currentColor">Slave: Driving LOW</text><rect x="125" y="103" width="90" height="28" rx="6" stroke="#dc2626" fill="#dc2626" fill-opacity=".10"/><text x="170" y="121" text-anchor="middle" font-size="12" fill="currentColor">Bus = LOW</text></svg></div>
+
+An open-drain output can perform two operations:
+
+- Drive the line LOW.
+- Release the line into a high-impedance state.
+
+The pull-up resistor brings the line HIGH when every device releases it.
+
+| Master | Slave | Bus state |
+|---|---|---|
+| Released | Released | HIGH |
+| LOW | Released | LOW |
+| Released | LOW | LOW |
+| LOW | LOW | LOW |
+
+This is called **wired-AND logic**.
+
+It prevents opposing HIGH/LOW output drivers from fighting each other and enables ACK, arbitration and clock stretching.
+
+## 9. I2C communication speeds
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div style="display:flex;gap:8px;align-items:center;margin:8px 0"><span style="width:120px">Standard Mode</span><div style="flex:1;background:#94a3b833;height:12px;border-radius:4px"><div style="width:2%;background:#3b82f6;height:12px;border-radius:4px"></div></div><span>100 kbps</span></div><div style="display:flex;gap:8px;align-items:center;margin:8px 0"><span style="width:120px">Fast Mode</span><div style="flex:1;background:#94a3b833;height:12px;border-radius:4px"><div style="width:8%;background:#3b82f6;height:12px;border-radius:4px"></div></div><span>400 kbps</span></div><div style="display:flex;gap:8px;align-items:center;margin:8px 0"><span style="width:120px">Fast Mode Plus</span><div style="flex:1;background:#94a3b833;height:12px;border-radius:4px"><div style="width:20%;background:#3b82f6;height:12px;border-radius:4px"></div></div><span>1 Mbps</span></div><div style="display:flex;gap:8px;align-items:center;margin:8px 0"><span style="width:120px">High-Speed Mode</span><div style="flex:1;background:#94a3b833;height:12px;border-radius:4px"><div style="width:68%;background:#3b82f6;height:12px;border-radius:4px"></div></div><span>3.4 Mbps</span></div><div style="display:flex;gap:8px;align-items:center;margin:8px 0"><span style="width:120px">Ultra Fast Mode</span><div style="flex:1;background:#94a3b833;height:12px;border-radius:4px"><div style="width:100%;background:#3b82f6;height:12px;border-radius:4px"></div></div><span>5 Mbps</span></div></div>
+
+Ultra Fast Mode is a special unidirectional mode, unlike conventional bidirectional I2C.
+
+## 10. What is the difference between 7-bit and 8-bit I2C addresses?
+
+Suppose the slave address is `0x50`.
+
+```c
+Slave address = 0x50
+
+Write address = (0x50 << 1) | 0
+              = 0xA0
+
+Read address  = (0x50 << 1) | 1
+              = 0xA1
+```
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><strong>Write: 0xA0</strong><div style="display:flex;gap:4px;margin:8px 0"><div style="flex:1;text-align:center;background:#2563eb22;border-radius:4px;padding:6px"><small>A6</small><br><strong>1</strong></div><div style="flex:1;text-align:center;background:#2563eb22;border-radius:4px;padding:6px"><small>A5</small><br><strong>0</strong></div><div style="flex:1;text-align:center;background:#2563eb22;border-radius:4px;padding:6px"><small>A4</small><br><strong>1</strong></div><div style="flex:1;text-align:center;background:#2563eb22;border-radius:4px;padding:6px"><small>A3</small><br><strong>0</strong></div><div style="flex:1;text-align:center;background:#2563eb22;border-radius:4px;padding:6px"><small>A2</small><br><strong>0</strong></div><div style="flex:1;text-align:center;background:#2563eb22;border-radius:4px;padding:6px"><small>A1</small><br><strong>0</strong></div><div style="flex:1;text-align:center;background:#2563eb22;border-radius:4px;padding:6px"><small>A0</small><br><strong>0</strong></div><div style="flex:1;text-align:center;background:#9333ea22;border-radius:4px;padding:6px"><small>R/W</small><br><strong>0</strong></div></div><strong>Read: 0xA1</strong><div style="display:flex;gap:4px;margin:8px 0"><div style="flex:1;text-align:center;background:#2563eb22;border-radius:4px;padding:6px"><small>A6</small><br><strong>1</strong></div><div style="flex:1;text-align:center;background:#2563eb22;border-radius:4px;padding:6px"><small>A5</small><br><strong>0</strong></div><div style="flex:1;text-align:center;background:#2563eb22;border-radius:4px;padding:6px"><small>A4</small><br><strong>1</strong></div><div style="flex:1;text-align:center;background:#2563eb22;border-radius:4px;padding:6px"><small>A3</small><br><strong>0</strong></div><div style="flex:1;text-align:center;background:#2563eb22;border-radius:4px;padding:6px"><small>A2</small><br><strong>0</strong></div><div style="flex:1;text-align:center;background:#2563eb22;border-radius:4px;padding:6px"><small>A1</small><br><strong>0</strong></div><div style="flex:1;text-align:center;background:#2563eb22;border-radius:4px;padding:6px"><small>A0</small><br><strong>0</strong></div><div style="flex:1;text-align:center;background:#9333ea22;border-radius:4px;padding:6px"><small>R/W</small><br><strong>1</strong></div></div></div>
+
+The Linux I2C framework generally expects the **7-bit address `0x50`**, not `0xA0` or `0xA1`.
+
+## 11. How does I2C read a register?
+
+Reading a register generally requires a write followed by a read.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 295" width="100%" style="display:block;color:inherit;max-width:680px;margin:auto" role="img"><rect x="20" y="4" width="95" height="30" rx="6" stroke="#2563eb" fill="#2563eb" fill-opacity=".10"/><rect x="225" y="4" width="95" height="30" rx="6" stroke="#16a34a" fill="#16a34a" fill-opacity=".10"/><text x="67" y="23" text-anchor="middle" font-size="12" fill="currentColor">Master</text><text x="272" y="23" text-anchor="middle" font-size="12" fill="currentColor">Slave 0x50</text><path d="M67 34V286 M272 34V286" stroke="#888" stroke-dasharray="4 4"/><g transform="translate(0 54)"><text x="170" y="-4" text-anchor="middle" font-size="10" fill="currentColor">START + 0xA0 (Write)</text><path d="M67 4H272l-7 -4 M272 4l-7 4" stroke="#2563eb" stroke-width="2" fill="none"/></g><g transform="translate(0 82)"><text x="170" y="-4" text-anchor="middle" font-size="10" fill="currentColor">ACK</text><path d="M272 4H67l7 -4 M67 4l7 4" stroke="#16a34a" stroke-width="2" fill="none"/></g><g transform="translate(0 110)"><text x="170" y="-4" text-anchor="middle" font-size="10" fill="currentColor">Register 0x10</text><path d="M67 4H272l-7 -4 M272 4l-7 4" stroke="#2563eb" stroke-width="2" fill="none"/></g><g transform="translate(0 138)"><text x="170" y="-4" text-anchor="middle" font-size="10" fill="currentColor">ACK</text><path d="M272 4H67l7 -4 M67 4l7 4" stroke="#16a34a" stroke-width="2" fill="none"/></g><g transform="translate(0 166)"><text x="170" y="-4" text-anchor="middle" font-size="10" fill="currentColor">Repeated START + 0xA1</text><path d="M67 4H272l-7 -4 M272 4l-7 4" stroke="#2563eb" stroke-width="2" fill="none"/></g><g transform="translate(0 194)"><text x="170" y="-4" text-anchor="middle" font-size="10" fill="currentColor">ACK</text><path d="M272 4H67l7 -4 M67 4l7 4" stroke="#16a34a" stroke-width="2" fill="none"/></g><g transform="translate(0 222)"><text x="170" y="-4" text-anchor="middle" font-size="10" fill="currentColor">Data: 0xAB</text><path d="M272 4H67l7 -4 M67 4l7 4" stroke="#16a34a" stroke-width="2" fill="none"/></g><g transform="translate(0 250)"><text x="170" y="-4" text-anchor="middle" font-size="10" fill="currentColor">NACK</text><path d="M67 4H272l-7 -4 M272 4l-7 4" stroke="#2563eb" stroke-width="2" fill="none"/></g><g transform="translate(0 278)"><text x="170" y="-4" text-anchor="middle" font-size="10" fill="currentColor">STOP</text><path d="M67 4H272l-7 -4 M272 4l-7 4" stroke="#2563eb" stroke-width="2" fill="none"/></g></svg></div>
+
+The master sends NACK after receiving the last byte to inform the slave that no more data is required.
+
+---
+
+# Most important I2C interview questions and answers
+
+## Basic interview questions
+
+| Question | Short answer |
+|---|---|
+| Is I2C synchronous or asynchronous? | Synchronous, because it uses SCL. |
+| Is I2C full-duplex? | No, half-duplex. |
+| Who generates the clock? | Master; a slave may stretch it. |
+| Can a slave initiate normal communication? | No, the master initiates transactions. |
+| What is the idle state? | SDA and SCL both HIGH. |
+| What is ACK? | Receiver pulls SDA LOW during the ninth clock. |
+| What is NACK? | SDA remains HIGH during the ninth clock. |
+| How many clocks transfer one byte? | Nine, including ACK/NACK. |
+| MSB or LSB first? | MSB first. |
+| Is chip select required? | No, address-based selection is used. |
+| Does I2C have parity or CRC? | Not in standard I2C itself. |
+| Can I2C support multiple masters? | Yes, through arbitration and clock synchronization. |
+| Can devices have different speeds? | Yes, each transaction must respect applicable device and bus timing limits. |
+
+## 12. How many slaves can be connected to I2C?
+
+For 7-bit addressing:
+
+2⁷ = 128
+
+After excluding reserved addresses, there are **112 conventional 7-bit device addresses**.
+
+For 10-bit addressing, there are 1024 possible address values.
+
+The actual number of devices depends on address availability, bus capacitance, pull-up resistors and electrical characteristics.
+
+## 13. What happens if two slaves have the same address?
+
+Both slaves may acknowledge and respond simultaneously.
+
+During writes, both devices may receive the same data. During reads, different responses may produce corrupted data due to wired-AND behavior.
+
+Solutions:
+
+- Configure hardware address-selection pins.
+- Use an I2C multiplexer such as TCA9548A.
+- Use separate I2C controllers.
+- Use an I2C address translator.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 200" width="100%" style="display:block;color:inherit;max-width:680px;margin:auto" role="img"><rect x="105" y="5" width="130" height="34" rx="6" stroke="#2563eb" fill="#2563eb" fill-opacity=".10"/><text x="170" y="26" text-anchor="middle" font-size="12" fill="currentColor">I2C Master</text><path d="M165 39V70 M175 39V70" stroke="#16a34a" stroke-width="2" fill="none"/><rect x="90" y="70" width="160" height="45" rx="6" stroke="#9333ea" fill="#9333ea" fill-opacity=".10"/><text x="170" y="88" text-anchor="middle" font-size="12" fill="currentColor">I2C Multiplexer</text><text x="170" y="104" text-anchor="middle" font-size="11" fill="currentColor">TCA9548A</text><path d="M125 115V132H55V150" stroke="#16a34a" stroke-width="2" fill="none"/><rect x="5" y="150" width="100" height="43" rx="6" stroke="#16a34a" fill="#16a34a" fill-opacity=".10"/><text x="55" y="167" text-anchor="middle" font-size="11" fill="currentColor">Sensor 1</text><text x="55" y="183" text-anchor="middle" font-size="11" fill="currentColor">0x48</text><path d="M170 115V132H170V150" stroke="#888" stroke-width="2" fill="none"/><rect x="120" y="150" width="100" height="43" rx="6" stroke="#888" fill="#888" fill-opacity=".10"/><text x="170" y="167" text-anchor="middle" font-size="11" fill="currentColor">Sensor 2</text><text x="170" y="183" text-anchor="middle" font-size="11" fill="currentColor">0x48</text><path d="M215 115V132H285V150" stroke="#888" stroke-width="2" fill="none"/><rect x="235" y="150" width="100" height="43" rx="6" stroke="#888" fill="#888" fill-opacity=".10"/><text x="285" y="167" text-anchor="middle" font-size="11" fill="currentColor">Sensor 3</text><text x="285" y="183" text-anchor="middle" font-size="11" fill="currentColor">0x48</text></svg><small>Identical-address devices are isolated on different multiplexer channels.</small></div>
+
+## 14. What is clock stretching?
+
+When a slave is not ready to receive or transmit data, it can hold SCL LOW to delay the master.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div data-i2c-stretch><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 150" width="100%" style="display:block;color:inherit;max-width:680px;margin:auto" role="img"><rect x="119" y="8" width="118" height="118" rx="4" fill="#f59e0b" fill-opacity=".12"/><text x="178" y="22" text-anchor="middle" font-size="10" fill="currentColor">Slave processing</text><text x="25" y="56" text-anchor="middle" font-size="10" fill="currentColor">Master</text><text x="25" y="100" text-anchor="middle" font-size="10" fill="currentColor">Actual</text><path d="M48 67V40H75V67H98V40H119V67H144V40H169V67H194V40H218V67H237V40H264V67H288V40H315V67H330" stroke="#888" stroke-width="2" fill="none"/><path d="M48 112V85H75V112H98V85H119V112H237V85H264V112H288V85H315V112H330" stroke="#3b82f6" stroke-width="2" fill="none"/><path d="M119 130H237 M119 125V135 M237 125V135" stroke="#d97706" stroke-width="2" fill="none"/><text x="178" y="145" text-anchor="middle" font-size="10" fill="currentColor">Extended LOW period</text><g data-i2c-stretch-cursor><line x1="48" x2="48" y1="30" y2="118" stroke="#16a34a" stroke-width="1.5"/><circle cx="48" cy="118" r="3" fill="#16a34a"/></g></svg><span data-i2c-stretch-status>Normal clock transfer</span> <button type="button" data-i2c-stretch-replay>Replay</button></div></div>
+
+The master must wait until SCL actually becomes HIGH before continuing. Not every I2C controller supports clock stretching.
+
+## 15. What is arbitration in I2C?
+
+When multiple masters attempt communication simultaneously, arbitration determines which master continues.
+
+Each master monitors SDA while transmitting.
+
+| Clock | Master A sends | Master B sends | Actual SDA |
+|---|---|---|---|
+| 1 | 1 | 1 | 1 |
+| 2 | 0 | 0 | 0 |
+| 3 | 1 | 0 | 0 |
+| Result | Loses arbitration | Wins arbitration | 0 |
+
+Master A attempted to transmit HIGH but detected LOW. Therefore, it stops driving the bus.
+
+Master B continues its transaction without corrupting the winning message.
+
+## 16. What is a repeated START?
+
+A repeated START begins another transfer without issuing STOP after the previous transfer.
+
+```text
+START
+  |
+Slave Address + Write
+  |
+Register Address
+  |
+Repeated START
+  |
+Slave Address + Read
+  |
+Read Data
+  |
+STOP
+```
+
+It is commonly used for register reads and allows the master to retain ownership of the bus between transfers.
+
+## 17. How do you calculate I2C pull-up resistance?
+
+Pull-up resistance depends on:
+
+- Supply voltage.
+- Device sink-current capability.
+- Bus capacitance.
+- Maximum permitted rise time.
+
+Minimum resistance:
+
+**Rmin = (VCC − VOL(max)) / IOL**
+
+Maximum resistance:
+
+**Rmax = tr / (0.8473 × Cbus)**
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div data-i2c-calc><strong>Interactive I2C pull-up resistor calculator</strong><p>Assuming a 3 mA sink-current capability and 0.4 V maximum LOW voltage.</p><p><label>Supply voltage <select data-i2c-vcc><option>1.8</option><option selected>3.3</option><option>5</option></select> V</label> <label>I2C speed <select data-i2c-mode><option value="1000">Standard — 100 kHz</option><option value="300" selected>Fast — 400 kHz</option><option value="120">Fast Plus — 1 MHz</option></select></label></p><p><label>Bus capacitance <input data-i2c-cap type="range" min="20" max="400" step="10" value="100"> <span data-i2c-cap-value>100</span> pF</label></p><p><label>Selected pull-up resistor <input data-i2c-res type="range" min="0.5" max="10" step="0.1" value="4.7"> <span data-i2c-res-value>4.7</span> kΩ</label></p><p data-i2c-result>Minimum resistance: 0.97 kΩ; maximum: 3.54 kΩ; rise time: 398 ns; maximum: 300 ns.</p><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 130" width="100%" style="display:block;color:inherit;max-width:680px;margin:auto" role="img"><path d="M35 10V105H310" stroke="#64748b" stroke-width="2" fill="none"/><path d="M35 38H310 M35 76H310" stroke="#888" stroke-dasharray="4 4"/><text x="18" y="41" text-anchor="middle" font-size="9" fill="currentColor">70%</text><text x="18" y="79" text-anchor="middle" font-size="9" fill="currentColor">30%</text><path data-i2c-curve stroke="#3b82f6" stroke-width="2.5" fill="none"/><text x="35" y="118" text-anchor="middle" font-size="9" fill="currentColor">0 ns</text><text x="285" y="118" text-anchor="middle" font-size="9" fill="currentColor">2000 ns</text></svg><p data-i2c-verdict aria-live="polite"></p><small>Actual hardware limits must be verified against device datasheets, especially in Fast Mode Plus.</small></div></div>
+
+Common pull-up values are 2.2 kΩ, 4.7 kΩ and 10 kΩ, but there is no universal value.
+
+## 18. What happens if the pull-up resistor is too high or too low?
+
+| Resistance | Impact |
+|---|---|
+| Too high | Slow rising edges and timing violations |
+| Too low | Excessive sink current and higher power consumption |
+| Missing | Undefined HIGH level and communication failure |
+| Correct | Reliable logic levels and timing |
+
+## 19. Why is I2C generally slower than SPI?
+
+I2C has passive pull-up rise times, address overhead, acknowledgements and a shared bidirectional data line.
+
+SPI commonly uses push-pull outputs and separate transmit and receive lines, allowing higher clock frequencies and full-duplex communication.
+
+## 20. What happens if SDA is stuck LOW?
+
+Possible reasons include an interrupted transaction, a slave waiting for additional clocks, incorrect GPIO configuration or hardware failure.
+
+Bus recovery procedure:
+
+1. Configure SDA and SCL appropriately for open-drain bus recovery.
+2. Release SDA.
+3. Generate up to nine clock pulses on SCL.
+4. Generate STOP if SDA is released.
+5. Reinitialize the I2C controller.
+6. Reset or power-cycle the peripheral if recovery fails.
+
+If SCL itself is permanently stuck LOW, device reset or power cycling may be necessary.
+
+## 21. What is I2C bit banging?
+
+Implementing the I2C protocol using software-controlled GPIOs instead of a dedicated hardware controller.
+
+```c
+void i2c_start(void)
+{
+    SDA_RELEASE();
+    SCL_RELEASE();
+
+    // Wait for SCL to become HIGH
+    wait_scl_high();
+
+    delay_us(5);
+
+    SDA_LOW();
+    delay_us(5);
+
+    SCL_LOW();
+}
+```
+
+Advantages: Can use ordinary GPIO pins and provides software control over timing.
+
+Disadvantages: CPU overhead, lower performance and timing jitter.
+
+## 22. Polling vs Interrupt vs DMA in I2C
+
+| Method | Working | CPU utilization |
+|---|---|---|
+| Polling | CPU continuously checks status registers | High |
+| Interrupt | Controller interrupts CPU on events | Medium |
+| DMA | Transfers data between memory and controller FIFO | Low |
+
+DMA reduces CPU involvement in transferring larger buffers, but address transmission, ACK handling, error handling and bus control still require the I2C controller.
+
+## 23. What happens internally in an I2C controller?
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 250" width="100%" style="display:block;color:inherit;max-width:680px;margin:auto" role="img"><rect x="49" y="5" width="242" height="39" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="170" y="20" text-anchor="middle" font-size="12" fill="currentColor">Application / Device Driver</text><text x="170" y="34" text-anchor="middle" font-size="9.5" fill="currentColor">Read or write request</text><path d="M170 44V54l-3 -4 M170 54l3 -4" stroke="#64748b" stroke-width="2" fill="none"/><rect x="49" y="55" width="242" height="39" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="170" y="70" text-anchor="middle" font-size="12" fill="currentColor">I2C Controller Driver</text><text x="170" y="84" text-anchor="middle" font-size="9.5" fill="currentColor">Configure registers, IRQ, DMA</text><path d="M170 94V104l-3 -4 M170 104l3 -4" stroke="#64748b" stroke-width="2" fill="none"/><rect x="49" y="105" width="242" height="39" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="170" y="120" text-anchor="middle" font-size="12" fill="currentColor">I2C Hardware Controller</text><text x="170" y="134" text-anchor="middle" font-size="9.5" fill="currentColor">Control registers · TX/RX FIFO</text><path d="M170 144V154l-3 -4 M170 154l3 -4" stroke="#64748b" stroke-width="2" fill="none"/><rect x="49" y="155" width="242" height="39" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="170" y="170" text-anchor="middle" font-size="12" fill="currentColor">I2C State Machine</text><text x="170" y="184" text-anchor="middle" font-size="9.5" fill="currentColor">START · Address · ACK · STOP</text><path d="M170 194V204l-3 -4 M170 204l3 -4" stroke="#64748b" stroke-width="2" fill="none"/><rect x="49" y="205" width="242" height="39" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="170" y="220" text-anchor="middle" font-size="12" fill="currentColor">I2C Peripheral / Slave</text><text x="170" y="234" text-anchor="middle" font-size="9.5" fill="currentColor">Register or memory access</text></svg></div>
+
+The controller typically contains control and status registers, a clock generator, TX/RX FIFOs, a shift register, interrupt logic and a protocol state machine.
+
+---
+
+# Linux I2C driver interview questions
+
+## 24. Explain Linux I2C architecture and code flow.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 350" width="100%" style="display:block;color:inherit;max-width:680px;margin:auto" role="img"><rect x="49" y="5" width="242" height="39" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="170" y="20" text-anchor="middle" font-size="12" fill="currentColor">Userspace Application</text><text x="170" y="34" text-anchor="middle" font-size="9.5" fill="currentColor">i2c-tools / ioctl /dev/i2c-X</text><path d="M170 44V54l-3 -4 M170 54l3 -4" stroke="#64748b" stroke-width="2" fill="none"/><rect x="49" y="55" width="242" height="39" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="170" y="70" text-anchor="middle" font-size="12" fill="currentColor">I2C Client Driver / i2c-dev</text><text x="170" y="84" text-anchor="middle" font-size="9.5" fill="currentColor">i2c_transfer() / i2c_master_send()</text><path d="M170 94V104l-3 -4 M170 104l3 -4" stroke="#64748b" stroke-width="2" fill="none"/><rect x="49" y="105" width="242" height="39" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="170" y="120" text-anchor="middle" font-size="12" fill="currentColor">Linux I2C Core</text><text x="170" y="134" text-anchor="middle" font-size="9.5" fill="currentColor">Bus locking, message dispatch</text><path d="M170 144V154l-3 -4 M170 154l3 -4" stroke="#64748b" stroke-width="2" fill="none"/><rect x="49" y="155" width="242" height="39" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="170" y="170" text-anchor="middle" font-size="12" fill="currentColor">I2C Adapter / Controller Driver</text><text x="170" y="184" text-anchor="middle" font-size="9.5" fill="currentColor">Controller transfer callback</text><path d="M170 194V204l-3 -4 M170 204l3 -4" stroke="#64748b" stroke-width="2" fill="none"/><rect x="49" y="205" width="242" height="39" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="170" y="220" text-anchor="middle" font-size="12" fill="currentColor">SoC I2C Hardware</text><text x="170" y="234" text-anchor="middle" font-size="9.5" fill="currentColor">MMIO registers, FIFO, IRQ, DMA</text><path d="M170 244V254l-3 -4 M170 254l3 -4" stroke="#64748b" stroke-width="2" fill="none"/><rect x="49" y="255" width="242" height="39" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="170" y="270" text-anchor="middle" font-size="12" fill="currentColor">Physical I2C Bus</text><text x="170" y="284" text-anchor="middle" font-size="9.5" fill="currentColor">SDA + SCL</text><path d="M170 294V304l-3 -4 M170 304l3 -4" stroke="#64748b" stroke-width="2" fill="none"/><rect x="49" y="305" width="242" height="39" rx="6" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="170" y="320" text-anchor="middle" font-size="12" fill="currentColor">I2C Slave</text><text x="170" y="334" text-anchor="middle" font-size="9.5" fill="currentColor">Sensor / EEPROM / Touch / PMIC</text></svg></div>
+
+The I2C core provides a common interface, while the adapter driver implements hardware-specific communication.
+
+## 25. What are the important Linux I2C structures?
+
+| Structure | Purpose |
+|---|---|
+| `struct i2c_adapter` | Represents an I2C bus/controller |
+| `struct i2c_client` | Represents an I2C peripheral |
+| `struct i2c_driver` | Represents a peripheral driver |
+| `struct i2c_msg` | Represents an individual transfer message |
+| `struct i2c_algorithm` | Controller-specific transfer operations |
+| `struct i2c_board_info` | Device instantiation information |
+
+## 26. What are important Linux I2C APIs?
+
+| API | Purpose |
+|---|---|
+| `i2c_transfer()` | Transfers one or more messages |
+| `i2c_master_send()` | Writes bytes |
+| `i2c_master_recv()` | Reads bytes |
+| `i2c_smbus_read_byte_data()` | Reads a byte from a register |
+| `i2c_smbus_write_byte_data()` | Writes a byte to a register |
+| `i2c_add_driver()` | Registers a client driver |
+| `i2c_add_adapter()` | Registers an I2C adapter |
+| `i2c_check_functionality()` | Checks adapter capabilities |
+
+## 27. How do you write an I2C register in a Linux kernel driver?
+
+```c
+static int write_reg(struct i2c_client *client,
+                     u8 reg, u8 value)
+{
+    u8 buf[2] = {reg, value};
+    int ret;
+
+    ret = i2c_master_send(client, buf, 2);
+
+    if (ret < 0)
+        return ret;
+
+    return ret == 2 ? 0 : -EIO;
+}
+```
+
+Usage:
+
+```c
+write_reg(client, 0x10, 0xAB);
+```
+
+## 28. How do you read an I2C register using a repeated START?
+
+```c
+static int read_reg(struct i2c_client *client,
+                    u8 reg, u8 *value)
+{
+    struct i2c_msg msgs[2] = {
+        {
+            .addr  = client->addr,
+            .flags = 0,
+            .len   = 1,
+            .buf   = &reg,
+        },
+        {
+            .addr  = client->addr,
+            .flags = I2C_M_RD,
+            .len   = 1,
+            .buf   = value,
+        },
+    };
+
+    int ret = i2c_transfer(client->adapter, msgs, 2);
+
+    if (ret < 0)
+        return ret;
+
+    return ret == 2 ? 0 : -EIO;
+}
+```
+
+Sending both messages in one `i2c_transfer()` call allows a combined write/read transaction with a repeated START on a capable adapter.
+
+## 29. How do you configure I2C in Device Tree?
+
+```dts
+&i2c0 {
+    status = "okay";
+    clock-frequency = <400000>;
+
+    sensor@48 {
+        compatible = "vendor,sensor";
+        reg = <0x48>;
+    };
+
+    eeprom@50 {
+        compatible = "atmel,24c02";
+        reg = <0x50>;
+    };
+
+    rtc@68 {
+        compatible = "dallas,ds1307";
+        reg = <0x68>;
+    };
+};
+```
+
+Linux uses the `compatible` property to match peripheral drivers and `reg` to determine the slave address.
+
+This is an illustrative Device Tree configuration; actual bindings depend on the hardware.
+
+## 30. How do you debug I2C communication in Linux?
+
+```bash
+# List available I2C buses
+i2cdetect -l
+
+# Scan I2C bus 1
+i2cdetect -y 1
+
+# Read register 0x10 from slave 0x50
+i2cget -y 1 0x50 0x10
+
+# Write 0xAB into register 0x10
+i2cset -y 1 0x50 0x10 0xAB
+
+# Combined write/read transaction
+i2ctransfer -y 1 w1@0x50 0x10 r1
+
+# Check kernel logs
+dmesg | grep -i i2c
+
+# List registered I2C devices
+ls /sys/bus/i2c/devices/
+```
+
+Use scanning and register-access commands carefully. Some devices can react unexpectedly to probing, and writes can change hardware configuration.
+
+## 31. What are common I2C Linux error codes?
+
+| Error | Value | Possible reason |
+|---|---:|---|
+| `ENXIO` | -6 | Address NACK or device not responding |
+| `EIO` | -5 | General communication error |
+| `EAGAIN` | -11 | Arbitration lost or temporary failure |
+| `EBUSY` | -16 | Bus busy |
+| `EINVAL` | -22 | Invalid transfer parameter |
+| `EREMOTEIO` | -121 | Remote device communication failure, often NACK |
+| `ETIMEDOUT` | -110 | Transfer timeout |
+
+Exact error reporting depends on the controller driver.
+
+## 32. How do you debug an I2C slave not responding?
+
+1. Verify peripheral power supply and reset GPIO.
+2. Check SDA/SCL pinmux configuration.
+3. Check pull-up resistors and voltage levels.
+4. Verify the 7-bit slave address.
+5. Check the I2C clock frequency.
+6. Capture SDA/SCL using a logic analyzer or oscilloscope.
+7. Identify whether NACK occurs during address or data transmission.
+8. Check Device Tree, driver probe and kernel logs.
+9. Check clock stretching, timeouts and bus recovery.
+10. Reset the peripheral and retry if appropriate.
+
+## 33. Advanced scenario-based interview questions
+
+| Question | Answer |
+|---|---|
+| I2C works at 100 kHz but fails at 400 kHz. Why? | High capacitance, weak pull-ups, device speed limitations or timing violations. |
+| Why does the first transfer fail after boot? | Peripheral power-on delay, reset timing or incorrect initialization sequence. |
+| Why does the slave NACK during an EEPROM write? | The device may be busy completing its internal programming cycle. |
+| Can I call `i2c_transfer()` from an interrupt handler? | Generally not from hard IRQ context because the normal transfer API may sleep. |
+| How do multiple Linux threads access the same I2C bus? | The I2C core serializes normal transfers through bus locking. |
+| Are individual register read-modify-write operations atomic? | Not automatically. Higher-level locking may be required. |
+| Can I connect 1.8 V and 3.3 V I2C devices? | Yes, using compatible voltage thresholds or a suitable bidirectional level shifter. |
+| Why does `i2cdetect` show `UU`? | The address is already claimed by a kernel driver. |
+| Can ACK confirm that register data is correct? | No. It confirms protocol-level acknowledgement, not application-level correctness. |
+| What is the maximum I2C packet size? | No universal protocol-level byte count; practical limits depend on controller and device. |
+| Why are there eight pulses on SCL but no ninth pulse? | The transfer may have been interrupted or the controller/software configuration may be incorrect. |
+| Can two slaves communicate directly? | Not under normal slave-only operation; a controller must initiate the transaction. |
+| Does DMA improve I2C bus speed? | Not directly. It reduces CPU overhead. |
+| What is SMBus? | An I2C-related protocol with additional electrical, timing and transaction requirements. |
+| What is I3C? | A newer interface offering higher performance, dynamic addressing and in-band interrupts, with support for compatible legacy I2C devices. |
+
+## 34. I2C vs SPI vs UART
+
+| Feature | I2C | SPI | UART |
+|---|---|---|---|
+| Signal wires | 2 | Usually 4 or more | Usually 2 |
+| Communication | Synchronous | Synchronous | Asynchronous |
+| Duplex | Half | Full | Full |
+| Device selection | Address | Chip select | Normally point-to-point |
+| Multiple slaves | Yes | Yes | Not natively |
+| ACK | Built-in | No | No |
+| Clock | SCL | SCLK | None |
+| Pull-up resistors | Required in conventional I2C | Normally not | Normally not |
+| Arbitration | Supported | Not natively | Not natively |
+| Typical speed | 100–400 kbps | Several Mbps | 115200 baud |
+| Complexity | Medium | Low | Low |
+| Applications | Sensors, PMIC, EEPROM | Flash, ADC, display | Debugging, GPS, console |
+
+## 35. I2C quick revision cheat sheet
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><div><small>Signal wires</small><br><strong>2 — SDA and SCL</strong></div><div><small>Clocks per byte</small><br><strong>9 — 8 data + 1 ACK</strong></div><div><small>Standard addresses</small><br><strong>112 non-reserved 7-bit addresses</strong></div><div><small>Address widths</small><br><strong>7 / 10 bits</strong></div><div><small>ACK / NACK</small><br><strong>0 / 1</strong></div><div><small>Read / Write bit</small><br><strong>1 / 0</strong></div><div><small>Output type</small><br><strong>Open-drain</strong></div><div><small>Bit order</small><br><strong>MSB first</strong></div><div><small>Clock stretching</small><br><strong>SCL held LOW</strong></div><div><small>Bus recovery</small><br><strong>Up to 9 SCL pulses</strong></div></div></div>
+
+**Best interview definition:** I2C is a two-wire, synchronous, address-based, serial communication protocol supporting multiple masters and slaves. It uses open-drain SDA and SCL signals, pull-up resistors, hardware acknowledgements, clock stretching and arbitration for shared-bus communication.
+
+Official reference: [NXP I2C Bus Specification — UM10204](https://www.nxp.com/docs/en/user-guide/UM10204.pdf).
+
+<script>
+(function(){
+  const root=document.currentScript.parentElement;
+  const sim=root.querySelector('[data-i2c-sim]');
+  if(sim){
+    const q=n=>sim.querySelector('[data-i2c-'+n+']');
+    const addresses=[0x48,0x50,0x68],names=['Sensor','EEPROM','RTC'],xs=[60,175,290];
+    let index=-1,timer=null,raf=0;
+    const hex=n=>'0x'+n.toString(16).toUpperCase().padStart(2,'0');
+    function sequence(){let a=Number(q('target').value);return [
+      ['START','Master pulls SDA LOW while SCL is HIGH.','S',null],
+      ['Address + Write','All slaves see '+hex(addresses[a]*2)+'. Only '+names[a]+' matches the 7-bit address.',hex(addresses[a]*2),addresses[a]*2],
+      ['ACK','Selected slave pulls SDA LOW during the ninth clock pulse.','ACK',null],
+      ['Register address','Master sends example register or memory offset 0x10.','0x10',16],
+      ['ACK','Slave acknowledges the register or memory offset.','ACK',null],
+      ['Data','Master writes example data byte 0xAB.','0xAB',171],
+      ['ACK','Slave acknowledges the received byte.','ACK',null],
+      ['STOP','Master releases SDA HIGH while SCL is HIGH. Bus becomes idle.','P',null]
+    ];}
+    function wave(v){
+      let bits=v.toString(2).padStart(8,'0').split('').map(Number);bits.push(0);
+      let sda='',scl='',prev=1,labels='';
+      for(let i=0;i<9;i++){let x=49+i*32,b=bits[i],y=b?15:35;
+        sda+=(i?' L':'M')+x+' '+(prev?15:35)+' V'+y+' H'+(x+32);prev=b;
+        scl+=(i?' L':'M')+x+' 80 H'+(x+7)+' V60 H'+(x+25)+' V80 H'+(x+32);
+        labels+='<text x="'+(x+16)+'" y="49" fill="currentColor" text-anchor="middle" font-size="9">'+(i===8?'ACK':b)+'</text>';
+      }
+      q('wave').innerHTML='<text x="4" y="25" fill="currentColor" font-size="11">SDA</text><text x="4" y="72" fill="currentColor" font-size="11">SCL</text><rect x="305" y="3" width="32" height="86" fill="#16a34a" fill-opacity=".1"/><path d="'+sda+'" fill="none" stroke="#16a34a" stroke-width="2"/><path d="'+scl+'" fill="none" stroke="#3b82f6" stroke-width="2"/>'+labels+'<text x="175" y="96" fill="currentColor" font-size="9" text-anchor="middle">8 data bits + 1 acknowledgement clock</text>';
+    }
+    function render(){
+      const a=Number(q('target').value),seq=sequence();
+      sim.querySelectorAll('[data-i2c-slave]').forEach((g,i)=>{let rect=g.querySelector('rect');rect.setAttribute('stroke',i===a?'#16a34a':'#64748b');rect.setAttribute('fill',i===a?'#16a34a':'#64748b');});
+      q('frames').replaceChildren();seq.forEach((s,i)=>{let span=document.createElement('span');span.textContent=s[2];span.style.cssText='border:1px solid #94a3b8;border-radius:4px;padding:5px;font-family:monospace;background:'+(i===index?'#2563eb':i<index?'#16a34a22':'transparent')+';'+(i===index?'color:white':'');q('frames').append(span);});
+      cancelAnimationFrame(raf);q('packet').setAttribute('visibility','hidden');
+      if(index<0){q('stage').textContent='Bus idle';q('detail').textContent='SDA = HIGH, SCL = HIGH. Press Play to start the transaction.';wave(addresses[a]*2);return;}
+      let s=seq[index];q('stage').textContent=(index+1)+' / 8 — '+s[0];q('detail').textContent=s[1];let last=seq.slice(0,index+1).reverse().find(t=>t[3]!==null);wave(last?last[3]:addresses[a]*2);
+      if(index===0||index===7)return;
+      const reverse=s[0]==='ACK',x=xs[a],points=[[175,50],[175,85],[x,85],[x,145]];if(reverse)points.reverse();
+      const lengths=points.slice(1).map((p,i)=>Math.hypot(p[0]-points[i][0],p[1]-points[i][1])),total=lengths.reduce((a,b)=>a+b,0),start=performance.now();
+      q('byte').textContent=s[2];q('packet').setAttribute('visibility','visible');
+      function move(t){let d=Math.min(1,(t-start)/950)*total,i=0;while(i<lengths.length-1&&d>=lengths[i]){d-=lengths[i];i++;}let f=lengths[i]?d/lengths[i]:1,p=points[i],n=points[i+1];q('packet').setAttribute('transform','translate('+(p[0]+(n[0]-p[0])*f)+','+(p[1]+(n[1]-p[1])*f)+')');if(t-start<950)raf=requestAnimationFrame(move);}
+      raf=requestAnimationFrame(move);
+    }
+    function pause(){clearInterval(timer);timer=null;q('play').textContent='▶ Play';}
+    function next(){index=index>=7?-1:index+1;render();if(index===7)pause();}
+    q('play').addEventListener('click',()=>{if(timer){pause();return;}if(index===7)index=-1;next();if(index!==7){timer=setInterval(next,1600);q('play').textContent='Ⅱ Pause';}});
+    q('step').addEventListener('click',()=>{pause();next();});q('reset').addEventListener('click',()=>{pause();index=-1;render();});q('target').addEventListener('change',()=>{pause();index=-1;render();});render();
+  }
+  const stretch=root.querySelector('[data-i2c-stretch]');
+  if(stretch){
+    let start=performance.now(),raf=0;const q=n=>stretch.querySelector('[data-i2c-stretch-'+n+']');
+    function tick(now){const t=(now-start)%5000;q('cursor').setAttribute('transform','translate('+(282*t/5000)+' 0)');q('status').textContent=t<1260?'Master generates SCL':t<3350?'Slave holds SCL LOW — master waits':'Slave releases SCL — transfer resumes';if(stretch.isConnected)raf=requestAnimationFrame(tick);}
+    q('replay').addEventListener('click',()=>{cancelAnimationFrame(raf);start=performance.now();raf=requestAnimationFrame(tick);});
+    if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)raf=requestAnimationFrame(tick);
+  }
+  const calc=root.querySelector('[data-i2c-calc]');
+  if(calc){
+    const q=n=>calc.querySelector('[data-i2c-'+n+']');
+    function update(){const v=Number(q('vcc').value),c=Number(q('cap').value),m=Number(q('mode').value),r=Number(q('res').value),min=(v-.4)/3,max=m/(.8473*c),rise=.8473*r*c;
+      q('cap-value').textContent=c;q('res-value').textContent=r.toFixed(1);q('result').textContent='Minimum resistance: '+min.toFixed(2)+' kΩ; maximum: '+max.toFixed(2)+' kΩ; calculated rise time: '+rise.toFixed(0)+' ns; maximum rise time: '+m+' ns.';
+      q('verdict').textContent=r>=min&&r<=max?'Selected resistor meets the calculated limits.':max<min?'No valid resistor range under these assumptions.':r<min?'Resistance too low — excessive sink current.':'Resistance too high — slow rise time.';
+      q('curve').setAttribute('d',Array.from({length:101},(_,i)=>(i?'L':'M')+(35+i*2.7)+' '+(105-95*(1-Math.exp(-(i/100*2000)/(r*c))))).join(' '));
+    }
+    calc.addEventListener('input',update);calc.addEventListener('change',update);update();
+  }
+})();
+</script>
+
 ### Compare UART, SPI and I2C. {E}
 UART, SPI and I2C are serial communication interfaces widely used to connect microcontrollers to sensors, displays, memory and other devices.
 
