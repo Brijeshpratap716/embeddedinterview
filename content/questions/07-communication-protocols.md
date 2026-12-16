@@ -3537,6 +3537,851 @@ Deassert chip select
 **Implementation note:** This driver targets STM32F411 in polling mode, without HAL, LL or an RTOS. It assumes exclusive ownership of SPI1 and an existing CMSIS startup and linker configuration. The timeout is iteration-based, not calibrated in milliseconds. The code has not been compiled or tested on physical hardware.
 
 
+### Write baremetal driver for I2C driver for STM32 {M}
+
+# Bare-metal I2C driver for STM32
+
+Let's implement an **I2C master driver for STM32F407 using direct register programming**, without HAL, LL or RTOS.
+
+We will implement:
+
+- GPIO and I2C peripheral initialization.
+- START, repeated START and STOP conditions.
+- Slave address transmission.
+- Single-byte and multiple-byte register writes.
+- Single-byte and multiple-byte register reads.
+- ACK/NACK, timeout and error handling.
+
+We will use CMSIS device headers only for register definitions.
+
+## 1. Hardware configuration
+
+| Parameter | Configuration |
+|---|---|
+| Microcontroller | STM32F407 |
+| Peripheral | I2C1 |
+| SCL | PB6 |
+| SDA | PB7 |
+| Alternate function | AF4 |
+| APB1 clock | 42 MHz |
+| I2C speed | 100 kHz |
+| Addressing | 7-bit |
+| Transfer method | Polling |
+| GPIO mode | Alternate function, open-drain |
+
+#### Hardware connection
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 245" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img" aria-label="STM32 I2C1 connected to MPU6050"><rect x="6" y="66" width="100" height="130" rx="6" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".09"/><rect x="234" y="66" width="100" height="130" rx="6" stroke="#16a34a" fill="#16a34a" fill-opacity=".09"/><text x="56" y="87" text-anchor="middle" font-size="12" fill="#3b82f6">STM32F407</text><text x="56" y="103" text-anchor="middle" font-size="10" fill="currentColor">I2C1 Master</text><text x="284" y="87" text-anchor="middle" font-size="12" fill="#16a34a">MPU6050</text><text x="284" y="103" text-anchor="middle" font-size="10" fill="currentColor">Slave: 0x68</text><path d="M106 120 H234" stroke="#3b82f6" stroke-width="2" fill="none"/><path d="M106 156 H234" stroke="#16a34a" stroke-width="2" fill="none"/><path d="M106 184 H234" stroke="#94a3b8" stroke-width="2" fill="none"/><path d="M135 26 H205" stroke="#d97706" stroke-width="2" fill="none"/><text x="170" y="16" text-anchor="middle" font-size="11" fill="#d97706">3.3 V</text><path d="M145 26 V43 l-5 5 10 6 -10 6 10 6 -10 6 5 5 V120" stroke="#d97706" stroke-width="2" fill="none"/><path d="M195 26 V43 l-5 5 10 6 -10 6 10 6 -10 6 5 5 V114 M195 126 V156" stroke="#d97706" stroke-width="2" fill="none"/><circle cx="145" cy="120" r="3" fill="#3b82f6"/><circle cx="195" cy="156" r="3" fill="#16a34a"/><text x="120" y="57" text-anchor="middle" font-size="9" fill="currentColor">4.7kΩ</text><text x="220" y="57" text-anchor="middle" font-size="9" fill="currentColor">4.7kΩ</text><text x="90" y="123" text-anchor="middle" font-size="10" fill="currentColor">PB6</text><text x="90" y="159" text-anchor="middle" font-size="10" fill="currentColor">PB7</text><text x="90" y="187" text-anchor="middle" font-size="10" fill="currentColor">GND</text><text x="250" y="123" text-anchor="middle" font-size="10" fill="currentColor">SCL</text><text x="250" y="159" text-anchor="middle" font-size="10" fill="currentColor">SDA</text><text x="250" y="187" text-anchor="middle" font-size="10" fill="currentColor">GND</text><text x="170" y="112" text-anchor="middle" font-size="10" fill="#3b82f6">SCL</text><text x="170" y="148" text-anchor="middle" font-size="10" fill="#16a34a">SDA</text><text x="170" y="222" text-anchor="middle" font-size="11" fill="currentColor">External pull-up resistors</text></svg></div>
+
+Both SDA and SCL are open-drain signals. External pull-up resistors pull the lines HIGH when no device drives them LOW. A typical starting value is 4.7 kΩ.
+
+## 2. Important STM32 I2C registers
+
+| Register | Purpose |
+|---|---|
+| `RCC_AHB1ENR` | Enable GPIO clock |
+| `RCC_APB1ENR` | Enable I2C peripheral clock |
+| `GPIO_MODER` | Configure alternate function |
+| `GPIO_OTYPER` | Configure open-drain |
+| `GPIO_AFRL` | Select AF4 |
+| `I2C_CR1` | START, STOP, ACK, peripheral enable |
+| `I2C_CR2` | Peripheral input clock and interrupt configuration |
+| `I2C_SR1` | Transfer status and error flags |
+| `I2C_SR2` | BUSY, master and transmitter status |
+| `I2C_DR` | Transmit/receive data |
+| `I2C_CCR` | Configure SCL frequency |
+| `I2C_TRISE` | Configure maximum rise time |
+
+#### Important status flags
+
+| Flag | Meaning |
+|---|---|
+| `SB` | START condition generated |
+| `ADDR` | Slave address acknowledged |
+| `TXE` | Transmit data register empty |
+| `RXNE` | Receive data register not empty |
+| `BTF` | Byte transfer finished |
+| `BUSY` | I2C bus busy |
+| `AF` | Acknowledge failure |
+| `BERR` | Bus error |
+| `ARLO` | Arbitration lost |
+| `OVR` | Overrun/underrun |
+
+## 3. Live internal I2C hardware data flow
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 285" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img" aria-label="Animated CPU to I2C slave data flow"><rect x="4" y="5" width="236" height="238" rx="8" stroke="#94a3b8" stroke-dasharray="5 3" fill="none"/><text x="122" y="23" text-anchor="middle" font-size="11" fill="currentColor">STM32F407</text><rect x="20" y="33" width="204" height="33" rx="6" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".09"/><text x="122" y="53" text-anchor="middle" font-size="11" fill="currentColor">CPU / Bare-metal driver</text><rect x="20" y="88" width="204" height="34" rx="6" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".09"/><text x="122" y="108" text-anchor="middle" font-size="11" fill="currentColor">APB1 bus → I2C_DR</text><rect x="20" y="144" width="204" height="35" rx="6" stroke="#8b5cf6" fill="#8b5cf6" fill-opacity=".09"/><text x="122" y="158" text-anchor="middle" font-size="11" fill="currentColor">I2C shift register</text><text x="122" y="171" text-anchor="middle" font-size="9" fill="currentColor">Parallel to serial conversion</text><rect x="20" y="201" width="204" height="30" rx="6" stroke="#16a34a" fill="#16a34a" fill-opacity=".09"/><text x="122" y="220" text-anchor="middle" font-size="11" fill="currentColor">GPIO PB6 / PB7</text><rect x="255" y="181" width="81" height="64" rx="6" stroke="#16a34a" fill="#16a34a" fill-opacity=".09"/><text x="295" y="199" text-anchor="middle" font-size="11" fill="currentColor">Slave</text><text x="295" y="215" text-anchor="middle" font-size="11" fill="currentColor">0x68</text><text x="295" y="232" text-anchor="middle" font-size="10" fill="currentColor">Register</text><path d="M122 66 V88 M122 122 V144 M122 179 V201" stroke="#94a3b8" stroke-width="2" fill="none"/><path d="M224 211 H255" stroke="#3b82f6" stroke-width="2" fill="none"/><path d="M224 222 H255" stroke="#16a34a" stroke-width="2" fill="none"/><text x="239" y="205" text-anchor="middle" font-size="8" fill="currentColor">SCL</text><text x="239" y="235" text-anchor="middle" font-size="8" fill="currentColor">SDA</text><circle r="5" fill="#3b82f6"><animateMotion path="M122 49 V216 H295" dur="4s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;1;1;0" dur="4s" repeatCount="indefinite"/></circle><circle r="5" fill="#16a34a"><animateMotion path="M295 216 H122 V49" begin="2s" dur="4s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;1;1;0" begin="2s" dur="4s" repeatCount="indefinite"/></circle><text x="170" y="266" text-anchor="middle" font-size="10" fill="currentColor">START → 0xD0 → ACK → DATA</text><text x="170" y="281" text-anchor="middle" font-size="9" fill="currentColor">Illustrative hardware data flow</text></svg></div>
+
+The CPU writes a byte into `I2C_DR`. The I2C hardware moves the byte into its internal shift register and generates the necessary SCL and SDA signals automatically. The CPU does not need to toggle the GPIO pins manually.
+
+## 4. Complete bare-metal I2C driver
+
+#### File 1: `i2c_driver.h`
+
+```c
+#ifndef I2C_DRIVER_H
+#define I2C_DRIVER_H
+
+#include <stdint.h>
+
+typedef enum
+{
+    I2C_OK = 0,
+    I2C_TIMEOUT = -1,
+    I2C_NACK = -2,
+    I2C_BUS_ERROR = -3,
+    I2C_ARB_LOST = -4,
+    I2C_INVALID_ARG = -5
+} I2C_Status;
+
+void I2C1_Init(void);
+
+I2C_Status I2C1_WriteReg(uint8_t slave,
+                        uint8_t reg,
+                        const uint8_t *data,
+                        uint32_t len);
+
+I2C_Status I2C1_ReadReg(uint8_t slave,
+                       uint8_t reg,
+                       uint8_t *data,
+                       uint32_t len);
+
+#endif
+```
+
+#### File 2: `i2c_driver.c`
+
+#### Step 1: Initialize GPIO and I2C peripheral
+
+```c
+#include "stm32f407xx.h"
+#include "i2c_driver.h"
+
+#define I2C_WAIT_LIMIT 100000U
+
+#define I2C_ERROR_FLAGS (I2C_SR1_AF   | \
+                         I2C_SR1_BERR | \
+                         I2C_SR1_ARLO | \
+                         I2C_SR1_OVR)
+
+static void I2C1_ConfigPeripheral(void)
+{
+    // Reset I2C1 peripheral
+    RCC->APB1RSTR |= RCC_APB1RSTR_I2C1RST;
+    RCC->APB1RSTR &= ~RCC_APB1RSTR_I2C1RST;
+
+    // Disable peripheral before configuration
+    I2C1->CR1 = 0;
+
+    // APB1 peripheral clock = 42 MHz
+    I2C1->CR2 = 42;
+
+    // Standard mode: SCL = 100 kHz
+    I2C1->CCR = 210;
+
+    // Maximum rise time configuration
+    I2C1->TRISE = 43;
+
+    // Required reserved bit configuration
+    I2C1->OAR1 = (1U << 14);
+
+    // Enable I2C peripheral
+    I2C1->CR1 = I2C_CR1_PE | I2C_CR1_ACK;
+}
+
+void I2C1_Init(void)
+{
+    // Enable GPIOB clock
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOBEN;
+    (void)RCC->AHB1ENR;
+
+    // Enable I2C1 clock
+    RCC->APB1ENR |= RCC_APB1ENR_I2C1EN;
+    (void)RCC->APB1ENR;
+
+    // PB6 and PB7: Alternate function mode
+    GPIOB->MODER &= ~((3U << 12) |
+                      (3U << 14));
+
+    GPIOB->MODER |= ((2U << 12) |
+                     (2U << 14));
+
+    // Configure open-drain output
+    GPIOB->OTYPER |= (1U << 6) | (1U << 7);
+
+    // Configure high-speed GPIO
+    GPIOB->OSPEEDR |= (3U << 12) |
+                     (3U << 14);
+
+    // Disable internal pull-up/down
+    // External pull-up resistors are used
+    GPIOB->PUPDR &= ~((3U << 12) |
+                      (3U << 14));
+
+    // Select AF4 for PB6 and PB7
+    GPIOB->AFR[0] &= ~((0xFU << 24) |
+                       (0xFU << 28));
+
+    GPIOB->AFR[0] |= ((4U << 24) |
+                      (4U << 28));
+
+    I2C1_ConfigPeripheral();
+}
+```
+
+#### How are CCR and TRISE calculated?
+
+For standard-mode I2C:
+
+**CCR = F(PCLK1) / (2 × F(SCL))**
+
+**CCR = 42000000 / (2 × 100000) = 210**
+
+For standard mode, the maximum specified rise time is 1000 ns.
+
+**TRISE = 42 + 1 = 43**
+
+#### Interactive I2C clock calculator
+
+<div data-stm32-i2c-calc style="border:1px solid #94a3b8;border-radius:8px;padding:16px;margin:16px 0"><label>APB1 clock (MHz) <select data-pclk><option>16</option><option>21</option><option selected>42</option></select></label> <label>I2C clock speed <select data-speed><option value="100">100 kHz</option><option value="400">400 kHz</option></select></label><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><div style="flex:1;border:1px solid #94a3b8;border-radius:6px;padding:10px">CR2.FREQ<br><strong data-freq>42</strong></div><div style="flex:1;border:1px solid #94a3b8;border-radius:6px;padding:10px">CCR value<br><strong data-ccr>210</strong></div><div style="flex:1;border:1px solid #94a3b8;border-radius:6px;padding:10px">TRISE<br><strong data-trise>43</strong></div></div><pre data-code>I2C1-&gt;CR2 = 42;
+I2C1-&gt;CCR = 210;
+I2C1-&gt;TRISE = 43;</pre><p data-note>Actual nominal SCL: 100.00 kHz. Standard mode.</p></div>
+
+#### Step 2: Wait for status flags and handle errors
+
+```c
+static I2C_Status I2C1_WaitFlag(uint32_t flag)
+{
+    uint32_t timeout = I2C_WAIT_LIMIT;
+
+    while (timeout--)
+    {
+        uint32_t sr = I2C1->SR1;
+
+        if (sr & I2C_SR1_ARLO)
+            return I2C_ARB_LOST;
+
+        if (sr & (I2C_SR1_BERR | I2C_SR1_OVR))
+            return I2C_BUS_ERROR;
+
+        if (sr & I2C_SR1_AF)
+            return I2C_NACK;
+
+        if (sr & flag)
+            return I2C_OK;
+    }
+
+    return I2C_TIMEOUT;
+}
+
+static I2C_Status I2C1_WaitBusFree(void)
+{
+    uint32_t timeout = I2C_WAIT_LIMIT;
+
+    while (timeout--)
+    {
+        if (!(I2C1->SR2 & I2C_SR2_BUSY))
+            return I2C_OK;
+    }
+
+    return I2C_TIMEOUT;
+}
+```
+
+Without timeout handling, the CPU could remain stuck forever when a slave is disconnected or does not respond.
+
+#### Step 3: Generate START condition
+
+```c
+static I2C_Status I2C1_Start(void)
+{
+    // Generate START or repeated START
+    I2C1->CR1 |= I2C_CR1_START;
+
+    // Wait until START is generated
+    return I2C1_WaitFlag(I2C_SR1_SB);
+}
+```
+
+The hardware generates a START condition by pulling SDA LOW while SCL is HIGH.
+
+#### Step 4: Send slave address
+
+```c
+static I2C_Status I2C1_SendAddress(uint8_t address,
+                                  uint8_t read)
+{
+    // Shift 7-bit address and append R/W bit
+    I2C1->DR = (address << 1) | (read & 1U);
+
+    // Wait for slave acknowledgement
+    return I2C1_WaitFlag(I2C_SR1_ADDR);
+}
+
+static void I2C1_ClearADDR(void)
+{
+    // ADDR is cleared by reading SR1 then SR2
+    (void)I2C1->SR1;
+    (void)I2C1->SR2;
+}
+```
+
+For slave address `0x68`:
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div>Write address: 0xD0</div><div style="display:flex;gap:4px;margin:6px 0 12px"><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#3b82f620"><strong>1</strong><div style="font-size:11px">A6</div></div><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#3b82f620"><strong>1</strong><div style="font-size:11px">A5</div></div><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#3b82f620"><strong>0</strong><div style="font-size:11px">A4</div></div><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#3b82f620"><strong>1</strong><div style="font-size:11px">A3</div></div><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#3b82f620"><strong>0</strong><div style="font-size:11px">A2</div></div><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#3b82f620"><strong>0</strong><div style="font-size:11px">A1</div></div><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#3b82f620"><strong>0</strong><div style="font-size:11px">A0</div></div><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#16a34a20"><strong>0</strong><div style="font-size:11px">W</div></div></div><div>Read address: 0xD1</div><div style="display:flex;gap:4px;margin:6px 0 12px"><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#3b82f620"><strong>1</strong><div style="font-size:11px">A6</div></div><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#3b82f620"><strong>1</strong><div style="font-size:11px">A5</div></div><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#3b82f620"><strong>0</strong><div style="font-size:11px">A4</div></div><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#3b82f620"><strong>1</strong><div style="font-size:11px">A3</div></div><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#3b82f620"><strong>0</strong><div style="font-size:11px">A2</div></div><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#3b82f620"><strong>0</strong><div style="font-size:11px">A1</div></div><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#3b82f620"><strong>0</strong><div style="font-size:11px">A0</div></div><div style="flex:1;text-align:center;padding:7px;border-radius:5px;background:#16a34a20"><strong>1</strong><div style="font-size:11px">R</div></div></div></div>
+
+#### Step 5: Transmit one byte
+
+```c
+static I2C_Status I2C1_WriteByte(uint8_t data)
+{
+    I2C_Status ret;
+
+    // Wait until data register is empty
+    ret = I2C1_WaitFlag(I2C_SR1_TXE);
+
+    if (ret != I2C_OK)
+        return ret;
+
+    // Write data into transmit register
+    I2C1->DR = data;
+
+    // Wait until byte transmission completes
+    return I2C1_WaitFlag(I2C_SR1_BTF);
+}
+```
+
+#### Step 6: Generate STOP and handle failed transfers
+
+```c
+static void I2C1_Stop(void)
+{
+    // Generate STOP condition
+    I2C1->CR1 |= I2C_CR1_STOP;
+}
+
+static I2C_Status I2C1_Abort(I2C_Status error)
+{
+    // Generate STOP only if we still own the bus
+    if (error != I2C_ARB_LOST &&
+        (I2C1->SR2 & I2C_SR2_MSL))
+    {
+        I2C1_Stop();
+    }
+
+    // Clear error flags
+    I2C1->SR1 &= ~I2C_ERROR_FLAGS;
+
+    // Allow the bus to become free
+    (void)I2C1_WaitBusFree();
+
+    // Restore peripheral configuration
+    I2C1_ConfigPeripheral();
+
+    return error;
+}
+```
+
+## 5. Complete I2C register write function
+
+This function writes one or more bytes into a slave's register.
+
+```c
+I2C_Status I2C1_WriteReg(uint8_t slave,
+                        uint8_t reg,
+                        const uint8_t *data,
+                        uint32_t len)
+{
+    I2C_Status ret;
+
+    if (slave > 0x7F || data == 0 || len == 0)
+        return I2C_INVALID_ARG;
+
+    // Wait until bus is free
+    ret = I2C1_WaitBusFree();
+
+    if (ret != I2C_OK)
+        return ret;
+
+    // Generate START
+    ret = I2C1_Start();
+
+    if (ret != I2C_OK)
+        goto error;
+
+    // Send slave address with write bit
+    ret = I2C1_SendAddress(slave, 0);
+
+    if (ret != I2C_OK)
+        goto error;
+
+    // Clear ADDR flag
+    I2C1_ClearADDR();
+
+    // Send slave register address
+    ret = I2C1_WriteByte(reg);
+
+    if (ret != I2C_OK)
+        goto error;
+
+    // Send data bytes
+    for (uint32_t i = 0; i < len; i++)
+    {
+        ret = I2C1_WriteByte(data[i]);
+
+        if (ret != I2C_OK)
+            goto error;
+    }
+
+    // Generate STOP condition
+    I2C1_Stop();
+
+    ret = I2C1_WaitBusFree();
+
+    if (ret != I2C_OK)
+        goto error;
+
+    return I2C_OK;
+
+error:
+    return I2C1_Abort(ret);
+}
+```
+
+#### Write transaction data flow
+
+Suppose we want to write `0x01` into register `0x6B` of slave `0x68`.
+
+<div data-stm32-i2c-transaction="write" style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 170" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img" aria-label="Animated register write"><rect x="5" y="10" width="100" height="62" rx="6" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".09"/><rect x="235" y="10" width="100" height="62" rx="6" stroke="#16a34a" fill="#16a34a" fill-opacity=".09"/><text x="55" y="30" text-anchor="middle" font-size="11" fill="currentColor">STM32</text><text x="55" y="46" text-anchor="middle" font-size="11" fill="currentColor">Master</text><text data-result x="55" y="61" text-anchor="middle" font-size="10" fill="currentColor"></text><text x="285" y="29" text-anchor="middle" font-size="11" fill="currentColor">Slave 0x68</text><text x="285" y="45" text-anchor="middle" font-size="11" fill="currentColor">REG 0x6B</text><text x="285" y="61" text-anchor="middle" font-size="10" fill="#16a34a">DATA 0x01</text><path d="M105 33 H235 M105 52 H235" stroke="#94a3b8" stroke-width="2" fill="none"/><g data-packet transform="translate(125 43)"><rect x="-20" y="-10" width="40" height="20" rx="5" fill="#3b82f6"/><text data-value y="4" font-size="10" text-anchor="middle" fill="white">S</text></g><text data-status x="170" y="94" text-anchor="middle" fill="currentColor" font-size="11" font-weight="bold">START</text><rect data-slot x="5" y="110" width="38" height="27" rx="4" fill="#d97706" fill-opacity=".15" stroke="#d97706"/><text x="24" y="128" text-anchor="middle" font-size="11" fill="currentColor">S</text><rect data-slot x="47" y="110" width="38" height="27" rx="4" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6"/><text x="66" y="128" text-anchor="middle" font-size="11" fill="currentColor">D0</text><rect data-slot x="89" y="110" width="38" height="27" rx="4" fill="#16a34a" fill-opacity=".15" stroke="#16a34a"/><text x="108" y="128" text-anchor="middle" font-size="11" fill="currentColor">A</text><rect data-slot x="131" y="110" width="38" height="27" rx="4" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6"/><text x="150" y="128" text-anchor="middle" font-size="11" fill="currentColor">6B</text><rect data-slot x="173" y="110" width="38" height="27" rx="4" fill="#16a34a" fill-opacity=".15" stroke="#16a34a"/><text x="192" y="128" text-anchor="middle" font-size="11" fill="currentColor">A</text><rect data-slot x="215" y="110" width="38" height="27" rx="4" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6"/><text x="234" y="128" text-anchor="middle" font-size="11" fill="currentColor">01</text><rect data-slot x="257" y="110" width="38" height="27" rx="4" fill="#16a34a" fill-opacity=".15" stroke="#16a34a"/><text x="276" y="128" text-anchor="middle" font-size="11" fill="currentColor">A</text><rect data-slot x="299" y="110" width="38" height="27" rx="4" fill="#d97706" fill-opacity=".15" stroke="#d97706"/><text x="318" y="128" text-anchor="middle" font-size="11" fill="currentColor">P</text><text x="170" y="162" text-anchor="middle" font-size="10" fill="currentColor">Register write: 0x6B = 0x01</text></svg><div style="text-align:center;font-size:12px"><span style="color:#3b82f6">● Master TX</span> · <span style="color:#16a34a">● Slave TX</span> · <span style="color:#d97706">● START / STOP</span></div></div>
+
+```text
+START
+  |
+  v
+0xD0  Slave address + Write
+  |
+ ACK
+  |
+0x6B  Register address
+  |
+ ACK
+  |
+0x01  Data
+  |
+ ACK
+  |
+STOP
+```
+
+## 6. Complete I2C register read function
+
+Reading is slightly more complicated than writing. First, the master writes the register address, generates a repeated START and then reads the data.
+
+On the STM32F407, receiving one byte, two bytes and three or more bytes requires different ACK and STOP handling sequences.
+
+```c
+I2C_Status I2C1_ReadReg(uint8_t slave,
+                       uint8_t reg,
+                       uint8_t *data,
+                       uint32_t len)
+{
+    I2C_Status ret;
+    uint32_t primask;
+
+    if (slave > 0x7F || data == 0 || len == 0)
+        return I2C_INVALID_ARG;
+
+    ret = I2C1_WaitBusFree();
+
+    if (ret != I2C_OK)
+        return ret;
+
+    // Restore default ACK configuration
+    I2C1->CR1 |= I2C_CR1_ACK;
+    I2C1->CR1 &= ~I2C_CR1_POS;
+
+    // Generate START
+    ret = I2C1_Start();
+
+    if (ret != I2C_OK)
+        goto error;
+
+    // Send slave address with write bit
+    ret = I2C1_SendAddress(slave, 0);
+
+    if (ret != I2C_OK)
+        goto error;
+
+    I2C1_ClearADDR();
+
+    // Send register address
+    ret = I2C1_WriteByte(reg);
+
+    if (ret != I2C_OK)
+        goto error;
+
+    // Generate repeated START
+    ret = I2C1_Start();
+
+    if (ret != I2C_OK)
+        goto error;
+
+    // Send slave address with read bit
+    ret = I2C1_SendAddress(slave, 1);
+
+    if (ret != I2C_OK)
+        goto error;
+
+    if (len == 1)
+    {
+        // Single-byte reception
+        primask = __get_PRIMASK();
+        __disable_irq();
+
+        // Disable ACK before clearing ADDR
+        I2C1->CR1 &= ~I2C_CR1_ACK;
+
+        I2C1_ClearADDR();
+
+        // Schedule STOP before receiving data
+        I2C1_Stop();
+
+        __set_PRIMASK(primask);
+
+        ret = I2C1_WaitFlag(I2C_SR1_RXNE);
+
+        if (ret != I2C_OK)
+            goto error;
+
+        data[0] = (uint8_t)I2C1->DR;
+    }
+    else if (len == 2)
+    {
+        // Two-byte reception
+        primask = __get_PRIMASK();
+        __disable_irq();
+
+        // NACK must apply to the second byte
+        I2C1->CR1 |= I2C_CR1_POS;
+        I2C1->CR1 &= ~I2C_CR1_ACK;
+
+        I2C1_ClearADDR();
+
+        __set_PRIMASK(primask);
+
+        // Wait until both bytes are available
+        ret = I2C1_WaitFlag(I2C_SR1_BTF);
+
+        if (ret != I2C_OK)
+            goto error;
+
+        primask = __get_PRIMASK();
+        __disable_irq();
+
+        I2C1_Stop();
+
+        data[0] = (uint8_t)I2C1->DR;
+        data[1] = (uint8_t)I2C1->DR;
+
+        __set_PRIMASK(primask);
+    }
+    else
+    {
+        // Three or more bytes
+        I2C1->CR1 |= I2C_CR1_ACK;
+        I2C1_ClearADDR();
+
+        // Read until only three bytes remain
+        while (len > 3)
+        {
+            ret = I2C1_WaitFlag(I2C_SR1_RXNE);
+
+            if (ret != I2C_OK)
+                goto error;
+
+            *data++ = (uint8_t)I2C1->DR;
+            len--;
+        }
+
+        // Handle last three bytes
+        ret = I2C1_WaitFlag(I2C_SR1_BTF);
+
+        if (ret != I2C_OK)
+            goto error;
+
+        // NACK the final byte
+        I2C1->CR1 &= ~I2C_CR1_ACK;
+
+        *data++ = (uint8_t)I2C1->DR;
+
+        // Wait for last two bytes
+        ret = I2C1_WaitFlag(I2C_SR1_BTF);
+
+        if (ret != I2C_OK)
+            goto error;
+
+        primask = __get_PRIMASK();
+        __disable_irq();
+
+        // Generate STOP and read final bytes
+        I2C1_Stop();
+
+        *data++ = (uint8_t)I2C1->DR;
+        *data   = (uint8_t)I2C1->DR;
+
+        __set_PRIMASK(primask);
+    }
+
+    ret = I2C1_WaitBusFree();
+
+    if (ret != I2C_OK)
+        goto error;
+
+    // Restore ACK and POS for next transaction
+    I2C1->CR1 |= I2C_CR1_ACK;
+    I2C1->CR1 &= ~I2C_CR1_POS;
+
+    return I2C_OK;
+
+error:
+    return I2C1_Abort(ret);
+}
+```
+
+#### Live register read transaction
+
+Reading the `WHO_AM_I` register (`0x75`) from MPU6050.
+
+<div data-stm32-i2c-transaction="read" style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 205" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img" aria-label="Animated repeated START register read"><rect x="5" y="10" width="100" height="62" rx="6" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".09"/><rect x="235" y="10" width="100" height="62" rx="6" stroke="#16a34a" fill="#16a34a" fill-opacity=".09"/><text x="55" y="30" text-anchor="middle" font-size="11" fill="currentColor">STM32</text><text x="55" y="46" text-anchor="middle" font-size="11" fill="currentColor">Master</text><text data-result x="55" y="61" text-anchor="middle" font-size="10" fill="currentColor">Waiting</text><text x="285" y="29" text-anchor="middle" font-size="11" fill="currentColor">MPU6050</text><text x="285" y="45" text-anchor="middle" font-size="11" fill="currentColor">REG 0x75</text><text x="285" y="61" text-anchor="middle" font-size="10" fill="#16a34a">Value: 0x68</text><path d="M105 33 H235 M105 52 H235" stroke="#94a3b8" stroke-width="2" fill="none"/><g data-packet transform="translate(125 43)"><rect x="-20" y="-10" width="40" height="20" rx="5" fill="#3b82f6"/><text data-value y="4" font-size="10" text-anchor="middle" fill="white">S</text></g><text data-status x="170" y="94" text-anchor="middle" fill="currentColor" font-size="11" font-weight="bold">START</text><rect data-slot x="5" y="110" width="51" height="27" rx="4" fill="#d97706" fill-opacity=".15" stroke="#d97706"/><text x="30.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">S</text><rect data-slot x="60" y="110" width="51" height="27" rx="4" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6"/><text x="85.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">D0</text><rect data-slot x="115" y="110" width="51" height="27" rx="4" fill="#16a34a" fill-opacity=".15" stroke="#16a34a"/><text x="140.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">A</text><rect data-slot x="170" y="110" width="51" height="27" rx="4" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6"/><text x="195.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">75</text><rect data-slot x="225" y="110" width="51" height="27" rx="4" fill="#16a34a" fill-opacity=".15" stroke="#16a34a"/><text x="250.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">A</text><rect data-slot x="280" y="110" width="51" height="27" rx="4" fill="#d97706" fill-opacity=".15" stroke="#d97706"/><text x="305.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">Sr</text><rect data-slot x="5" y="148" width="51" height="27" rx="4" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6"/><text x="30.5" y="166" text-anchor="middle" font-size="11" fill="currentColor">D1</text><rect data-slot x="60" y="148" width="51" height="27" rx="4" fill="#16a34a" fill-opacity=".15" stroke="#16a34a"/><text x="85.5" y="166" text-anchor="middle" font-size="11" fill="currentColor">A</text><rect data-slot x="115" y="148" width="51" height="27" rx="4" fill="#16a34a" fill-opacity=".15" stroke="#16a34a"/><text x="140.5" y="166" text-anchor="middle" font-size="11" fill="currentColor">68</text><rect data-slot x="170" y="148" width="51" height="27" rx="4" fill="#3b82f6" fill-opacity=".15" stroke="#3b82f6"/><text x="195.5" y="166" text-anchor="middle" font-size="11" fill="currentColor">N</text><rect data-slot x="225" y="148" width="51" height="27" rx="4" fill="#d97706" fill-opacity=".15" stroke="#d97706"/><text x="250.5" y="166" text-anchor="middle" font-size="11" fill="currentColor">P</text><text x="170" y="198" text-anchor="middle" font-size="10" fill="currentColor">Repeated START keeps control of the bus</text></svg><div style="text-align:center;font-size:12px"><span style="color:#3b82f6">● Master TX</span> · <span style="color:#16a34a">● Slave TX</span> · <span style="color:#d97706">● START / STOP</span></div></div>
+
+```text
+START
+  |
+0xD0  Slave address + Write
+  |
+ ACK
+  |
+0x75  Register address
+  |
+ ACK
+  |
+Repeated START
+  |
+0xD1  Slave address + Read
+  |
+ ACK
+  |
+0x68  Data from slave
+  |
+ NACK (generated by master)
+  |
+STOP
+```
+
+**Why does the master send NACK at the end?** To inform the slave that it does not want to receive any more bytes.
+
+## 7. Application code – `main.c`
+
+```c
+#include "stm32f407xx.h"
+#include "i2c_driver.h"
+
+#define MPU6050_ADDR       0x68
+#define MPU6050_PWR_MGMT   0x6B
+#define MPU6050_WHO_AM_I   0x75
+#define MPU6050_ACCEL_XOUT 0x3B
+
+volatile uint8_t device_id;
+volatile int16_t accel_x;
+volatile int16_t accel_y;
+volatile int16_t accel_z;
+
+volatile I2C_Status status;
+
+int main(void)
+{
+    uint8_t data;
+    uint8_t buffer[6];
+
+    // Initialize I2C1
+    I2C1_Init();
+
+    // Read WHO_AM_I register
+    status = I2C1_ReadReg(MPU6050_ADDR,
+                          MPU6050_WHO_AM_I,
+                          &data, 1);
+
+    if (status != I2C_OK)
+        while (1);
+
+    device_id = data;
+
+    // Wake up MPU6050
+    data = 0x00;
+
+    status = I2C1_WriteReg(MPU6050_ADDR,
+                           MPU6050_PWR_MGMT,
+                           &data, 1);
+
+    if (status != I2C_OK)
+        while (1);
+
+    while (1)
+    {
+        // Read 6 accelerometer bytes
+        status = I2C1_ReadReg(MPU6050_ADDR,
+                              MPU6050_ACCEL_XOUT,
+                              buffer, 6);
+
+        if (status == I2C_OK)
+        {
+            // Combine high and low bytes
+            accel_x = (int16_t)
+                ((buffer[0] << 8) | buffer[1]);
+
+            accel_y = (int16_t)
+                ((buffer[2] << 8) | buffer[3]);
+
+            accel_z = (int16_t)
+                ((buffer[4] << 8) | buffer[5]);
+        }
+    }
+}
+```
+
+Connect an MPU6050 with AD0 LOW and inspect `device_id` using the debugger.
+
+The expected value is `0x68`. For actual sensor measurements, allow the device's required startup time after waking it.
+
+## 8. Complete driver execution flow
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div style="text-align:center;background:#16a34a12;border-radius:6px;padding:10px"><strong>Application</strong><div>I2C1_ReadReg(0x68, 0x75, &amp;data, 1)</div></div><div style="text-align:center">↓</div><div style="text-align:center;background:#3b82f612;border-radius:6px;padding:10px"><strong>I2C1_Start()</strong><div>CR1.START = 1 → Wait for SB</div></div><div style="text-align:center">↓</div><div style="text-align:center;background:#3b82f612;border-radius:6px;padding:10px"><strong>I2C1_SendAddress()</strong><div>DR = 0xD0 → Wait for ADDR</div></div><div style="text-align:center">↓</div><div style="text-align:center;background:#3b82f612;border-radius:6px;padding:10px"><strong>I2C1_WriteByte()</strong><div>DR = 0x75 → Wait for BTF</div></div><div style="text-align:center">↓</div><div style="text-align:center;background:#3b82f612;border-radius:6px;padding:10px"><strong>I2C1_Start()</strong><div>Generate repeated START</div></div><div style="text-align:center">↓</div><div style="text-align:center;background:#3b82f612;border-radius:6px;padding:10px"><strong>I2C1_SendAddress()</strong><div>DR = 0xD1 → Wait for ADDR</div></div><div style="text-align:center">↓</div><div style="text-align:center;background:#3b82f612;border-radius:6px;padding:10px"><strong>Configure NACK and STOP</strong><div>ACK = 0 → Clear ADDR → STOP = 1</div></div><div style="text-align:center">↓</div><div style="text-align:center;background:#3b82f612;border-radius:6px;padding:10px"><strong>Receive data</strong><div>Wait for RXNE → Read DR</div></div><div style="text-align:center">↓</div><div style="text-align:center;background:#16a34a12;border-radius:6px;padding:10px"><strong>Application</strong><div>Return data = 0x68</div></div></div>
+
+---
+
+# 9. Important bare-metal I2C driver interview questions
+
+**1. Why do we enable the RCC clock before accessing peripheral registers?**
+
+The clock enables the peripheral's internal operation and register interface. Without it, the peripheral cannot operate correctly.
+
+**2. Why do we configure GPIO as alternate function?**
+
+To connect the physical GPIO pins to the internal I2C controller instead of controlling them through GPIO software registers.
+
+**3. Why is GPIO configured as open-drain?**
+
+Multiple devices share the same bus. Open-drain allows any device to pull the line LOW without creating push-pull electrical contention.
+
+**4. Why is `volatile` required for hardware registers?**
+
+Hardware can modify registers independently of the CPU. `volatile` prevents the compiler from optimizing away required register accesses.
+
+**5. What is the difference between TXE and BTF?**
+
+| TXE | BTF |
+|---|---|
+| Data register is empty | Byte transfer has finished |
+| CPU can write the next byte | Current transfer has reached completion or a hardware wait condition |
+| Transmission may still be ongoing | Suitable for sequencing final transmit operations |
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 155" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img" aria-label="TXE versus BTF"><rect x="6" y="17" width="115" height="49" rx="6" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".09"/><text x="63" y="36" text-anchor="middle" font-size="11" fill="currentColor">Data register</text><text x="63" y="52" text-anchor="middle" font-size="10" fill="#3b82f6">Empty: TXE = 1</text><rect x="154" y="17" width="180" height="49" rx="6" stroke="#8b5cf6" fill="#8b5cf6" fill-opacity=".09"/><text x="244" y="35" text-anchor="middle" font-size="11" fill="currentColor">Shift register</text><rect x="169" y="42" width="17" height="17" rx="2" stroke="#8b5cf6" fill="none"/><text x="177.5" y="54" text-anchor="middle" font-size="10" fill="currentColor">1</text><rect x="188" y="42" width="17" height="17" rx="2" stroke="#8b5cf6" fill="none"/><text x="196.5" y="54" text-anchor="middle" font-size="10" fill="currentColor">0</text><rect x="207" y="42" width="17" height="17" rx="2" stroke="#8b5cf6" fill="none"/><text x="215.5" y="54" text-anchor="middle" font-size="10" fill="currentColor">1</text><rect x="226" y="42" width="17" height="17" rx="2" stroke="#8b5cf6" fill="none"/><text x="234.5" y="54" text-anchor="middle" font-size="10" fill="currentColor">0</text><rect x="245" y="42" width="17" height="17" rx="2" stroke="#8b5cf6" fill="none"/><text x="253.5" y="54" text-anchor="middle" font-size="10" fill="currentColor">0</text><rect x="264" y="42" width="17" height="17" rx="2" stroke="#8b5cf6" fill="none"/><text x="272.5" y="54" text-anchor="middle" font-size="10" fill="currentColor">1</text><rect x="283" y="42" width="17" height="17" rx="2" stroke="#8b5cf6" fill="none"/><text x="291.5" y="54" text-anchor="middle" font-size="10" fill="currentColor">0</text><rect x="302" y="42" width="17" height="17" rx="2" stroke="#8b5cf6" fill="none"/><text x="310.5" y="54" text-anchor="middle" font-size="10" fill="currentColor">1</text><path d="M121 42 H151 l-6 -4 m6 4 l-6 4" stroke="#94a3b8" stroke-width="2" fill="none"/><text x="170" y="91" text-anchor="middle" font-size="11" fill="#3b82f6">TXE = 1, BTF = 0</text><text x="170" y="106" text-anchor="middle" font-size="10" fill="currentColor">Byte still being transmitted</text><path d="M170 112 V127 l-4 -5 m4 5 l4 -5" stroke="#94a3b8" stroke-width="2" fill="none"/><text x="170" y="142" text-anchor="middle" font-size="11" fill="#16a34a">TXE = 1, BTF = 1 → Transfer complete</text></svg></div>
+
+**6. Why must ADDR be cleared by reading SR1 followed by SR2?**
+
+This is the hardware-defined flag-clearing sequence for this STM32 I2C controller. Clearing ADDR allows the transaction to progress.
+
+**7. Why is repeated START required?**
+
+It allows the master to change from write mode to read mode without releasing ownership of the bus.
+
+**8. Why is ACK disabled before receiving the final byte?**
+
+The hardware must know in advance that it should generate NACK for the final byte.
+
+**9. What happens when the slave does not respond?**
+
+The acknowledge failure flag (`AF`) is set. The driver should terminate the transaction appropriately and return an error.
+
+**10. What happens if SDA is stuck LOW?**
+
+The bus may remain busy. A recovery procedure can temporarily configure SCL as open-drain GPIO, generate up to nine clock pulses, attempt a STOP condition and reinitialize I2C. This should be performed only when it is safe to take control of the bus.
+
+**11. How do you convert this polling driver into an interrupt-based driver?**
+
+Enable the peripheral's event, buffer and error interrupts using:
+
+```c
+I2C1->CR2 |= I2C_CR2_ITEVTEN |
+             I2C_CR2_ITBUFEN |
+             I2C_CR2_ITERREN;
+
+NVIC_EnableIRQ(I2C1_EV_IRQn);
+NVIC_EnableIRQ(I2C1_ER_IRQn);
+```
+
+Implement an interrupt-driven state machine for START, ADDRESS, TX, RX, STOP and error states.
+
+**12. How do you implement an I2C DMA driver?**
+
+Configure DMA for transfers between memory and `I2C_DR`. The I2C controller still handles protocol signalling, while DMA reduces CPU involvement in data movement. START, addressing, end-of-transfer and error handling still require appropriate software and peripheral configuration.
+
+**13. How do multiple slaves communicate using this driver?**
+
+All slaves connect to the same SDA and SCL lines. Pass the corresponding slave address to the driver.
+
+```c
+I2C1_ReadReg(0x68, 0x75, &data, 1);
+I2C1_ReadReg(0x50, 0x10, &data, 1);
+I2C1_ReadReg(0x48, 0x00, &data, 1);
+```
+
+**14. How do you debug an I2C driver?**
+
+Check RCC configuration, GPIO alternate functions, pull-up resistors, peripheral clock frequency, slave address, ACK/NACK, START/STOP conditions and status registers. Use an oscilloscope or logic analyzer to capture SDA and SCL.
+
+## 10. Polling vs interrupt vs DMA
+
+| Feature | Polling | Interrupt | DMA |
+|---|---|---|---|
+| CPU utilization | High | Medium | Low |
+| Implementation complexity | Low | Medium | High |
+| Blocking | Yes | Can be non-blocking | Can be non-blocking |
+| Small transactions | Good | Good | Setup overhead |
+| Large transactions | Inefficient | Moderate | Excellent |
+| Typical usage | Bootloader, board bring-up | RTOS applications | Bulk sensor transfers |
+
+## 11. Production-level improvements
+
+The above driver is an educational, blocking implementation. Before using it in production, add real timer-based deadlines, GPIO bus recovery, synchronization for concurrent callers, device-specific register addressing, and handling of applicable STM32 silicon errata.
+
+It assumes that APB1 is already configured to **42 MHz**, uses an 8-bit slave register address, and targets the STM32F407's older I2C peripheral architecture. Newer STM32 families may use different registers such as `TIMINGR`, `TXDR`, `RXDR` and `ISR`.
+
+The code has not been compiled or tested on physical hardware.
+
+Official reference: [STM32F407 RM0090 Reference Manual](https://www.st.com/resource/en/reference_manual/dm00031020.pdf).
+
+<script>
+(function(){
+document.querySelectorAll('[data-stm32-i2c-calc]').forEach(function(el){
+ if(el.dataset.ready)return;el.dataset.ready='1';
+ var p=el.querySelector('[data-pclk]'),s=el.querySelector('[data-speed]');
+ function draw(){var f=Number(p.value),speed=Number(s.value),fast=speed===400,ccr=Math.max(fast?1:4,Math.ceil(f*1000/((fast?3:2)*speed))),trise=Math.floor(f*(fast?0.3:1))+1;
+ el.querySelector('[data-freq]').textContent=f;el.querySelector('[data-ccr]').textContent=ccr;el.querySelector('[data-trise]').textContent=trise;
+ el.querySelector('[data-code]').textContent='I2C1->CR2 = '+f+';\nI2C1->CCR = '+(fast?'I2C_CCR_FS | ':'')+ccr+';\nI2C1->TRISE = '+trise+';';
+ el.querySelector('[data-note]').textContent='Actual nominal SCL: '+(f*1000/((fast?3:2)*ccr)).toFixed(2)+' kHz. '+(fast?'Fast mode, duty cycle 2:1.':'Standard mode.');}
+ p.addEventListener('change',draw);s.addEventListener('change',draw);draw();
+});
+document.querySelectorAll('[data-stm32-i2c-transaction]').forEach(function(el){
+ if(el.dataset.ready)return;el.dataset.ready='1';
+ var read=el.dataset.stm32I2cTransaction==='read',seq=read?[["S","START",0],["D0","Slave address + Write",0],["A","Slave ACK",1],["75","Register address",0],["A","Slave ACK",1],["Sr","Repeated START",0],["D1","Slave address + Read",0],["A","Slave ACK",1],["68","Slave sends register value",1],["N","Master NACK: final byte",0],["P","STOP",0]]:[["S","START",0],["D0","Slave address + Write",0],["A","Slave ACK",1],["6B","Register address",0],["A","Slave ACK",1],["01","Write data",0],["A","Slave ACK",1],["P","STOP",0]],packet=el.querySelector('[data-packet]'),slots=el.querySelectorAll('[data-slot]'),start=performance.now();
+ function draw(now){var n=(now-start)/(read?900:850),i=Math.floor(n)%seq.length,p=n%1,s=seq[i],color=['S','Sr','P'].includes(s[0])?'#d97706':s[2]?'#16a34a':'#3b82f6';
+ packet.setAttribute('transform','translate('+(s[2]?215-90*p:125+90*p)+' 43)');packet.firstElementChild.setAttribute('fill',color);el.querySelector('[data-value]').textContent=s[0];el.querySelector('[data-status]').textContent=s[1];if(read)el.querySelector('[data-result]').textContent=i>=9?'RX: 0x68':'Waiting';slots.forEach(function(slot,j){slot.setAttribute('fill-opacity',i===j?'.65':'.15');});requestAnimationFrame(draw);}
+ requestAnimationFrame(draw);
+});
+})();
+</script>
+
+
 ### all about PCI {M}
 
 # All About PCI (Peripheral Component Interconnect)
