@@ -8,6 +8,361 @@ desc: UART, RS-232/RS-485, SPI, I2C, I3C, I2S, CAN, CAN FD, LIN, USB, Modbus, Et
 ---
 You will almost certainly be asked to compare UART, SPI and I2C, then pushed on one of them in detail. Automotive roles add CAN and LIN; Linux roles add USB and Ethernet; IoT roles add MQTT and wireless. Each answer gives the short version first, then the details and the follow-ups interviewers ask.
 
+
+### all about UART {M}
+
+# UART – Complete interview preparation
+
+## 1. What is UART?
+
+**UART (Universal Asynchronous Receiver/Transmitter)** is a hardware peripheral that enables serial communication between two devices without requiring a shared clock signal.
+
+It converts parallel data from the CPU into serial bits for transmission and converts received serial bits back into parallel data.
+
+| Feature | UART |
+|---|---|
+| Communication | Serial, asynchronous |
+| Signals | TX, RX, common GND |
+| Clock line | Not required |
+| Direction | Full duplex |
+| Common baud rates | 9600, 115200, 921600 |
+| Communication type | Typically point-to-point |
+| Data order | Usually LSB first |
+| Addressing | No built-in addressing |
+| Hardware flow control | Optional RTS/CTS |
+
+## 2. Why do we use UART?
+
+- Simple communication with minimal wiring.
+- Debugging and printing kernel or bootloader logs.
+- Communication with GPS, Bluetooth, GSM and other modules.
+- Firmware downloading and bootloader communication.
+- Communication between microcontrollers.
+- Serial console access in embedded Linux.
+
+Unlike SPI and I2C, UART does not require a separate clock line.
+
+## 3. UART architecture and live data flow
+
+<div data-uart-animation="" style="border:1px solid #94a3b8;border-radius:8px;padding:8px;margin:16px 0">
+<strong>Animated UART transmission — ASCII 'A' (0x41)</strong>
+<div style="max-width:740px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 350" width="100%" role="img" aria-label="Animated UART transmission from CPU through TX and RX shift registers" style="display:block;color:inherit"><rect x="5" y="10" width="295" height="135" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><rect x="380" y="10" width="295" height="135" rx="6" fill="#10b981" fill-opacity=".09" stroke="#10b981"/><text x="152" y="31" text-anchor="middle" font-size="15" fill="#3b82f6">Device A — Transmitter</text><text x="527" y="31" text-anchor="middle" font-size="15" fill="#10b981">Device B — Receiver</text><rect x="15" y="50" width="72" height="65" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="51" y="74" text-anchor="middle" font-size="12" fill="currentColor">CPU</text><text x="51" y="96" text-anchor="middle" font-size="11" fill="currentColor">0x41</text><rect x="104" y="50" width="77" height="65" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="142.5" y="74" text-anchor="middle" font-size="12" fill="currentColor">TX FIFO</text><text x="142.5" y="96" text-anchor="middle" font-size="11" fill="currentColor">8-bit data</text><rect x="198" y="50" width="91" height="65" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="243.5" y="74" text-anchor="middle" font-size="12" fill="currentColor">TX shift</text><text x="243.5" y="96" text-anchor="middle" font-size="11" fill="currentColor">register</text><rect x="391" y="50" width="91" height="65" rx="6" fill="#10b981" fill-opacity=".09" stroke="#10b981"/><text x="436.5" y="74" text-anchor="middle" font-size="12" fill="currentColor">RX shift</text><text x="436.5" y="96" text-anchor="middle" font-size="11" fill="currentColor">register</text><rect x="499" y="50" width="77" height="65" rx="6" fill="#10b981" fill-opacity=".09" stroke="#10b981"/><text x="537.5" y="74" text-anchor="middle" font-size="12" fill="currentColor">RX FIFO</text><text x="537.5" y="96" text-anchor="middle" font-size="11" fill="currentColor" data-uart-fifo="">Waiting</text><rect x="593" y="50" width="72" height="65" rx="6" fill="#10b981" fill-opacity=".09" stroke="#10b981"/><text x="629" y="74" text-anchor="middle" font-size="12" fill="currentColor">CPU</text><text x="629" y="96" text-anchor="middle" font-size="11" fill="currentColor" data-uart-cpu="">—</text><path d="M87 82L104 82" stroke="#94a3b8" stroke-width="2" fill="none"/><path d="M97 78L104 82L97 86" fill="none" stroke="#94a3b8"/><path d="M181 82L198 82" stroke="#94a3b8" stroke-width="2" fill="none"/><path d="M191 78L198 82L191 86" fill="none" stroke="#94a3b8"/><path d="M289 82L391 82" stroke="#94a3b8" stroke-width="2" fill="none"/><path d="M384 78L391 82L384 86" fill="none" stroke="#94a3b8"/><path d="M482 82L499 82" stroke="#94a3b8" stroke-width="2" fill="none"/><path d="M492 78L499 82L492 86" fill="none" stroke="#94a3b8"/><path d="M576 82L593 82" stroke="#94a3b8" stroke-width="2" fill="none"/><path d="M586 78L593 82L586 86" fill="none" stroke="#94a3b8"/><text x="310" y="65" text-anchor="middle" font-size="11" fill="#3b82f6">TX</text><text x="370" y="65" text-anchor="middle" font-size="11" fill="#10b981">RX</text><g data-uart-moving="" transform="translate(306 82)"><circle r="12" fill="#f59e0b"/><text data-uart-bit="" text-anchor="middle" y="4" font-size="13" font-weight="bold" fill="#172033">0</text></g><path d="M152 145V159H527V145" fill="none" stroke="#94a3b8" stroke-dasharray="4 3"/><text x="340" y="173" text-anchor="middle" font-size="11" fill="currentColor">Common GND</text><text x="340" y="198" text-anchor="middle" font-size="14" fill="currentColor">Serial waveform: 8N1</text><rect data-uart-slot="" x="80" y="208" width="54" height="98" rx="3" fill="#f59e0b" fill-opacity=".15"/><path d="M80 209V306" stroke="#94a3b8" stroke-opacity=".35" stroke-dasharray="3 4"/><text x="107" y="220" text-anchor="middle" font-size="11" fill="currentColor">Start</text><text x="107" y="296" text-anchor="middle" font-size="11" fill="currentColor">0</text><path d="M134 209V306" stroke="#94a3b8" stroke-opacity=".35" stroke-dasharray="3 4"/><text x="161" y="220" text-anchor="middle" font-size="11" fill="currentColor">D0</text><text x="161" y="296" text-anchor="middle" font-size="11" fill="currentColor">1</text><path d="M188 209V306" stroke="#94a3b8" stroke-opacity=".35" stroke-dasharray="3 4"/><text x="215" y="220" text-anchor="middle" font-size="11" fill="currentColor">D1</text><text x="215" y="296" text-anchor="middle" font-size="11" fill="currentColor">0</text><path d="M242 209V306" stroke="#94a3b8" stroke-opacity=".35" stroke-dasharray="3 4"/><text x="269" y="220" text-anchor="middle" font-size="11" fill="currentColor">D2</text><text x="269" y="296" text-anchor="middle" font-size="11" fill="currentColor">0</text><path d="M296 209V306" stroke="#94a3b8" stroke-opacity=".35" stroke-dasharray="3 4"/><text x="323" y="220" text-anchor="middle" font-size="11" fill="currentColor">D3</text><text x="323" y="296" text-anchor="middle" font-size="11" fill="currentColor">0</text><path d="M350 209V306" stroke="#94a3b8" stroke-opacity=".35" stroke-dasharray="3 4"/><text x="377" y="220" text-anchor="middle" font-size="11" fill="currentColor">D4</text><text x="377" y="296" text-anchor="middle" font-size="11" fill="currentColor">0</text><path d="M404 209V306" stroke="#94a3b8" stroke-opacity=".35" stroke-dasharray="3 4"/><text x="431" y="220" text-anchor="middle" font-size="11" fill="currentColor">D5</text><text x="431" y="296" text-anchor="middle" font-size="11" fill="currentColor">0</text><path d="M458 209V306" stroke="#94a3b8" stroke-opacity=".35" stroke-dasharray="3 4"/><text x="485" y="220" text-anchor="middle" font-size="11" fill="currentColor">D6</text><text x="485" y="296" text-anchor="middle" font-size="11" fill="currentColor">1</text><path d="M512 209V306" stroke="#94a3b8" stroke-opacity=".35" stroke-dasharray="3 4"/><text x="539" y="220" text-anchor="middle" font-size="11" fill="currentColor">D7</text><text x="539" y="296" text-anchor="middle" font-size="11" fill="currentColor">0</text><path d="M566 209V306" stroke="#94a3b8" stroke-opacity=".35" stroke-dasharray="3 4"/><text x="593" y="220" text-anchor="middle" font-size="11" fill="currentColor">Stop</text><text x="593" y="296" text-anchor="middle" font-size="11" fill="currentColor">1</text><text x="54" y="220" text-anchor="middle" font-size="11" fill="currentColor">Idle</text><text x="18" y="244" text-anchor="middle" font-size="11" fill="currentColor">1</text><text x="18" y="276" text-anchor="middle" font-size="11" fill="currentColor">0</text><path d="M34 240H80V272H134V240H188V272H458V240H512V272H566V240H652" fill="none" stroke="#10b981" stroke-width="3" stroke-linejoin="round"/><path data-uart-cursor="" d="M107 228V283" stroke="#f59e0b" stroke-width="2"/><text data-uart-phase="" x="340" y="331" font-size="14" text-anchor="middle" font-weight="bold" fill="#d97706">Start bit: 0</text></svg></div>
+<div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px;font-size:12px"><span>Frame: 10 bits · LSB first · slowed for demonstration</span><button type="button" data-uart-pause="" style="border:1px solid #94a3b8;border-radius:6px;background:transparent;color:inherit;padding:5px 12px;cursor:pointer">Pause</button></div>
+</div>
+
+## 4. How does UART work internally?
+
+Suppose the CPU wants to transmit character `A` (ASCII `0x41`).
+
+1. CPU writes `0x41` into the TX data register or FIFO.
+2. UART loads the data into its TX shift register.
+3. UART sends a start bit (`0`).
+4. Shift register transmits eight data bits, usually LSB first.
+5. UART sends an optional parity bit.
+6. UART sends the stop bit (`1`).
+7. Receiver detects the start bit and samples incoming bits using its local baud-rate clock.
+8. RX shift register reconstructs `0x41`.
+9. Data moves into the RX FIFO.
+10. CPU reads the received data through polling, interrupt or DMA.
+
+## 5. UART frame format
+
+<div style="max-width:740px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 112" width="100%" role="img" aria-label="UART frame for ASCII A" style="display:block;color:inherit"><rect x="5" y="25" width="56" height="50" rx="6" fill="#64748b" fill-opacity=".09" stroke="#64748b"/><text x="33" y="17" text-anchor="middle" font-size="12" fill="currentColor">Start</text><text x="33" y="56" text-anchor="middle" font-size="20" fill="currentColor">0</text><rect x="64" y="25" width="56" height="50" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="92" y="17" text-anchor="middle" font-size="12" fill="currentColor">D0</text><text x="92" y="56" text-anchor="middle" font-size="20" fill="currentColor">1</text><rect x="123" y="25" width="56" height="50" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="151" y="17" text-anchor="middle" font-size="12" fill="currentColor">D1</text><text x="151" y="56" text-anchor="middle" font-size="20" fill="currentColor">0</text><rect x="182" y="25" width="56" height="50" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="210" y="17" text-anchor="middle" font-size="12" fill="currentColor">D2</text><text x="210" y="56" text-anchor="middle" font-size="20" fill="currentColor">0</text><rect x="241" y="25" width="56" height="50" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="269" y="17" text-anchor="middle" font-size="12" fill="currentColor">D3</text><text x="269" y="56" text-anchor="middle" font-size="20" fill="currentColor">0</text><rect x="300" y="25" width="56" height="50" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="328" y="17" text-anchor="middle" font-size="12" fill="currentColor">D4</text><text x="328" y="56" text-anchor="middle" font-size="20" fill="currentColor">0</text><rect x="359" y="25" width="56" height="50" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="387" y="17" text-anchor="middle" font-size="12" fill="currentColor">D5</text><text x="387" y="56" text-anchor="middle" font-size="20" fill="currentColor">0</text><rect x="418" y="25" width="56" height="50" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="446" y="17" text-anchor="middle" font-size="12" fill="currentColor">D6</text><text x="446" y="56" text-anchor="middle" font-size="20" fill="currentColor">1</text><rect x="477" y="25" width="56" height="50" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="505" y="17" text-anchor="middle" font-size="12" fill="currentColor">D7</text><text x="505" y="56" text-anchor="middle" font-size="20" fill="currentColor">0</text><rect x="536" y="25" width="56" height="50" rx="6" fill="#10b981" fill-opacity=".09" stroke="#10b981"/><text x="564" y="17" text-anchor="middle" font-size="12" fill="currentColor">Stop</text><text x="564" y="56" text-anchor="middle" font-size="20" fill="currentColor">1</text><text x="300" y="95" text-anchor="middle" font-size="13" fill="currentColor">8 data bits — LSB first · Transmission order →</text></svg></div>
+
+*Example: 0x41 = 01000001 in binary, transmitted as 10000010, LSB first.*
+
+| Field | Purpose |
+|---|---|
+| Idle | Logic HIGH |
+| Start bit | Logic LOW, starts synchronization |
+| Data bits | Usually 5–9 bits, depending on hardware |
+| Parity bit | Optional error detection |
+| Stop bit | Logic HIGH, marks frame completion |
+
+**8N1** means 8 data bits, no parity and 1 stop bit.
+
+## 6. How are two UART devices connected?
+
+<div style="max-width:740px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 160" width="100%" role="img" aria-label="UART crossed TX RX and ground wiring" style="display:block;color:inherit"><rect x="8" y="12" width="100" height="135" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><rect x="232" y="12" width="100" height="135" rx="6" fill="#10b981" fill-opacity=".09" stroke="#10b981"/><text x="58" y="34" text-anchor="middle" font-size="12" fill="currentColor">Device A</text><text x="282" y="34" text-anchor="middle" font-size="12" fill="currentColor">Device B</text><text x="88" y="63" text-anchor="middle" font-size="12" fill="currentColor">TX</text><text x="88" y="103" text-anchor="middle" font-size="12" fill="currentColor">RX</text><text x="85" y="133" text-anchor="middle" font-size="12" fill="currentColor">GND</text><text x="252" y="63" text-anchor="middle" font-size="12" fill="currentColor">TX</text><text x="252" y="103" text-anchor="middle" font-size="12" fill="currentColor">RX</text><text x="255" y="133" text-anchor="middle" font-size="12" fill="currentColor">GND</text><path d="M108 59H135L207 99H232M224 94L232 99L224 104" stroke="#3b82f6" stroke-width="2.5" fill="none"/><path d="M232 59H205L133 99H108M116 94L108 99L116 104" stroke="#10b981" stroke-width="2.5" fill="none"/><path d="M108 129L232 129" stroke="#94a3b8" stroke-width="2" fill="none"/></svg></div>
+
+*TX connects to RX and RX connects to TX. Both devices need compatible voltage levels and matching UART configurations.*
+
+## 7. Baud rate and transmission speed
+
+Baud rate represents the number of symbols transmitted per second. In conventional binary UART, one symbol represents one bit.
+
+<div data-uart-calculator="" style="border:1px solid #94a3b8;border-radius:8px;padding:14px;margin:16px 0"><strong>Interactive UART speed calculator</strong><div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"><label>Baud rate <select data-uart-baud="" aria-label="baud" style="max-width:100%;padding:5px;border:1px solid #94a3b8;border-radius:5px;background:transparent;color:inherit"><option value="9600">9,600</option><option value="19200">19,200</option><option value="38400">38,400</option><option value="57600">57,600</option><option value="115200" selected>115,200</option><option value="921600">921,600</option><option value="1000000">1,000,000</option></select></label><label>Data bits <select data-uart-data="" aria-label="data" style="max-width:100%;padding:5px;border:1px solid #94a3b8;border-radius:5px;background:transparent;color:inherit"><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8" selected>8</option><option value="9">9</option></select></label><label>Parity <select data-uart-parity="" aria-label="parity" style="max-width:100%;padding:5px;border:1px solid #94a3b8;border-radius:5px;background:transparent;color:inherit"><option value="0" selected>None</option><option value="1">Enabled</option></select></label><label>Stop bits <select data-uart-stop="" aria-label="stop" style="max-width:100%;padding:5px;border:1px solid #94a3b8;border-radius:5px;background:transparent;color:inherit"><option value="1" selected>1</option><option value="2">2</option></select></label></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><div>One bit duration<br><strong data-uart-bit-time="">8.68 µs</strong></div><div>One frame duration<br><strong data-uart-frame-time="">86.81 µs</strong></div><div>Frames per second<br><strong data-uart-fps="">11,520</strong></div><div>Payload efficiency<br><strong data-uart-eff="">80.0%</strong></div></div><div data-uart-bar="" style="display:flex;gap:3px;margin-top:12px;height:12px"><span style="flex:1;background:#64748b"></span><span style="flex:8;background:#2563eb"></span><span style="flex:1;background:#059669"></span></div><small>Gray: Start · Blue: Data · Amber: Parity · Green: Stop</small></div>
+
+For 115200 baud with 8N1 configuration:
+
+- Total bits per frame = 1 + 8 + 1 = 10.
+- Maximum throughput = 115200 / 10 = **11,520 bytes/sec**.
+- One byte transmission time = 86.8 µs.
+
+## 8. How does UART synchronize without a clock?
+
+Both transmitter and receiver have their own clocks and are configured for the same baud rate.
+
+The receiver detects the falling edge of the start bit and uses **oversampling**, commonly 8x or 16x, to sample near the center of each bit.
+
+<div style="max-width:740px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 151" width="100%" role="img" aria-label="UART 16x oversampling" style="display:block;color:inherit"><text x="49" y="15" text-anchor="middle" font-size="11" fill="currentColor">UART signal</text><path d="M10 30H45V70H141V30H237V70H333" fill="none" stroke="#3b82f6" stroke-width="2.5"/><path d="M48 87V95" stroke="#94a3b8"/><path d="M54 87V95" stroke="#94a3b8"/><path d="M60 87V95" stroke="#94a3b8"/><path d="M66 87V95" stroke="#94a3b8"/><path d="M72 87V95" stroke="#94a3b8"/><path d="M78 87V95" stroke="#94a3b8"/><path d="M84 87V95" stroke="#94a3b8"/><path d="M90 87V104" stroke="#10b981"/><path d="M96 87V104" stroke="#10b981"/><path d="M102 87V104" stroke="#10b981"/><path d="M108 87V95" stroke="#94a3b8"/><path d="M114 87V95" stroke="#94a3b8"/><path d="M120 87V95" stroke="#94a3b8"/><path d="M126 87V95" stroke="#94a3b8"/><path d="M132 87V95" stroke="#94a3b8"/><path d="M138 87V95" stroke="#94a3b8"/><path d="M144 87V95" stroke="#94a3b8"/><path d="M150 87V95" stroke="#94a3b8"/><path d="M156 87V95" stroke="#94a3b8"/><path d="M162 87V95" stroke="#94a3b8"/><path d="M168 87V95" stroke="#94a3b8"/><path d="M174 87V95" stroke="#94a3b8"/><path d="M180 87V95" stroke="#94a3b8"/><path d="M186 87V104" stroke="#10b981"/><path d="M192 87V104" stroke="#10b981"/><path d="M198 87V104" stroke="#10b981"/><path d="M204 87V95" stroke="#94a3b8"/><path d="M210 87V95" stroke="#94a3b8"/><path d="M216 87V95" stroke="#94a3b8"/><path d="M222 87V95" stroke="#94a3b8"/><path d="M228 87V95" stroke="#94a3b8"/><path d="M234 87V95" stroke="#94a3b8"/><path d="M240 87V95" stroke="#94a3b8"/><path d="M246 87V95" stroke="#94a3b8"/><path d="M252 87V95" stroke="#94a3b8"/><path d="M258 87V95" stroke="#94a3b8"/><path d="M264 87V95" stroke="#94a3b8"/><path d="M270 87V95" stroke="#94a3b8"/><path d="M276 87V95" stroke="#94a3b8"/><path d="M282 87V104" stroke="#10b981"/><path d="M288 87V104" stroke="#10b981"/><path d="M294 87V104" stroke="#10b981"/><path d="M300 87V95" stroke="#94a3b8"/><path d="M306 87V95" stroke="#94a3b8"/><path d="M312 87V95" stroke="#94a3b8"/><path d="M318 87V95" stroke="#94a3b8"/><path d="M324 87V95" stroke="#94a3b8"/><path d="M330 87V95" stroke="#94a3b8"/><path d="M93 23V83" stroke="#10b981" stroke-dasharray="3 3"/><circle cx="93" cy="70" r="4" fill="#10b981"/><path d="M189 23V83" stroke="#10b981" stroke-dasharray="3 3"/><circle cx="189" cy="30" r="4" fill="#10b981"/><path d="M285 23V83" stroke="#10b981" stroke-dasharray="3 3"/><circle cx="285" cy="70" r="4" fill="#10b981"/><text x="93" y="120" text-anchor="middle" font-size="10" fill="currentColor">Start bit</text><text x="189" y="120" text-anchor="middle" font-size="10" fill="currentColor">Data bit 0</text><text x="285" y="120" text-anchor="middle" font-size="10" fill="currentColor">Data bit 1</text><text x="170" y="143" text-anchor="middle" font-size="11" fill="#10b981">Sampling near the center of each bit</text></svg></div>
+
+*Illustration of 16x oversampling with three central samples. The exact sampling algorithm depends on the UART controller.*
+
+For 115200 baud with 16x oversampling:
+
+Receiver sampling frequency = 115200 × 16 = **1.8432 MHz**.
+
+The receiver resynchronizes at the beginning of each frame, preventing clock differences from accumulating indefinitely.
+
+## 9. UART transmission methods
+
+<div style="max-width:740px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 510 120" width="100%" role="img" aria-label="UART polling, interrupts and DMA" style="display:block;color:inherit"><text x="85" y="14" text-anchor="middle" font-size="13" fill="currentColor">Polling</text><rect x="20" y="23" width="130" height="29" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="85" y="42" text-anchor="middle" font-size="11" fill="currentColor">CPU</text><path d="M85 52L85 82" stroke="#94a3b8" stroke-width="2" fill="none"/><text x="111" y="69" text-anchor="middle" font-size="10" fill="#d97706">Check</text><rect x="20" y="82" width="130" height="29" rx="6" fill="#10b981" fill-opacity=".09" stroke="#10b981"/><text x="85" y="101" text-anchor="middle" font-size="11" fill="currentColor">UART status</text><text x="255" y="14" text-anchor="middle" font-size="13" fill="currentColor">Interrupt</text><rect x="190" y="23" width="130" height="29" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="255" y="42" text-anchor="middle" font-size="11" fill="currentColor">CPU / ISR</text><path d="M255 52L255 82" stroke="#94a3b8" stroke-width="2" fill="none"/><text x="281" y="69" text-anchor="middle" font-size="10" fill="#d97706">IRQ</text><rect x="190" y="82" width="130" height="29" rx="6" fill="#10b981" fill-opacity=".09" stroke="#10b981"/><text x="255" y="101" text-anchor="middle" font-size="11" fill="currentColor">UART FIFO</text><text x="425" y="14" text-anchor="middle" font-size="13" fill="currentColor">DMA</text><rect x="360" y="23" width="130" height="29" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="425" y="42" text-anchor="middle" font-size="11" fill="currentColor">RAM buffer</text><path d="M425 52L425 82" stroke="#94a3b8" stroke-width="2" fill="none"/><text x="451" y="69" text-anchor="middle" font-size="10" fill="#d97706">DMA</text><rect x="360" y="82" width="130" height="29" rx="6" fill="#10b981" fill-opacity=".09" stroke="#10b981"/><text x="425" y="101" text-anchor="middle" font-size="11" fill="currentColor">UART FIFO</text></svg></div>
+
+**Polling**
+
+CPU continuously checks UART status registers. Simple but wastes CPU cycles.
+
+**Interrupt**
+
+UART generates an interrupt when data is available or the TX FIFO needs refilling.
+
+**DMA**
+
+DMA transfers data between RAM and UART with minimal CPU intervention. Best suited for high-volume transfers.
+
+## 10. Important UART registers
+
+Register names vary between controllers.
+
+| Register | Purpose |
+|---|---|
+| TX data register | Holds data to transmit |
+| RX data register | Holds received data |
+| Status register | TX empty, RX ready and errors |
+| Control register | Enable UART, TX, RX and interrupts |
+| Baud rate register | Configures baud rate |
+| Shift register | Parallel-to-serial or serial-to-parallel conversion |
+| FIFO control register | FIFO configuration and thresholds |
+| Interrupt registers | Interrupt status and configuration |
+
+## 11. UART errors
+
+| Error | Reason |
+|---|---|
+| Parity error | Received parity does not match |
+| Framing error | Expected stop bit is not HIGH |
+| Overrun error | New data arrives before receive storage is available |
+| Noise error | Noise causes inconsistent sampling, if supported |
+| Break condition | RX remains LOW longer than a normal character frame |
+| Baud rate mismatch | TX and RX timing differences cause incorrect sampling |
+
+## 12. UART flow control
+
+Flow control prevents a fast transmitter from overwhelming a slow receiver.
+
+<div style="max-width:740px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 184" width="100%" role="img" aria-label="UART hardware RTS CTS flow control" style="display:block;color:inherit"><rect x="5" y="6" width="92" height="168" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><rect x="243" y="6" width="92" height="168" rx="6" fill="#10b981" fill-opacity=".09" stroke="#10b981"/><text x="51" y="25" text-anchor="middle" font-size="12" fill="currentColor">Device A</text><text x="289" y="25" text-anchor="middle" font-size="12" fill="currentColor">Device B</text><text x="78" y="51" text-anchor="middle" font-size="11" fill="currentColor">TX</text><text x="263" y="51" text-anchor="middle" font-size="11" fill="currentColor">RX</text><path d="M97 47L243 47" stroke="#3b82f6" stroke-width="2" fill="none"/><path d="M235 43L243 47L235 51" stroke="#3b82f6" fill="none"/><text x="78" y="78" text-anchor="middle" font-size="11" fill="currentColor">RX</text><text x="263" y="78" text-anchor="middle" font-size="11" fill="currentColor">TX</text><path d="M97 74L243 74" stroke="#3b82f6" stroke-width="2" fill="none"/><path d="M105 70L97 74L105 78" stroke="#3b82f6" fill="none"/><text x="78" y="105" text-anchor="middle" font-size="11" fill="currentColor">RTS</text><text x="263" y="105" text-anchor="middle" font-size="11" fill="currentColor">CTS</text><path d="M97 101L243 101" stroke="#d97706" stroke-width="2" fill="none"/><path d="M235 97L243 101L235 105" stroke="#d97706" fill="none"/><text x="78" y="132" text-anchor="middle" font-size="11" fill="currentColor">CTS</text><text x="263" y="132" text-anchor="middle" font-size="11" fill="currentColor">RTS</text><path d="M97 128L243 128" stroke="#d97706" stroke-width="2" fill="none"/><path d="M105 124L97 128L105 132" stroke="#d97706" fill="none"/><text x="78" y="159" text-anchor="middle" font-size="11" fill="currentColor">GND</text><text x="263" y="159" text-anchor="middle" font-size="11" fill="currentColor">GND</text><path d="M97 155L243 155" stroke="#94a3b8" stroke-width="2" fill="none"/></svg></div>
+
+*Hardware flow control using crossed RTS/CTS signals.*
+
+**Hardware flow control:** RTS (Request to Send) and CTS (Clear to Send). In common automatic flow-control implementations, a receiver signals its readiness, and the transmitter checks CTS before transmitting.
+
+**Software flow control:** XON (`0x11`) resumes transmission and XOFF (`0x13`) requests the transmitter to stop.
+
+---
+
+# Top 35 UART interview questions and answers
+
+## Basic interview questions
+
+| Question | Short answer |
+|---|---|
+| 1. What is UART? | Asynchronous serial communication hardware. |
+| 2. Why is UART asynchronous? | No shared clock signal between devices. |
+| 3. Is UART full duplex? | Yes, TX and RX operate independently. |
+| 4. Why is the start bit required? | To synchronize the receiver with the incoming frame. |
+| 5. Why is the stop bit required? | To mark frame completion and allow detection of framing errors. |
+| 6. What is 8N1? | Eight data bits, no parity, one stop bit. |
+| 7. What is the UART idle state? | Logic HIGH in conventional UART signaling. |
+| 8. Which bit is transmitted first? | Usually LSB. |
+| 9. What is a baud rate? | Number of symbols transmitted per second. |
+| 10. What is USART? | A peripheral supporting both synchronous and asynchronous communication. |
+| 11. Does UART support addressing? | Standard UART has no built-in device addressing. |
+| 12. Does UART provide acknowledgement? | No. It must be implemented at the protocol level. |
+
+## Intermediate interview questions
+
+| Question | Short answer |
+|---|---|
+| 13. How does UART synchronize? | Start-bit detection and local-clock sampling. |
+| 14. What is oversampling? | Sampling multiple times during each bit period. |
+| 15. Why sample at the center of a bit? | To reduce errors caused by timing differences and signal transitions. |
+| 16. What happens if baud rates differ? | Sampling drifts, potentially causing corrupted data or framing errors. |
+| 17. What is even parity? | Parity bit makes the total number of ones even. |
+| 18. Can parity detect all errors? | No. It misses errors involving an even number of flipped bits. |
+| 19. What is a FIFO? | Hardware buffer holding multiple bytes before processing. |
+| 20. What is a shift register? | Converts parallel data into serial bits or vice versa. |
+| 21. What causes RX overrun? | CPU or DMA fails to drain receive storage quickly enough. |
+| 22. What is RTS/CTS? | Hardware-based flow control. |
+| 23. What is XON/XOFF? | Software-based flow control. |
+| 24. What is the maximum UART distance? | Depends on voltage levels, baud rate, cable and electrical interface. |
+
+## Advanced and scenario-based interview questions
+
+| Question | Short answer |
+|---|---|
+| 25. How is baud rate generated? | By dividing the peripheral input clock using a baud-rate generator. |
+| 26. What baud-rate mismatch is acceptable? | Depends on frame length and sampling hardware; commonly designed for approximately 1–2% error per endpoint or less. |
+| 27. Difference between TXE and TC? | TXE means the transmit data register is empty; TC means transmission, including the final stop bit, is complete. Exact flags vary by controller. |
+| 28. How do you receive variable-length UART data using DMA? | Circular DMA, idle-line detection, timeout or protocol-level framing. |
+| 29. Why use a ring buffer in a UART driver? | To decouple hardware reception from application processing. |
+| 30. How do you prevent data loss in UART ISR? | Drain FIFO promptly, minimize ISR latency, use DMA or flow control. |
+| 31. Can UART wake a CPU from sleep? | Yes, if the controller and power configuration support UART wake-up. |
+| 32. How do you test UART without another device? | Connect TX to RX and perform a loopback test. |
+| 33. How do you debug corrupted UART data? | Check baud rate, clock, frame settings, voltage levels and waveform. |
+| 34. How do you make UART communication reliable? | Add CRC, packet framing, sequence numbers, ACK and retry mechanisms. |
+| 35. Is UART the same as RS232 or RS485? | No. UART defines serial framing, while RS232 and RS485 define electrical signaling characteristics. |
+
+## 13. UART vs SPI vs I2C
+
+| Feature | UART | SPI | I2C |
+|---|---|---|---|
+| Clock | Asynchronous | Synchronous | Synchronous |
+| Basic signals | 2 | 4 | 2 |
+| Signals | TX, RX | MOSI, MISO, SCLK, CS | SDA, SCL |
+| Duplex | Full | Full | Half |
+| Addressing | No | Chip select | Yes |
+| ACK | No | No standard ACK | Yes |
+| Multiple devices | Not natively addressed | Yes | Yes |
+| Typical speed | Kbps–Mbps | Mbps–100+ Mbps | 100 Kbps–3.4 Mbps in common bidirectional modes |
+| Complexity | Low | Low | Moderate |
+| Applications | Console, GPS | Flash, display | Sensors, EEPROM |
+
+## 14. UART in Linux device drivers
+
+<div style="max-width:740px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 450" width="100%" role="img" aria-label="Linux UART driver stack" style="display:block;color:inherit"><rect x="35" y="5" width="290" height="50" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="180" y="24" text-anchor="middle" font-size="13" fill="currentColor">User-space application</text><text x="180" y="42" text-anchor="middle" font-size="11" fill="currentColor">open(), read(), write(), ioctl()</text><path d="M180 55L180 68" stroke="#94a3b8" stroke-width="2" fill="none"/><path d="M176 63L180 68L184 63" fill="none" stroke="#94a3b8"/><rect x="35" y="69" width="290" height="50" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="180" y="88" text-anchor="middle" font-size="13" fill="currentColor">System call / VFS layer</text><text x="180" y="106" text-anchor="middle" font-size="11" fill="currentColor">File operations</text><path d="M180 119L180 132" stroke="#94a3b8" stroke-width="2" fill="none"/><path d="M176 127L180 132L184 127" fill="none" stroke="#94a3b8"/><rect x="35" y="133" width="290" height="50" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="180" y="152" text-anchor="middle" font-size="13" fill="currentColor">TTY subsystem</text><text x="180" y="170" text-anchor="middle" font-size="11" fill="currentColor">TTY buffers and line discipline</text><path d="M180 183L180 196" stroke="#94a3b8" stroke-width="2" fill="none"/><path d="M176 191L180 196L184 191" fill="none" stroke="#94a3b8"/><rect x="35" y="197" width="290" height="50" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="180" y="216" text-anchor="middle" font-size="13" fill="currentColor">Linux serial core</text><text x="180" y="234" text-anchor="middle" font-size="11" fill="currentColor">struct uart_port / struct uart_ops</text><path d="M180 247L180 260" stroke="#94a3b8" stroke-width="2" fill="none"/><path d="M176 255L180 260L184 255" fill="none" stroke="#94a3b8"/><rect x="35" y="261" width="290" height="50" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="180" y="280" text-anchor="middle" font-size="13" fill="currentColor">Platform-specific UART driver</text><text x="180" y="298" text-anchor="middle" font-size="11" fill="currentColor">8250, PL011, Qualcomm GENI</text><path d="M180 311L180 324" stroke="#94a3b8" stroke-width="2" fill="none"/><path d="M176 319L180 324L184 319" fill="none" stroke="#94a3b8"/><rect x="35" y="325" width="290" height="50" rx="6" fill="#3b82f6" fill-opacity=".09" stroke="#3b82f6"/><text x="180" y="344" text-anchor="middle" font-size="13" fill="currentColor">Hardware access</text><text x="180" y="362" text-anchor="middle" font-size="11" fill="currentColor">MMIO registers, IRQ, DMA</text><path d="M180 375L180 388" stroke="#94a3b8" stroke-width="2" fill="none"/><path d="M176 383L180 388L184 383" fill="none" stroke="#94a3b8"/><rect x="35" y="389" width="290" height="50" rx="6" fill="#10b981" fill-opacity=".09" stroke="#10b981"/><text x="180" y="408" text-anchor="middle" font-size="13" fill="currentColor">UART controller</text><text x="180" y="426" text-anchor="middle" font-size="11" fill="currentColor">FIFO → Shift register → TX/RX</text></svg></div>
+
+#### Important Linux UART driver functions
+
+| Function | Purpose |
+|---|---|
+| `uart_add_one_port()` | Register a UART port with serial core |
+| `startup()` | Initialize hardware and interrupts |
+| `shutdown()` | Disable hardware resources |
+| `start_tx()` | Start transmission |
+| `stop_tx()` | Stop transmission |
+| `stop_rx()` | Stop reception |
+| `set_termios()` | Configure baud rate, parity and stop bits |
+| `uart_insert_char()` | Insert a received character into TTY buffering |
+| `tty_flip_buffer_push()` | Schedule received data delivery to the TTY layer |
+
+Common Linux UART device nodes:
+
+- `/dev/ttyS0` — Conventional serial ports.
+- `/dev/ttyUSB0` — USB-to-serial converters.
+- `/dev/ttyAMA0` — Common ARM PL011 UART.
+- `/dev/ttyMSM0` — Some Qualcomm UART implementations.
+
+## 15. Simple UART driver C code
+
+#### Polling-based transmission
+
+```c
+void uart_send_char(char c)
+{
+    // Wait until TX register can accept data
+    while (!(UART_STATUS & TX_EMPTY));
+
+    UART_TX_REG = c;
+}
+```
+
+#### Polling-based reception
+
+```c
+char uart_receive_char(void)
+{
+    // Wait until received data is available
+    while (!(UART_STATUS & RX_READY));
+
+    return UART_RX_REG;
+}
+```
+
+These are illustrative bare-metal examples. Actual register addresses, flags and access methods depend on the hardware. Production drivers should also handle timeouts and errors.
+
+## 16. How to debug UART communication?
+
+**Oscilloscope**
+
+Check voltage levels, noise, signal quality and bit duration.
+
+**Logic analyzer**
+
+Decode UART frames, verify baud rate, data, parity and stop bits.
+
+**USB-to-UART converter**
+
+Connect an embedded board to a PC using tools such as PuTTY, Minicom or Tera Term.
+
+Linux debugging commands:
+
+```bash
+dmesg | grep -i tty
+
+ls /dev/tty*
+
+stty -F /dev/ttyUSB0 115200 cs8 -cstopb -parenb
+
+minicom -D /dev/ttyUSB0 -b 115200
+```
+
+## 17. Most important topics for senior embedded engineers
+
+<div data-uart-checklist="" style="border:1px solid #94a3b8;border-radius:8px;padding:14px;margin:16px 0"><strong>Interview preparation checklist</strong> <span data-uart-count="">0/10</span><progress data-uart-progress="" max="10" value="0" style="display:block;width:100%;margin:10px 0"></progress><label style="display:block;margin:6px 0"><input type="checkbox"> UART synchronization and oversampling</label><label style="display:block;margin:6px 0"><input type="checkbox"> Baud-rate generation and clock mismatch</label><label style="display:block;margin:6px 0"><input type="checkbox"> FIFO and shift register architecture</label><label style="display:block;margin:6px 0"><input type="checkbox"> Polling vs interrupt vs DMA</label><label style="display:block;margin:6px 0"><input type="checkbox"> Circular DMA and idle-line detection</label><label style="display:block;margin:6px 0"><input type="checkbox"> Ring buffer implementation and race conditions</label><label style="display:block;margin:6px 0"><input type="checkbox"> Framing, parity and overrun errors</label><label style="display:block;margin:6px 0"><input type="checkbox"> Hardware and software flow control</label><label style="display:block;margin:6px 0"><input type="checkbox"> Linux TTY and UART driver architecture</label><label style="display:block;margin:6px 0"><input type="checkbox"> UART debugging using an oscilloscope and logic analyzer</label></div>
+
+**Best interview summary:** UART is a full-duplex, asynchronous serial communication peripheral that uses start and stop bits for frame synchronization. It converts parallel data into serial data using shift registers, uses local baud-rate clocks and oversampling for reception, and supports polling, interrupts, DMA and optional flow control for efficient communication.
+
+<script>
+(function(){
+  const root = document.currentScript.parentElement;
+  const animation = root.querySelector('[data-uart-animation]');
+  if(animation){
+    const get = name => animation.querySelector('[data-uart-'+name+']');
+    const bits = [0,1,0,0,0,0,0,1,0,1];
+    const names = ['Start bit','Data bit D0','Data bit D1','Data bit D2','Data bit D3','Data bit D4','Data bit D5','Data bit D6','Data bit D7','Stop bit'];
+    let elapsed=0, previous=null, paused=window.matchMedia('(prefers-reduced-motion: reduce)').matches, raf=0;
+    const button=get('pause');
+    function render(){
+      const t=elapsed%12000, i=Math.min(9,Math.floor(t/1000)), done=t>=10000;
+      const fraction=done?1:(t%1000)/1000, x=80+54*i;
+      get('slot').setAttribute('x',x);
+      get('cursor').setAttribute('d','M'+(x+54*fraction)+' 228V283');
+      get('moving').setAttribute('transform','translate('+(302+76*fraction)+' 82)');
+      get('moving').setAttribute('opacity',done?'0':'1');
+      get('bit').textContent=bits[i];
+      get('phase').textContent=done?"Frame complete — received 0x41 ('A')":names[i]+': '+bits[i];
+      get('fifo').textContent=done?'0x41':'Receiving';
+      get('cpu').textContent=done?'0x41':'—';
+    }
+    function tick(now){if(paused)return;if(previous!==null)elapsed+=Math.min(now-previous,100);previous=now;render();raf=requestAnimationFrame(tick);}
+    function sync(){button.textContent=paused?'Resume':'Pause';button.setAttribute('aria-pressed',String(paused));}
+    button.addEventListener('click',function(){paused=!paused;sync();if(paused){cancelAnimationFrame(raf);}else{previous=null;raf=requestAnimationFrame(tick);}});
+    sync();render();if(!paused)raf=requestAnimationFrame(tick);
+  }
+  const calc=root.querySelector('[data-uart-calculator]');
+  if(calc){
+    const get=name=>calc.querySelector('[data-uart-'+name+']');
+    const update=()=>{const b=Number(get('baud').value),d=Number(get('data').value),p=Number(get('parity').value),s=Number(get('stop').value),f=1+d+p+s;
+      get('bit-time').textContent=(1e6/b).toFixed(2)+' µs';get('frame-time').textContent=(f*1e6/b).toFixed(2)+' µs';get('fps').textContent=Math.round(b/f).toLocaleString('en-US');get('eff').textContent=(100*d/f).toFixed(1)+'%';
+      const bar=get('bar');bar.replaceChildren();[[1,'#64748b'],[d,'#2563eb'],[p,'#f59e0b'],[s,'#059669']].filter(a=>a[0]).forEach(a=>{const span=document.createElement('span');span.style.flex=a[0];span.style.background=a[1];bar.append(span);});};
+    calc.addEventListener('change',update);update();
+  }
+  const check=root.querySelector('[data-uart-checklist]');
+  if(check)check.addEventListener('change',()=>{const n=check.querySelectorAll('input:checked').length;check.querySelector('[data-uart-count]').textContent=n+'/10';check.querySelector('[data-uart-progress]').value=n;});
+})();
+</script>
+
 ### Compare UART, SPI and I2C. {E}
 UART, SPI and I2C are serial communication interfaces widely used to connect microcontrollers to sensors, displays, memory and other devices.
 
