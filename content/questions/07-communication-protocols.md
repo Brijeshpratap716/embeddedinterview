@@ -3015,6 +3015,579 @@ Each virtual machine can access its assigned virtual function with reduced hyper
 **References:** [PCI-SIG](https://pcisig.com/), [Linux PCI driver documentation](https://docs.kernel.org/PCI/pci.html), [Linux MSI driver guide](https://docs.kernel.org/PCI/msi-howto.html).
 
 
+
+### all about Ethernet {M}
+
+# Ethernet Protocol – Complete Interview Guide
+
+## 1. What is Ethernet?
+
+Ethernet is a wired networking technology standardized under **IEEE 802.3**, used to communicate between multiple devices over a Local Area Network (LAN).
+
+Ethernet primarily operates at two layers of the OSI model:
+
+- **Layer 1 (Physical layer):** Electrical or optical signal transmission.
+- **Layer 2 (Data Link layer):** MAC addressing, Ethernet framing and error detection.
+
+Unlike SPI, I2C or UART, Ethernet is designed for high-speed network communication between independent devices.
+
+| Parameter | Ethernet |
+|---|---|
+| Standard | IEEE 802.3 |
+| Communication | Frame-based |
+| Addressing | 48-bit MAC address |
+| Speed | 10 Mbps to hundreds of Gbps and beyond |
+| Communication mode | Half-duplex or full-duplex |
+| Topology | Typically switched star |
+| Error detection | CRC-32 |
+| Master/slave | No fixed master or slave |
+| Medium | Twisted-pair copper, optical fiber |
+| Standard MTU | 1500 bytes |
+
+## 2. Why do we need Ethernet?
+
+- High-speed data communication.
+- Connect multiple independent devices.
+- Longer communication distances than typical board-level protocols.
+- Support for TCP/IP, UDP, HTTP and other networking protocols.
+- Simultaneous transmission and reception in full-duplex mode.
+- Scalable communication using Ethernet switches.
+- Widely supported hardware and software.
+
+Ethernet is used in computers, servers, industrial automation, automotive systems, embedded Linux, aerospace and IoT devices.
+
+## 3. How do multiple devices connect in Ethernet?
+
+Modern Ethernet uses a switch to connect multiple devices. Every device has its own MAC address and can independently transmit or receive data.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 325" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Green: PC → Sensor. Blue: MCU → Server. Independent links allow simultaneous frame transmission."><rect x="4" y="9" width="120" height="55" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="64" y="33.5" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Device A: PC</text><text x="64" y="48.5" text-anchor="middle" font-size="9" fill="currentColor">MAC: ...:01</text><rect x="216" y="9" width="120" height="55" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="276" y="33.5" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Device B: MCU</text><text x="276" y="48.5" text-anchor="middle" font-size="9" fill="currentColor">MAC: ...:02</text><rect x="100" y="143" width="140" height="48" rx="7" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="170" y="164" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Ethernet switch</text><text x="170" y="179" text-anchor="middle" font-size="9" fill="currentColor">MAC forwarding table</text><rect x="4" y="265" width="120" height="53" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="64" y="288.5" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Device C: Server</text><text x="64" y="303.5" text-anchor="middle" font-size="9" fill="currentColor">MAC: ...:03</text><rect x="216" y="265" width="120" height="53" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="276" y="288.5" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Device D: Sensor</text><text x="276" y="303.5" text-anchor="middle" font-size="9" fill="currentColor">MAC: ...:04</text><path d="M64 64V112H121V143L170 167L219 191V227H276V265" fill="none" stroke="#16a34a" stroke-width="2" /><path d="M276 64V112H219V143L170 167L121 191V227H64V265" fill="none" stroke="#3b82f6" stroke-width="2" stroke-dasharray="4 4"/><g><rect x="-15" y="-7" width="30" height="14" rx="3" fill="#16a34a"/><text y="3" text-anchor="middle" font-size="8" fill="white" font-weight="bold">DATA</text><animateMotion path="M64 64V112H121V143L170 167L219 191V227H276V265" dur="3s" begin="0s" repeatCount="indefinite"/></g><g><rect x="-15" y="-7" width="30" height="14" rx="3" fill="#2563eb"/><text y="3" text-anchor="middle" font-size="8" fill="white" font-weight="bold">DATA</text><animateMotion path="M276 64V112H219V143L170 167L121 191V227H64V265" dur="3.5s" begin="-1s" repeatCount="indefinite"/></g></svg><div style="text-align:center;font-size:12px;opacity:.8;margin-top:8px">Green: PC → Sensor. Blue: MCU → Server. Independent links allow simultaneous frame transmission.</div></div>
+
+Suppose Device A wants to communicate with Device D.
+
+| Device | MAC address | Switch port |
+|---|---|---|
+| Device A | 00:11:22:33:44:01 | Port 1 |
+| Device B | 00:11:22:33:44:02 | Port 2 |
+| Device C | 00:11:22:33:44:03 | Port 3 |
+| Device D | 00:11:22:33:44:04 | Port 4 |
+
+The switch learns source MAC addresses from incoming frames and maintains a MAC address table.
+
+When Device A sends a frame to Device D, the switch checks the destination MAC address and forwards the frame to Port 4 if the destination is known.
+
+An unknown unicast destination is normally flooded to other forwarding ports within the same VLAN.
+
+## 4. Ethernet hardware architecture
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 350" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Example SoC with integrated MAC and external PHY. The PHY may also be integrated into the SoC."><rect x="65" y="12" width="210" height="48" rx="7" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="170" y="33" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">CPU / Microcontroller</text><text x="170" y="48" text-anchor="middle" font-size="9" fill="currentColor">Application + TCP/IP stack</text><rect x="65" y="77" width="210" height="48" rx="7" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="170" y="98" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">RAM + DMA controller</text><text x="170" y="113" text-anchor="middle" font-size="9" fill="currentColor">TX and RX buffers</text><rect x="65" y="142" width="210" height="48" rx="7" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="170" y="163" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Ethernet MAC</text><text x="170" y="178" text-anchor="middle" font-size="9" fill="currentColor">Framing, MAC addressing, CRC</text><rect x="65" y="254" width="210" height="48" rx="7" fill="#16a34a" fill-opacity=".10" stroke="#16a34a"/><text x="170" y="275" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Ethernet PHY</text><text x="170" y="290" text-anchor="middle" font-size="9" fill="currentColor">Physical signal conversion</text><path d="M170 60V77M170 125V142M170 190V254" fill="none" stroke="#94a3b8" stroke-width="2" /><text x="220" y="72" text-anchor="middle" font-size="9" fill="currentColor">System bus</text><text x="202" y="137" text-anchor="middle" font-size="9" fill="currentColor">DMA</text><text x="223" y="221" text-anchor="middle" font-size="10" fill="currentColor">MII/RMII/RGMII</text><path d="M65 166H38V278H65" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="4 3"/><text x="31" y="245" transform="rotate(-90 31 245)" font-size="10" fill="#d97706">MDIO/MDC</text><path d="M170 302V325" fill="none" stroke="#16a34a" stroke-width="2" /><text x="228" y="340" text-anchor="middle" font-size="10" fill="currentColor">Cable / magnetics</text></svg><div style="text-align:center;font-size:12px;opacity:.8;margin-top:8px">Example SoC with integrated MAC and external PHY. The PHY may also be integrated into the SoC.</div></div>
+
+| Component | Responsibility |
+|---|---|
+| CPU | Runs application and network stack |
+| MAC | Frame generation, filtering and CRC |
+| PHY | Converts digital data into physical signals and vice versa |
+| DMA | Transfers data between memory and Ethernet controller |
+| MDIO | Reads and writes PHY registers |
+| MDC | Clock for MDIO communication |
+| Magnetics | Electrical isolation for typical BASE-T interfaces |
+| RJ45 | Common copper Ethernet connector |
+| Switch | Forwards frames between devices |
+
+## 5. How does Ethernet work? Complete end-to-end data flow
+
+Suppose an embedded Linux board sends "HELLO" to a server on the same network using UDP.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 372" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Protocol encapsulation."><rect x="52" y="4" width="236" height="46" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="24" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Application</text><text x="170" y="39" text-anchor="middle" font-size="9" fill="currentColor">HELLO</text><path d="M170 50V66" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="52" y="66" width="236" height="46" rx="7" fill="#d97706" fill-opacity=".10" stroke="#d97706"/><text x="170" y="86" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Transport layer – UDP</text><text x="170" y="101" text-anchor="middle" font-size="9" fill="currentColor">UDP header + HELLO</text><path d="M170 112V128" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="52" y="128" width="236" height="46" rx="7" fill="#16a34a" fill-opacity=".10" stroke="#16a34a"/><text x="170" y="148" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Network layer – IP</text><text x="170" y="163" text-anchor="middle" font-size="9" fill="currentColor">IP header + UDP header + HELLO</text><path d="M170 174V190" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="52" y="190" width="236" height="46" rx="7" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="170" y="210" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Data link layer – Ethernet MAC</text><text x="170" y="225" text-anchor="middle" font-size="9" fill="currentColor">MAC header + IP packet + padding + FCS</text><path d="M170 236V252" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="52" y="252" width="236" height="46" rx="7" fill="#9333ea" fill-opacity=".10" stroke="#9333ea"/><text x="170" y="272" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Physical layer – PHY</text><text x="170" y="287" text-anchor="middle" font-size="9" fill="currentColor">Encoded electrical / optical signals</text><path d="M170 298V314" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="52" y="314" width="236" height="46" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="341" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Ethernet cable → Switch → Destination</text></svg><div style="text-align:center;font-size:12px;opacity:.8;margin-top:8px">Protocol encapsulation.</div></div>
+
+#### Live sender-to-receiver data flow
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 322" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustrative animation — not a capture of actual network traffic."><text x="65" y="17" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">Transmitter</text><text x="275" y="17" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">Receiver</text><path d="M65 49V276H275V49" fill="none" stroke="#16a34a" stroke-width="2" /><rect x="8" y="28" width="114" height="42" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="65" y="46" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Application</text><text x="65" y="61" text-anchor="middle" font-size="9" fill="currentColor">HELLO</text><rect x="8" y="92" width="114" height="42" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="65" y="110" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">TCP/IP stack</text><text x="65" y="125" text-anchor="middle" font-size="9" fill="currentColor">Create packet</text><rect x="8" y="156" width="114" height="42" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="65" y="174" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">DMA + MAC</text><text x="65" y="189" text-anchor="middle" font-size="9" fill="currentColor">Build frame</text><rect x="8" y="220" width="114" height="42" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="65" y="238" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">PHY TX</text><text x="65" y="253" text-anchor="middle" font-size="9" fill="currentColor">Encode signals</text><rect x="218" y="28" width="114" height="42" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="275" y="46" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Application</text><text x="275" y="61" text-anchor="middle" font-size="9" fill="currentColor">HELLO received</text><rect x="218" y="92" width="114" height="42" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="275" y="110" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">TCP/IP stack</text><text x="275" y="125" text-anchor="middle" font-size="9" fill="currentColor">Process packet</text><rect x="218" y="156" width="114" height="42" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="275" y="174" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">MAC + DMA</text><text x="275" y="189" text-anchor="middle" font-size="9" fill="currentColor">Validate frame</text><rect x="218" y="220" width="114" height="42" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="275" y="238" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">PHY RX</text><text x="275" y="253" text-anchor="middle" font-size="9" fill="currentColor">Decode signals</text><rect x="132" y="263" width="76" height="26" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="280" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Switch</text><text x="170" y="310" text-anchor="middle" font-size="10" fill="currentColor">Physical Ethernet links</text><g><rect x="-15" y="-7" width="30" height="14" rx="3" fill="#16a34a"/><text y="3" text-anchor="middle" font-size="8" fill="white" font-weight="bold">DATA</text><animateMotion path="M65 49V276H275V49" dur="7s" begin="0s" repeatCount="indefinite"/></g></svg><div style="text-align:center;font-size:12px;opacity:.8;margin-top:8px">Illustrative animation — not a capture of actual network traffic.</div></div>
+
+1. Application generates data using a socket.
+2. UDP adds source and destination port numbers.
+3. IP adds source and destination IP addresses.
+4. ARP resolves the destination IPv4 address to a MAC address, if not already cached.
+5. Ethernet header is added to the packet.
+6. Driver prepares TX DMA descriptors.
+7. MAC transmits the Ethernet frame and typically generates the FCS.
+8. PHY encodes data into physical signals.
+9. Switch forwards the frame to the destination port.
+10. Receiver PHY decodes the signals.
+11. Receiver MAC validates the frame.
+12. DMA transfers received data into RAM.
+13. Network stack processes the headers.
+14. Destination application receives "HELLO".
+
+For a destination outside the local network, the Ethernet destination MAC is typically the MAC address of the next-hop router.
+
+## 6. Ethernet frame format
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 126" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Standard untagged Ethernet II transmission. Fields not to scale; preamble, SFD and inter-frame gap are excluded from MAC frame size."><rect x="2" y="12" width="46" height="46" rx="2" fill="#64748b" fill-opacity=".15" stroke="#64748b"/><text x="25" y="30" text-anchor="middle" font-size="9" font-weight="bold" fill="currentColor">PRE</text><text x="25" y="45" text-anchor="middle" font-size="9" fill="currentColor">7 B</text><rect x="48" y="12" width="33" height="46" rx="2" fill="#64748b" fill-opacity=".15" stroke="#64748b"/><text x="64.5" y="30" text-anchor="middle" font-size="9" font-weight="bold" fill="currentColor">SFD</text><text x="64.5" y="45" text-anchor="middle" font-size="9" fill="currentColor">1 B</text><rect x="81" y="12" width="65" height="46" rx="2" fill="#2563eb" fill-opacity=".15" stroke="#2563eb"/><text x="113.5" y="30" text-anchor="middle" font-size="9" font-weight="bold" fill="currentColor">DST MAC</text><text x="113.5" y="45" text-anchor="middle" font-size="9" fill="currentColor">6 B</text><rect x="146" y="12" width="65" height="46" rx="2" fill="#2563eb" fill-opacity=".15" stroke="#2563eb"/><text x="178.5" y="30" text-anchor="middle" font-size="9" font-weight="bold" fill="currentColor">SRC MAC</text><text x="178.5" y="45" text-anchor="middle" font-size="9" fill="currentColor">6 B</text><rect x="211" y="12" width="44" height="46" rx="2" fill="#9333ea" fill-opacity=".15" stroke="#9333ea"/><text x="233" y="30" text-anchor="middle" font-size="9" font-weight="bold" fill="currentColor">Type</text><text x="233" y="45" text-anchor="middle" font-size="9" fill="currentColor">2 B</text><rect x="255" y="12" width="83" height="46" rx="2" fill="#16a34a" fill-opacity=".15" stroke="#16a34a"/><text x="296.5" y="30" text-anchor="middle" font-size="9" font-weight="bold" fill="currentColor">Payload</text><text x="296.5" y="45" text-anchor="middle" font-size="9" fill="currentColor">46–1500 B</text><path d="M338 60V68H2V77" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="3 3"/><rect x="2" y="78" width="80" height="39" rx="7" fill="#d97706" fill-opacity=".10" stroke="#d97706"/><text x="42" y="94.5" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">FCS / CRC</text><text x="42" y="109.5" text-anchor="middle" font-size="9" fill="currentColor">4 B</text><rect x="91" y="78" width="112" height="39" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="147" y="94.5" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Inter-frame gap</text><text x="147" y="109.5" text-anchor="middle" font-size="9" fill="currentColor">96 bit times</text></svg><div style="text-align:center;font-size:12px;opacity:.8;margin-top:8px">Standard untagged Ethernet II transmission. Fields not to scale; preamble, SFD and inter-frame gap are excluded from MAC frame size.</div></div>
+
+| Field | Size | Purpose |
+|---|---:|---|
+| Preamble | 7 bytes | Synchronization |
+| SFD | 1 byte | Start frame delimiter |
+| Destination MAC | 6 bytes | Receiver address |
+| Source MAC | 6 bytes | Sender address |
+| EtherType/Length | 2 bytes | Protocol identification or length |
+| Payload + padding | 46–1500 bytes | Actual data and optional padding |
+| FCS | 4 bytes | CRC-32 error detection |
+
+**Minimum frame size:** 64 bytes.
+
+**Maximum standard untagged frame size:** 1518 bytes.
+
+**Maximum single VLAN-tagged frame size:** 1522 bytes.
+
+**Inter-frame gap:** Nominally 96 bit times.
+
+## 7. Ethernet speeds and types
+
+| Standard | Speed | Typical medium |
+|---|---:|---|
+| 10BASE-T | 10 Mbps | Copper |
+| 100BASE-TX | 100 Mbps | Copper |
+| 1000BASE-T | 1 Gbps | Copper |
+| 2.5GBASE-T | 2.5 Gbps | Copper |
+| 5GBASE-T | 5 Gbps | Copper |
+| 10GBASE-T | 10 Gbps | Copper |
+| 100BASE-T1 | 100 Mbps | Single twisted pair |
+| 1000BASE-T1 | 1 Gbps | Single twisted pair |
+| 100GBASE-SR4 | 100 Gbps | Optical fiber |
+
+Typical 100BASE-TX and 1000BASE-T copper links support distances up to 100 meters with appropriate cabling.
+
+## 8. MAC-to-PHY interfaces: MII, RMII, GMII, RGMII and SGMII
+
+These interfaces connect the Ethernet MAC controller to the Ethernet PHY.
+
+| Interface | Data width | Typical clock | Maximum speed |
+|---|---|---|---|
+| MII | 4-bit | 25 MHz | 100 Mbps |
+| RMII | 2-bit | 50 MHz | 100 Mbps |
+| GMII | 8-bit | 125 MHz | 1 Gbps |
+| RGMII | 4-bit DDR | 125 MHz | 1 Gbps |
+| SGMII | Serial | 1.25 Gbaud | 1 Gbps |
+
+RGMII transfers data on both rising and falling clock edges.
+
+**4 × 2 × 125 MHz = 1 Gbps**
+
+#### What are MDIO and MDC?
+
+MDIO is a management interface used to configure and monitor Ethernet PHYs.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 185" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Data interface and management interface are independent."><rect x="8" y="42" width="102" height="100" rx="7" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="59" y="96" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Ethernet MAC</text><rect x="233" y="42" width="100" height="100" rx="7" fill="#16a34a" fill-opacity=".10" stroke="#16a34a"/><text x="283" y="96" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Ethernet PHY</text><path d="M110 65H233M225 61L233 65L225 69M118 61L110 65L118 69" fill="none" stroke="#2563eb" stroke-width="2" /><text x="171" y="55" text-anchor="middle" font-size="10" fill="currentColor">RGMII data</text><path d="M110 101H233M225 97L233 101L225 105M118 97L110 101L118 105" fill="none" stroke="#d97706" stroke-width="2" /><text x="171" y="91" text-anchor="middle" font-size="11" fill="currentColor">MDIO</text><path d="M110 131H233M225 127L233 131L225 135" fill="none" stroke="#d97706" stroke-width="2" /><text x="171" y="123" text-anchor="middle" font-size="11" fill="currentColor">MDC</text></svg><div style="text-align:center;font-size:12px;opacity:.8;margin-top:8px">Data interface and management interface are independent.</div></div>
+
+MDIO is used for reading the PHY ID, checking link status, resetting the PHY, configuring speed, duplex mode and auto-negotiation.
+
+A standard MDIO bus can address up to 32 PHY addresses.
+
+## 9. How does Ethernet handle collisions?
+
+Traditional shared-medium, half-duplex Ethernet uses **CSMA/CD — Carrier Sense Multiple Access with Collision Detection**.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 245" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Traditional shared half-duplex Ethernet collision handling."><rect x="10" y="10" width="92" height="36" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="56" y="32" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Device A</text><rect x="238" y="10" width="92" height="36" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="284" y="32" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Device B</text><path d="M56 46V85H284V46" fill="none" stroke="#94a3b8" stroke-width="2" /><path d="M56 85H151M143 80L151 85L143 90" fill="none" stroke="#2563eb" stroke-width="2" /><path d="M284 85H189M197 80L189 85L197 90" fill="none" stroke="#16a34a" stroke-width="2" /><circle cx="170" cy="85" r="17" fill="#dc2626" fill-opacity=".13" stroke="#dc2626"/><text x="170" y="92" font-size="22" font-weight="bold" text-anchor="middle" fill="#dc2626">×</text><text x="170" y="119" text-anchor="middle" font-size="11" fill="currentColor">Collision detected</text><rect x="40" y="131" width="260" height="27" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="148.5" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Stop transmission and send jam signal</text><rect x="40" y="168" width="260" height="27" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="185.5" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Wait for random backoff period</text><rect x="40" y="205" width="260" height="27" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="222.5" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Sense medium and retry</text></svg><div style="text-align:center;font-size:12px;opacity:.8;margin-top:8px">Traditional shared half-duplex Ethernet collision handling.</div></div>
+
+Both devices listen before transmitting. If a collision occurs, they stop, wait for a randomized backoff interval and retry.
+
+**Modern full-duplex switched Ethernet does not use CSMA/CD because each link supports independent transmission and reception without collisions.**
+
+## 10. Hub vs Switch vs Router
+
+| Feature | Hub | Switch | Router |
+|---|---|---|---|
+| OSI layer | Layer 1 | Layer 2 | Layer 3 |
+| Address used | None | MAC | IP |
+| Forwarding | Repeats signals to ports | Selects destination port | Selects destination network |
+| Collision domain | Shared | Separate per port | Separate per interface |
+| Typical duplex | Half | Full | Full |
+| Intelligence | Low | Medium | High |
+
+## 11. MAC address vs IP address
+
+| MAC address | IP address |
+|---|---|
+| Layer 2 | Layer 3 |
+| Typically 48 bits | IPv4: 32 bits, IPv6: 128 bits |
+| Identifies a network interface on a link | Provides logical network addressing |
+| Used by switches | Used by routers |
+| Local-link delivery | Communication across networks |
+| Can be hardware-assigned or software-configured | Static or dynamically configured |
+
+Example:
+
+```text
+MAC: 00:11:22:33:44:55
+IP:  192.168.1.10
+```
+
+## 12. What is ARP?
+
+ARP stands for Address Resolution Protocol. It resolves a local IPv4 address to a MAC address.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 210" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Animated ARP request and response."><rect x="5" y="5" width="125" height="48" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="67.5" y="26" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Device A</text><text x="67.5" y="41" text-anchor="middle" font-size="9" fill="currentColor">192.168.1.10</text><rect x="210" y="5" width="125" height="48" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="272.5" y="26" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Device B</text><text x="272.5" y="41" text-anchor="middle" font-size="9" fill="currentColor">192.168.1.20</text><path d="M67 53V185M272 53V185" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 4"/><path d="M67 88H272L264 83M272 88L264 93" fill="none" stroke="#d97706" stroke-width="2" /><path d="M272 151H67L75 146M67 151L75 156" fill="none" stroke="#16a34a" stroke-width="2" /><text x="170" y="72" text-anchor="middle" font-size="10" font-weight="bold" fill="currentColor">ARP request (broadcast)</text><text x="170" y="111" text-anchor="middle" font-size="10" fill="currentColor">Who has 192.168.1.20?</text><text x="170" y="136" text-anchor="middle" font-size="10" font-weight="bold" fill="currentColor">ARP reply (unicast)</text><text x="170" y="175" text-anchor="middle" font-size="10" fill="currentColor">My MAC is 00:11:22:33:44:20</text><circle r="6" fill="#d97706"><animateMotion path="M67 88H272" dur="4s" keyPoints="0;1;1" keyTimes="0;.5;1" calcMode="linear" repeatCount="indefinite"/></circle><circle r="6" fill="#16a34a"><animateMotion path="M272 151H67" dur="4s" keyPoints="0;0;1" keyTimes="0;.5;1" calcMode="linear" repeatCount="indefinite"/></circle><text x="170" y="201" text-anchor="middle" font-size="10" fill="currentColor">Device A updates its ARP cache.</text></svg><div style="text-align:center;font-size:12px;opacity:.8;margin-top:8px">Animated ARP request and response.</div></div>
+
+The ARP request is broadcast within the local VLAN. The intended device normally returns its MAC address in a unicast reply. The sender caches this information for future communication.
+
+IPv6 uses Neighbor Discovery instead of ARP.
+
+## 13. Linux Ethernet driver architecture
+
+This is particularly important for Embedded Linux, BSP and device driver interviews.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 558" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Linux Ethernet TX/RX architecture."><rect x="52" y="4" width="236" height="46" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="24" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">User-space application</text><text x="170" y="39" text-anchor="middle" font-size="9" fill="currentColor">socket(), send(), recv()</text><path d="M170 50V66" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="52" y="66" width="236" height="46" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="86" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">System call interface</text><text x="170" y="101" text-anchor="middle" font-size="9" fill="currentColor">User space → Kernel space</text><path d="M170 112V128" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="52" y="128" width="236" height="46" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="148" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Linux network stack</text><text x="170" y="163" text-anchor="middle" font-size="9" fill="currentColor">TCP / UDP / IP / ARP</text><path d="M170 174V190" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="52" y="190" width="236" height="46" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="210" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Network device layer</text><text x="170" y="225" text-anchor="middle" font-size="9" fill="currentColor">struct net_device, struct sk_buff</text><path d="M170 236V252" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="52" y="252" width="236" height="46" rx="7" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="170" y="272" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Ethernet MAC driver</text><text x="170" y="287" text-anchor="middle" font-size="9" fill="currentColor">ndo_start_xmit(), NAPI, IRQ</text><path d="M170 298V314" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="52" y="314" width="236" height="46" rx="7" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="170" y="334" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">DMA descriptor ring</text><text x="170" y="349" text-anchor="middle" font-size="9" fill="currentColor">TX / RX buffers in RAM</text><path d="M170 360V376" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="52" y="376" width="236" height="46" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="396" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Ethernet MAC hardware</text><text x="170" y="411" text-anchor="middle" font-size="9" fill="currentColor">Framing, filtering, CRC</text><path d="M170 422V438" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="52" y="438" width="236" height="46" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="458" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Ethernet PHY</text><text x="170" y="473" text-anchor="middle" font-size="9" fill="currentColor">Signal encoding and decoding</text><path d="M170 484V500" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="52" y="500" width="236" height="46" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="520" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Physical Ethernet link</text><text x="170" y="535" text-anchor="middle" font-size="9" fill="currentColor">Copper / Optical fiber</text></svg><div style="text-align:center;font-size:12px;opacity:.8;margin-top:8px">Linux Ethernet TX/RX architecture.</div></div>
+
+#### Important Linux Ethernet driver functions
+
+| Function/API | Purpose |
+|---|---|
+| `probe()` | Initialize controller and resources |
+| `alloc_etherdev()` | Allocate Ethernet network device |
+| `register_netdev()` | Register network interface |
+| `ndo_open()` | Start interface |
+| `ndo_stop()` | Stop interface |
+| `ndo_start_xmit()` | Transmit packet |
+| `dma_map_single()` | Map buffer for DMA |
+| `napi_schedule()` | Schedule NAPI processing |
+| `napi_gro_receive()` | Submit received packet through GRO |
+| `netif_carrier_on()` | Report link availability |
+| `netif_stop_queue()` | Stop TX queue |
+| `netif_wake_queue()` | Resume TX queue |
+| `phy_connect()` | Connect MAC driver to PHY using PHYLIB |
+
+PHYLIB and phylink provide infrastructure for PHY management and link configuration.
+
+## 14. How does Ethernet DMA work?
+
+DMA allows Ethernet hardware to read and write packet buffers without the CPU manually copying every byte.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 225" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DMA processes descriptors sequentially and wraps around the ring."><rect x="7" y="6" width="326" height="44" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="25" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">CPU / Ethernet driver</text><text x="170" y="40" text-anchor="middle" font-size="9" fill="currentColor">Prepare DMA descriptors</text><path d="M170 50V73" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="7" y="74" width="76" height="52" rx="7" fill="#16a34a" fill-opacity=".10" stroke="#16a34a"/><text x="45" y="97" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">DESC 0</text><text x="45" y="112" text-anchor="middle" font-size="9" fill="currentColor">Buffer A</text><rect x="90" y="74" width="76" height="52" rx="7" fill="#16a34a" fill-opacity=".10" stroke="#16a34a"/><text x="128" y="97" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">DESC 1</text><text x="128" y="112" text-anchor="middle" font-size="9" fill="currentColor">Buffer B</text><rect x="173" y="74" width="76" height="52" rx="7" fill="#16a34a" fill-opacity=".10" stroke="#16a34a"/><text x="211" y="97" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">DESC 2</text><text x="211" y="112" text-anchor="middle" font-size="9" fill="currentColor">Buffer C</text><rect x="256" y="74" width="76" height="52" rx="7" fill="#16a34a" fill-opacity=".10" stroke="#16a34a"/><text x="294" y="97" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">DESC 3</text><text x="294" y="112" text-anchor="middle" font-size="9" fill="currentColor">Buffer D</text><path d="M294 126V145H45V126" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 3"/><rect x="50" y="163" width="240" height="43" rx="7" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="170" y="181.5" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">DMA Engine → MAC → PHY</text><text x="170" y="196.5" text-anchor="middle" font-size="9" fill="currentColor">Hardware processes packet buffers</text><g><rect x="-36" y="-27" width="72" height="50" rx="6" fill="none" stroke="#2563eb" stroke-width="3"/><animateTransform attributeName="transform" type="translate" values="45 101;128 101;211 101;294 101;45 101" calcMode="discrete" dur="4s" repeatCount="indefinite"/></g><circle r="5" fill="#2563eb"><animateMotion path="M45 126V145H170V183" dur="2s" repeatCount="indefinite"/></circle></svg><div style="text-align:center;font-size:12px;opacity:.8;margin-top:8px">DMA processes descriptors sequentially and wraps around the ring.</div></div>
+
+A DMA descriptor typically contains:
+
+```c
+struct dma_desc {
+    uint32_t status;
+    uint32_t length;
+    uint64_t buffer_addr;
+};
+```
+
+This is an illustrative descriptor; actual layouts are hardware-specific.
+
+**TX flow:** CPU prepares the descriptor → transfers ownership to DMA → DMA reads the packet → MAC transmits → driver reclaims the completed descriptor.
+
+**RX flow:** Driver allocates buffers → DMA writes received packets → interrupt/NAPI processing → driver passes packets to the network stack → replenishes RX buffers.
+
+Cache coherency, DMA mapping and memory barriers are important when transferring descriptor ownership between the CPU and hardware.
+
+## 15. What is NAPI in Ethernet?
+
+NAPI is a Linux networking mechanism that combines interrupt-driven notification with packet polling to improve performance under high network load.
+
+```text
+Ethernet packet received
+          |
+          v
+     RX Interrupt
+          |
+          v
+  Schedule NAPI processing
+          |
+          v
+  Mask relevant interrupts
+          |
+          v
+ Process packets in batches
+          |
+          v
+  Network stack processing
+          |
+          v
+  Complete poll and re-enable IRQ
+  when pending work is drained
+```
+
+Without NAPI, frequent packet arrivals could generate excessive interrupts and consume CPU time.
+
+NAPI processes multiple packets within a polling budget, reducing interrupt overhead.
+
+## 16. Ethernet vs UART vs SPI vs I2C vs CAN
+
+| Feature | Ethernet | UART | SPI | I2C | CAN |
+|---|---|---|---|---|---|
+| Speed | Mbps–Gbps+ | Typically Kbps–Mbps | MHz range | Kbps–Mbps | Kbps–Mbps |
+| Addressing | MAC | None | Chip select | Device address | Message ID |
+| Clock | PHY-dependent | Asynchronous | Dedicated | Dedicated | Recovered timing |
+| Topology | Switched network | Point-to-point | Master/peripheral | Shared bus | Shared bus |
+| Error detection | CRC-32 | Optional parity | Not inherent | ACK, no basic CRC | CRC |
+| Multi-device | Yes | Limited | Yes | Yes | Yes |
+| Deterministic by default | No | Application-dependent | Controller-controlled | Controller-controlled | Priority-based arbitration |
+| Application | Networking | Debugging | High-speed peripherals | Sensors | Automotive/control |
+
+## 17. Top Ethernet interview questions and answers
+
+#### Basic interview questions
+
+| Question | Short answer |
+|---|---|
+| 1. What is Ethernet? | IEEE 802.3 wired networking technology. |
+| 2. Which OSI layers does Ethernet operate on? | Physical and Data Link layers. |
+| 3. Is Ethernet synchronous or asynchronous? | PHY-dependent; receivers recover or synchronize to symbol timing. |
+| 4. Does Ethernet have a master and slave? | No at the MAC/network level; some PHYs use timing master/slave roles. |
+| 5. What is the MAC address size? | 48 bits. |
+| 6. What is Ethernet MTU? | Normally 1500 bytes. |
+| 7. Minimum Ethernet frame size? | 64 bytes. |
+| 8. Maximum standard untagged frame size? | 1518 bytes. |
+| 9. What is FCS? | Frame Check Sequence, containing a CRC-32 value. |
+| 10. What is a jumbo frame? | A frame supporting a larger-than-standard payload, commonly a 9000-byte MTU. |
+| 11. Does Ethernet provide ACK? | Ordinary Ethernet frames have no delivery acknowledgment. |
+| 12. Does Ethernet retransmit corrupted frames? | Not normally; higher-level protocols such as TCP handle retransmission. |
+| 13. What is full duplex? | Simultaneous transmission and reception. |
+| 14. What is CSMA/CD? | Collision handling in shared half-duplex Ethernet. |
+| 15. What is Ethernet broadcast address? | FF:FF:FF:FF:FF:FF. |
+| 16. What is multicast? | Communication addressed to a group of receivers. |
+| 17. What is unicast? | Communication addressed to one interface. |
+| 18. Is Ethernet connection-oriented? | No, ordinary Ethernet frame delivery is connectionless. |
+
+#### Hardware and PHY interview questions
+
+| Question | Short answer |
+|---|---|
+| 19. What is an Ethernet PHY? | Hardware implementing physical-layer communication. |
+| 20. What is an Ethernet MAC? | Hardware responsible for media access and Ethernet framing. |
+| 21. What is MDIO? | PHY register management interface. |
+| 22. What is MDC? | Management clock signal. |
+| 23. What is auto-negotiation? | Selection of mutually supported link capabilities. |
+| 24. What is RGMII? | Reduced-pin gigabit MAC-to-PHY interface using DDR signaling. |
+| 25. What is RMII? | Reduced-pin interface commonly supporting 10/100 Mbps. |
+| 26. What is SGMII? | Serial Gigabit Media Independent Interface. |
+| 27. Why are Ethernet magnetics used? | Electrical isolation, coupling and common-mode noise suppression. |
+| 28. What is Auto-MDI-X? | Automatic adjustment of transmit/receive pair mapping. |
+| 29. Why does Ethernet use differential signals? | Improved noise immunity and reduced EMI. |
+| 30. How many PHY addresses does MDIO support? | 32. |
+| 31. What is PHY loopback? | Testing the transmit/receive path by internally returning signals or data. |
+| 32. What is PoE? | Power over Ethernet, supplying power through compatible Ethernet cabling. |
+
+#### Advanced Linux driver interview questions
+
+| Question | Short answer |
+|---|---|
+| 33. What is `struct sk_buff`? | Linux kernel packet buffer and metadata structure. |
+| 34. What is `struct net_device`? | Kernel representation of a network interface. |
+| 35. What is a DMA descriptor? | Hardware-readable buffer address, length and control/status information. |
+| 36. Why use descriptor rings? | Efficient continuous packet transmission and reception. |
+| 37. What is NAPI? | Interrupt-assisted polling for efficient packet processing. |
+| 38. What happens when the TX ring becomes full? | Driver stops the TX queue and resumes it when descriptors become available. |
+| 39. What happens when the RX ring becomes full? | Incoming packets may be dropped when no receive buffers are available. |
+| 40. Why are memory barriers required? | Ensure descriptor and ownership updates become visible in the correct order. |
+| 41. What is interrupt coalescing? | Combining multiple packet events into fewer interrupts. |
+| 42. What is checksum offloading? | Hardware calculates or verifies supported protocol checksums. |
+| 43. What is TSO? | TCP Segmentation Offload. |
+| 44. What is GRO? | Generic Receive Offload, combining eligible received packets in software. |
+| 45. What is RSS? | Receive Side Scaling, distributing traffic across hardware RX queues. |
+| 46. What is PHYLIB? | Linux infrastructure for Ethernet PHY management. |
+| 47. What is phylink? | Infrastructure for coordinating MAC, PHY and link configuration. |
+| 48. What is XDP? | Early packet-processing mechanism using eBPF. |
+
+#### Networking and advanced Ethernet questions
+
+| Question | Short answer |
+|---|---|
+| 49. What is EtherType? | Identifies the protocol carried in an Ethernet II frame. |
+| 50. What is IPv4 EtherType? | `0x0800`. |
+| 51. What is ARP EtherType? | `0x0806`. |
+| 52. What is IPv6 EtherType? | `0x86DD`. |
+| 53. What is VLAN? | Logical Layer 2 network segmentation. |
+| 54. What is IEEE 802.1Q? | VLAN tagging standard. |
+| 55. How many bytes does a VLAN tag add? | 4 bytes. |
+| 56. What is STP? | Spanning Tree Protocol, preventing Layer 2 forwarding loops. |
+| 57. What is Ethernet flow control? | PAUSE frames can temporarily stop transmission on a compatible link. |
+| 58. What is a broadcast storm? | Excessive broadcast traffic consuming network resources. |
+| 59. What is PTP? | Precision Time Protocol, standardized under IEEE 1588. |
+| 60. What is TSN? | Time-Sensitive Networking for bounded-latency and time-aware communication. |
+| 61. What is Automotive Ethernet? | Ethernet physical layers and networking designed for vehicle systems. |
+| 62. What is EtherCAT? | Industrial real-time communication technology based on Ethernet frames. |
+| 63. What is MACsec? | IEEE 802.1AE Layer 2 communication security. |
+| 64. What is store-and-forward switching? | Switch receives and validates the complete frame before forwarding. |
+| 65. What is cut-through switching? | Switch starts forwarding before receiving the entire frame. |
+
+## 18. Why is the minimum Ethernet frame size 64 bytes?
+
+In traditional 10 Mbps half-duplex Ethernet, the transmitter must remain active long enough to detect a collision originating at the far end of the permitted collision domain.
+
+The Ethernet slot time for 10/100 Mbps half-duplex operation is 512 bit times.
+
+**512 bits = 64 bytes**
+
+If the payload is too short, padding is added to meet the minimum frame size.
+
+Modern full-duplex Ethernet retains the minimum frame size for protocol compatibility.
+
+## 19. Ethernet throughput calculation
+
+A 1 Gbps Ethernet connection does not provide exactly 1 Gbps of application data throughput because of protocol overhead.
+
+For standard maximum-sized untagged Ethernet frames:
+
+| Field | Size |
+|---|---:|
+| Payload | 1500 bytes |
+| Ethernet header | 14 bytes |
+| FCS | 4 bytes |
+| Preamble + SFD | 8 bytes |
+| Inter-frame gap equivalent | 12 bytes |
+| Total link occupancy | 1538 byte times |
+
+<div data-ethernet-calc style="border:1px solid #94a3b8;border-radius:8px;padding:16px;margin:16px 0"><strong>Ethernet throughput calculator</strong><p><label>Link speed <select data-eth-speed><option value="100">100 Mbps</option><option value="1000" selected>1 Gbps</option><option value="10000">10 Gbps</option></select></label></p><p><label>Payload size: <span data-eth-bytes>1500</span> bytes <input data-eth-payload type="range" min="46" max="1500" step="1" value="1500" style="width:100%"></label></p><p>Maximum payload throughput: <strong data-eth-rate>975.29</strong> Mbps</p><p>Link efficiency: <strong data-eth-eff>97.53</strong>%</p><div style="height:12px;background:#94a3b8;border-radius:8px;overflow:hidden"><div data-eth-bar style="width:97.53%;height:100%;background:#16a34a"></div></div><p style="font-size:12px">Ideal continuous transmission, excluding TCP/IP overhead, VLAN tags and congestion.</p></div>
+
+<script>
+(function(){document.querySelectorAll('[data-ethernet-calc]').forEach(function(el){var speed=el.querySelector('[data-eth-speed]'),payload=el.querySelector('[data-eth-payload]');function update(){var p=Number(payload.value),s=Number(speed.value),eff=100*p/(p+38);el.querySelector('[data-eth-bytes]').textContent=p;el.querySelector('[data-eth-rate]').textContent=(s*p/(p+38)).toFixed(2);el.querySelector('[data-eth-eff]').textContent=eff.toFixed(2);el.querySelector('[data-eth-bar]').style.width=eff+'%';}speed.addEventListener('change',update);payload.addEventListener('input',update);update();});})();
+</script>
+
+At 1 Gbps, the theoretical Ethernet payload throughput is approximately **975.3 Mbps**. With ordinary IPv4 and TCP headers, the ideal TCP data throughput is approximately 949 Mbps before additional overhead.
+
+## 20. Automotive and industrial Ethernet
+
+**Automotive Ethernet — 100BASE-T1 / 1000BASE-T1**
+
+Uses a single twisted pair for high-speed communication between ECUs, cameras, infotainment and ADAS systems.
+
+**Industrial Ethernet — EtherCAT / PROFINET**
+
+Used in robotics, PLCs, industrial automation and motion control.
+
+**TSN — Time-Sensitive Networking**
+
+Supports scheduled traffic, synchronization and predictable communication latency when properly configured.
+
+**Aerospace Ethernet — AFDX / ARINC 664 Part 7**
+
+Uses controlled traffic, virtual links and redundant networks for avionics communication.
+
+Automotive Ethernet variants such as 100BASE-T1 and 1000BASE-T1 support full-duplex communication over a single twisted pair.
+
+## 21. How to debug Ethernet issues in Embedded Linux?
+
+#### Important commands
+
+```bash
+# Check available network interfaces
+ip link show
+
+# Check IP address
+ip addr show eth0
+
+# Enable Ethernet interface
+ip link set eth0 up
+
+# Check PHY link, speed and duplex
+ethtool eth0
+
+# Check hardware statistics
+ethtool -S eth0
+
+# Check Ethernet driver information
+ethtool -i eth0
+
+# Check driver initialization logs
+dmesg | grep -Ei "eth|phy|mdio|stmmac"
+
+# Check connectivity
+ping 192.168.1.1
+
+# Capture Ethernet frames
+tcpdump -i eth0 -e -nn
+
+# Check ARP/neighbor table
+ip neigh show
+
+# Check throughput using iperf3
+iperf3 -c 192.168.1.20
+
+# Check interrupt count
+cat /proc/interrupts
+
+# Check interface statistics
+ip -s link show eth0
+```
+
+#### Common Ethernet issues and solutions
+
+| Issue | Possible cause |
+|---|---|
+| Ethernet interface not detected | Driver probe, clock, reset or Device Tree issue |
+| PHY not detected | MDIO, PHY address or power issue |
+| Link down | Cable, PHY reset, magnetics or negotiation |
+| Link up but ping fails | IP, ARP, routing, VLAN or firewall |
+| CRC errors | Signal integrity, cable or RGMII timing |
+| Low throughput | Duplex, CPU load, DMA, queue or offload configuration |
+| Random packet corruption | Cache coherency or DMA mapping issue |
+| TX timeout | DMA hang, descriptor ownership or interrupt issue |
+| RX packet drops | Ring exhaustion or CPU processing bottleneck |
+| Interrupt storm | IRQ handling or interrupt masking issue |
+| Works at 100 Mbps but not 1 Gbps | Cable pairs, PHY configuration or RGMII timing |
+
+## 22. Ethernet Device Tree example
+
+```dts
+&ethernet0 {
+    status = "okay";
+
+    phy-mode = "rgmii-id";
+    phy-handle = <&ethphy0>;
+
+    mdio {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        ethphy0: ethernet-phy@1 {
+            reg = <1>;
+        };
+    };
+};
+```
+
+| Property | Meaning |
+|---|---|
+| `status` | Enables Ethernet controller |
+| `phy-mode` | MAC-to-PHY interface configuration |
+| `phy-handle` | Reference to PHY node |
+| `mdio` | PHY management bus |
+| `reg` | PHY address on MDIO bus |
+| `rgmii-id` | RGMII with PHY-provided internal TX and RX delays |
+
+This is a generic Device Tree example. Clocks, interrupts, reset GPIOs, regulators and other properties depend on the actual controller and board.
+
+## 23. Advantages and disadvantages of Ethernet
+
+| Advantages | Disadvantages |
+|---|---|
+| High bandwidth | More complex hardware and software |
+| Supports many devices | Higher overhead for small messages |
+| Standardized and scalable | Ordinary Ethernet is not inherently deterministic |
+| Full-duplex communication | Requires PHY and networking infrastructure |
+| Supports TCP/IP | Potential congestion and packet drops |
+| Long-distance communication | Can consume more power than simple peripheral interfaces |
+| Excellent diagnostic tools | Greater network security considerations |
+
+## 24. Most important Ethernet topics for interviews
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>Ethernet MAC and PHY</span><span>Essential</span></div><div style="background:#94a3b855;height:6px;border-radius:4px;overflow:hidden"><div style="height:100%;width:100%;background:#16a34a"></div></div></div><div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>Ethernet frame format</span><span>Essential</span></div><div style="background:#94a3b855;height:6px;border-radius:4px;overflow:hidden"><div style="height:100%;width:100%;background:#16a34a"></div></div></div><div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>DMA and descriptor rings</span><span>Essential</span></div><div style="background:#94a3b855;height:6px;border-radius:4px;overflow:hidden"><div style="height:100%;width:100%;background:#16a34a"></div></div></div><div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>MII, RMII, RGMII and MDIO</span><span>Essential</span></div><div style="background:#94a3b855;height:6px;border-radius:4px;overflow:hidden"><div style="height:100%;width:95%;background:#16a34a"></div></div></div><div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>Linux Ethernet TX/RX flow</span><span>Essential</span></div><div style="background:#94a3b855;height:6px;border-radius:4px;overflow:hidden"><div style="height:100%;width:95%;background:#16a34a"></div></div></div><div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>NAPI and interrupt handling</span><span>Essential</span></div><div style="background:#94a3b855;height:6px;border-radius:4px;overflow:hidden"><div style="height:100%;width:95%;background:#16a34a"></div></div></div><div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>MAC addressing, switching and ARP</span><span>High</span></div><div style="background:#94a3b855;height:6px;border-radius:4px;overflow:hidden"><div style="height:100%;width:90%;background:#16a34a"></div></div></div><div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>Auto-negotiation and link debugging</span><span>High</span></div><div style="background:#94a3b855;height:6px;border-radius:4px;overflow:hidden"><div style="height:100%;width:90%;background:#16a34a"></div></div></div><div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>CSMA/CD and duplex modes</span><span>High</span></div><div style="background:#94a3b855;height:6px;border-radius:4px;overflow:hidden"><div style="height:100%;width:85%;background:#16a34a"></div></div></div><div style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>VLAN, PTP and TSN</span><span>Advanced</span></div><div style="background:#94a3b855;height:6px;border-radius:4px;overflow:hidden"><div style="height:100%;width:80%;background:#16a34a"></div></div></div><div style="font-size:12px;opacity:.75">Suggested preparation priorities for embedded software and Linux driver interviews, not measured interview frequencies.</div></div>
+
+## 25. Ethernet explanation in 30 seconds for an interviewer
+
+Ethernet is an IEEE 802.3 networking technology operating at the Physical and Data Link layers. It transfers frames between devices using MAC addresses. Multiple devices communicate through switches, which maintain MAC address tables and forward frames to appropriate ports.
+
+The Ethernet MAC handles framing, addressing and CRC, while the PHY converts digital data into physical signals. MAC and PHY communicate through interfaces such as RGMII, and PHY configuration is performed through MDIO.
+
+In embedded Linux, Ethernet drivers use DMA descriptor rings for efficient packet transfer and NAPI for high-performance receive processing. Modern switched Ethernet supports full-duplex communication without collisions.
+
+**References:** [IEEE 802.3 Ethernet working group](https://www.ieee802.org/3/), [Linux PHY documentation](https://docs.kernel.org/networking/phy.html), [Linux NAPI documentation](https://docs.kernel.org/networking/napi.html), [Linux phylink documentation](https://docs.kernel.org/networking/sfp-phylink.html).
+
+
 ### Compare UART, SPI and I2C. {E}
 UART, SPI and I2C are serial communication interfaces widely used to connect microcontrollers to sensors, displays, memory and other devices.
 
