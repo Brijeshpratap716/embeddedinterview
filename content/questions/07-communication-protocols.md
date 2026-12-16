@@ -2923,6 +2923,620 @@ This is a simple single-byte interrupt example. For continuous reception, use a 
 **Note:** The driver is intended for an STM32F411 project with an existing startup file and linker script, and a 16 MHz APB1 clock. It is an educational register-level implementation, not hardware-tested here. A production driver should additionally implement timeouts, error handling, interrupt-safe ring buffers and configurable baud rates.
 
 
+
+### Write SPI baremetal driver for STM32 {M}
+
+# STM32 SPI Bare-Metal Driver (Register Level)
+
+Let's implement an SPI master driver for **STM32F411 (ARM Cortex-M4)** using direct register access in Embedded C.
+
+We will not use HAL, LL or STM32Cube-generated peripheral initialization functions. We will use the CMSIS device header only for register definitions.
+
+## 1. SPI configuration
+
+| Parameter | Configuration |
+|---|---|
+| Microcontroller | STM32F411 |
+| Peripheral | SPI1 |
+| Mode | Master |
+| Communication | Full-duplex |
+| Data size | 8 bits |
+| Bit order | MSB first |
+| Clock polarity (CPOL) | 0 |
+| Clock phase (CPHA) | 0 |
+| SPI mode | Mode 0 |
+| Slave selection | Software-controlled GPIO |
+| Prescaler | 16 |
+| Transfer mechanism | Polling |
+
+## 2. Hardware connections
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 350 225" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="5" y="12" width="104" height="180" rx="6" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><rect x="241" y="12" width="104" height="180" rx="6" fill="#16a34a" fill-opacity=".10" stroke="#16a34a"/><text x="57" y="33" font-size="10" text-anchor="middle" fill="currentColor">STM32F411</text><text x="57" y="49" font-size="10" text-anchor="middle" fill="currentColor">SPI1 Master</text><text x="293" y="33" font-size="10" text-anchor="middle" fill="currentColor">SPI Slave</text><path d="M109 75 H241" stroke="#d97706" stroke-width="2" fill="none"/><path d="M233 71 L241 75 L233 79" stroke="#d97706" stroke-width="2" fill="none"/><text x="77" y="79" font-size="10" text-anchor="middle" fill="currentColor">PA5</text><text x="276" y="79" font-size="10" text-anchor="middle" fill="currentColor">SCK</text><text x="175" y="70" font-size="10" text-anchor="middle" fill="currentColor">Clock</text><path d="M109 105 H241" stroke="#2563eb" stroke-width="2" fill="none"/><path d="M233 101 L241 105 L233 109" stroke="#2563eb" stroke-width="2" fill="none"/><text x="77" y="109" font-size="10" text-anchor="middle" fill="currentColor">PA7</text><text x="276" y="109" font-size="10" text-anchor="middle" fill="currentColor">MOSI</text><text x="175" y="100" font-size="10" text-anchor="middle" fill="currentColor">MOSI</text><path d="M109 135 H241" stroke="#16a34a" stroke-width="2" fill="none"/><path d="M117 131 L109 135 L117 139" stroke="#16a34a" stroke-width="2" fill="none"/><text x="77" y="139" font-size="10" text-anchor="middle" fill="currentColor">PA6</text><text x="276" y="139" font-size="10" text-anchor="middle" fill="currentColor">MISO</text><text x="175" y="130" font-size="10" text-anchor="middle" fill="currentColor">MISO</text><path d="M109 165 H241" stroke="#9333ea" stroke-width="2" fill="none"/><path d="M233 161 L241 165 L233 169" stroke="#9333ea" stroke-width="2" fill="none"/><text x="77" y="169" font-size="10" text-anchor="middle" fill="currentColor">PA4</text><text x="276" y="169" font-size="10" text-anchor="middle" fill="currentColor">CS#</text><text x="175" y="160" font-size="10" text-anchor="middle" fill="currentColor">Chip select</text><path d="M57 192V208H293V192" stroke="#64748b" stroke-width="2" fill="none"/><text x="175" y="219" font-size="10" text-anchor="middle" fill="currentColor">Common ground</text></svg></div>
+
+| STM32 pin | SPI signal | Configuration |
+|---|---|---|
+| PA4 | CS/NSS | GPIO output |
+| PA5 | SCK | Alternate Function 5 |
+| PA6 | MISO | Alternate Function 5 |
+| PA7 | MOSI | Alternate Function 5 |
+
+## 3. Important STM32 SPI registers
+
+| Register | Purpose |
+|---|---|
+| `RCC_AHB1ENR` | Enable GPIOA clock |
+| `RCC_APB2ENR` | Enable SPI1 clock |
+| `GPIOA_MODER` | Configure GPIO mode |
+| `GPIOA_AFRL` | Select alternate function |
+| `GPIOA_BSRR` | Set/reset chip-select pin |
+| `SPI_CR1` | Master, clock and SPI configuration |
+| `SPI_CR2` | Interrupt, DMA and additional controls |
+| `SPI_SR` | SPI status flags |
+| `SPI_DR` | Transmit and receive data |
+
+The SPI1 peripheral is connected to the APB2 bus.
+
+## 4. Complete SPI bare-metal driver code
+
+The following driver supports initialization, transmission, reception, full-duplex communication, chip selection and timeout handling.
+
+#### spi.h
+
+```c
+#ifndef SPI_H
+#define SPI_H
+
+#include <stdint.h>
+#include <stddef.h>
+
+#define SPI_OK       0
+#define SPI_TIMEOUT -1
+#define SPI_ERROR   -2
+
+void SPI1_Init(void);
+
+int SPI1_Transfer(const uint8_t *tx,
+                  uint8_t *rx,
+                  size_t len);
+
+#endif
+```
+
+#### spi.c
+
+```c
+#include "stm32f411xe.h"
+#include "spi.h"
+
+#define SPI_WAIT_LIMIT  100000U
+#define SPI_CS_PIN      4U
+
+/* Select SPI slave */
+static void SPI_CS_Low(void)
+{
+    GPIOA->BSRR = (1U << (SPI_CS_PIN + 16U));
+}
+
+/* Deselect SPI slave */
+static void SPI_CS_High(void)
+{
+    GPIOA->BSRR = (1U << SPI_CS_PIN);
+}
+
+/* Initialize SPI1 peripheral */
+void SPI1_Init(void)
+{
+    /* 1. Enable GPIOA and SPI1 clocks */
+    RCC->AHB1ENR |= RCC_AHB1ENR_GPIOAEN;
+    RCC->APB2ENR |= RCC_APB2ENR_SPI1EN;
+
+    /* Ensure peripheral clocks are enabled */
+    (void)RCC->AHB1ENR;
+    (void)RCC->APB2ENR;
+
+    /* 2. Reset SPI1 peripheral */
+    RCC->APB2RSTR |= RCC_APB2RSTR_SPI1RST;
+    RCC->APB2RSTR &= ~RCC_APB2RSTR_SPI1RST;
+
+    /* 3. Keep CS high before enabling GPIO output */
+    SPI_CS_High();
+
+    /* Configure PA4 as GPIO output */
+    GPIOA->MODER &= ~(3U << (4U * 2U));
+    GPIOA->MODER |=  (1U << (4U * 2U));
+
+    /* 4. Configure PA5, PA6, PA7 as AF mode */
+    for (uint32_t pin = 5; pin <= 7; pin++)
+    {
+        GPIOA->MODER &= ~(3U << (pin * 2U));
+        GPIOA->MODER |=  (2U << (pin * 2U));
+
+        /* Select alternate function AF5 */
+        GPIOA->AFR[0] &= ~(0xFU << (pin * 4U));
+        GPIOA->AFR[0] |=  (5U << (pin * 4U));
+    }
+
+    /* 5. Configure GPIO electrical properties */
+    for (uint32_t pin = 4; pin <= 7; pin++)
+    {
+        /* Push-pull */
+        GPIOA->OTYPER &= ~(1U << pin);
+
+        /* High-speed GPIO */
+        GPIOA->OSPEEDR &= ~(3U << (pin * 2U));
+        GPIOA->OSPEEDR |=  (2U << (pin * 2U));
+
+        /* No internal pull-up or pull-down */
+        GPIOA->PUPDR &= ~(3U << (pin * 2U));
+    }
+
+    /* 6. Disable SPI before configuration */
+    SPI1->CR1 = 0;
+    SPI1->CR2 = 0;
+
+    /* Master mode */
+    SPI1->CR1 |= SPI_CR1_MSTR;
+
+    /* Baud rate = APB2 clock / 16 */
+    SPI1->CR1 |= (3U << 3);
+
+    /* Software slave management */
+    SPI1->CR1 |= SPI_CR1_SSM;
+    SPI1->CR1 |= SPI_CR1_SSI;
+
+    /*
+     * CPOL     = 0
+     * CPHA     = 0
+     * DFF      = 0: 8-bit data
+     * LSBFIRST = 0: MSB first
+     * BIDIMODE = 0: Two-line communication
+     * RXONLY   = 0: Full duplex
+     */
+
+    /* 7. Enable SPI peripheral */
+    SPI1->CR1 |= SPI_CR1_SPE;
+}
+
+/* Wait for a status flag */
+static int SPI1_Wait(uint32_t flag, uint32_t state)
+{
+    uint32_t timeout = SPI_WAIT_LIMIT;
+
+    while (((SPI1->SR & flag) != 0U) != (state != 0U))
+    {
+        if (SPI1->SR & (SPI_SR_MODF | SPI_SR_OVR))
+            return SPI_ERROR;
+
+        if (--timeout == 0U)
+            return SPI_TIMEOUT;
+    }
+
+    if (SPI1->SR & (SPI_SR_MODF | SPI_SR_OVR))
+        return SPI_ERROR;
+
+    return SPI_OK;
+}
+
+/* Transmit and receive one byte */
+static int SPI1_TransferByte(uint8_t tx, uint8_t *rx)
+{
+    int ret;
+
+    /* Wait until transmit buffer is empty */
+    ret = SPI1_Wait(SPI_SR_TXE, 1);
+    if (ret != SPI_OK)
+        return ret;
+
+    /* Write data into SPI data register */
+    *(volatile uint8_t *)&SPI1->DR = tx;
+
+    /* Wait until received data is available */
+    ret = SPI1_Wait(SPI_SR_RXNE, 1);
+    if (ret != SPI_OK)
+        return ret;
+
+    /* Read received data */
+    *rx = *(volatile uint8_t *)&SPI1->DR;
+
+    return SPI_OK;
+}
+
+/* Complete full-duplex SPI transaction */
+int SPI1_Transfer(const uint8_t *tx,
+                  uint8_t *rx,
+                  size_t len)
+{
+    uint8_t received;
+    int ret = SPI_OK;
+
+    if (len == 0U)
+        return SPI_OK;
+
+    /* Select slave */
+    SPI_CS_Low();
+
+    for (size_t i = 0; i < len; i++)
+    {
+        /* Send dummy data during receive-only operation */
+        uint8_t data = tx ? tx[i] : 0xFF;
+
+        ret = SPI1_TransferByte(data, &received);
+
+        if (ret != SPI_OK)
+            goto error;
+
+        if (rx != NULL)
+            rx[i] = received;
+    }
+
+    /* Wait until transmit buffer is empty */
+    ret = SPI1_Wait(SPI_SR_TXE, 1);
+    if (ret != SPI_OK)
+        goto error;
+
+    /* Wait until physical transmission completes */
+    ret = SPI1_Wait(SPI_SR_BSY, 0);
+    if (ret != SPI_OK)
+        goto error;
+
+    /* Deselect slave */
+    SPI_CS_High();
+
+    return SPI_OK;
+
+error:
+    /* Abort transaction and recover peripheral */
+    SPI_CS_High();
+    SPI1_Init();
+
+    return ret;
+}
+```
+
+This implementation uses the STM32F411 register definitions provided by ST's CMSIS device header.
+
+## 5. Application code — main.c
+
+```c
+#include "spi.h"
+
+int main(void)
+{
+    uint8_t tx[] = {0xAA, 0xBB, 0xCC};
+    uint8_t rx[3] = {0};
+
+    SPI1_Init();
+
+    /* Transmit and receive three bytes */
+    int status = SPI1_Transfer(tx, rx, 3);
+
+    if (status != SPI_OK)
+    {
+        /* Handle communication error */
+    }
+
+    while (1)
+    {
+    }
+}
+```
+
+#### Transmit only
+
+```c
+uint8_t tx[] = {0x12, 0x34, 0x56};
+
+SPI1_Transfer(tx, NULL, 3);
+```
+
+#### Receive only
+
+```c
+uint8_t rx[3];
+
+SPI1_Transfer(NULL, rx, 3);
+```
+
+#### Full-duplex communication
+
+```c
+uint8_t tx[] = {0x12, 0x34};
+uint8_t rx[2];
+
+SPI1_Transfer(tx, rx, 2);
+```
+
+Even during receive-only communication, the SPI master needs to transmit dummy bytes to generate clock pulses.
+
+## 6. Internal SPI hardware data flow
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 350 340" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="8" y="8" width="334" height="245" rx="10" fill="#64748b" fill-opacity=".05" stroke="#94a3b8"/><rect x="119" y="21" width="112" height="33" rx="6" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="175" y="41.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">CPU / APB2</text><rect x="25" y="82" width="129" height="36" rx="6" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="89.5" y="104" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">TX Buffer (DR)</text><rect x="196" y="82" width="129" height="36" rx="6" fill="#16a34a" fill-opacity=".10" stroke="#16a34a"/><text x="260.5" y="104" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">RX Buffer (DR)</text><rect x="65" y="156" width="220" height="43" rx="6" fill="#8b5cf6" fill-opacity=".10" stroke="#8b5cf6"/><text x="175" y="174.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">SPI Shift Register</text><text x="175" y="188.5" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">8-bit serial transfer</text><rect x="65" y="282" width="220" height="43" rx="6" fill="#16a34a" fill-opacity=".10" stroke="#16a34a"/><text x="175" y="307.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">External SPI Slave</text><path d="M140 54V65H89V82M89 118V156M100 199V282" stroke="#2563eb" stroke-width="2" fill="none"/><path d="M260 156V118M260 82V65H210V54M250 282V199" stroke="#16a34a" stroke-width="2" fill="none"/><path d="M175 199V282" stroke="#d97706" stroke-width="2" fill="none"/><text x="45" y="139" font-size="10" text-anchor="middle" fill="currentColor">TXE</text><text x="284" y="139" font-size="10" text-anchor="middle" fill="currentColor">RXNE</text><text x="78" y="266" font-size="10" text-anchor="middle" fill="currentColor">MOSI</text><text x="270" y="266" font-size="10" text-anchor="middle" fill="currentColor">MISO</text><text x="190" y="266" font-size="10" text-anchor="middle" fill="currentColor">SCK</text><g><rect x="-19" y="-8" width="38" height="16" rx="4" fill="#2563eb"/><text y="3" font-size="9" text-anchor="middle" fill="white">0xAA</text><animateMotion path="M140 54 V65 H89 V118 V156 H100 V282" dur="3.5s" repeatCount="indefinite"/></g><g><rect x="-19" y="-8" width="38" height="16" rx="4" fill="#16a34a"/><text y="3" font-size="9" text-anchor="middle" fill="white">0x55</text><animateMotion path="M250 282 V199 H260 V118 V65 H210 V54" dur="3.5s" repeatCount="indefinite"/></g><circle r="4" fill="#d97706"><animateMotion path="M175 199V282" dur=".65s" repeatCount="indefinite"/></circle></svg></div>
+
+<span style="color:#2563eb">● Transmit data</span> · <span style="color:#16a34a">● Receive data</span> · <span style="color:#d97706">● Clock</span>
+
+The CPU writes data into `SPI_DR`. The SPI hardware moves it into the shift register and transmits it bit by bit over MOSI. Simultaneously, the hardware receives bits over MISO and places the received byte into the receive buffer.
+
+## 7. SPI driver execution flow
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0;text-align:center"><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">SPI1_Init()</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">CS = LOW</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Wait until TXE = 1</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Write data into SPI_DR</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Hardware generates 8 SCK pulses</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Wait until RXNE = 1</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Read data from SPI_DR</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Repeat for remaining bytes</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Wait until TXE = 1 and BSY = 0</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">CS = HIGH</div></div>
+
+## 8. SPI_CR1 register explained
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 350 145" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="10" y="25" width="20" height="73" fill="#64748b09" stroke="#94a3b8" stroke-width=".6"/><text x="20" y="16" font-size="10" text-anchor="middle" fill="currentColor">15</text><text transform="translate(23 91) rotate(-90)" font-size="9" fill="currentColor">BIDIMODE</text><text x="20" y="113" font-size="10" text-anchor="middle" fill="currentColor">0</text><rect x="30" y="25" width="20" height="73" fill="#64748b09" stroke="#94a3b8" stroke-width=".6"/><text x="40" y="16" font-size="10" text-anchor="middle" fill="currentColor">14</text><text transform="translate(43 91) rotate(-90)" font-size="9" fill="currentColor">BIDIOE</text><text x="40" y="113" font-size="10" text-anchor="middle" fill="currentColor">0</text><rect x="50" y="25" width="20" height="73" fill="#64748b09" stroke="#94a3b8" stroke-width=".6"/><text x="60" y="16" font-size="10" text-anchor="middle" fill="currentColor">13</text><text transform="translate(63 91) rotate(-90)" font-size="9" fill="currentColor">CRCEN</text><text x="60" y="113" font-size="10" text-anchor="middle" fill="currentColor">0</text><rect x="70" y="25" width="20" height="73" fill="#64748b09" stroke="#94a3b8" stroke-width=".6"/><text x="80" y="16" font-size="10" text-anchor="middle" fill="currentColor">12</text><text transform="translate(83 91) rotate(-90)" font-size="9" fill="currentColor">CRCNEXT</text><text x="80" y="113" font-size="10" text-anchor="middle" fill="currentColor">0</text><rect x="90" y="25" width="20" height="73" fill="#64748b09" stroke="#94a3b8" stroke-width=".6"/><text x="100" y="16" font-size="10" text-anchor="middle" fill="currentColor">11</text><text transform="translate(103 91) rotate(-90)" font-size="9" fill="currentColor">DFF</text><text x="100" y="113" font-size="10" text-anchor="middle" fill="currentColor">0</text><rect x="110" y="25" width="20" height="73" fill="#64748b09" stroke="#94a3b8" stroke-width=".6"/><text x="120" y="16" font-size="10" text-anchor="middle" fill="currentColor">10</text><text transform="translate(123 91) rotate(-90)" font-size="9" fill="currentColor">RXONLY</text><text x="120" y="113" font-size="10" text-anchor="middle" fill="currentColor">0</text><rect x="130" y="25" width="20" height="73" fill="#16a34a20" stroke="#94a3b8" stroke-width=".6"/><text x="140" y="16" font-size="10" text-anchor="middle" fill="currentColor">9</text><text transform="translate(143 91) rotate(-90)" font-size="9" fill="currentColor">SSM</text><text x="140" y="113" font-size="10" text-anchor="middle" fill="#16a34a">1</text><rect x="150" y="25" width="20" height="73" fill="#16a34a20" stroke="#94a3b8" stroke-width=".6"/><text x="160" y="16" font-size="10" text-anchor="middle" fill="currentColor">8</text><text transform="translate(163 91) rotate(-90)" font-size="9" fill="currentColor">SSI</text><text x="160" y="113" font-size="10" text-anchor="middle" fill="#16a34a">1</text><rect x="170" y="25" width="20" height="73" fill="#64748b09" stroke="#94a3b8" stroke-width=".6"/><text x="180" y="16" font-size="10" text-anchor="middle" fill="currentColor">7</text><text transform="translate(183 91) rotate(-90)" font-size="9" fill="currentColor">LSBFIRST</text><text x="180" y="113" font-size="10" text-anchor="middle" fill="currentColor">0</text><rect x="190" y="25" width="20" height="73" fill="#16a34a20" stroke="#94a3b8" stroke-width=".6"/><text x="200" y="16" font-size="10" text-anchor="middle" fill="currentColor">6</text><text transform="translate(203 91) rotate(-90)" font-size="9" fill="currentColor">SPE</text><text x="200" y="113" font-size="10" text-anchor="middle" fill="#16a34a">1</text><rect x="210" y="25" width="20" height="73" fill="#64748b09" stroke="#94a3b8" stroke-width=".6"/><text x="220" y="16" font-size="10" text-anchor="middle" fill="currentColor">5</text><text transform="translate(223 91) rotate(-90)" font-size="9" fill="currentColor">BR2</text><text x="220" y="113" font-size="10" text-anchor="middle" fill="currentColor">0</text><rect x="230" y="25" width="20" height="73" fill="#16a34a20" stroke="#94a3b8" stroke-width=".6"/><text x="240" y="16" font-size="10" text-anchor="middle" fill="currentColor">4</text><text transform="translate(243 91) rotate(-90)" font-size="9" fill="currentColor">BR1</text><text x="240" y="113" font-size="10" text-anchor="middle" fill="#16a34a">1</text><rect x="250" y="25" width="20" height="73" fill="#16a34a20" stroke="#94a3b8" stroke-width=".6"/><text x="260" y="16" font-size="10" text-anchor="middle" fill="currentColor">3</text><text transform="translate(263 91) rotate(-90)" font-size="9" fill="currentColor">BR0</text><text x="260" y="113" font-size="10" text-anchor="middle" fill="#16a34a">1</text><rect x="270" y="25" width="20" height="73" fill="#16a34a20" stroke="#94a3b8" stroke-width=".6"/><text x="280" y="16" font-size="10" text-anchor="middle" fill="currentColor">2</text><text transform="translate(283 91) rotate(-90)" font-size="9" fill="currentColor">MSTR</text><text x="280" y="113" font-size="10" text-anchor="middle" fill="#16a34a">1</text><rect x="290" y="25" width="20" height="73" fill="#64748b09" stroke="#94a3b8" stroke-width=".6"/><text x="300" y="16" font-size="10" text-anchor="middle" fill="currentColor">1</text><text transform="translate(303 91) rotate(-90)" font-size="9" fill="currentColor">CPOL</text><text x="300" y="113" font-size="10" text-anchor="middle" fill="currentColor">0</text><rect x="310" y="25" width="20" height="73" fill="#64748b09" stroke="#94a3b8" stroke-width=".6"/><text x="320" y="16" font-size="10" text-anchor="middle" fill="currentColor">0</text><text transform="translate(323 91) rotate(-90)" font-size="9" fill="currentColor">CPHA</text><text x="320" y="113" font-size="10" text-anchor="middle" fill="currentColor">0</text><text x="175" y="135" font-size="12" text-anchor="middle" fill="#16a34a">Configured CR1 value: 0x035C</text></svg></div>
+
+| Bit | Name | Purpose |
+|---:|---|---|
+| 15 | BIDIMODE | Bidirectional mode |
+| 14 | BIDIOE | Bidirectional output enable |
+| 13 | CRCEN | Hardware CRC enable |
+| 12 | CRCNEXT | Next transfer is CRC |
+| 11 | DFF | 8-bit or 16-bit data |
+| 10 | RXONLY | Receive-only mode |
+| 9 | SSM | Software slave management |
+| 8 | SSI | Internal slave select |
+| 7 | LSBFIRST | Bit transmission order |
+| 6 | SPE | SPI enable |
+| 5:3 | BR | Baud-rate prescaler |
+| 2 | MSTR | Master selection |
+| 1 | CPOL | Clock polarity |
+| 0 | CPHA | Clock phase |
+
+## 9. SPI_SR register explained
+
+| Bit | Flag | Description |
+|---:|---|---|
+| 0 | RXNE | Receive buffer not empty |
+| 1 | TXE | Transmit buffer empty |
+| 4 | CRCERR | CRC error |
+| 5 | MODF | Mode fault |
+| 6 | OVR | Receive overrun |
+| 7 | BSY | SPI peripheral busy |
+| 8 | FRE | Frame format error |
+
+#### Difference between TXE and BSY
+
+This is a very common interview question.
+
+- **TXE = 1:** The transmit buffer is empty and ready for new data.
+- **BSY = 1:** The SPI hardware is still performing a transfer.
+
+TXE can become 1 while data is still being transmitted on the MOSI line. Therefore, checking TXE alone before releasing chip select is not sufficient.
+
+## 10. SPI clock calculation
+
+**SPI clock = APB2 clock / Prescaler**
+
+<div data-stm32-spi-calc style="border:1px solid #94a3b8;border-radius:8px;padding:14px;margin:16px 0">
+<strong>STM32 SPI clock calculator</strong>
+<div style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0"><label>APB2 peripheral clock (MHz)<br><input type="number" min="0" step="any" value="16" data-spi-clock style="width:140px;padding:6px;color:inherit;background:transparent;border:1px solid #94a3b8;border-radius:5px"></label><label>SPI baud-rate prescaler<br><select data-spi-prescale style="padding:6px;color:inherit;background:transparent;border:1px solid #94a3b8;border-radius:5px"><option value="2">2</option><option value="4">4</option><option value="8">8</option><option value="16" selected>16</option><option value="32">32</option><option value="64">64</option><option value="128">128</option><option value="256">256</option></select></label></div>
+<div>SPI clock frequency: <strong data-spi-result style="color:#16a34a">1 MHz</strong></div><div>BR[2:0]: <strong data-spi-br>011</strong></div><div>Time to transfer one byte (ideal): <strong data-spi-time>8.000 µs</strong></div>
+</div>
+<script>
+(function(){document.querySelectorAll('[data-stm32-spi-calc]').forEach(function(el){var c=el.querySelector('[data-spi-clock]'),p=el.querySelector('[data-spi-prescale]');function update(){var clk=Math.max(0,Number(c.value)||0),div=Number(p.value);el.querySelector('[data-spi-result]').textContent=(clk/div).toLocaleString('en-US',{maximumFractionDigits:6})+' MHz';el.querySelector('[data-spi-br]').textContent=(Math.log2(div)-1).toString(2).padStart(3,'0');el.querySelector('[data-spi-time]').textContent=clk>0?(8*div/clk).toFixed(3)+' µs':'—';}c.addEventListener('input',update);p.addEventListener('change',update);update();});})();
+</script>
+
+| BR[2:0] | Prescaler |
+|---|---:|
+| 000 | 2 |
+| 001 | 4 |
+| 010 | 8 |
+| 011 | 16 |
+| 100 | 32 |
+| 101 | 64 |
+| 110 | 128 |
+| 111 | 256 |
+
+## 11. SPI modes and timing diagram
+
+<div data-stm32-spi-mode style="margin:16px 0"><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-spi-mode-button="0" aria-pressed="true" style="border:1px solid #94a3b8;border-radius:5px;padding:8px;background:transparent;color:inherit;cursor:pointer">Mode 0</button><button type="button" data-spi-mode-button="1" aria-pressed="false" style="border:1px solid #94a3b8;border-radius:5px;padding:8px;background:transparent;color:inherit;cursor:pointer">Mode 1</button><button type="button" data-spi-mode-button="2" aria-pressed="false" style="border:1px solid #94a3b8;border-radius:5px;padding:8px;background:transparent;color:inherit;cursor:pointer">Mode 2</button><button type="button" data-spi-mode-button="3" aria-pressed="false" style="border:1px solid #94a3b8;border-radius:5px;padding:8px;background:transparent;color:inherit;cursor:pointer">Mode 3</button></div><div data-spi-mode-panel="0"><p>CPOL: <strong>0</strong> · CPHA: <strong>0</strong> · Sampling edge: <strong>Rising</strong></p><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 350 190" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><g font-size="10" fill="currentColor"><text x="3" y="31">CS</text><text x="3" y="79">SCK</text><text x="3" y="134">MOSI</text></g><path d="M35 15H42V34H330V15H345" stroke="#9333ea" stroke-width="2" fill="none"/><path d="M35 87 H49 V60 H65 V87 H83 V60 H99 V87 H117 V60 H133 V87 H151 V60 H167 V87 H185 V60 H201 V87 H219 V60 H235 V87 H253 V60 H269 V87 H287 V60 H303 V87 H321 H345" stroke="#d97706" stroke-width="2" fill="none"/><path d="M49 119 L55 109 H77 L83 119 L77 139 H55 L49 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="66" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M49 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M83 119 L89 109 H111 L117 119 L111 139 H89 L83 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="100" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M83 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M117 119 L123 109 H145 L151 119 L145 139 H123 L117 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="134" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M117 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M151 119 L157 109 H179 L185 119 L179 139 H157 L151 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="168" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M151 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M185 119 L191 109 H213 L219 119 L213 139 H191 L185 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="202" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M185 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M219 119 L225 109 H247 L253 119 L247 139 H225 L219 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="236" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M219 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M253 119 L259 109 H281 L287 119 L281 139 H259 L253 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="270" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M253 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M287 119 L293 109 H315 L321 119 L315 139 H293 L287 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="304" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M287 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><text x="175" y="166" font-size="10" text-anchor="middle" fill="currentColor">0xAA = 10101010 (MSB first)</text><text x="175" y="184" font-size="10" text-anchor="middle" fill="#16a34a">Green dashed lines: sampling edges</text></svg></div></div><div data-spi-mode-panel="1" style="display:none"><p>CPOL: <strong>0</strong> · CPHA: <strong>1</strong> · Sampling edge: <strong>Falling</strong></p><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 350 190" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><g font-size="10" fill="currentColor"><text x="3" y="31">CS</text><text x="3" y="79">SCK</text><text x="3" y="134">MOSI</text></g><path d="M35 15H42V34H330V15H345" stroke="#9333ea" stroke-width="2" fill="none"/><path d="M35 87 H49 V60 H65 V87 H83 V60 H99 V87 H117 V60 H133 V87 H151 V60 H167 V87 H185 V60 H201 V87 H219 V60 H235 V87 H253 V60 H269 V87 H287 V60 H303 V87 H321 H345" stroke="#d97706" stroke-width="2" fill="none"/><path d="M49 119 L55 109 H77 L83 119 L77 139 H55 L49 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="66" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M65 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M83 119 L89 109 H111 L117 119 L111 139 H89 L83 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="100" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M99 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M117 119 L123 109 H145 L151 119 L145 139 H123 L117 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="134" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M133 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M151 119 L157 109 H179 L185 119 L179 139 H157 L151 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="168" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M167 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M185 119 L191 109 H213 L219 119 L213 139 H191 L185 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="202" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M201 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M219 119 L225 109 H247 L253 119 L247 139 H225 L219 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="236" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M235 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M253 119 L259 109 H281 L287 119 L281 139 H259 L253 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="270" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M269 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M287 119 L293 109 H315 L321 119 L315 139 H293 L287 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="304" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M303 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><text x="175" y="166" font-size="10" text-anchor="middle" fill="currentColor">0xAA = 10101010 (MSB first)</text><text x="175" y="184" font-size="10" text-anchor="middle" fill="#16a34a">Green dashed lines: sampling edges</text></svg></div></div><div data-spi-mode-panel="2" style="display:none"><p>CPOL: <strong>1</strong> · CPHA: <strong>0</strong> · Sampling edge: <strong>Falling</strong></p><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 350 190" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><g font-size="10" fill="currentColor"><text x="3" y="31">CS</text><text x="3" y="79">SCK</text><text x="3" y="134">MOSI</text></g><path d="M35 15H42V34H330V15H345" stroke="#9333ea" stroke-width="2" fill="none"/><path d="M35 60 H49 V87 H65 V60 H83 V87 H99 V60 H117 V87 H133 V60 H151 V87 H167 V60 H185 V87 H201 V60 H219 V87 H235 V60 H253 V87 H269 V60 H287 V87 H303 V60 H321 H345" stroke="#d97706" stroke-width="2" fill="none"/><path d="M49 119 L55 109 H77 L83 119 L77 139 H55 L49 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="66" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M49 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M83 119 L89 109 H111 L117 119 L111 139 H89 L83 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="100" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M83 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M117 119 L123 109 H145 L151 119 L145 139 H123 L117 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="134" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M117 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M151 119 L157 109 H179 L185 119 L179 139 H157 L151 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="168" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M151 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M185 119 L191 109 H213 L219 119 L213 139 H191 L185 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="202" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M185 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M219 119 L225 109 H247 L253 119 L247 139 H225 L219 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="236" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M219 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M253 119 L259 109 H281 L287 119 L281 139 H259 L253 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="270" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M253 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M287 119 L293 109 H315 L321 119 L315 139 H293 L287 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="304" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M287 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><text x="175" y="166" font-size="10" text-anchor="middle" fill="currentColor">0xAA = 10101010 (MSB first)</text><text x="175" y="184" font-size="10" text-anchor="middle" fill="#16a34a">Green dashed lines: sampling edges</text></svg></div></div><div data-spi-mode-panel="3" style="display:none"><p>CPOL: <strong>1</strong> · CPHA: <strong>1</strong> · Sampling edge: <strong>Rising</strong></p><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 350 190" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><g font-size="10" fill="currentColor"><text x="3" y="31">CS</text><text x="3" y="79">SCK</text><text x="3" y="134">MOSI</text></g><path d="M35 15H42V34H330V15H345" stroke="#9333ea" stroke-width="2" fill="none"/><path d="M35 60 H49 V87 H65 V60 H83 V87 H99 V60 H117 V87 H133 V60 H151 V87 H167 V60 H185 V87 H201 V60 H219 V87 H235 V60 H253 V87 H269 V60 H287 V87 H303 V60 H321 H345" stroke="#d97706" stroke-width="2" fill="none"/><path d="M49 119 L55 109 H77 L83 119 L77 139 H55 L49 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="66" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M65 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M83 119 L89 109 H111 L117 119 L111 139 H89 L83 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="100" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M99 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M117 119 L123 109 H145 L151 119 L145 139 H123 L117 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="134" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M133 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M151 119 L157 109 H179 L185 119 L179 139 H157 L151 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="168" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M167 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M185 119 L191 109 H213 L219 119 L213 139 H191 L185 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="202" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M201 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M219 119 L225 109 H247 L253 119 L247 139 H225 L219 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="236" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M235 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M253 119 L259 109 H281 L287 119 L281 139 H259 L253 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="270" y="128" font-size="10" text-anchor="middle" fill="currentColor">1</text><path d="M269 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><path d="M287 119 L293 109 H315 L321 119 L315 139 H293 L287 119" stroke="#2563eb" stroke-width="1" fill="#2563eb" fill-opacity=".1"/><text x="304" y="128" font-size="10" text-anchor="middle" fill="currentColor">0</text><path d="M303 45V145" stroke="#16a34a" stroke-dasharray="3 3" stroke-width="1.3" opacity=".75"/><text x="175" y="166" font-size="10" text-anchor="middle" fill="currentColor">0xAA = 10101010 (MSB first)</text><text x="175" y="184" font-size="10" text-anchor="middle" fill="#16a34a">Green dashed lines: sampling edges</text></svg></div></div></div>
+<script>
+(function(){document.querySelectorAll('[data-stm32-spi-mode]').forEach(function(el){el.querySelectorAll('[data-spi-mode-button]').forEach(function(btn){btn.addEventListener('click',function(){var n=btn.getAttribute('data-spi-mode-button');el.querySelectorAll('[data-spi-mode-panel]').forEach(function(p){p.style.display=p.getAttribute('data-spi-mode-panel')===n?'':'none';});el.querySelectorAll('[data-spi-mode-button]').forEach(function(b){b.setAttribute('aria-pressed',String(b===btn));});});});});})();
+</script>
+
+*Illustrative clock and data timing; actual setup and hold intervals depend on hardware.*
+
+To configure SPI mode 3 instead of mode 0, set the following bits before enabling SPI:
+
+```c
+SPI1->CR1 |= SPI_CR1_CPOL;
+SPI1->CR1 |= SPI_CR1_CPHA;
+```
+
+| SPI mode | CPOL | CPHA | Sampling edge |
+|---|---:|---:|---|
+| Mode 0 | 0 | 0 | Rising |
+| Mode 1 | 0 | 1 | Falling |
+| Mode 2 | 1 | 0 | Falling |
+| Mode 3 | 1 | 1 | Rising |
+
+## 12. Practical example — read SPI Flash JEDEC ID
+
+Suppose an SPI NOR flash supports command `0x9F` to read its manufacturer and device identification.
+
+```c
+uint8_t tx[4] = {0x9F, 0xFF, 0xFF, 0xFF};
+uint8_t rx[4];
+
+if (SPI1_Transfer(tx, rx, 4) == SPI_OK)
+{
+    uint8_t manufacturer = rx[1];
+    uint8_t memory_type  = rx[2];
+    uint8_t capacity     = rx[3];
+}
+```
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 350 200" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="8" y="10" width="112" height="35" rx="6" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="64" y="31.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">STM32</text><rect x="230" y="10" width="112" height="35" rx="6" fill="#16a34a" fill-opacity=".10" stroke="#16a34a"/><text x="286" y="31.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">SPI Flash</text><path d="M64 45V177M286 45V177" stroke="#94a3b8" stroke-dasharray="3 3"/><text x="175" y="64" font-size="10" text-anchor="middle" fill="currentColor">Read ID command</text><text x="175" y="113" font-size="10" text-anchor="middle" fill="currentColor">Dummy bytes / clocks</text><text x="175" y="162" font-size="10" text-anchor="middle" fill="currentColor">Manufacturer / Type / Capacity</text><path d="M64 78H286L279 72M286 78L279 84" stroke="#2563eb" stroke-width="2" fill="none"/><path d="M64 126H286L279 120M286 126L279 132" stroke="#2563eb" stroke-width="2" fill="none"/><path d="M286 177H64L71 171M64 177L71 183" stroke="#16a34a" stroke-width="2" fill="none"/><g><rect x="-19" y="-8" width="38" height="16" rx="4" fill="#2563eb"/><text y="3" font-size="9" text-anchor="middle" fill="white">9F</text><animateMotion path="M64 78H286" dur="3s" repeatCount="indefinite"/></g><g><rect x="-29" y="-8" width="58" height="16" rx="4" fill="#2563eb"/><text y="3" font-size="9" text-anchor="middle" fill="white">FF FF FF</text><animateMotion path="M64 126H286" dur="3s" repeatCount="indefinite"/></g><g><rect x="-29" y="-8" width="58" height="16" rx="4" fill="#16a34a"/><text y="3" font-size="9" text-anchor="middle" fill="white">EF 40 17</text><animateMotion path="M286 177H64" dur="3s" repeatCount="indefinite"/></g></svg></div>
+
+*Illustrative JEDEC ID: EF 40 17*
+
+CS must remain low throughout the command and response transaction. The actual response depends on the connected flash chip.
+
+## 13. Multiple SPI slave connections
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 350 265" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="95" y="5" width="160" height="44" rx="6" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="175" y="24" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">STM32 SPI1 Master</text><text x="175" y="38" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">SCK / MOSI / MISO</text><path d="M142 49V72 M30 72H320 M40 72V183 M153 72V183 M266 72V183" stroke="#d97706" stroke-width="1.7" fill="none"/><text x="18" y="68" font-size="9" text-anchor="middle" fill="#d97706">SCK</text><path d="M175 49V92 M30 92H320 M54 92V183 M167 92V183 M280 92V183" stroke="#2563eb" stroke-width="1.7" fill="none"/><text x="18" y="88" font-size="9" text-anchor="middle" fill="#2563eb">MOSI</text><path d="M208 49V112 M30 112H320 M68 112V183 M181 112V183 M294 112V183" stroke="#16a34a" stroke-width="1.7" fill="none"/><text x="18" y="108" font-size="9" text-anchor="middle" fill="#16a34a">MISO</text><g stroke="#9333ea" fill="none" stroke-width="1.5" stroke-dasharray="4 3"><path d="M95 33H12V165H85V183"/><path d="M235 49V148H198V183"/><path d="M255 33H338V165H311V183"/></g><rect x="5" y="183" width="110" height="66" rx="6" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="60" y="206" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">CS1 (PA4)</text><text x="60" y="220" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Flash</text><text x="60" y="234" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">SPI Slave</text><rect x="118" y="183" width="110" height="66" rx="6" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="173" y="206" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">CS2 (PB0)</text><text x="173" y="220" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Display</text><text x="173" y="234" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">SPI Slave</text><rect x="231" y="183" width="110" height="66" rx="6" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="286" y="206" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">CS3 (PB1)</text><text x="286" y="220" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Sensor</text><text x="286" y="234" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">SPI Slave</text></svg></div>
+
+All slaves share SCK, MOSI and MISO. Each slave has a separate chip-select GPIO.
+
+```c
+/* Select flash connected to PA4 */
+GPIOA->BSRR = (1U << 20);
+
+/* Deselect flash */
+GPIOA->BSRR = (1U << 4);
+
+/* Select display connected to PB0 */
+GPIOB->BSRR = (1U << 16);
+
+/* Deselect display */
+GPIOB->BSRR = (1U << 0);
+```
+
+GPIOB must also be clock-enabled and configured as an output for these additional chip-select pins. The main driver above uses PA4; a multi-slave driver should accept the chip-select port and pin as parameters.
+
+Unselected slaves must keep their MISO outputs in a high-impedance state to prevent bus contention.
+
+## 14. Polling vs interrupt vs DMA-based SPI driver
+
+| Feature | Polling | Interrupt | DMA |
+|---|---|---|---|
+| CPU utilization | High | Medium | Low |
+| Implementation | Simple | Moderate | Complex |
+| Blocking | Usually yes | Can be non-blocking | Can be non-blocking |
+| Large data transfers | Inefficient | Moderate | Excellent |
+| Use case | Small sensor commands | Asynchronous communication | Displays, flash, audio |
+| Important registers | SR, DR | CR2, SR, DR | CR2, DMA registers |
+
+For interrupt-based SPI:
+
+```c
+/* Enable TX empty interrupt */
+SPI1->CR2 |= SPI_CR2_TXEIE;
+
+/* Enable RX not empty interrupt */
+SPI1->CR2 |= SPI_CR2_RXNEIE;
+
+NVIC_EnableIRQ(SPI1_IRQn);
+```
+
+For DMA-based SPI:
+
+```c
+/* Enable SPI transmit DMA requests */
+SPI1->CR2 |= SPI_CR2_TXDMAEN;
+
+/* Enable SPI receive DMA requests */
+SPI1->CR2 |= SPI_CR2_RXDMAEN;
+```
+
+These are only the interrupt and DMA request enable steps. A complete implementation also requires interrupt handlers or DMA stream configuration, buffer management and completion handling.
+
+## 15. Important SPI driver interview questions
+
+| Question | Answer |
+|---|---|
+| Why enable RCC clocks? | To provide clocks to GPIO and SPI peripherals. |
+| Why configure AF5? | To connect GPIO pins to SPI1 hardware. |
+| Why set MSTR? | To configure SPI as master. |
+| Why set SSM and SSI? | To manage internal NSS through software and prevent master mode fault from a low internal NSS. |
+| Why use BSRR instead of ODR? | BSRR allows atomic GPIO set/reset operations. |
+| Why use volatile registers? | Hardware register values can change independently of software. |
+| Who generates SCK? | SPI master. |
+| Why wait for TXE? | To ensure the transmit buffer can accept new data. |
+| Why wait for RXNE? | To ensure received data is available. |
+| Why wait for BSY to clear? | To ensure physical transmission has completed. |
+| Why transmit dummy bytes? | To generate clock pulses for receiving data. |
+| What is an overrun error? | New data arrives before previous received data is read. |
+| How to clear OVR? | Read SPI_DR followed by SPI_SR. |
+| What is MODF? | Master mode fault, commonly associated with NSS configuration. |
+| Why use timeout? | To prevent indefinite blocking if expected hardware flags never arrive. |
+| Does SPI provide ACK/NACK? | No, not natively. |
+| Does SPI provide slave addressing? | No, slaves are typically selected using CS. |
+| Can SPI transmit and receive simultaneously? | Yes, in full-duplex mode. |
+| Why use DMA? | To transfer large amounts of data with reduced CPU involvement. |
+| How to debug SPI? | Check RCC, GPIO alternate functions, CR1, SR, CS and signals using a logic analyzer. |
+
+## 16. Important SPI register addresses — STM32F411
+
+| Register | Physical address |
+|---|---|
+| GPIOA base | `0x40020000` |
+| RCC base | `0x40023800` |
+| SPI1 base | `0x40013000` |
+| SPI1_CR1 | `0x40013000` |
+| SPI1_CR2 | `0x40013004` |
+| SPI1_SR | `0x40013008` |
+| SPI1_DR | `0x4001300C` |
+
+Even without the CMSIS header, these registers can be accessed directly:
+
+```c
+#define SPI1_CR1 \
+    (*(volatile uint32_t *)0x40013000U)
+
+#define SPI1_SR \
+    (*(volatile uint32_t *)0x40013008U)
+
+#define SPI1_DR \
+    (*(volatile uint32_t *)0x4001300CU)
+```
+
+## 17. How to test the SPI driver without a slave?
+
+Perform a **loopback test** by connecting PA7 (MOSI) directly to PA6 (MISO), with no external device driving those lines.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 350 145" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="65" y="10" width="165" height="125" rx="6" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="147" y="32" font-size="10" text-anchor="middle" fill="currentColor">STM32F411</text><text x="175" y="66" font-size="10" text-anchor="middle" fill="currentColor">PA7 / MOSI</text><text x="175" y="112" font-size="10" text-anchor="middle" fill="currentColor">PA6 / MISO</text><path d="M230 62H295V108H230L237 102M230 108L237 114" stroke="#16a34a" stroke-width="2.5" fill="none"/><text x="263" y="53" font-size="10" text-anchor="middle" fill="#16a34a">Jumper</text><text x="263" y="128" font-size="10" text-anchor="middle" fill="currentColor">0xA5</text></svg></div>
+
+```c
+uint8_t tx = 0xA5;
+uint8_t rx = 0;
+
+SPI1_Init();
+
+int ret = SPI1_Transfer(&tx, &rx, 1);
+
+if (ret == SPI_OK && rx == tx)
+{
+    /* SPI loopback test passed */
+}
+else
+{
+    /* SPI loopback test failed */
+}
+```
+
+**Expected result:** TX = `0xA5`, RX = `0xA5`.
+
+## 18. Quick interview revision
+
+```text
+Enable RCC clocks
+        ↓
+Configure GPIO alternate functions
+        ↓
+Configure SPI_CR1 and SPI_CR2
+        ↓
+Enable SPI
+        ↓
+Assert chip select
+        ↓
+Wait for TXE
+        ↓
+Write SPI_DR
+        ↓
+Wait for RXNE
+        ↓
+Read SPI_DR
+        ↓
+Wait for TXE and BSY = 0
+        ↓
+Deassert chip select
+```
+
+**Reference:** [STM32F411 Reference Manual — RM0383](https://www.st.com/resource/en/reference_manual/rm0383-stm32f411xce-advanced-armbased-32bit-mcus-stmicroelectronics.pdf)
+
+**Implementation note:** This driver targets STM32F411 in polling mode, without HAL, LL or an RTOS. It assumes exclusive ownership of SPI1 and an existing CMSIS startup and linker configuration. The timeout is iteration-based, not calibrated in milliseconds. The code has not been compiled or tested on physical hardware.
+
+
 ### all about PCI {M}
 
 # All About PCI (Peripheral Component Interconnect)
