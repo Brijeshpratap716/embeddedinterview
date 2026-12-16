@@ -2540,6 +2540,389 @@ document.querySelectorAll('[data-modbus-calc]').forEach(function(el){
 
 
 
+
+### Write UART baremetal deiver for STM32 {M}
+
+# STM32 UART Bare-Metal Driver (Without HAL)
+
+Let's implement a UART driver from scratch using direct register access, without STM32 HAL or LL libraries.
+
+We will use **STM32F411 (ARM Cortex-M4)** and **USART2** as an example. Other STM32 families may have different register layouts.
+
+## 1. UART configuration
+
+| Parameter | Configuration |
+|---|---|
+| Microcontroller | STM32F411 |
+| Peripheral | USART2 |
+| TX pin | PA2 |
+| RX pin | PA3 |
+| Alternate function | AF7 |
+| Peripheral clock | APB1 – assumed 16 MHz |
+| Baud rate | 115200 |
+| Data bits | 8 |
+| Stop bits | 1 |
+| Parity | None |
+| Mode | Full-duplex |
+| Driver type | Bare-metal polling |
+
+## 2. UART hardware connection
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 180" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Connect TX to RX, RX to TX, and share a common ground. Use a 3.3 V logic-level USB-to-UART adapter, not a direct RS-232 connection."><rect x="5" y="12" width="105" height="152" rx="8" fill="#2563eb" fill-opacity=".08" stroke="#6291d4"/><rect x="230" y="12" width="105" height="152" rx="8" fill="#16a34a" fill-opacity=".08" stroke="#16a34a"/><text x="57" y="34" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">STM32F411</text><text x="282" y="34" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">USB–UART</text><text x="61" y="64" text-anchor="middle" font-size="10"  fill="currentColor">PA2 / TX</text><text x="251" y="64" text-anchor="middle" font-size="10"  fill="currentColor">RX</text><text x="61" y="104" text-anchor="middle" font-size="10"  fill="currentColor">PA3 / RX</text><text x="251" y="104" text-anchor="middle" font-size="10"  fill="currentColor">TX</text><path d="M110 60H230M222 55L230 60L222 65" fill="none" stroke="#16a34a" stroke-width="2" /><path d="M230 100H110M118 95L110 100L118 105" fill="none" stroke="#2563eb" stroke-width="2" /><path d="M110 140H230" fill="none" stroke="#94a3b8" stroke-width="2" /><text x="61" y="144" text-anchor="middle" font-size="10"  fill="currentColor">GND</text><text x="251" y="144" text-anchor="middle" font-size="10"  fill="currentColor">GND</text><text x="170" y="52" text-anchor="middle" font-size="10"  fill="currentColor">Transmit</text><text x="170" y="92" text-anchor="middle" font-size="10"  fill="currentColor">Receive</text></svg><div style="text-align:center;font-size:12px;opacity:.8;margin-top:8px">Connect TX to RX, RX to TX, and share a common ground. Use a 3.3 V logic-level USB-to-UART adapter, not a direct RS-232 connection.</div></div>
+
+## 3. Important UART registers
+
+| Register | Purpose |
+|---|---|
+| `RCC_AHB1ENR` | Enable GPIOA clock |
+| `RCC_APB1ENR` | Enable USART2 clock |
+| `GPIOA_MODER` | Configure alternate function mode |
+| `GPIOA_AFRL` | Select AF7 for PA2 and PA3 |
+| `USART_SR` | UART status flags |
+| `USART_DR` | Transmit and receive data |
+| `USART_BRR` | Configure baud rate |
+| `USART_CR1` | Enable UART, TX, RX and word length |
+| `USART_CR2` | Configure stop bits |
+| `USART_CR3` | Configure DMA, flow control and other features |
+
+The register layout follows the STM32F411 reference manual RM0383.
+
+## 4. Complete bare-metal UART driver
+
+#### uart.h
+
+```c
+#ifndef UART_H
+#define UART_H
+
+#include <stdint.h>
+
+void uart_init(void);
+void uart_write(uint8_t data);
+uint8_t uart_read(void);
+void uart_write_string(const char *str);
+void uart_flush(void);
+
+#endif
+```
+
+#### uart.c
+
+This implementation does not even require STM32-specific header files.
+
+```c
+#include "uart.h"
+
+#define REG32(addr) (*(volatile uint32_t *)(addr))
+
+/* Base addresses */
+#define RCC_BASE      0x40023800UL
+#define GPIOA_BASE    0x40020000UL
+#define USART2_BASE   0x40004400UL
+
+/* RCC registers */
+#define RCC_AHB1ENR   REG32(RCC_BASE + 0x30)
+#define RCC_APB1ENR   REG32(RCC_BASE + 0x40)
+
+/* GPIO registers */
+#define GPIOA_MODER   REG32(GPIOA_BASE + 0x00)
+#define GPIOA_OTYPER  REG32(GPIOA_BASE + 0x04)
+#define GPIOA_OSPEEDR REG32(GPIOA_BASE + 0x08)
+#define GPIOA_PUPDR   REG32(GPIOA_BASE + 0x0C)
+#define GPIOA_AFRL    REG32(GPIOA_BASE + 0x20)
+
+/* USART registers */
+#define USART2_SR     REG32(USART2_BASE + 0x00)
+#define USART2_DR     REG32(USART2_BASE + 0x04)
+#define USART2_BRR    REG32(USART2_BASE + 0x08)
+#define USART2_CR1    REG32(USART2_BASE + 0x0C)
+#define USART2_CR2    REG32(USART2_BASE + 0x10)
+#define USART2_CR3    REG32(USART2_BASE + 0x14)
+
+/* USART status bits */
+#define USART_SR_TXE  (1U << 7)
+#define USART_SR_TC   (1U << 6)
+#define USART_SR_RXNE (1U << 5)
+
+/* USART control bits */
+#define USART_CR1_UE  (1U << 13)
+#define USART_CR1_TE  (1U << 3)
+#define USART_CR1_RE  (1U << 2)
+
+#define PCLK1         16000000U
+#define BAUD_RATE     115200U
+
+void uart_init(void)
+{
+    /* 1. Enable GPIOA clock */
+    RCC_AHB1ENR |= (1U << 0);
+
+    /* 2. Enable USART2 clock */
+    RCC_APB1ENR |= (1U << 17);
+
+    /* Ensure peripheral clock enables take effect */
+    (void)RCC_AHB1ENR;
+    (void)RCC_APB1ENR;
+
+    /* Disable USART during configuration */
+    USART2_CR1 = 0;
+
+    /* 3. Configure PA2 and PA3 in AF mode */
+    GPIOA_MODER &= ~((3U << 4) | (3U << 6));
+    GPIOA_MODER |=  ((2U << 4) | (2U << 6));
+
+    /* 4. Select AF7 for PA2 and PA3 */
+    GPIOA_AFRL &= ~((0xFU << 8) | (0xFU << 12));
+    GPIOA_AFRL |=  ((7U << 8) | (7U << 12));
+
+    /* 5. Configure push-pull */
+    GPIOA_OTYPER &= ~((1U << 2) | (1U << 3));
+
+    /* 6. Configure high-speed GPIO */
+    GPIOA_OSPEEDR &= ~((3U << 4) | (3U << 6));
+    GPIOA_OSPEEDR |=  ((2U << 4) | (2U << 6));
+
+    /* 7. Enable pull-up on RX pin */
+    GPIOA_PUPDR &= ~((3U << 4) | (3U << 6));
+    GPIOA_PUPDR |= (1U << 6);
+
+    /* 8. Configure 1 stop bit */
+    USART2_CR2 = 0;
+
+    /* 9. Disable hardware flow control and DMA */
+    USART2_CR3 = 0;
+
+    /* 10. Configure baud rate, oversampling by 16 */
+    USART2_BRR = (PCLK1 + BAUD_RATE / 2U) / BAUD_RATE;
+
+    /* 11. Enable transmitter and receiver */
+    USART2_CR1 = USART_CR1_TE | USART_CR1_RE;
+
+    /* 12. Enable USART */
+    USART2_CR1 |= USART_CR1_UE;
+}
+
+void uart_write(uint8_t data)
+{
+    /* Wait until transmit data register is empty */
+    while (!(USART2_SR & USART_SR_TXE));
+
+    /* Write data into transmit register */
+    USART2_DR = data;
+}
+
+uint8_t uart_read(void)
+{
+    /* Wait until received data is available */
+    while (!(USART2_SR & USART_SR_RXNE));
+
+    /* Read received data */
+    return (uint8_t)(USART2_DR & 0xFFU);
+}
+
+void uart_write_string(const char *str)
+{
+    while (*str)
+    {
+        uart_write((uint8_t)*str++);
+    }
+}
+
+void uart_flush(void)
+{
+    /* Wait until complete transmission finishes */
+    while (!(USART2_SR & USART_SR_TC));
+}
+```
+
+#### main.c
+
+```c
+#include "uart.h"
+
+int main(void)
+{
+    uart_init();
+
+    uart_write_string("STM32 UART Initialized\r\n");
+    uart_write_string("Enter any character:\r\n");
+
+    while (1)
+    {
+        /* Receive character */
+        uint8_t data = uart_read();
+
+        /* Echo character back */
+        uart_write(data);
+    }
+}
+```
+
+**Expected serial terminal output:**
+
+```text
+STM32 UART Initialized
+Enter any character:
+
+Hello World
+```
+
+Whatever character you type in the serial terminal will be transmitted back by STM32.
+
+## 5. How does the UART driver work internally?
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 350" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Illustrative transmission of ASCII 'A' (0x41), LSB first."><rect x="65" y="5" width="210" height="40" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="21" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">CPU / Application</text><text x="170" y="36" text-anchor="middle" font-size="10"  fill="currentColor">uart_write('A')</text><rect x="65" y="65" width="210" height="40" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="81" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">USART Data Register</text><text x="170" y="96" text-anchor="middle" font-size="10"  fill="currentColor">DR = 0x41</text><rect x="65" y="125" width="210" height="40" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="141" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Transmit Shift Register</text><text x="170" y="156" text-anchor="middle" font-size="10"  fill="currentColor">Parallel to serial conversion</text><rect x="65" y="185" width="210" height="40" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="201" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">GPIO PA2 – TX</text><text x="170" y="216" text-anchor="middle" font-size="10"  fill="currentColor">Alternate function AF7</text><rect x="65" y="299" width="210" height="40" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="315" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Receiver</text><text x="170" y="330" text-anchor="middle" font-size="10"  fill="currentColor">Reconstructs character 'A'</text><path d="M170 45V65M170 105V125M170 165V185M170 225V241M170 278V299" fill="none" stroke="#16a34a" stroke-width="2" /><text x="35" y="242" text-anchor="middle" font-size="10"  fill="currentColor">START</text><text x="305" y="242" text-anchor="middle" font-size="10"  fill="currentColor">STOP</text><rect x="20" y="250" width="29" height="27" rx="3" fill="#64748b" fill-opacity=".25" stroke="#94a3b8"/><text x="34" y="268" text-anchor="middle" font-size="12"  fill="currentColor">0</text><rect x="50" y="250" width="29" height="27" rx="3" fill="#16a34a" fill-opacity=".25" stroke="#16a34a"/><text x="64" y="268" text-anchor="middle" font-size="12"  fill="currentColor">1</text><rect x="80" y="250" width="29" height="27" rx="3" fill="#64748b" fill-opacity=".25" stroke="#94a3b8"/><text x="94" y="268" text-anchor="middle" font-size="12"  fill="currentColor">0</text><rect x="110" y="250" width="29" height="27" rx="3" fill="#64748b" fill-opacity=".25" stroke="#94a3b8"/><text x="124" y="268" text-anchor="middle" font-size="12"  fill="currentColor">0</text><rect x="140" y="250" width="29" height="27" rx="3" fill="#64748b" fill-opacity=".25" stroke="#94a3b8"/><text x="154" y="268" text-anchor="middle" font-size="12"  fill="currentColor">0</text><rect x="170" y="250" width="29" height="27" rx="3" fill="#64748b" fill-opacity=".25" stroke="#94a3b8"/><text x="184" y="268" text-anchor="middle" font-size="12"  fill="currentColor">0</text><rect x="200" y="250" width="29" height="27" rx="3" fill="#64748b" fill-opacity=".25" stroke="#94a3b8"/><text x="214" y="268" text-anchor="middle" font-size="12"  fill="currentColor">0</text><rect x="230" y="250" width="29" height="27" rx="3" fill="#16a34a" fill-opacity=".25" stroke="#16a34a"/><text x="244" y="268" text-anchor="middle" font-size="12"  fill="currentColor">1</text><rect x="260" y="250" width="29" height="27" rx="3" fill="#64748b" fill-opacity=".25" stroke="#94a3b8"/><text x="274" y="268" text-anchor="middle" font-size="12"  fill="currentColor">0</text><rect x="290" y="250" width="29" height="27" rx="3" fill="#16a34a" fill-opacity=".25" stroke="#16a34a"/><text x="304" y="268" text-anchor="middle" font-size="12"  fill="currentColor">1</text><g><rect x="-17" y="-8" width="34" height="16" rx="4" fill="#16a34a"/><text text-anchor="middle" y="3" font-size="9" fill="white">0x41</text><animateMotion dur="4s" repeatCount="indefinite" path="M170 25V319"/></g></svg><div style="text-align:center;font-size:12px;opacity:.8;margin-top:8px">Illustrative transmission of ASCII 'A' (0x41), LSB first.</div></div>
+
+When the CPU calls `uart_write('A')`:
+
+1. CPU checks the TXE flag.
+2. CPU writes `0x41` into the data register.
+3. UART hardware transfers data to the shift register.
+4. TXE becomes set when the data register becomes empty.
+5. UART hardware generates start, data and stop bits.
+6. Bits are transmitted through PA2.
+7. TC becomes set after the final stop bit is transmitted.
+
+The CPU does not manually toggle the GPIO for every bit. The UART peripheral handles the complete transmission.
+
+## 6. UART waveform
+
+ASCII character `'A'` = `0x41` = `01000001` in binary.
+
+<div data-stm32-uart-wave style="border:1px solid #94a3b8;border-radius:8px;padding:16px;margin:16px 0"><strong>Interactive UART waveform generator</strong><p><label>ASCII byte (0–255): <strong data-uart-hex>0x41</strong> <input type="range" min="0" max="255" step="1" value="65" data-uart-byte style="width:100%"></label></p><p>Character: <span data-uart-char>A</span> · 8N1 · LSB first</p><svg viewBox="0 0 340 150" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="UART 8N1 waveform"><rect x="30" y="28" width="28" height="82" fill="#d97706" fill-opacity=".06" stroke="#94a3b8" stroke-dasharray="3 3"/><text x="44" y="17" text-anchor="middle" font-size="9"  fill="currentColor">Start</text><text data-uart-bit="0" x="44" y="126" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">0</text><rect x="58" y="28" width="28" height="82" fill="#2563eb" fill-opacity=".06" stroke="#94a3b8" stroke-dasharray="3 3"/><text x="72" y="17" text-anchor="middle" font-size="9"  fill="currentColor">D0</text><text data-uart-bit="1" x="72" y="126" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">1</text><rect x="86" y="28" width="28" height="82" fill="#2563eb" fill-opacity=".06" stroke="#94a3b8" stroke-dasharray="3 3"/><text x="100" y="17" text-anchor="middle" font-size="9"  fill="currentColor">D1</text><text data-uart-bit="2" x="100" y="126" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">0</text><rect x="114" y="28" width="28" height="82" fill="#2563eb" fill-opacity=".06" stroke="#94a3b8" stroke-dasharray="3 3"/><text x="128" y="17" text-anchor="middle" font-size="9"  fill="currentColor">D2</text><text data-uart-bit="3" x="128" y="126" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">0</text><rect x="142" y="28" width="28" height="82" fill="#2563eb" fill-opacity=".06" stroke="#94a3b8" stroke-dasharray="3 3"/><text x="156" y="17" text-anchor="middle" font-size="9"  fill="currentColor">D3</text><text data-uart-bit="4" x="156" y="126" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">0</text><rect x="170" y="28" width="28" height="82" fill="#2563eb" fill-opacity=".06" stroke="#94a3b8" stroke-dasharray="3 3"/><text x="184" y="17" text-anchor="middle" font-size="9"  fill="currentColor">D4</text><text data-uart-bit="5" x="184" y="126" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">0</text><rect x="198" y="28" width="28" height="82" fill="#2563eb" fill-opacity=".06" stroke="#94a3b8" stroke-dasharray="3 3"/><text x="212" y="17" text-anchor="middle" font-size="9"  fill="currentColor">D5</text><text data-uart-bit="6" x="212" y="126" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">0</text><rect x="226" y="28" width="28" height="82" fill="#2563eb" fill-opacity=".06" stroke="#94a3b8" stroke-dasharray="3 3"/><text x="240" y="17" text-anchor="middle" font-size="9"  fill="currentColor">D6</text><text data-uart-bit="7" x="240" y="126" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">1</text><rect x="254" y="28" width="28" height="82" fill="#2563eb" fill-opacity=".06" stroke="#94a3b8" stroke-dasharray="3 3"/><text x="268" y="17" text-anchor="middle" font-size="9"  fill="currentColor">D7</text><text data-uart-bit="8" x="268" y="126" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">0</text><rect x="282" y="28" width="28" height="82" fill="#16a34a" fill-opacity=".06" stroke="#94a3b8" stroke-dasharray="3 3"/><text x="296" y="17" text-anchor="middle" font-size="9"  fill="currentColor">Stop</text><text data-uart-bit="9" x="296" y="126" text-anchor="middle" font-size="12" font-weight="bold" fill="currentColor">1</text><path data-uart-wave-path d="M4 43H30V96H58V43H86V96H114V96H142V96H170V96H198V96H226V43H254V96H282V43H310H335" fill="none" stroke="#16a34a" stroke-width="2.8" stroke-linejoin="round"/><text x="18" y="39" text-anchor="middle" font-size="10"  fill="currentColor">1</text><text x="18" y="106" text-anchor="middle" font-size="10"  fill="currentColor">0</text><text x="170" y="145" text-anchor="middle" font-size="10"  fill="currentColor">Time →</text></svg><p style="font-size:12px">At 115200 baud, each bit takes approximately 8.68 µs, and an entire 8N1 frame takes 86.8 µs.</p></div>
+
+<script>
+(function(){document.querySelectorAll('[data-stm32-uart-wave]').forEach(function(el){var input=el.querySelector('[data-uart-byte]');function update(){var v=Number(input.value),bits=[0];for(var i=0;i<8;i++)bits.push((v>>i)&1);bits.push(1);el.querySelector('[data-uart-hex]').textContent='0x'+v.toString(16).toUpperCase().padStart(2,'0');el.querySelector('[data-uart-char]').textContent=v>=32&&v<=126?String.fromCharCode(v):'Non-printable';var d='M4 43H30';bits.forEach(function(b,i){el.querySelector('[data-uart-bit="'+i+'"]').textContent=b;d+='V'+(b?43:96)+'H'+(58+i*28);});el.querySelector('[data-uart-wave-path]').setAttribute('d',d+'H335');}input.addEventListener('input',update);update();});})();
+</script>
+
+## 7. Baud rate calculation
+
+For STM32F411 with oversampling by 16:
+
+**USARTDIV = PCLK / (16 × BaudRate)**
+
+**USARTDIV = 16000000 / (16 × 115200)**
+
+**USARTDIV = 8.6805**
+
+The BRR register contains the mantissa and fractional parts.
+
+- Mantissa = 8
+- Fraction = round(0.6805 × 16) = 11
+- BRR = `0x008B`
+
+<div data-stm32-uart-brr style="border:1px solid #94a3b8;border-radius:8px;padding:16px;margin:16px 0"><strong>UART BRR calculator</strong><p><label>Peripheral clock <select data-uart-clock><option value="8000000" >8 MHz</option><option value="16000000" selected>16 MHz</option><option value="25000000" >25 MHz</option><option value="42000000" >42 MHz</option><option value="50000000" >50 MHz</option></select></label> <label>Baud rate <select data-uart-baud><option value="9600" >9600</option><option value="19200" >19200</option><option value="38400" >38400</option><option value="57600" >57600</option><option value="115200" selected>115200</option><option value="921600" >921600</option></select></label></p><p>BRR register: <strong data-uart-brr>0x008B</strong> · Actual baud rate: <strong data-uart-actual>115,108</strong></p><p>Mantissa: <strong data-uart-mantissa>8</strong> · Fraction: <strong data-uart-frac>11</strong></p><p style="font-size:12px">Baud rate error: <span data-uart-error>-0.080</span>%. Oversampling by 16.</p><p data-uart-invalid style="display:none;color:#b45309">Invalid BRR for oversampling by 16: select a higher clock or lower baud rate.</p></div>
+
+<script>
+(function(){document.querySelectorAll('[data-stm32-uart-brr]').forEach(function(el){var clock=el.querySelector('[data-uart-clock]'),baud=el.querySelector('[data-uart-baud]');function update(){var c=Number(clock.value),b=Number(baud.value),r=Math.round(c/b);el.querySelector('[data-uart-brr]').textContent='0x'+r.toString(16).toUpperCase().padStart(4,'0');el.querySelector('[data-uart-actual]').textContent=Math.round(c/r).toLocaleString('en-US');el.querySelector('[data-uart-mantissa]').textContent=r>>4;el.querySelector('[data-uart-frac]').textContent=r&15;el.querySelector('[data-uart-error]').textContent=(100*(c/r-b)/b).toFixed(3);el.querySelector('[data-uart-invalid]').style.display=r<16||r>65535?'':'none';}clock.addEventListener('change',update);baud.addEventListener('change',update);update();});})();
+</script>
+
+In C, the BRR calculation can be simplified to:
+
+```c
+USART2_BRR = (PCLK1 + BAUD_RATE / 2U) / BAUD_RATE;
+```
+
+Always use the actual APB1 peripheral clock, not necessarily the CPU clock.
+
+## 8. Difference between TXE, TC and RXNE
+
+| Flag | Bit in SR | Meaning |
+|---|---:|---|
+| TXE | 7 | Transmit data register empty |
+| TC | 6 | Complete transmission finished |
+| RXNE | 5 | Receive data register not empty |
+| IDLE | 4 | Idle line detected |
+| ORE | 3 | Overrun error |
+| NE | 2 | Noise error |
+| FE | 1 | Framing error |
+| PE | 0 | Parity error |
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 210" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TXE becomes set when DR is empty; TC becomes set after the stop bit has been sent."><rect x="7" y="10" width="103" height="44" rx="7" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="58.5" y="28" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Data register</text><text x="58.5" y="43" text-anchor="middle" font-size="10"  fill="currentColor">DR</text><rect x="126" y="10" width="114" height="44" rx="7" fill="#16a34a" fill-opacity=".10" stroke="#16a34a"/><text x="183" y="28" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Shift register</text><text x="183" y="43" text-anchor="middle" font-size="10"  fill="currentColor">Serial output</text><path d="M110 32H126M240 32H327" fill="none" stroke="#94a3b8" stroke-width="2" /><text x="280" y="23" text-anchor="middle" font-size="10"  fill="currentColor">TX pin</text><text x="19" y="94" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">TXE</text><text x="19" y="141" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">TC</text><path d="M50 76H80V99H120V76H326" fill="none" stroke="#2563eb" stroke-width="2" /><path d="M50 123H80V146H290V123H326" fill="none" stroke="#16a34a" stroke-width="2" /><path d="M80 61V174M120 61V174M290 61V174" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="3 3"/><text x="80" y="186" text-anchor="middle" font-size="9"  fill="currentColor">DR write</text><text x="142" y="166" text-anchor="middle" font-size="9"  fill="currentColor">DR empty</text><text x="290" y="186" text-anchor="middle" font-size="9"  fill="currentColor">Stop bit sent</text><text x="170" y="205" text-anchor="middle" font-size="10"  fill="currentColor">Time →</text></svg><div style="text-align:center;font-size:12px;opacity:.8;margin-top:8px">TXE becomes set when DR is empty; TC becomes set after the stop bit has been sent.</div></div>
+
+**Important interview point:** TXE does not mean that transmission is complete. It only means that the CPU can write the next byte. TC means the complete frame has been transmitted.
+
+TC is particularly important when controlling the RS-485 transmit-enable pin.
+
+## 9. Interrupt-based UART driver
+
+Polling wastes CPU cycles. We can instead enable the receive interrupt.
+
+The following extension uses the CMSIS device header for NVIC configuration.
+
+```c
+#include "stm32f411xe.h"
+
+volatile uint8_t rx_data;
+volatile uint8_t rx_ready = 0;
+
+void uart_enable_interrupt(void)
+{
+    /* Enable RXNE interrupt */
+    USART2->CR1 |= (1U << 5);
+
+    /* Enable USART2 interrupt in NVIC */
+    NVIC_SetPriority(USART2_IRQn, 5);
+    NVIC_EnableIRQ(USART2_IRQn);
+}
+
+void USART2_IRQHandler(void)
+{
+    uint32_t status = USART2->SR;
+
+    /* Check RXNE or receive errors */
+    if (status & ((1U << 5) | 0xFU))
+    {
+        uint8_t data = (uint8_t)USART2->DR;
+
+        /* Discard data if receive error occurred */
+        if (!(status & 0xFU))
+        {
+            rx_data = data;
+            rx_ready = 1;
+        }
+    }
+}
+```
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 350" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Receive interrupt flow."><rect x="44" y="5" width="252" height="34" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="26" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">UART receives a byte</text><path d="M170 39V55M166 51L170 55L174 51" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="44" y="55" width="252" height="34" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="76" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">RXNE flag becomes 1</text><path d="M170 89V105M166 101L170 105L174 101" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="44" y="105" width="252" height="34" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="126" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">USART2 generates interrupt</text><path d="M170 139V155M166 151L170 155L174 151" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="44" y="155" width="252" height="34" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="176" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">NVIC interrupts the CPU</text><path d="M170 189V205M166 201L170 205L174 201" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="44" y="205" width="252" height="34" rx="7" fill="#2563eb" fill-opacity=".10" stroke="#2563eb"/><text x="170" y="226" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">USART2_IRQHandler() executes</text><path d="M170 239V255M166 251L170 255L174 251" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="44" y="255" width="252" height="34" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="276" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">Read DR and store received data</text><path d="M170 289V305M166 301L170 305L174 301" fill="none" stroke="#94a3b8" stroke-width="2" /><rect x="44" y="305" width="252" height="34" rx="7" fill="#64748b" fill-opacity=".10" stroke="#64748b"/><text x="170" y="326" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">CPU returns to application</text></svg><div style="text-align:center;font-size:12px;opacity:.8;margin-top:8px">Receive interrupt flow.</div></div>
+
+This is a simple single-byte interrupt example. For continuous reception, use a ring buffer to avoid overwriting unread data.
+
+## 10. Polling vs Interrupt vs DMA
+
+| Feature | Polling | Interrupt | DMA |
+|---|---|---|---|
+| CPU involvement | High | Medium | Low |
+| Implementation | Easy | Medium | Complex |
+| Blocking | Typically yes | No | No |
+| Data transfer | CPU | CPU inside ISR | DMA hardware |
+| High-speed transfers | Less efficient | Moderate | Excellent |
+| Typical usage | Bootloader/debug | Commands/sensors | Continuous data streaming |
+
+## 11. Important UART driver interview questions
+
+| Question | Answer |
+|---|---|
+| Why is `volatile` required? | Hardware can change register values independently of CPU execution. |
+| Why enable RCC clocks? | Peripheral registers and hardware require clock access. |
+| Why use AF7? | It connects the GPIO pins to the USART2 peripheral. |
+| Why clear bits before setting them? | To avoid retaining previous configuration bits. |
+| Why is RX pulled high? | UART idle state is logic high. |
+| What is oversampling? | Sampling at a multiple of the baud rate to improve reception and synchronization. |
+| What happens if baud rates mismatch? | Incorrect reception or framing errors. |
+| What causes an overrun error? | New data arrives before the previous received data is read. |
+| How do you clear ORE on STM32F411? | Read SR followed by DR. |
+| Why use a ring buffer? | To buffer incoming data while the application performs other tasks. |
+| Why use DMA? | To transfer data between UART and RAM with minimal CPU intervention. |
+| Can UART transmit and receive simultaneously? | Yes, in full-duplex mode. |
+| Why use TC instead of TXE before disabling UART? | To ensure the last frame has completely left the transmitter. |
+| How do you implement a nonblocking driver? | Interrupts or DMA with software buffers and status tracking. |
+| How do you debug UART? | Oscilloscope, logic analyzer, register inspection and loopback testing. |
+
+**Note:** The driver is intended for an STM32F411 project with an existing startup file and linker script, and a 16 MHz APB1 clock. It is an educational register-level implementation, not hardware-tested here. A production driver should additionally implement timeouts, error handling, interrupt-safe ring buffers and configurable baud rates.
+
+
 ### all about PCI {M}
 
 # All About PCI (Peripheral Component Interconnect)
