@@ -1949,6 +1949,596 @@ document.querySelectorAll('[data-can-calc]').forEach(function(el){
 </script>
 
 
+### all about Modbus {M}
+
+# Modbus Protocol – Complete Interview Guide
+
+## 1. What is Modbus?
+
+**Modbus is an application-layer communication protocol used to exchange data between industrial electronic devices.** It was developed by Modicon in 1979.
+
+It generally follows a **master-slave (client-server) architecture**, where the master requests data and the addressed slave responds.
+
+Modbus is commonly used in:
+
+- Industrial automation and PLCs
+- Temperature and pressure sensors
+- Motor controllers
+- SCADA systems
+- Energy meters
+- Industrial IoT
+- Embedded systems
+
+## 2. Why Modbus?
+
+| Feature | Benefit |
+|---|---|
+| Simple protocol | Easy to implement in embedded C |
+| Open protocol | No proprietary licensing required for protocol use |
+| Multiple slaves | Multiple devices on a shared serial bus |
+| Error detection | CRC or LRC in serial Modbus |
+| Long-distance communication | Using RS-485 |
+| Interoperability | Communication between different manufacturers |
+| Ethernet support | Using Modbus TCP |
+
+## 3. Types of Modbus
+
+| Feature | Modbus RTU | Modbus ASCII | Modbus TCP |
+|---|---|---|---|
+| Interface | RS-485/RS-232 | RS-485/RS-232 | TCP/IP, typically Ethernet |
+| Data format | Binary | ASCII characters | Binary |
+| Error checking | CRC-16 | LRC | Lower-layer checks |
+| Frame separation | Timing gap | Special characters | MBAP length field |
+| Efficiency | High | Lower | High |
+| Common usage | Industrial devices | Legacy systems | Networked automation |
+
+**Modbus RTU over RS-485** is particularly important for embedded software interviews.
+
+## 4. How does Modbus work?
+
+Suppose a PLC wants to read temperature from a temperature sensor.
+
+1. The master sends a request containing the slave ID, function code and register address.
+2. All slaves connected to the bus receive the request.
+3. Only the slave with the matching ID processes the request.
+4. The addressed slave reads its internal register.
+5. The slave sends the response with the requested data.
+6. The master validates the response and processes the data.
+
+Slaves on a standard serial Modbus bus cannot initiate communication independently.
+
+## 5. Live Modbus data flow animation
+
+<div data-modbus-animation style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0">
+<svg viewBox="0 0 340 285" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Animated Modbus RTU request sent to all three slaves; only slave 2 responds">
+<rect x="94" y="8" width="152" height="49" rx="8" fill="#2563eb" fill-opacity=".13" stroke="#3b82f6"/>
+<text x="170" y="28" text-anchor="middle" font-size="13" font-weight="bold" fill="#3b82f6">MASTER / PLC</text>
+<text x="170" y="44" text-anchor="middle" font-size="10" fill="currentColor">Modbus RTU client</text>
+<path d="M166 57 V109 M174 57 V117 M28 109 H312 M28 117 H312 M52 117 V170 M60 109 V170 M166 117 V170 M174 109 V170 M280 117 V170 M288 109 V170" fill="none" stroke="#8995a5" stroke-width="2"/>
+<text x="24" y="99" font-size="10" fill="currentColor">RS-485 A/B bus</text>
+<rect x="4" y="170" width="104" height="67" rx="8" fill="#888888" fill-opacity=".07" stroke="#8995a5"/>
+<rect x="118" y="170" width="104" height="67" rx="8" fill="#16a34a" fill-opacity=".10" stroke="#16a34a" stroke-width="1.5"/>
+<rect x="232" y="170" width="104" height="67" rx="8" fill="#888888" fill-opacity=".07" stroke="#8995a5"/>
+<g text-anchor="middle" fill="currentColor" font-size="11">
+<text x="56" y="188" font-weight="bold">Slave 1</text><text x="56" y="204">Motor</text><text x="56" y="222" font-size="10" fill="#8995a5">Ignores</text>
+<text x="170" y="188" font-weight="bold">Slave 2</text><text x="170" y="204">Temperature</text><text x="170" y="222" font-size="10" fill="#16a34a">25.0°C</text>
+<text x="284" y="188" font-weight="bold">Slave 3</text><text x="284" y="204">Energy meter</text><text x="284" y="222" font-size="10" fill="#8995a5">Ignores</text>
+</g>
+<g>
+<circle r="5" fill="#3b82f6"><animateMotion dur="6s" repeatCount="indefinite" path="M170 57 V113 H56 V170" keyPoints="0;0;1;1" keyTimes="0;.08;.40;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.08;.38;.42;1" dur="6s" repeatCount="indefinite"/></circle>
+<circle r="5" fill="#3b82f6"><animateMotion dur="6s" repeatCount="indefinite" path="M170 57 V113 H170 V170" keyPoints="0;0;1;1" keyTimes="0;.08;.40;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.08;.38;.42;1" dur="6s" repeatCount="indefinite"/></circle>
+<circle r="5" fill="#3b82f6"><animateMotion dur="6s" repeatCount="indefinite" path="M170 57 V113 H284 V170" keyPoints="0;0;1;1" keyTimes="0;.08;.40;1" calcMode="linear"/><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.08;.38;.42;1" dur="6s" repeatCount="indefinite"/></circle>
+<circle r="6" fill="#16a34a"><animateMotion dur="6s" repeatCount="indefinite" path="M170 170 V57" keyPoints="0;0;1;1" keyTimes="0;.54;.86;1" calcMode="linear"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;.53;.54;.86;.89;1" dur="6s" repeatCount="indefinite"/></circle>
+</g>
+<text x="170" y="258" text-anchor="middle" font-size="10" fill="#3b82f6" font-family="monospace">TX: 02 03 00 00 00 01 84 39</text>
+<text x="170" y="275" text-anchor="middle" font-size="10" fill="#16a34a" font-family="monospace">RX: 02 03 02 00 FA 7C 07</text>
+</svg>
+<div style="display:flex;justify-content:center;gap:20px;font-size:12px;padding:8px"><span style="color:#3b82f6">● Master request</span><span style="color:#16a34a">● Slave response</span></div>
+<div style="text-align:center;font-size:12px">Repeating animation · Read holding register 0 from slave 2</div>
+</div>
+
+All three slaves receive the request, but only **slave 2** responds. The physical response signal is also visible to the other bus nodes, although they do not process it as a request.
+
+## 6. How are multiple slaves connected?
+
+Modbus RTU typically uses an RS-485 differential bus.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0">
+<svg viewBox="0 0 340 240" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RS-485 multidrop A and B bus with 120 ohm termination at both ends">
+<rect x="4" y="14" width="74" height="56" rx="5" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><text x="41" y="35" font-size="11" font-weight="bold" fill="currentColor" text-anchor="middle">Master</text><text x="41" y="51" font-size="10" fill="currentColor" text-anchor="middle">PLC</text><text x="24" y="64" font-size="9" fill="#3b82f6" text-anchor="middle">A</text><text x="58" y="64" font-size="9" fill="#e59b35" text-anchor="middle">B</text><path d="M24 70 V120" stroke="#3b82f6" stroke-width="1.8" fill="none"/><path d="M58 70 V164" stroke="#e59b35" stroke-width="1.8" fill="none"/><circle cx="24" cy="120" r="3" fill="#3b82f6"/><circle cx="58" cy="164" r="3" fill="#e59b35"/>
+<rect x="90" y="14" width="74" height="56" rx="5" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><text x="127" y="35" font-size="11" font-weight="bold" fill="currentColor" text-anchor="middle">Slave 1</text><text x="127" y="51" font-size="10" fill="currentColor" text-anchor="middle">ID: 1</text><text x="110" y="64" font-size="9" fill="#3b82f6" text-anchor="middle">A</text><text x="144" y="64" font-size="9" fill="#e59b35" text-anchor="middle">B</text><path d="M110 70 V120" stroke="#3b82f6" stroke-width="1.8" fill="none"/><path d="M144 70 V164" stroke="#e59b35" stroke-width="1.8" fill="none"/><circle cx="110" cy="120" r="3" fill="#3b82f6"/><circle cx="144" cy="164" r="3" fill="#e59b35"/>
+<rect x="176" y="14" width="74" height="56" rx="5" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><text x="213" y="35" font-size="11" font-weight="bold" fill="currentColor" text-anchor="middle">Slave 2</text><text x="213" y="51" font-size="10" fill="currentColor" text-anchor="middle">ID: 2</text><text x="196" y="64" font-size="9" fill="#3b82f6" text-anchor="middle">A</text><text x="230" y="64" font-size="9" fill="#e59b35" text-anchor="middle">B</text><path d="M196 70 V120" stroke="#3b82f6" stroke-width="1.8" fill="none"/><path d="M230 70 V164" stroke="#e59b35" stroke-width="1.8" fill="none"/><circle cx="196" cy="120" r="3" fill="#3b82f6"/><circle cx="230" cy="164" r="3" fill="#e59b35"/>
+<rect x="262" y="14" width="74" height="56" rx="5" fill="#64748b" fill-opacity=".08" stroke="#64748b"/><text x="299" y="35" font-size="11" font-weight="bold" fill="currentColor" text-anchor="middle">Slave 3</text><text x="299" y="51" font-size="10" fill="currentColor" text-anchor="middle">ID: 3</text><text x="282" y="64" font-size="9" fill="#3b82f6" text-anchor="middle">A</text><text x="316" y="64" font-size="9" fill="#e59b35" text-anchor="middle">B</text><path d="M282 70 V120" stroke="#3b82f6" stroke-width="1.8" fill="none"/><path d="M316 70 V164" stroke="#e59b35" stroke-width="1.8" fill="none"/><circle cx="282" cy="120" r="3" fill="#3b82f6"/><circle cx="316" cy="164" r="3" fill="#e59b35"/>
+<path d="M10 120 H330" stroke="#3b82f6" stroke-width="2.5"/><path d="M10 164 H330" stroke="#e59b35" stroke-width="2.5"/>
+<path d="M10 120 v5 l-4 4 l8 5 l-8 5 l8 5 l-8 5 l4 5 v10" stroke="currentColor" stroke-width="1.5" fill="none"/><path d="M330 120 v5 l-4 4 l8 5 l-8 5 l8 5 l-8 5 l4 5 v10" stroke="currentColor" stroke-width="1.5" fill="none"/>
+<text x="170" y="112" fill="#3b82f6" font-size="10" text-anchor="middle">A</text><text x="170" y="180" fill="#e59b35" font-size="10" text-anchor="middle">B</text><text x="10" y="194" fill="currentColor" font-size="10">120 Ω</text><text x="300" y="194" fill="currentColor" font-size="10">120 Ω</text><text x="170" y="218" fill="currentColor" font-size="11" font-weight="bold" text-anchor="middle">RS-485 multidrop bus</text><text x="170" y="233" fill="currentColor" font-size="9" text-anchor="middle">Signal reference conductor omitted for clarity</text>
+</svg>
+</div>
+
+- All devices share the same A and B differential lines.
+- Each slave has a unique address from 1 to 247.
+- Address 0 is reserved for broadcast.
+- Typically, 120 Ω termination resistors are placed at both physical ends of the bus.
+- Daisy-chain topology is preferred over star topology.
+- Traditional RS-485 supports 32 unit loads; modern transceivers can support more devices.
+- Two-wire RS-485 normally operates in half-duplex mode.
+- A distance of around 1200 metres is possible at suitable low baud rates and with appropriate cabling.
+
+**Important:** 247 is the Modbus addressing limit, not necessarily the number of physical devices supported by every RS-485 bus.
+
+## 7. Modbus RTU frame format
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div style="display:flex;flex-wrap:wrap;gap:4px"><div style="flex:1;min-width:68px;text-align:center"><div style="padding:8px;border-radius:5px;background:#3b82f618;color:#3b82f6;font-weight:bold">Slave ID</div><div style="font-size:12px;margin-top:4px">1 byte</div></div><div style="flex:1;min-width:68px;text-align:center"><div style="padding:8px;border-radius:5px;background:#16a34a18;color:#16a34a;font-weight:bold">Function</div><div style="font-size:12px;margin-top:4px">1 byte</div></div><div style="flex:1;min-width:68px;text-align:center"><div style="padding:8px;border-radius:5px;background:#8b5cf618;color:#8b5cf6;font-weight:bold">Data</div><div style="font-size:12px;margin-top:4px">0–252 bytes</div></div><div style="flex:1;min-width:68px;text-align:center"><div style="padding:8px;border-radius:5px;background:#d9770618;color:#d97706;font-weight:bold">CRC</div><div style="font-size:12px;margin-top:4px">2 bytes</div></div></div><div style="text-align:center;margin-top:12px">Maximum RTU frame size: 256 bytes</div></div>
+
+| Field | Purpose |
+|---|---|
+| Slave ID | Identifies the target device |
+| Function code | Read or write operation |
+| Data | Register address, quantity or values |
+| CRC | Detects transmission errors |
+
+The protocol data unit (PDU) contains the function code and data. The application data unit (ADU) includes the additional transport-specific fields.
+
+## 8. Modbus register types
+
+Modbus defines four logical data areas.
+
+| Register type | Size | Access | Conventional address |
+|---|---|---|---|
+| Coils | 1 bit | Read/Write | 00001 |
+| Discrete inputs | 1 bit | Read-only | 10001 |
+| Input registers | 16 bits | Read-only | 30001 |
+| Holding registers | 16 bits | Read/Write | 40001 |
+
+For example:
+
+| Device data | Register type |
+|---|---|
+| Motor ON/OFF | Coil |
+| Door open/closed | Discrete input |
+| Measured temperature | Input register |
+| Configured motor speed | Holding register |
+
+The actual register mapping is defined by the device manufacturer.
+
+## 9. Important Modbus function codes
+
+| Decimal | Hex | Operation |
+|---:|---|---|
+| 1 | 0x01 | Read coils |
+| 2 | 0x02 | Read discrete inputs |
+| 3 | 0x03 | Read holding registers |
+| 4 | 0x04 | Read input registers |
+| 5 | 0x05 | Write single coil |
+| 6 | 0x06 | Write single register |
+| 15 | 0x0F | Write multiple coils |
+| 16 | 0x10 | Write multiple registers |
+| 23 | 0x17 | Read/write multiple registers |
+| 43 | 0x2B | Encapsulated interface transport, including device identification |
+
+**Function codes 03, 04, 06 and 16 are particularly important for interviews.**
+
+## 10. Real Modbus communication example
+
+Suppose slave 2 exposes temperature in holding register 40001, with a scaling factor of 0.1°C.
+
+#### Master request
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div style="display:flex;flex-wrap:wrap;gap:4px"><div style="flex:1;min-width:68px;text-align:center"><div style="padding:8px;border-radius:5px;background:#3b82f618;color:#3b82f6;font-weight:bold">02</div><div style="font-size:12px;margin-top:4px">Slave</div></div><div style="flex:1;min-width:68px;text-align:center"><div style="padding:8px;border-radius:5px;background:#16a34a18;color:#16a34a;font-weight:bold">03</div><div style="font-size:12px;margin-top:4px">Function</div></div><div style="flex:1;min-width:68px;text-align:center"><div style="padding:8px;border-radius:5px;background:#8b5cf618;color:#8b5cf6;font-weight:bold">00 00</div><div style="font-size:12px;margin-top:4px">Address</div></div><div style="flex:1;min-width:68px;text-align:center"><div style="padding:8px;border-radius:5px;background:#8b5cf618;color:#8b5cf6;font-weight:bold">00 01</div><div style="font-size:12px;margin-top:4px">Quantity</div></div><div style="flex:1;min-width:68px;text-align:center"><div style="padding:8px;border-radius:5px;background:#d9770618;color:#d97706;font-weight:bold">84 39</div><div style="font-size:12px;margin-top:4px">CRC</div></div></div></div>
+
+Meaning: Read one holding register starting from address 0, from slave 2.
+
+#### Slave response
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div style="display:flex;flex-wrap:wrap;gap:4px"><div style="flex:1;min-width:68px;text-align:center"><div style="padding:8px;border-radius:5px;background:#3b82f618;color:#3b82f6;font-weight:bold">02</div><div style="font-size:12px;margin-top:4px">Slave</div></div><div style="flex:1;min-width:68px;text-align:center"><div style="padding:8px;border-radius:5px;background:#16a34a18;color:#16a34a;font-weight:bold">03</div><div style="font-size:12px;margin-top:4px">Function</div></div><div style="flex:1;min-width:68px;text-align:center"><div style="padding:8px;border-radius:5px;background:#8b5cf618;color:#8b5cf6;font-weight:bold">02</div><div style="font-size:12px;margin-top:4px">Byte count</div></div><div style="flex:1;min-width:68px;text-align:center"><div style="padding:8px;border-radius:5px;background:#8b5cf618;color:#8b5cf6;font-weight:bold">00 FA</div><div style="font-size:12px;margin-top:4px">Data</div></div><div style="flex:1;min-width:68px;text-align:center"><div style="padding:8px;border-radius:5px;background:#d9770618;color:#d97706;font-weight:bold">7C 07</div><div style="font-size:12px;margin-top:4px">CRC</div></div></div><div style="text-align:center;margin-top:12px"><div>Register value: 0x00FA = 250</div><strong style="font-size:1.25em;color:#16a34a">Temperature = 25.0°C</strong><div>250 × 0.1°C</div></div></div>
+
+Modbus itself does not define temperature units or scaling. These are specified in the device's register map.
+
+## 11. Modbus RTU timing
+
+Unlike many protocols, Modbus RTU uses silent intervals to identify frame boundaries.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0">
+<svg viewBox="0 0 340 145" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RTU request and response separated by silent interval of at least 3.5 character times">
+<path d="M5 80 H335" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3 3"/>
+<rect x="12" y="47" width="17" height="33" rx="2" fill="#3b82f6" fill-opacity=".2" stroke="#3b82f6"/><path d="M14 54 v18 h4 v-18 h5 v18 h4 v-18" stroke="#3b82f6" fill="none"/><rect x="30" y="47" width="17" height="33" rx="2" fill="#3b82f6" fill-opacity=".2" stroke="#3b82f6"/><path d="M32 54 v18 h4 v-18 h5 v18 h4 v-18" stroke="#3b82f6" fill="none"/><rect x="48" y="47" width="17" height="33" rx="2" fill="#3b82f6" fill-opacity=".2" stroke="#3b82f6"/><path d="M50 54 v18 h4 v-18 h5 v18 h4 v-18" stroke="#3b82f6" fill="none"/><rect x="66" y="47" width="17" height="33" rx="2" fill="#3b82f6" fill-opacity=".2" stroke="#3b82f6"/><path d="M68 54 v18 h4 v-18 h5 v18 h4 v-18" stroke="#3b82f6" fill="none"/><rect x="190" y="47" width="17" height="33" rx="2" fill="#16a34a" fill-opacity=".2" stroke="#16a34a"/><path d="M192 54 v18 h4 v-18 h5 v18 h4 v-18" stroke="#16a34a" fill="none"/><rect x="208" y="47" width="17" height="33" rx="2" fill="#16a34a" fill-opacity=".2" stroke="#16a34a"/><path d="M210 54 v18 h4 v-18 h5 v18 h4 v-18" stroke="#16a34a" fill="none"/><rect x="226" y="47" width="17" height="33" rx="2" fill="#16a34a" fill-opacity=".2" stroke="#16a34a"/><path d="M228 54 v18 h4 v-18 h5 v18 h4 v-18" stroke="#16a34a" fill="none"/><rect x="244" y="47" width="17" height="33" rx="2" fill="#16a34a" fill-opacity=".2" stroke="#16a34a"/><path d="M246 54 v18 h4 v-18 h5 v18 h4 v-18" stroke="#16a34a" fill="none"/>
+<text x="48" y="34" fill="#3b82f6" text-anchor="middle" font-size="11" font-weight="bold">Request</text><text x="225" y="34" fill="#16a34a" text-anchor="middle" font-size="11" font-weight="bold">Response</text>
+<path d="M86 95 H186 M86 90 V100 M186 90 V100" stroke="currentColor" fill="none"/><text x="136" y="113" fill="currentColor" text-anchor="middle" font-size="11">≥ 3.5 characters</text><text x="136" y="128" fill="currentColor" text-anchor="middle" font-size="10">Silent interval</text><path d="M5 140 H332 l-6 -4 m6 4 l-6 4" stroke="currentColor" fill="none"/><text x="320" y="130" fill="currentColor" font-size="9">Time</text>
+</svg>
+</div>
+
+- **T3.5:** Minimum silence between consecutive frames.
+- **T1.5:** An inter-character gap greater than this within an RTU frame makes the frame invalid under character-based timing.
+- For baud rates above 19200, fixed timers of 750 µs and 1.75 ms are recommended.
+
+#### Interactive Modbus timing calculator
+
+<div data-modbus-calc style="border:1px solid #94a3b8;border-radius:8px;padding:16px;margin:16px 0">
+<label style="display:block;margin-bottom:10px">Baud rate <select data-baud><option value="9600">9600</option><option value="19200">19200</option><option value="115200">115200</option></select></label>
+<label style="display:block;margin-bottom:10px">UART character format <select data-bits><option value="11">8E1 or 8N2 — 11 bits</option><option value="10">8N1 — 10 bits (device-specific)</option></select></label>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<div style="flex:1;min-width:95px;border:1px solid #94a3b8;border-radius:6px;padding:10px"><div>Character time</div><strong data-ct style="font-size:1.2em">1.146 ms</strong></div><div style="flex:1;min-width:95px;border:1px solid #94a3b8;border-radius:6px;padding:10px"><div>T1.5</div><strong data-t15 style="font-size:1.2em">1.719 ms</strong></div><div style="flex:1;min-width:95px;border:1px solid #94a3b8;border-radius:6px;padding:10px"><div>T3.5</div><strong data-t35 style="font-size:1.2em">4.010 ms</strong></div>
+</div>
+<p data-note style="font-size:13px;margin-bottom:0">Timers calculated from UART character duration.</p>
+</div>
+
+## 12. How does CRC work in Modbus?
+
+Modbus RTU uses **CRC-16** to detect corrupted frames.
+
+- Initial value: `0xFFFF`
+- Polynomial: `0x8005`
+- Reflected polynomial: `0xA001`
+- CRC transmission: Low byte first, high byte second.
+
+#### CRC implementation in C
+
+```c
+#include <stdint.h>
+#include <stddef.h>
+
+uint16_t modbus_crc16(const uint8_t *data, size_t len)
+{
+    uint16_t crc = 0xFFFF;
+
+    for (size_t i = 0; i < len; i++) {
+        crc ^= data[i];
+
+        for (int j = 0; j < 8; j++) {
+            if (crc & 1)
+                crc = (crc >> 1) ^ 0xA001;
+            else
+                crc >>= 1;
+        }
+    }
+
+    return crc;
+}
+```
+
+The receiver calculates the CRC again and compares it against the received CRC. If they do not match, the frame is discarded.
+
+## 13. Modbus TCP
+
+Modbus TCP carries Modbus messages over TCP/IP networks, typically Ethernet.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0">
+<svg viewBox="0 0 340 155" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Modbus TCP client connected via Ethernet switch to three servers">
+<rect x="8" y="47" width="90" height="57" rx="6" stroke="#3b82f6" fill="#3b82f6" fill-opacity=".1"/><text x="53" y="70" fill="currentColor" text-anchor="middle" font-size="12" font-weight="bold">Client</text><text x="53" y="87" fill="currentColor" text-anchor="middle" font-size="9">SCADA / PC</text><rect x="125" y="47" width="90" height="57" rx="6" stroke="#94a3b8" fill="#94a3b8" fill-opacity=".1"/><text x="170" y="70" fill="currentColor" text-anchor="middle" font-size="11" font-weight="bold">Ethernet</text><text x="170" y="86" fill="currentColor" text-anchor="middle" font-size="10">Switch</text>
+<rect x="242" y="4" width="94" height="42" rx="5" stroke="#16a34a" fill="#16a34a" fill-opacity=".1"/><text x="289" y="21" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">Server 1</text><text x="289" y="36" font-size="9" fill="currentColor" text-anchor="middle">192.168.1.10</text><path d="M215 75 H228 V25 H242" stroke="#94a3b8" fill="none" stroke-width="1.5"/><rect x="242" y="56" width="94" height="42" rx="5" stroke="#16a34a" fill="#16a34a" fill-opacity=".1"/><text x="289" y="73" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">Server 2</text><text x="289" y="88" font-size="9" fill="currentColor" text-anchor="middle">192.168.1.11</text><path d="M215 75 H228 V77 H242" stroke="#94a3b8" fill="none" stroke-width="1.5"/><rect x="242" y="108" width="94" height="42" rx="5" stroke="#16a34a" fill="#16a34a" fill-opacity=".1"/><text x="289" y="125" font-size="11" fill="currentColor" text-anchor="middle" font-weight="bold">Server 3</text><text x="289" y="140" font-size="9" fill="currentColor" text-anchor="middle">192.168.1.12</text><path d="M215 75 H228 V129 H242" stroke="#94a3b8" fill="none" stroke-width="1.5"/>
+<path d="M98 75 H125" stroke="#3b82f6" stroke-width="2"/><text x="170" y="137" font-size="10" fill="currentColor" text-anchor="middle">TCP port 502</text>
+</svg>
+</div>
+
+Unlike Modbus RTU, Modbus TCP adds an MBAP (Modbus Application Protocol) header.
+
+| Field | Size |
+|---|---:|
+| Transaction ID | 2 bytes |
+| Protocol ID | 2 bytes |
+| Length | 2 bytes |
+| Unit ID | 1 byte |
+| Function code | 1 byte |
+| Data | Variable |
+
+The MBAP header is 7 bytes.
+
+Modbus TCP uses transaction IDs to associate requests with responses. It does not append the Modbus RTU CRC and can support multiple clients, depending on the server implementation.
+
+## 14. Modbus exception codes
+
+When a slave receives a valid request but cannot execute it, it returns an exception response.
+
+| Exception code | Meaning |
+|---|---|
+| 0x01 | Illegal function |
+| 0x02 | Illegal data address |
+| 0x03 | Illegal data value |
+| 0x04 | Server device failure |
+| 0x05 | Acknowledge |
+| 0x06 | Server device busy |
+| 0x0A | Gateway path unavailable |
+| 0x0B | Gateway target failed to respond |
+
+The exception function code is calculated as:
+
+```c
+exception_function = function_code | 0x80;
+```
+
+For example, if function `0x03` accesses an invalid register:
+
+```text
+01 83 02 C0 F1
+```
+
+`83` indicates a function 03 exception, and `02` indicates an illegal data address.
+
+## 15. Modbus embedded software architecture
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0">
+<div style="text-align:center;background:#8b5cf618;border-radius:6px;padding:10px"><strong style="color:#8b5cf6">Application</strong><div>Temperature, motor control, sensor data</div></div><div style="text-align:center">↕</div><div style="text-align:center;background:#3b82f618;border-radius:6px;padding:10px"><strong style="color:#3b82f6">Modbus stack</strong><div>Function codes, register mapping, CRC</div></div><div style="text-align:center">↕</div><div style="text-align:center;background:#0891b218;border-radius:6px;padding:10px"><strong style="color:#0891b2">UART driver + timer</strong><div>Interrupts, DMA, frame timing</div></div><div style="text-align:center">↕</div><div style="text-align:center;background:#16a34a18;border-radius:6px;padding:10px"><strong style="color:#16a34a">RS-485 transceiver</strong><div>MAX485 / equivalent, DE and RE control</div></div><div style="text-align:center">↕</div><div style="text-align:center;background:#d9770618;border-radius:6px;padding:10px"><strong style="color:#d97706">Physical bus</strong><div>Differential A/B lines</div></div>
+</div>
+
+#### Slave software execution flow
+
+```text
+UART RX Interrupt / DMA
+          |
+          v
+Store bytes in RX buffer
+          |
+          v
+Detect frame boundary using timer
+          |
+          v
+Validate frame length and CRC
+          |
+          v
+Check Slave ID
+          |
+          v
+Decode function code
+          |
+          v
+Validate register address
+          |
+          v
+Read / Write register
+          |
+          v
+Prepare response + CRC
+          |
+          v
+Enable RS-485 transmitter (DE)
+          |
+          v
+Transmit response using UART
+          |
+          v
+Wait for UART transmission complete
+          |
+          v
+Disable DE and return to RX mode
+```
+
+Broadcast write requests are processed without transmitting a response.
+
+## 16. Modbus vs UART vs RS-485 vs CAN
+
+| Feature | UART | RS-485 | Modbus | CAN |
+|---|---|---|---|---|
+| Purpose | Serial framing | Electrical signalling | Data exchange protocol | Communication bus protocol |
+| Addressing | No | No | Yes | Message identifiers |
+| Multiple devices | Not inherently | Yes | Yes | Yes |
+| Error detection | Optional parity | Not inherent | CRC/LRC in serial variants | CRC and other checks |
+| Arbitration | No | No | Master-controlled in RTU | Priority-based |
+| Communication | Usually point-to-point | Multipoint | Request-response | Multi-master |
+| Usage | Debug, peripherals | Industrial physical bus | Industrial automation | Automotive, industrial |
+
+**UART transmits bytes, RS-485 transmits differential electrical signals, and Modbus defines what those bytes mean.**
+
+---
+
+# Top 35 Modbus interview questions and answers
+
+## Basic interview questions
+
+**1. What is Modbus?**
+
+An application-layer communication protocol used for exchanging data between industrial devices.
+
+**2. Why is Modbus used in industrial systems?**
+
+It is simple, open, interoperable, inexpensive to implement and suitable for industrial communication.
+
+**3. What are the different types of Modbus?**
+
+Modbus RTU, Modbus ASCII and Modbus TCP are the most common variants.
+
+**4. Is Modbus the same as RS-485?**
+
+No. Modbus defines message semantics, while RS-485 defines electrical signalling.
+
+**5. Is Modbus synchronous or asynchronous?**
+
+Modbus RTU commonly uses asynchronous UART communication without a separate clock line.
+
+**6. Is Modbus full-duplex or half-duplex?**
+
+Modbus RTU over two-wire RS-485 normally uses half-duplex communication. Four-wire RS-485 supports full-duplex electrical communication.
+
+**7. How many slaves can Modbus support?**
+
+247 individually addressable slaves on a serial Modbus network, subject to electrical limitations.
+
+**8. What is broadcast addressing?**
+
+Address 0 is used to send supported write commands to all serial slaves. Slaves do not respond to broadcasts.
+
+**9. Can a slave initiate communication?**
+
+No, not in standard serial Modbus. The master initiates transactions.
+
+**10. Can multiple masters communicate on the same Modbus RTU bus?**
+
+Standard Modbus RTU supports one active master. Multiple masters require an additional arbitration or gateway mechanism.
+
+## Protocol-level interview questions
+
+**11. What is a Modbus function code?**
+
+An 8-bit field specifying the requested operation.
+
+**12. What is the difference between function codes 03 and 04?**
+
+03 reads holding registers, while 04 reads input registers.
+
+**13. What is the difference between a coil and a register?**
+
+A coil contains one bit, while a register contains 16 bits.
+
+**14. What is the maximum Modbus RTU frame size?**
+
+256 bytes.
+
+**15. What is the maximum number of holding registers that can be read in one request?**
+
+125 registers using function code 03.
+
+**16. What is the maximum number of registers that can be written in one request?**
+
+123 registers using function code 16.
+
+**17. What is the difference between ADU and PDU?**
+
+```text
+PDU = Function Code + Data
+
+RTU ADU = Slave Address + PDU + CRC
+
+TCP ADU = MBAP Header + PDU
+```
+
+**18. What is T3.5 in Modbus RTU?**
+
+A minimum silent interval used to separate RTU frames, based on 3.5 character times at lower baud rates.
+
+**19. Which CRC algorithm is used?**
+
+CRC-16/MODBUS, using reflected polynomial `0xA001` and initial value `0xFFFF`.
+
+**20. What happens if the received CRC is incorrect?**
+
+The slave discards the request without responding. The master may retry after its response timeout.
+
+**21. What is the byte order in Modbus?**
+
+Standard 16-bit register values are transmitted most-significant byte first. The RTU CRC is transmitted low byte first.
+
+**22. How do you transfer a 32-bit integer or floating-point value?**
+
+Use two consecutive 16-bit registers. The order of the two registers depends on the manufacturer's mapping.
+
+For example, IEEE 754 floating-point value `1.0`:
+
+```text
+32-bit value: 0x3F800000
+
+Register 1: 0x3F80
+Register 2: 0x0000
+```
+
+Some devices use the opposite register order.
+
+**23. What is the difference between register 40001 and address 0?**
+
+40001 is a conventional human-readable holding-register reference. The corresponding protocol address is normally zero.
+
+**24. What is the default Modbus TCP port?**
+
+TCP port 502.
+
+**25. Does Modbus provide encryption and authentication?**
+
+Traditional Modbus RTU and TCP do not provide built-in cryptographic authentication or encryption. Modbus Security adds TLS-based protection and uses port 802.
+
+## Advanced embedded software interview questions
+
+**26. Why are termination resistors required in RS-485?**
+
+To match the cable impedance and reduce signal reflections. Typically, 120 Ω resistors are used at both physical ends.
+
+**27. What are RS-485 biasing resistors?**
+
+They establish a known idle bus state when no transmitter is driving the bus. Some modern transceivers provide integrated fail-safe receivers.
+
+**28. What are DE and RE pins?**
+
+DE is Driver Enable, and RE is Receiver Enable, commonly active-low on RS-485 transceivers.
+
+| Operation | DE | Active-low RE |
+|---|---:|---:|
+| Receive | 0 | 0 |
+| Transmit | 1 | 1 |
+| Transmit with receiver enabled | 1 | 0 |
+
+**29. When should DE be disabled after transmission?**
+
+After the UART transmission-complete flag indicates that the final stop bit has left the shift register. DMA completion or TX buffer-empty alone is insufficient.
+
+**30. How do you implement Modbus using DMA?**
+
+Configure UART RX DMA with a suitable buffer, detect frame completion using a timer or UART events, validate the received frame and use TX DMA for the response.
+
+UART IDLE detection alone may not guarantee the required T3.5 interval.
+
+**31. How does Modbus handle bus collisions?**
+
+Standard RTU avoids collisions through master-controlled sequential communication. It does not provide CAN-like hardware arbitration.
+
+**32. What happens if two slaves have the same ID?**
+
+Both may respond simultaneously, resulting in electrical contention, corrupted data, CRC errors or unreliable communication.
+
+**33. How do you implement Modbus in FreeRTOS?**
+
+Use UART interrupts or DMA, a ring buffer, hardware timing, a dedicated Modbus task, and queues or notifications. Protect shared register data using appropriate synchronization.
+
+**34. How do you debug a Modbus communication failure?**
+
+| Problem | Possible cause |
+|---|---|
+| No response | Wrong slave ID, baud rate, wiring or DE control |
+| CRC errors | Noise, incorrect UART configuration or timing |
+| Incorrect register value | Endianness, scaling or register offset |
+| Intermittent errors | Poor termination, grounding or collisions |
+| Exception 02 | Invalid register address |
+| Last byte missing | DE disabled before UART transmission completes |
+| Multiple corrupted responses | Duplicate slave IDs |
+
+Common debugging tools include oscilloscopes, logic analyzers, USB-to-RS485 converters, QModMaster, libmodbus and Wireshark for Modbus TCP.
+
+**35. What are the limitations of Modbus?**
+
+- No native security in traditional variants.
+- Polling creates communication overhead.
+- Serial Modbus has no multi-master arbitration.
+- No unsolicited event reporting in standard RTU.
+- Register meanings and scaling are manufacturer-specific.
+- No guaranteed hard real-time response deadlines.
+- Limited native data types.
+
+## 17. Important Modbus specifications to remember
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:16px 0">
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px"><strong style="font-size:1.3em">247</strong><div>Maximum serial slave addresses</div></div><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px"><strong style="font-size:1.3em">256 bytes</strong><div>Maximum RTU frame</div></div><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px"><strong style="font-size:1.3em">253 bytes</strong><div>Maximum PDU size</div></div><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px"><strong style="font-size:1.3em">16 bits</strong><div>Register size</div></div><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px"><strong style="font-size:1.3em">502</strong><div>TCP port</div></div><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px"><strong style="font-size:1.3em">120 Ω</strong><div>Typical termination resistance</div></div><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px"><strong style="font-size:1.3em">125</strong><div>Maximum registers per read</div></div><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px"><strong style="font-size:1.3em">123</strong><div>Maximum registers per multiple-register write</div></div><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px"><strong style="font-size:1.3em">3.5 chars</strong><div>RTU inter-frame interval at lower baud rates</div></div><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px"><strong style="font-size:1.3em">0xA001</strong><div>Reflected CRC polynomial</div></div>
+</div>
+
+Official reference: [Modbus Organization – Protocol Specifications and Implementation Guides](https://www.modbus.org/modbus-specifications).
+
+## 18. Best short interview answer
+
+**Modbus is an application-layer industrial communication protocol based on a request-response architecture. Modbus RTU typically uses UART over RS-485, where one master communicates with multiple uniquely addressed slaves. Each RTU frame contains a slave address, function code, data and CRC-16. Modbus supports reading and writing coils and 16-bit registers. It uses silent intervals for frame synchronization, while Modbus TCP uses TCP/IP, an MBAP header and port 502. Its simplicity, interoperability and reliability make it widely used in industrial automation and embedded systems.**
+
+<script>
+(function(){
+document.querySelectorAll('[data-modbus-calc]').forEach(function(el){
+ if(el.dataset.ready)return;el.dataset.ready='1';
+ var baud=el.querySelector('[data-baud]'),bits=el.querySelector('[data-bits]');
+ function draw(){
+  var b=Number(baud.value),ct=Number(bits.value)*1000/b,fixed=b>19200;
+  el.querySelector('[data-ct]').textContent=ct.toFixed(3)+' ms';
+  el.querySelector('[data-t15]').textContent=(fixed?.75:ct*1.5).toFixed(3)+' ms';
+  el.querySelector('[data-t35]').textContent=(fixed?1.75:ct*3.5).toFixed(3)+' ms';
+  el.querySelector('[data-note]').textContent=fixed?'Recommended fixed RTU timers are used above 19200 baud.':'Timers calculated from UART character duration.';
+ }
+ baud.addEventListener('change',draw);bits.addEventListener('change',draw);draw();
+});
+})();
+</script>
+
+
 ### Compare UART, SPI and I2C. {E}
 UART, SPI and I2C are serial communication interfaces widely used to connect microcontrollers to sensors, displays, memory and other devices.
 
