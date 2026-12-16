@@ -1411,6 +1411,544 @@ The SPI core coordinates the write and read transfers with the controller driver
 })();
 </script>
 
+
+### all about CAN {M}
+
+# CAN Protocol – Complete Interview Guide
+
+## 1. What is CAN?
+
+**CAN (Controller Area Network)** is a multi-master, message-based serial communication protocol developed by Bosch, primarily for automotive and industrial embedded systems.
+
+It allows multiple microcontrollers (ECUs) to communicate over a common two-wire bus without requiring a central master.
+
+| Parameter | CAN |
+|---|---|
+| Full form | Controller Area Network |
+| Communication | Serial, asynchronous |
+| Architecture | Multi-master |
+| Communication mode | Half-duplex |
+| Signal wires | CAN High (CAN_H), CAN Low (CAN_L) |
+| Classical CAN speed | Up to 1 Mbps |
+| Classical CAN payload | Up to 8 bytes |
+| CAN FD payload | Up to 64 bytes |
+| Standard identifier | 11 bits |
+| Extended identifier | 29 bits |
+| Error detection | CRC, bit monitoring, ACK and others |
+| Standard | ISO 11898 |
+
+## 2. Why do we need CAN?
+
+Suppose a car contains multiple ECUs for the engine, braking, airbags, transmission, speedometer and battery management.
+
+Instead of connecting every ECU individually, CAN allows all ECUs to communicate using a shared bus.
+
+- Reduces wiring complexity and cost.
+- Provides high noise immunity using differential signaling.
+- Supports message prioritization.
+- Automatically detects communication errors.
+- Supports multiple transmitting and receiving devices.
+- Provides fault confinement to prevent faulty nodes from continuously disrupting communication.
+
+CAN is widely used in automobiles, aerospace, robotics, industrial automation, medical equipment and electric vehicles.
+
+## 3. CAN architecture – How multiple devices connect
+
+Unlike SPI and I2C, **CAN does not have dedicated master and slave devices.** Every ECU is a node that can initiate communication when the bus is free.
+
+**CAN bus – Live data flow**
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 310" width="100%" style="display:block;max-width:760px;margin:auto" role="img"><rect x="40" y="18" width="140" height="84" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="110" y="40" text-anchor="middle" font-size="13" fill="currentColor">Engine ECU</text><text x="110" y="59" text-anchor="middle" font-size="11" fill="currentColor">CAN controller</text><text x="110" y="84" text-anchor="middle" font-size="11" fill="currentColor">Transceiver</text><path d="M104 102V164" stroke="#e26c26" stroke-width="3" fill="none"/><path d="M116 102V214" stroke="#3684cd" stroke-width="3" fill="none"/><rect x="207" y="18" width="140" height="84" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="277" y="40" text-anchor="middle" font-size="13" fill="currentColor">Brake ECU</text><text x="277" y="59" text-anchor="middle" font-size="11" fill="currentColor">CAN controller</text><text x="277" y="84" text-anchor="middle" font-size="11" fill="currentColor">Transceiver</text><path d="M271 102V164" stroke="#e26c26" stroke-width="3" fill="none"/><path d="M283 102V214" stroke="#3684cd" stroke-width="3" fill="none"/><rect x="374" y="18" width="140" height="84" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="444" y="40" text-anchor="middle" font-size="13" fill="currentColor">Airbag ECU</text><text x="444" y="59" text-anchor="middle" font-size="11" fill="currentColor">CAN controller</text><text x="444" y="84" text-anchor="middle" font-size="11" fill="currentColor">Transceiver</text><path d="M438 102V164" stroke="#e26c26" stroke-width="3" fill="none"/><path d="M450 102V214" stroke="#3684cd" stroke-width="3" fill="none"/><rect x="541" y="18" width="140" height="84" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="611" y="40" text-anchor="middle" font-size="13" fill="currentColor">Dashboard</text><text x="611" y="59" text-anchor="middle" font-size="11" fill="currentColor">CAN controller</text><text x="611" y="84" text-anchor="middle" font-size="11" fill="currentColor">Transceiver</text><path d="M605 102V164" stroke="#e26c26" stroke-width="3" fill="none"/><path d="M617 102V214" stroke="#3684cd" stroke-width="3" fill="none"/><path d="M24 164H696" stroke="#e26c26" stroke-width="3" fill="none"/><path d="M24 214H696" stroke="#3684cd" stroke-width="3" fill="none"/><path d="M24 164V174l-6 4 12 6 -12 6 12 6 -6 6V214" stroke="currentColor" stroke-width="2" fill="none"/><text x="24" y="235" text-anchor="middle" font-size="11" fill="currentColor">120 Ω</text><path d="M696 164V174l-6 4 12 6 -12 6 12 6 -6 6V214" stroke="currentColor" stroke-width="2" fill="none"/><text x="696" y="235" text-anchor="middle" font-size="11" fill="currentColor">120 Ω</text><text x="360" y="154" text-anchor="middle" font-size="12" fill="#e26c26">CAN_H</text><text x="360" y="235" text-anchor="middle" font-size="12" fill="#3684cd">CAN_L</text><circle r="6" fill="#16a34a"><animateMotion dur="3.5s" repeatCount="indefinite" path="M271 102V164H104V102"/></circle><circle r="6" fill="#16a34a"><animateMotion dur="3.5s" repeatCount="indefinite" path="M283 102V214H116V102"/></circle><circle r="6" fill="#16a34a"><animateMotion dur="3.5s" repeatCount="indefinite" path="M271 102V164H438V102"/></circle><circle r="6" fill="#16a34a"><animateMotion dur="3.5s" repeatCount="indefinite" path="M283 102V214H450V102"/></circle><circle r="6" fill="#16a34a"><animateMotion dur="3.5s" repeatCount="indefinite" path="M271 102V164H605V102"/></circle><circle r="6" fill="#16a34a"><animateMotion dur="3.5s" repeatCount="indefinite" path="M283 102V214H617V102"/></circle><rect x="136" y="257" width="448" height="34" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="360" y="278" text-anchor="middle" font-size="13" fill="currentColor">Brake ECU broadcasts ID: 0x080 | Data: 01 00</text></svg></div>
+
+*Animated logical data flow • Both wires carry a differential signal • All nodes observe the same frame*
+
+All nodes are connected in parallel to the same CAN_H and CAN_L lines. High-speed CAN typically uses a 120 Ω termination resistor at each physical end of the bus.
+
+Every node contains:
+
+- Microcontroller – Runs application software.
+- CAN controller – Handles framing, arbitration, CRC and errors.
+- CAN transceiver – Converts digital TX/RX signals into differential bus signals.
+
+## 4. How does CAN work internally?
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 290" width="100%" style="display:block;max-width:760px;margin:auto" role="img"><rect x="45" y="4" width="250" height="43" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="170" y="21" text-anchor="middle" font-size="13" fill="currentColor">Application software</text><text x="170" y="36" text-anchor="middle" font-size="10" fill="currentColor">Send speed = 60 km/h</text><path d="M170 47v10m-4 -4 4 4 4 -4" stroke="currentColor" stroke-width="2" fill="none"/><rect x="45" y="62" width="250" height="43" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="170" y="79" text-anchor="middle" font-size="13" fill="currentColor">CAN controller</text><text x="170" y="94" text-anchor="middle" font-size="10" fill="currentColor">ID + DLC + Data + CRC</text><path d="M170 105v10m-4 -4 4 4 4 -4" stroke="currentColor" stroke-width="2" fill="none"/><rect x="45" y="120" width="250" height="43" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="170" y="137" text-anchor="middle" font-size="13" fill="currentColor">CAN transceiver</text><text x="170" y="152" text-anchor="middle" font-size="10" fill="currentColor">Digital to differential signals</text><path d="M170 163v10m-4 -4 4 4 4 -4" stroke="currentColor" stroke-width="2" fill="none"/><rect x="45" y="178" width="250" height="43" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="195" text-anchor="middle" font-size="13" fill="currentColor">CAN bus</text><text x="170" y="210" text-anchor="middle" font-size="10" fill="currentColor">CAN_H and CAN_L</text><path d="M170 221v10m-4 -4 4 4 4 -4" stroke="currentColor" stroke-width="2" fill="none"/><rect x="45" y="236" width="250" height="43" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="170" y="253" text-anchor="middle" font-size="13" fill="currentColor">Receiving ECU</text><text x="170" y="268" text-anchor="middle" font-size="10" fill="currentColor">Validate, filter and process</text></svg></div>
+
+1. Application writes the message into the CAN controller's TX buffer.
+2. CAN controller waits until the bus is available.
+3. If multiple nodes transmit, arbitration determines the winner.
+4. The controller generates the CAN frame.
+5. The transceiver transmits differential electrical signals.
+6. All connected nodes receive the frame.
+7. Receiving controllers validate the frame and acknowledge it.
+8. Acceptance filters determine whether the message is delivered to the application.
+9. The receiving MCU processes the message, typically using an interrupt or polling.
+
+## 5. CAN_H and CAN_L – Differential signaling
+
+CAN uses the voltage difference between two wires instead of relying on a single signal wire.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 205" width="100%" style="display:block;max-width:760px;margin:auto" role="img"><path d="M43 144H320" stroke="#94a3b8" stroke-width="0.5" fill="none"/><text x="23" y="148" text-anchor="middle" font-size="10" fill="currentColor">1.5V</text><path d="M43 114H320" stroke="#94a3b8" stroke-width="0.5" fill="none"/><text x="23" y="118" text-anchor="middle" font-size="10" fill="currentColor">2.0V</text><path d="M43 84H320" stroke="#94a3b8" stroke-width="0.5" fill="none"/><text x="23" y="88" text-anchor="middle" font-size="10" fill="currentColor">2.5V</text><path d="M43 54H320" stroke="#94a3b8" stroke-width="0.5" fill="none"/><text x="23" y="58" text-anchor="middle" font-size="10" fill="currentColor">3.0V</text><path d="M43 24H320" stroke="#94a3b8" stroke-width="0.5" fill="none"/><text x="23" y="28" text-anchor="middle" font-size="10" fill="currentColor">3.5V</text><path d="M43 84H110V24H180V84H250V24H320" stroke="#e67e22" stroke-width="2.8" fill="none"/><path d="M43 84H110V144H180V84H250V144H320" stroke="#3984df" stroke-width="2.8" fill="none"/><text x="76" y="170" text-anchor="middle" font-size="13" fill="currentColor">1</text><text x="76" y="184" text-anchor="middle" font-size="9" fill="currentColor">Recessive</text><text x="146" y="170" text-anchor="middle" font-size="13" fill="currentColor">0</text><text x="146" y="184" text-anchor="middle" font-size="9" fill="currentColor">Dominant</text><text x="216" y="170" text-anchor="middle" font-size="13" fill="currentColor">1</text><text x="216" y="184" text-anchor="middle" font-size="9" fill="currentColor">Recessive</text><text x="286" y="170" text-anchor="middle" font-size="13" fill="currentColor">0</text><text x="286" y="184" text-anchor="middle" font-size="9" fill="currentColor">Dominant</text><text x="90" y="201" text-anchor="middle" font-size="10" fill="#e67e22">CAN_H (orange)</text><text x="245" y="201" text-anchor="middle" font-size="10" fill="#3984df">CAN_L (blue)</text></svg></div>
+
+Typical high-speed CAN voltage levels:
+
+| Signal | Dominant (0) | Recessive (1) |
+|---|---:|---:|
+| CAN_H | 3.5 V | 2.5 V |
+| CAN_L | 1.5 V | 2.5 V |
+| Differential voltage | 2 V | 0 V |
+
+**Dominant bit 0 always overrides recessive bit 1.** This property is used for arbitration and acknowledgment.
+
+If electrical noise affects both wires similarly, the differential voltage remains largely unchanged, improving noise immunity.
+
+## 6. CAN arbitration – Most important interview question
+
+**What happens when multiple ECUs transmit simultaneously?**
+
+CAN uses non-destructive bitwise arbitration, also referred to as CSMA/CR (Carrier Sense Multiple Access with Collision Resolution).
+
+The message with the lower numerical CAN ID wins when comparing identifiers of the same format.
+
+Example:
+
+| ECU | CAN ID | Priority |
+|---|---|---|
+| Brake | 0x080 | Highest |
+| Engine | 0x100 | Medium |
+| Dashboard | 0x300 | Lowest |
+
+<div data-can-arb style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><strong>Interactive CAN arbitration simulator</strong><div style="display:flex;gap:12px;flex-wrap:wrap;margin:10px 0"><label>ECU A ID (hex) <input data-a value="100" size="5" maxlength="3"></label><label>ECU B ID (hex) <input data-b value="080" size="5" maxlength="3"></label></div><pre data-bits style="overflow:auto">ECU A   00100000000
+ECU B   00010000000
+BUS     ···········</pre><button type="button" data-reset>Reset</button> <button type="button" data-next>Next bit</button> <input type="range" data-step min="0" max="11" value="0" aria-label="Arbitration bit"><p data-status>Both nodes are participating in arbitration. Click Next bit to continue.</p></div>
+
+The losing node becomes a receiver immediately. The winning node continues transmission without restarting its frame.
+
+This makes CAN arbitration **non-destructive**, unlike collision-based communication where messages may need to be transmitted again.
+
+## 7. CAN frame format
+
+**Classical CAN standard data frame**
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 112" width="100%" style="display:block;max-width:760px;margin:auto" role="img"><rect x="3" y="23" width="26" height="48" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="17" y="43" text-anchor="middle" font-size="8.8" fill="currentColor">SOF</text><text x="17" y="58" text-anchor="middle" font-size="10" fill="currentColor">1</text><rect x="31" y="23" width="68" height="48" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="66" y="43" text-anchor="middle" font-size="8.8" fill="currentColor">Arbitration</text><text x="66" y="58" text-anchor="middle" font-size="10" fill="currentColor">12</text><rect x="101" y="23" width="41" height="48" rx="6" fill="#7c3aed" fill-opacity=".12" stroke="#7c3aed"/><text x="122.5" y="43" text-anchor="middle" font-size="8.8" fill="currentColor">Control</text><text x="122.5" y="58" text-anchor="middle" font-size="10" fill="currentColor">6</text><rect x="144" y="23" width="74" height="48" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="182" y="43" text-anchor="middle" font-size="8.8" fill="currentColor">Data</text><text x="182" y="58" text-anchor="middle" font-size="10" fill="currentColor">0–64</text><rect x="220" y="23" width="46" height="48" rx="6" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="244" y="43" text-anchor="middle" font-size="8.8" fill="currentColor">CRC</text><text x="244" y="58" text-anchor="middle" font-size="10" fill="currentColor">16</text><rect x="268" y="23" width="38" height="48" rx="6" fill="#db2777" fill-opacity=".12" stroke="#db2777"/><text x="288" y="43" text-anchor="middle" font-size="8.8" fill="currentColor">ACK</text><text x="288" y="58" text-anchor="middle" font-size="10" fill="currentColor">2</text><rect x="308" y="23" width="37" height="48" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="327.5" y="43" text-anchor="middle" font-size="8.8" fill="currentColor">EOF</text><text x="327.5" y="58" text-anchor="middle" font-size="10" fill="currentColor">7</text><text x="175" y="103" text-anchor="middle" font-size="10" fill="currentColor">44–108 bits, excluding stuff bits and intermission</text></svg></div>
+
+*Field widths are illustrative, not drawn to bit scale.*
+
+| Field | Purpose |
+|---|---|
+| SOF | Start of frame and synchronization |
+| Identifier | Message identification and priority |
+| RTR | Data frame or remote frame |
+| IDE | Standard or extended identifier |
+| DLC | Data Length Code |
+| Data | Actual payload, 0–8 bytes |
+| CRC | Detects data corruption |
+| ACK | Receiver acknowledgment |
+| EOF | End of frame, 7 recessive bits |
+
+Standard CAN uses an 11-bit identifier; extended CAN uses a 29-bit identifier.
+
+## 8. Types of CAN frames
+
+| Frame | Purpose |
+|---|---|
+| Data frame | Transmits actual data |
+| Remote frame | Requests data with a particular ID |
+| Error frame | Signals a communication error |
+| Overload frame | Introduces additional delay between frames |
+
+CAN FD does not support remote frames.
+
+## 9. How does CAN acknowledgment work?
+
+**CAN acknowledgment – Animated sequence**
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 180" width="100%" style="display:block;max-width:760px;margin:auto" role="img"><rect x="10" y="14" width="110" height="42" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><rect x="220" y="14" width="110" height="42" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="65" y="39" text-anchor="middle" font-size="12" fill="currentColor">Transmitter</text><text x="275" y="39" text-anchor="middle" font-size="12" fill="currentColor">Receiver</text><path d="M65 56V155M275 56V155" stroke="#94a3b8" stroke-width="1" fill="none"/><path d="M65 82H275l-7 -5m7 5 -7 5" stroke="#2563eb" stroke-width="2" fill="none"/><text x="170" y="73" text-anchor="middle" font-size="11" fill="currentColor">CAN frame + CRC</text><path d="M275 130H65l7 -5m-7 5 7 5" stroke="#16a34a" stroke-width="2" fill="none"/><text x="170" y="119" text-anchor="middle" font-size="11" fill="currentColor">Dominant ACK (0)</text><circle r="7" fill="#2563eb"><animateMotion path="M65 82H275" dur="4s" keyPoints="0;1;1" keyTimes="0;.45;1" calcMode="linear" repeatCount="indefinite"/><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.45;.5;1" dur="4s" repeatCount="indefinite"/></circle><circle r="7" fill="#16a34a"><animateMotion path="M275 130H65" dur="4s" keyPoints="0;0;1;1" keyTimes="0;.5;.9;1" calcMode="linear" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;.49;.5;.9;1" dur="4s" repeatCount="indefinite"/></circle><text x="170" y="170" text-anchor="middle" font-size="10" fill="currentColor">Logical sequence on a shared CAN bus</text></svg></div>
+
+- Transmitter sends a recessive 1 during the ACK slot.
+- Any participating receiver that correctly receives the frame drives a dominant 0.
+- Transmitter detects the dominant 0 as an acknowledgment.
+- If no acknowledgment is received, an ACK error occurs, normally triggering retransmission.
+
+**Important:** ACK confirms that at least one other node received the frame correctly. It does not guarantee that the intended application processed the message.
+
+## 10. What is bit stuffing?
+
+CAN automatically inserts a complementary bit after five consecutive bits of the same value in the bit-stuffed portion of a Classical CAN frame.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 108" width="100%" style="display:block;max-width:760px;margin:auto" role="img"><text x="170" y="12" text-anchor="middle" font-size="11" fill="currentColor">Original data</text><rect x="20" y="19" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="34" y="36" text-anchor="middle" font-size="12" fill="currentColor">0</text><rect x="53" y="19" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="67" y="36" text-anchor="middle" font-size="12" fill="currentColor">0</text><rect x="86" y="19" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="100" y="36" text-anchor="middle" font-size="12" fill="currentColor">0</text><rect x="119" y="19" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="133" y="36" text-anchor="middle" font-size="12" fill="currentColor">0</text><rect x="152" y="19" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="166" y="36" text-anchor="middle" font-size="12" fill="currentColor">0</text><rect x="185" y="19" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="199" y="36" text-anchor="middle" font-size="12" fill="currentColor">1</text><rect x="218" y="19" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="232" y="36" text-anchor="middle" font-size="12" fill="currentColor">1</text><rect x="251" y="19" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="265" y="36" text-anchor="middle" font-size="12" fill="currentColor">1</text><text x="170" y="57" text-anchor="middle" font-size="11" fill="currentColor">↓ Transmitted data</text><rect x="20" y="64" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="34" y="81" text-anchor="middle" font-size="12" fill="currentColor">0</text><rect x="53" y="64" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="67" y="81" text-anchor="middle" font-size="12" fill="currentColor">0</text><rect x="86" y="64" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="100" y="81" text-anchor="middle" font-size="12" fill="currentColor">0</text><rect x="119" y="64" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="133" y="81" text-anchor="middle" font-size="12" fill="currentColor">0</text><rect x="152" y="64" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="166" y="81" text-anchor="middle" font-size="12" fill="currentColor">0</text><rect x="185" y="64" width="29" height="25" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="199" y="81" text-anchor="middle" font-size="12" fill="currentColor">1</text><rect x="218" y="64" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="232" y="81" text-anchor="middle" font-size="12" fill="currentColor">1</text><rect x="251" y="64" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="265" y="81" text-anchor="middle" font-size="12" fill="currentColor">1</text><rect x="284" y="64" width="29" height="25" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="298" y="81" text-anchor="middle" font-size="12" fill="currentColor">1</text><text x="170" y="104" text-anchor="middle" font-size="10" fill="currentColor">Green cell: automatically inserted stuff bit</text></svg></div>
+
+The receiver automatically removes the inserted bit.
+
+Purpose:
+
+- Maintains transmitter and receiver synchronization.
+- Ensures sufficient signal transitions.
+- Helps detect communication errors.
+
+## 11. CAN error detection mechanisms
+
+CAN provides five major error detection mechanisms.
+
+| Error | Reason |
+|---|---|
+| Bit error | Transmitted and monitored bits differ outside permitted exceptions |
+| Stuff error | Bit stuffing rule is violated |
+| CRC error | Calculated CRC does not match received CRC |
+| Form error | Fixed-format frame field is invalid |
+| ACK error | No dominant acknowledgment received |
+
+When an error occurs, CAN can invalidate the corrupted frame and automatically retransmit it, depending on the controller state and configuration.
+
+## 12. CAN error states – TEC and REC
+
+Every CAN controller maintains two error counters:
+
+- **TEC:** Transmit Error Counter.
+- **REC:** Receive Error Counter.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 230" width="100%" style="display:block;max-width:760px;margin:auto" role="img"><rect x="65" y="5" width="210" height="50" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="25" text-anchor="middle" font-size="13" fill="#16a34a">Error Active</text><text x="170" y="42" text-anchor="middle" font-size="11" fill="currentColor">TEC and REC ≤ 127</text><path d="M145 55V87l-5 -5m5 5 5 -5" stroke="currentColor" stroke-width="2" fill="none"/><text x="97" y="73" text-anchor="middle" font-size="9" fill="currentColor">Either ≥128</text><path d="M195 88V56l-5 5m5 -5 5 5" stroke="#16a34a" stroke-width="2" fill="none"/><text x="246" y="73" text-anchor="middle" font-size="9" fill="currentColor">Both ≤127</text><rect x="65" y="88" width="210" height="50" rx="6" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="170" y="108" text-anchor="middle" font-size="13" fill="#d97706">Error Passive</text><text x="170" y="125" text-anchor="middle" font-size="11" fill="currentColor">TEC or REC ≥128, TEC ≤255</text><path d="M170 138V176l-5 -5m5 5 5 -5" stroke="currentColor" stroke-width="2" fill="none"/><text x="218" y="159" text-anchor="middle" font-size="10" fill="currentColor">TEC ≥256</text><rect x="65" y="177" width="210" height="48" rx="6" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="170" y="197" text-anchor="middle" font-size="13" fill="#dc2626">Bus Off</text><text x="170" y="213" text-anchor="middle" font-size="11" fill="currentColor">Node stops bus participation</text></svg></div>
+
+| State | Behavior |
+|---|---|
+| Error Active | Normal communication; active error flags |
+| Error Passive | Communication continues with restricted error signaling |
+| Bus Off | Faulty node stops participating on the bus |
+
+Bus-off recovery requires the prescribed bus-idle observation sequence of 128 occurrences of 11 consecutive recessive bits, along with any controller-specific recovery configuration.
+
+## 13. Why are two 120 Ω termination resistors required?
+
+Termination resistors match the characteristic impedance of the CAN cable and reduce signal reflections.
+
+They are placed at the two physical ends of a high-speed CAN bus, not at every ECU.
+
+Effective parallel resistance:
+
+**R = (120 × 120) / (120 + 120) = 60 Ω**
+
+**Debugging tip:** With the network powered off, measuring resistance between CAN_H and CAN_L should typically give approximately 60 Ω for a correctly terminated conventional high-speed CAN network.
+
+| Measured resistance | Possible condition |
+|---|---|
+| 60 Ω | Correct termination |
+| 120 Ω | One termination missing |
+| 40 Ω | Three 120 Ω terminations |
+| Nearly 0 Ω | Short circuit |
+| Very high resistance | Missing terminations or disconnected bus |
+
+## 14. CAN speed vs cable length
+
+Typical high-speed CAN design guidelines:
+
+**Approximate maximum bus length**
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 145" width="100%" style="display:block;max-width:760px;margin:auto" role="img"><text x="43" y="20" text-anchor="middle" font-size="11" fill="currentColor">1 Mbps</text><rect x="87" y="8" width="7.6000000000000005" height="15" rx="3" fill="#3b82f6"/><text x="307" y="20" text-anchor="middle" font-size="11" fill="currentColor">40 m</text><text x="43" y="48" text-anchor="middle" font-size="11" fill="currentColor">500 kbps</text><rect x="87" y="36" width="19" height="15" rx="3" fill="#3b82f6"/><text x="307" y="48" text-anchor="middle" font-size="11" fill="currentColor">100 m</text><text x="43" y="76" text-anchor="middle" font-size="11" fill="currentColor">250 kbps</text><rect x="87" y="64" width="47.5" height="15" rx="3" fill="#3b82f6"/><text x="307" y="76" text-anchor="middle" font-size="11" fill="currentColor">250 m</text><text x="43" y="104" text-anchor="middle" font-size="11" fill="currentColor">125 kbps</text><rect x="87" y="92" width="95" height="15" rx="3" fill="#3b82f6"/><text x="307" y="104" text-anchor="middle" font-size="11" fill="currentColor">500 m</text><text x="43" y="132" text-anchor="middle" font-size="11" fill="currentColor">50 kbps</text><rect x="87" y="120" width="190" height="15" rx="3" fill="#3b82f6"/><text x="307" y="132" text-anchor="middle" font-size="11" fill="currentColor">1000 m</text></svg></div>
+
+Higher speeds require shorter cables because propagation delay affects arbitration and bit sampling. Actual limits depend on transceivers, cable characteristics, topology and bit timing.
+
+## 15. CAN bit timing
+
+Unlike SPI and I2C, CAN does not have a separate clock line.
+
+Every CAN node generates its own clock and synchronizes using bus transitions.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 122" width="100%" style="display:block;max-width:760px;margin:auto" role="img"><rect x="10" y="29" width="39" height="43" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="30" y="46" text-anchor="middle" font-size="9" fill="currentColor">SYNC</text><text x="30" y="62" text-anchor="middle" font-size="10" fill="currentColor">1 TQ</text><rect x="50" y="29" width="79" height="43" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="90" y="46" text-anchor="middle" font-size="9" fill="currentColor">PROP</text><text x="90" y="62" text-anchor="middle" font-size="10" fill="currentColor">2 TQ</text><rect x="130" y="29" width="119" height="43" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="190" y="46" text-anchor="middle" font-size="9" fill="currentColor">PHASE 1</text><text x="190" y="62" text-anchor="middle" font-size="10" fill="currentColor">3 TQ</text><rect x="250" y="29" width="79" height="43" rx="6" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="290" y="46" text-anchor="middle" font-size="9" fill="currentColor">PHASE 2</text><text x="290" y="62" text-anchor="middle" font-size="10" fill="currentColor">2 TQ</text><path d="M250 15V86" stroke="#dc2626" stroke-width="2" fill="none"/><text x="250" y="11" text-anchor="middle" font-size="10" fill="#dc2626">Sample point</text><path d="M10 87V94H330V87" stroke="currentColor" stroke-width="2" fill="none"/><text x="170" y="109" text-anchor="middle" font-size="11" fill="currentColor">One bit time = 8 TQ (example)</text></svg></div>
+
+| Segment | Purpose |
+|---|---|
+| Sync Segment | Synchronization |
+| Propagation Segment | Compensates for propagation delays |
+| Phase Segment 1 | Timing adjustment before sampling |
+| Phase Segment 2 | Timing adjustment after sampling |
+| SJW | Synchronization Jump Width |
+| BRP | Baud Rate Prescaler |
+| TQ | Time Quantum |
+
+**Bit Rate = f_CAN / (BRP × N_TQ)**
+
+<div data-can-calc style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><strong>Interactive CAN baud rate calculator</strong><div style="display:flex;gap:12px;flex-wrap:wrap;margin:10px 0"><label>CAN clock (MHz) <input data-clock type="number" min="1" value="16" style="width:80px"></label><label>Effective prescaler <input data-brp type="number" min="1" value="4" style="width:80px"></label></div><label>TSEG1 (PROP + PHASE1) <input data-t1 type="range" min="2" max="16" value="6"> <span data-v1>6</span> TQ</label><div><label>TSEG2 <input data-t2 type="range" min="1" max="8" value="1"> <span data-v2>1</span> TQ</label></div><p data-result><strong>500 kbps | Sample point: 87.5%</strong></p><div data-bar style="display:flex;height:24px;gap:4px"><span style="flex:1;background:#94a3b8"></span><span style="flex:6;background:#2563eb"></span><span style="flex:1;background:#d97706"></span></div><small>Controller-specific timing limits still apply.</small></div>
+
+## 16. Classical CAN vs CAN FD vs CAN XL
+
+| Feature | Classical CAN | CAN FD | CAN XL |
+|---|---|---|---|
+| Maximum payload | 8 bytes | 64 bytes | 2048 bytes |
+| Typical maximum speed | 1 Mbps | 5–8 Mbps data phase | Up to 20 Mbps with suitable hardware |
+| Variable bit rate | No | Yes | Yes |
+| Remote frame | Yes | No | No |
+| Bandwidth | Low | Medium | High |
+| Application | Traditional ECUs | Modern vehicles | High-bandwidth networks |
+
+CAN FD uses the nominal bit rate during arbitration and can switch to a faster bit rate during the data phase using BRS (Bit Rate Switch).
+
+## 17. CAN vs UART vs SPI vs I2C
+
+| Feature | UART | SPI | I2C | CAN |
+|---|---|---|---|---|
+| Signal wires | 2 | 4+ | 2 | 2 |
+| Clock line | No | Yes | Yes | No |
+| Architecture | Point-to-point | Master/slave | Multi-master capable | Multi-master |
+| Duplex | Full | Full | Half | Half |
+| Addressing | None | Chip select | Device address | Message ID |
+| Arbitration | No | No | Yes | Yes |
+| Built-in CRC | No | No | No | Yes |
+| Noise immunity | Low | Low | Low | High |
+| Long-distance communication | Limited | Limited | Limited | Yes |
+| Fault confinement | No | No | No | Yes |
+
+## 18. CAN driver architecture
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 290" width="100%" style="display:block;max-width:760px;margin:auto" role="img"><rect x="45" y="4" width="250" height="43" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="170" y="21" text-anchor="middle" font-size="13" fill="currentColor">Application</text><text x="170" y="36" text-anchor="middle" font-size="10" fill="currentColor">Vehicle control / Sensor data</text><path d="M170 47v10m-4 -4 4 4 4 -4" stroke="currentColor" stroke-width="2" fill="none"/><rect x="45" y="62" width="250" height="43" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="170" y="79" text-anchor="middle" font-size="13" fill="currentColor">CAN driver / HAL</text><text x="170" y="94" text-anchor="middle" font-size="10" fill="currentColor">Init, transmit, receive, callbacks</text><path d="M170 105v10m-4 -4 4 4 4 -4" stroke="currentColor" stroke-width="2" fill="none"/><rect x="45" y="120" width="250" height="43" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="170" y="137" text-anchor="middle" font-size="13" fill="currentColor">CAN controller</text><text x="170" y="152" text-anchor="middle" font-size="10" fill="currentColor">TX mailbox, RX FIFO, filters</text><path d="M170 163v10m-4 -4 4 4 4 -4" stroke="currentColor" stroke-width="2" fill="none"/><rect x="45" y="178" width="250" height="43" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="195" text-anchor="middle" font-size="13" fill="currentColor">CAN transceiver</text><text x="170" y="210" text-anchor="middle" font-size="10" fill="currentColor">TXD / RXD to CAN_H / CAN_L</text><path d="M170 221v10m-4 -4 4 4 4 -4" stroke="currentColor" stroke-width="2" fill="none"/><rect x="45" y="236" width="250" height="43" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="170" y="253" text-anchor="middle" font-size="13" fill="currentColor">Physical CAN bus</text><text x="170" y="268" text-anchor="middle" font-size="10" fill="currentColor">Differential communication</text></svg></div>
+
+Typical CAN driver responsibilities include controller initialization, baud rate configuration, acceptance filter configuration, TX mailbox management, RX FIFO handling, interrupts, error handling and bus-off recovery.
+
+## 19. CAN in embedded Linux – SocketCAN
+
+Linux exposes CAN controllers as network interfaces using SocketCAN. Applications communicate using standard socket APIs.
+
+Configure CAN at 500 kbps:
+
+```bash
+sudo ip link set can0 down
+sudo ip link set can0 type can bitrate 500000
+sudo ip link set can0 up
+```
+
+Transmit a CAN frame:
+
+```bash
+cansend can0 123#11223344
+```
+
+Receive CAN frames:
+
+```bash
+candump can0
+```
+
+Check CAN controller state and statistics:
+
+```bash
+ip -details -statistics link show can0
+```
+
+Enable automatic bus-off restart after 100 ms, if supported:
+
+```bash
+sudo ip link set can0 down
+sudo ip link set can0 type can restart-ms 100
+sudo ip link set can0 up
+```
+
+#### CAN transmission using C in Linux
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/socket.h>
+#include <net/if.h>
+#include <linux/can.h>
+#include <linux/can/raw.h>
+
+int main(void)
+{
+    int fd = socket(PF_CAN, SOCK_RAW, CAN_RAW);
+
+    if (fd < 0)
+        return 1;
+
+    struct sockaddr_can addr = {0};
+
+    addr.can_family = AF_CAN;
+    addr.can_ifindex = if_nametoindex("can0");
+
+    if (!addr.can_ifindex ||
+        bind(fd, (struct sockaddr *)&addr,
+             sizeof(addr)) < 0) {
+        close(fd);
+        return 1;
+    }
+
+    struct can_frame frame = {0};
+
+    frame.can_id = 0x123;
+    frame.can_dlc = 2;
+    frame.data[0] = 0xAA;
+    frame.data[1] = 0xBB;
+
+    // Transmit CAN frame
+    if (write(fd, &frame, sizeof(frame))
+        != sizeof(frame)) {
+        close(fd);
+        return 1;
+    }
+
+    close(fd);
+    return 0;
+}
+```
+
+## 20. Most frequently asked CAN interview questions
+
+| Interview question | Short answer |
+|---|---|
+| Is CAN synchronous or asynchronous? | Asynchronous, with bit synchronization. |
+| Is CAN full-duplex? | No, half-duplex. |
+| Who is the master in CAN? | There is no dedicated master. |
+| How are slaves selected? | CAN uses message IDs and acceptance filters, not slave selection. |
+| Which CAN ID has the highest priority? | 0x000. |
+| What happens if two ECUs transmit simultaneously? | Non-destructive bitwise arbitration. |
+| Why does the lower ID win? | Dominant 0 overrides recessive 1. |
+| Is arbitration loss an error? | No. |
+| Can a high-priority message interrupt an ongoing frame? | No, it waits for the next arbitration opportunity. |
+| What is the maximum standard CAN ID? | 0x7FF. |
+| What is the maximum extended CAN ID? | 0x1FFFFFFF. |
+| How many standard identifiers exist? | 2048 possible identifiers, though higher-layer protocols may reserve some. |
+| Maximum Classical CAN payload? | 8 bytes. |
+| Maximum CAN FD payload? | 64 bytes. |
+| Why is CAN differential? | To improve noise immunity. |
+| Why are twisted-pair wires used? | To reduce electromagnetic interference. |
+| Why is CAN terminated? | To reduce signal reflections. |
+| What is CAN bus idle state? | Recessive. |
+| How does CAN detect corrupted data? | CRC and other error detection mechanisms. |
+| Classical CAN CRC size? | 15-bit CRC sequence. |
+| CAN FD CRC size? | 17 or 21 bits, depending on payload length. |
+| What is DLC? | Data Length Code. |
+| What is RTR? | Remote Transmission Request. |
+| What is IDE? | Identifier Extension bit. |
+| What is ACK? | Acknowledgment. |
+| What is BRS? | Bit Rate Switch in CAN FD. |
+| What is ESI? | Error State Indicator in CAN FD. |
+| What is a CAN mailbox? | Hardware storage for transmitting or receiving messages. |
+| What is an acceptance filter? | Hardware filtering of incoming CAN identifiers. |
+| What happens when no receiver is connected? | ACK errors and normally repeated transmission attempts. |
+| What happens if the TX mailbox is full? | Driver must wait, queue or reject the transmission request. |
+| Can a CAN receiver acknowledge a filtered-out message? | Yes, if the frame was received correctly. |
+| Does CAN provide encryption? | No, not natively. |
+| Does CAN define application-level byte order? | No, it is defined by the application or higher-layer protocol. |
+| Does CAN guarantee real-time communication? | Priority-based access supports bounded latency when the network is properly designed. |
+| How many nodes can connect? | Depends on electrical loading, transceivers and bus timing. |
+
+## 21. Advanced CAN interview questions
+
+**What happens if two ECUs transmit the same ID?**
+
+If their complete transmitted bitstreams are identical, both can transmit simultaneously. If their data differs after arbitration, bit errors can occur. Normally, a network is designed to avoid conflicting producers for the same message ID.
+
+**What is CAN bus starvation?**
+
+Continuous high-priority traffic can delay lower-priority messages indefinitely.
+
+**What is a DBC file?**
+
+A CAN database file that describes message IDs, signals, bit positions, scaling factors, offsets, units and other decoding information.
+
+**What is CAN bus load?**
+
+The percentage of available bus transmission time occupied by CAN traffic.
+
+**Bus Load = (Occupied bus time / Total observation time) × 100**
+
+**What is CANopen?**
+
+A higher-layer CAN protocol commonly used in industrial automation.
+
+**What is SAE J1939?**
+
+A higher-layer protocol commonly used in trucks, buses and heavy vehicles, primarily using 29-bit identifiers.
+
+**What is ISO-TP?**
+
+ISO 15765-2 transport protocol, which enables transmission of messages larger than a single CAN frame.
+
+**What is UDS?**
+
+Unified Diagnostic Services (ISO 14229), used for ECU diagnostics, fault-code reading, configuration and firmware programming. UDS can run over ISO-TP on CAN.
+
+**What is the difference between a CAN controller and a CAN transceiver?**
+
+The controller implements the CAN protocol. The transceiver implements the physical electrical interface.
+
+## 22. How to debug CAN communication issues
+
+| Problem | What to check |
+|---|---|
+| No communication | Power, wiring, bitrate and transceiver enable pin |
+| ACK errors | Other nodes, bitrate mismatch, silent mode |
+| Frequent CRC errors | Electrical noise, timing and wiring |
+| Bus-off | TEC, short circuits, termination and bit timing |
+| Missing messages | Acceptance filters and RX FIFO overflow |
+| Corrupted signals | DBC definition, byte order and scaling |
+| Communication works at low speed only | Cable length, termination, propagation delay |
+| High CPU usage | Interrupt frequency and hardware filters |
+| Delayed messages | Bus load and message priorities |
+| Intermittent failures | Loose connectors, grounding and EMI |
+
+Common debugging tools include oscilloscopes, CAN analyzers, Vector CANoe, CANalyzer, PCAN-View, SocketCAN and logic analyzers.
+
+## 23. Advantages and disadvantages of CAN
+
+| Advantages | Disadvantages |
+|---|---|
+| High reliability | Limited Classical CAN bandwidth |
+| Noise immunity | Small Classical CAN payload |
+| Multi-master communication | Low-priority message starvation |
+| Hardware error detection | No native encryption or authentication |
+| Automatic retransmission | Speed decreases with bus length |
+| Reduced wiring | More complex than UART or SPI |
+| Fault confinement | Requires suitable transceivers |
+
+## 24. Quick interview revision
+
+| Topic | Answer |
+|---|---|
+| Architecture | Multi-master, broadcast |
+| Physical interface | CAN_H + CAN_L |
+| Arbitration | Lower ID wins |
+| Dominant / Recessive | 0 / 1 |
+| Standard / Extended ID | 11 bits / 29 bits |
+| Classical CAN / CAN FD | 8 bytes / 64 bytes |
+| Termination | 120 Ω at each end |
+| Error detection | Bit, Stuff, CRC, Form, ACK |
+| Error Passive | TEC or REC ≥ 128 |
+| Bus Off | TEC ≥ 256 |
+| Bit stuffing | After 5 identical bits |
+| Linux interface | SocketCAN |
+
+**Best 30-second interview answer:**
+
+CAN is an asynchronous, multi-master, message-based serial communication protocol widely used in automotive and industrial embedded systems. It uses two differential signal wires, CAN_H and CAN_L, for reliable communication. Multiple ECUs share the same bus, and simultaneous transmissions are resolved through non-destructive bitwise arbitration, where the lower CAN identifier has higher priority. CAN provides hardware-based error detection, acknowledgment, automatic retransmission and fault confinement, making it suitable for reliable real-time embedded communication.
+
+<script>
+(function(){
+document.querySelectorAll('[data-can-arb]').forEach(function(el){
+ if(el.dataset.ready)return;el.dataset.ready='1';
+ var a=el.querySelector('[data-a]'),b=el.querySelector('[data-b]'),s=el.querySelector('[data-step]'),next=el.querySelector('[data-next]');
+ function draw(){
+ var av=parseInt(a.value,16),bv=parseInt(b.value,16),step=Number(s.value),out=el.querySelector('[data-status]');
+ if(!/^[0-9a-f]{1,3}$/i.test(a.value)||!/^[0-9a-f]{1,3}$/i.test(b.value)||av>2047||bv>2047){out.textContent='Enter valid 11-bit hexadecimal IDs (000–7FF).';el.querySelector('[data-bits]').textContent='';next.disabled=true;return;}
+ var aa=av.toString(2).padStart(11,'0').split(''),bb=bv.toString(2).padStart(11,'0').split(''),diff=aa.findIndex(function(v,i){return v!==bb[i];}),decided=diff>=0&&step>diff,win=av<bv?'A':'B';
+ var bus=aa.map(function(v,i){return i>=step?'·':diff>=0&&i>diff?(av<bv?v:bb[i]):v==='0'||bb[i]==='0'?'0':'1';});
+ el.querySelector('[data-bits]').textContent='ECU A   '+aa.map(function(v,i){return decided&&av>bv&&i>diff?'–':v;}).join(' ')+'\nECU B   '+bb.map(function(v,i){return decided&&bv>av&&i>diff?'–':v;}).join(' ')+'\nBUS     '+bus.join(' ');
+ out.textContent=decided?'ECU '+win+' wins — ID 0x'+Math.min(av,bv).toString(16).toUpperCase().padStart(3,'0')+'. Losing node transmitted recessive 1 but detected dominant 0 at identifier bit '+(10-diff)+'. It stops transmitting and retries later.':av===bv&&step===11?'Both identifiers are identical. Identifier arbitration alone cannot select a winner.':'Both nodes are participating in arbitration. Click Next bit to continue.';
+ next.disabled=step>=11;
+ }
+ [a,b].forEach(function(i){i.addEventListener('input',function(){s.value=0;draw();});});s.addEventListener('input',draw);next.addEventListener('click',function(){s.value=Math.min(11,Number(s.value)+1);draw();});el.querySelector('[data-reset]').addEventListener('click',function(){s.value=0;draw();});draw();
+});
+document.querySelectorAll('[data-can-calc]').forEach(function(el){
+ if(el.dataset.ready)return;el.dataset.ready='1';
+ var c=el.querySelector('[data-clock]'),b=el.querySelector('[data-brp]'),t1=el.querySelector('[data-t1]'),t2=el.querySelector('[data-t2]');
+ function draw(){var x=Number(t1.value),y=Number(t2.value),tq=1+x+y,rate=Number(c.value)*1000/(Number(b.value)*tq),sample=(1+x)*100/tq;
+ el.querySelector('[data-v1]').textContent=x;el.querySelector('[data-v2]').textContent=y;
+ el.querySelector('[data-result]').textContent=Number(c.value)>0&&Number(b.value)>0?Number(rate.toFixed(2))+' kbps | Sample point: '+sample.toFixed(1)+'% | Total bit time: '+tq+' TQ':'Enter a positive clock frequency and prescaler.';
+ var spans=el.querySelector('[data-bar]').children;spans[1].style.flex=x;spans[2].style.flex=y;
+ }[c,b,t1,t2].forEach(function(i){i.addEventListener('input',draw);});draw();
+});
+})();
+</script>
+
+
 ### Compare UART, SPI and I2C. {E}
 UART, SPI and I2C are serial communication interfaces widely used to connect microcontrollers to sensors, displays, memory and other devices.
 
