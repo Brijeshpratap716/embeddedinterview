@@ -37,12 +37,39 @@
     <a href="/privacy/">Privacy policy</a>`;
   document.body.append(dialog);
   const key = "ei-account-v1";
+  const authKey = "ei-account-auth-v1";
   function get(session, name, fallback) {
     try { return JSON.parse((session ? sessionStorage : localStorage).getItem(name)) ?? fallback; }
     catch { return fallback; }
   }
   function guest() { return {done:get(false,"ei-done",{}),best:get(false,"ei-quiz-best",null)}; }
-  let session = get(true,key,null), state = session?.state || guest();
+  // Share only authentication across tabs; keep each tab's pending progress
+  // separate so concurrent sync requests cannot overwrite each other's queue.
+  function sharedAuth() {
+    try {
+      const raw = localStorage.getItem(authKey);
+      return raw === null ? undefined : JSON.parse(raw);
+    } catch { return undefined; }
+  }
+  function writeAuth(auth) {
+    try { localStorage.setItem(authKey, JSON.stringify(auth)); }
+    catch { /* Fall back to this tab's session storage. */ }
+  }
+  function sameAuth(a,b) { return !!a && !!b && a.token === b.token && a.account === b.account; }
+  function credentials(s) { return {token:s.token,kind:s.kind,account:s.account}; }
+  function makeSession(auth) {
+    return {...auth,state:{done:{},best:null},items:{},best:null};
+  }
+  const cached = get(true,key,null);
+  let auth = sharedAuth();
+  // Migrate an existing tab session on first use. A stored null is an
+  // explicit sign-out, not an invitation to restore an old tab's token.
+  if (auth === undefined && cached) {
+    auth = credentials(cached);
+    writeAuth(auth);
+  }
+  let session = auth ? (sameAuth(cached,auth) ? cached : makeSession(auth)) : null;
+  let state = session?.state || guest();
   let mode = "login", syncing = false, authBusy = false, googleStarted = false;
   const error = msg => { $("accountError").textContent = msg; };
   const emit = name => document.dispatchEvent(new Event("ei:"+name));
@@ -78,11 +105,13 @@
     }
     return response.json();
   }
-  function expire() {
+  function savePending() {
     if (!session) return;
     if (Object.keys(session.items).length || session.best !== null) {
       try { sessionStorage.setItem("ei-pending-"+session.account, JSON.stringify({items:session.items,best:session.best})); } catch {}
     }
+  }
+  function clearSession() {
     session = null;
     state = guest();
     persist();
@@ -92,6 +121,29 @@
     paint();
     window.google?.accounts?.id.disableAutoSelect();
     emit("progress"); emit("account");
+  }
+  function expire() {
+    if (!session) return;
+    const auth = sharedAuth();
+    savePending();
+    // A delayed 401 or logout must not clear another tab's newer login.
+    if (auth === undefined || sameAuth(session,auth)) writeAuth(null);
+    clearSession();
+    reconcileAuth();
+  }
+  function reconcileAuth() {
+    const auth = sharedAuth();
+    if (auth === undefined || sameAuth(session,auth) || (!session && !auth)) return;
+    savePending();
+    if (!auth) { clearSession(); return; }
+    session = makeSession(auth);
+    state = session.state;
+    $("newRecovery").hidden = true;
+    $("recoveryValue").textContent = "";
+    try { sessionStorage.removeItem("ei-review-session"); } catch {}
+    persist(); paint(); error("");
+    emit("account"); emit("progress");
+    sync();
   }
   async function sync() {
     const current = session;
@@ -119,7 +171,7 @@
       if (current !== session) return;
       if (e.status === 401) { expire(); error("Session expired. Sign in again."); }
       else { $("syncState").textContent = "Sync paused. Reconnect and choose Sync now."; btn.dataset.pending = "true"; }
-    } finally { syncing = false; if (repeat) sync(); }
+    } finally { syncing = false; if (repeat || (session && session !== current)) sync(); }
   }
   function update(id,value) {
     if (id) { if (value) state.done[id]=1; else delete state.done[id]; }
@@ -150,6 +202,7 @@
       session = {token:auth.token,kind:auth.kind,account:auth.account,state,items,best};
       try { sessionStorage.removeItem("ei-pending-"+auth.account); } catch {}
       try { sessionStorage.removeItem("ei-review-session"); } catch {}
+      writeAuth(credentials(session));
       persist(); paint(); error("");
       $("newRecovery").hidden = !auth.recovery;
       $("recoveryValue").textContent = auth.recovery || "";
@@ -225,9 +278,18 @@
   $("syncNow").onclick=sync;
   btn.onclick=open;
   window.eiAccount={read:()=>state,mark:update,score:v=>update(null,v),token:()=>session?.token || "",open,logout,expire};
+  persist();
   paint();
   sync();
-  window.addEventListener("online",sync);
+  window.addEventListener("storage",e=>{
+    if (e.storageArea === localStorage && (e.key === authKey || e.key === null)) {
+      if (e.key === null && sharedAuth() === undefined) {
+        savePending();
+        if (session) clearSession();
+      } else reconcileAuth();
+    }
+  });
+  window.addEventListener("online",()=>{reconcileAuth();sync();});
   window.addEventListener("pageshow",e=>{if(e.persisted) location.reload();});
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden) sync();});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){reconcileAuth();sync();}});
 })();
