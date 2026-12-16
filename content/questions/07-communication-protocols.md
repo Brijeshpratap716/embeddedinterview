@@ -2539,6 +2539,482 @@ document.querySelectorAll('[data-modbus-calc]').forEach(function(el){
 </script>
 
 
+
+### all about PCI {M}
+
+# All About PCI (Peripheral Component Interconnect)
+
+## 1. What is PCI?
+
+**PCI (Peripheral Component Interconnect)** is a hardware communication bus standard used to connect peripheral devices to a processor-based system.
+
+It allows the CPU and peripheral devices to exchange data, access registers, generate interrupts and perform DMA transfers.
+
+Common PCI devices include graphics cards, Ethernet controllers, sound cards, storage controllers and USB controllers.
+
+PCI is commonly associated with two technologies:
+
+- **PCI:** Traditional parallel, shared-bus communication.
+- **PCIe (PCI Express):** Modern, high-speed, serial, point-to-point communication.
+
+## 2. Why do we need PCI?
+
+- High-speed communication between CPU and peripherals.
+- Automatic device detection and configuration.
+- Support for multiple peripheral devices.
+- Direct Memory Access (DMA).
+- Memory-mapped device registers.
+- Standardized hardware and driver interface.
+- Interrupt support.
+- Platform-independent device discovery.
+
+Unlike UART, SPI and I2C, PCI provides a complete architecture for peripheral discovery, configuration and high-speed data transfer.
+
+## 3. PCI architecture and multiple device connections
+
+Traditional PCI uses a **shared parallel bus**. All devices are connected to the same address, data and control lines.
+
+An arbiter decides which bus master can initiate a transaction.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 270" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="112" y="8" width="116" height="32" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="28" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">CPU</text><path d="M170 40V61" stroke="#64748b" stroke-width="2" fill="none"/><rect x="102" y="61" width="136" height="40" rx="6" fill="#6366f1" fill-opacity=".12" stroke="#6366f1"/><text x="170" y="78" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">PCI Host Bridge</text><text x="170" y="92" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Bus arbiter</text><path d="M170 101V139M55 139H285M55 139V184M170 139V184M285 139V184" stroke="#64748b" stroke-width="3" fill="none"/><text x="170" y="129" font-size="10" text-anchor="middle" fill="currentColor">Shared PCI bus</text><rect x="8" y="184" width="94" height="44" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="55" y="203" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Device 1</text><text x="55" y="217" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Ethernet</text><rect x="123" y="184" width="94" height="44" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="170" y="203" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Device 2</text><text x="170" y="217" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Audio</text><rect x="238" y="184" width="94" height="44" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="285" y="203" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Device 3</text><text x="285" y="217" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Storage</text><g><rect x="-19" y="-8" width="38" height="16" rx="4" fill="#2563eb"/><text y="3" font-size="8" fill="white" text-anchor="middle">0xA5</text><animateMotion path="M170 102 V139 H55 V180" dur="2.5s" repeatCount="indefinite"/></g><text x="170" y="253" font-size="10" text-anchor="middle" fill="currentColor">Data moving to selected target</text></svg></div>
+
+**Modern PCI Express (PCIe)**
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 260" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="22" y="9" width="113" height="33" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="78.5" y="29.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">CPU</text><rect x="205" y="9" width="113" height="33" rx="6" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="261.5" y="29.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">System RAM</text><path d="M78 42V55H170V67M261 42V55H170" stroke="#64748b" stroke-width="2" fill="none"/><rect x="100" y="67" width="140" height="36" rx="6" fill="#6366f1" fill-opacity=".12" stroke="#6366f1"/><text x="170" y="89" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Root Complex</text><path d="M170 103V114H55V186M170 114H229V130M229 163V173H170V186M229 173H285V186" stroke="#64748b" stroke-width="2" fill="none"/><text x="70" y="150" font-size="10" text-anchor="middle" fill="currentColor">x16</text><rect x="174" y="130" width="110" height="33" rx="6" fill="#6366f1" fill-opacity=".12" stroke="#6366f1"/><text x="229" y="150.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">PCIe Switch</text><rect x="8" y="186" width="94" height="38" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="55" y="209" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">GPU</text><rect x="123" y="186" width="94" height="38" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="170" y="209" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">NVMe SSD</text><rect x="238" y="186" width="94" height="38" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="285" y="209" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Ethernet</text><g><rect x="-19" y="-8" width="38" height="16" rx="4" fill="#2563eb"/><text y="3" font-size="8" fill="white" text-anchor="middle">TLP</text><animateMotion path="M170 104 V114 H55 V182" dur="2.2s" repeatCount="indefinite"/></g><g><rect x="-19" y="-8" width="38" height="16" rx="4" fill="#059669"/><text y="3" font-size="8" fill="white" text-anchor="middle">DMA</text><animateMotion path="M285 185 V173 H229 V114 H170 V55 H261 V42" dur="3s" repeatCount="indefinite"/></g><text x="170" y="248" font-size="10" text-anchor="middle" fill="currentColor">Independent point-to-point links</text></svg></div>
+
+Blue: CPU transaction. Green: device DMA.
+
+#### How are multiple slaves connected?
+
+In traditional PCI:
+
+- All devices share the same communication bus.
+- Each device has its own configuration space.
+- Devices recognize transactions based on address decoding.
+- Arbitration prevents multiple masters from controlling the bus simultaneously.
+- A peripheral can also become a bus master to perform DMA.
+
+In PCIe, devices are called **endpoints**. Multiple endpoints are connected through root ports and PCIe switches using independent links.
+
+## 4. Important PCI hardware signals
+
+| Signal | Purpose |
+|---|---|
+| CLK | Bus clock |
+| RST# | Reset |
+| AD[31:0] | Multiplexed address and data |
+| C/BE#[3:0] | Command and byte enable |
+| FRAME# | Indicates transaction start and duration |
+| IRDY# | Initiator ready |
+| TRDY# | Target ready |
+| DEVSEL# | Target selected |
+| REQ# | Bus ownership request |
+| GNT# | Bus ownership granted |
+| IDSEL | Configuration device selection |
+| STOP# | Target requests transaction termination |
+| PAR | Parity |
+| INTA#–INTD# | Legacy interrupts |
+
+The `#` indicates an active-low signal.
+
+## 5. How does traditional PCI work?
+
+Suppose the CPU wants to write `0xA5` to an Ethernet controller register.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0;text-align:center"><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">1. Bus arbitration — Initiator obtains bus ownership</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">2. Address phase — FRAME# = 0, address on AD lines</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">3. Target selection — Ethernet asserts DEVSEL#</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">4. Data phase — IRDY# = 0 and TRDY# = 0</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">5. Transaction completes — Data accepted and bus released</div></div>
+
+A data transfer occurs on a rising clock edge when both `IRDY#` and `TRDY#` are asserted. PCI also supports burst transfers, in which multiple data words follow a single address phase.
+
+## 6. PCI vs PCI Express
+
+| Feature | PCI | PCIe |
+|---|---|---|
+| Communication | Parallel | Serial |
+| Architecture | Shared bus | Point-to-point |
+| Direction | Half-duplex | Full-duplex |
+| Arbitration | Shared-bus arbitration | Packet and port arbitration |
+| Data format | Address/data phases | Packets |
+| Connections | Multiple shared devices | Dedicated links |
+| Interrupts | Mainly INTx, optional MSI | MSI/MSI-X, legacy INTx emulation |
+| Configuration space | 256 bytes | 4 KB per function |
+| DMA | Supported | Supported |
+| Performance | Lower | Much higher |
+
+## 7. PCIe lanes and speed
+
+One PCIe lane contains two differential pairs: one for transmission and one for reception.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 122" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="7" y="13" width="85" height="91" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="49.5" y="55.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Root</text><text x="49.5" y="69.5" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Complex</text><rect x="248" y="13" width="85" height="91" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="290.5" y="62.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Endpoint</text><path d="M92 30H248M92 40H248M238 27L247 35L238 43" stroke="#2563eb" stroke-width="2" fill="none"/><path d="M92 78H248M92 88H248M102 75L93 83L102 91" stroke="#059669" stroke-width="2" fill="none"/><text x="170" y="23" font-size="10" text-anchor="middle" fill="currentColor">TX+ / TX−</text><text x="170" y="72" font-size="10" text-anchor="middle" fill="currentColor">RX+ / RX−</text><text x="170" y="115" font-size="10" text-anchor="middle" fill="currentColor">One PCIe lane</text></svg></div>
+
+Common link widths are x1, x2, x4, x8 and x16.
+
+| Generation | Transfer rate/lane | Approx. bandwidth x16, one direction |
+|---|---:|---:|
+| PCIe 1.0 | 2.5 GT/s | 4 GB/s |
+| PCIe 2.0 | 5 GT/s | 8 GB/s |
+| PCIe 3.0 | 8 GT/s | 15.75 GB/s |
+| PCIe 4.0 | 16 GT/s | 31.5 GB/s |
+| PCIe 5.0 | 32 GT/s | 63 GB/s |
+| PCIe 6.0 | 64 GT/s | Up to 128 GB/s |
+| PCIe 7.0 | 128 GT/s | Up to 256 GB/s |
+
+These are theoretical rates; actual application throughput is lower due to protocol overhead.
+
+Traditional 32-bit, 33 MHz PCI provides approximately 133 MB/s of shared theoretical bandwidth.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 232" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><text x="5" y="20" font-size="10" fill="currentColor">PCI</text><rect x="58" y="9" height="14" width="1" rx="2" fill="#2563eb"/><text x="62.11689453125" y="20" font-size="9" fill="currentColor">0.133</text><text x="5" y="45" font-size="10" fill="currentColor">PCIe 1</text><rect x="58" y="34" height="14" width="3.515625" rx="2" fill="#2563eb"/><text x="65.515625" y="45" font-size="9" fill="currentColor">4</text><text x="5" y="70" font-size="10" fill="currentColor">PCIe 2</text><rect x="58" y="59" height="14" width="7.03125" rx="2" fill="#2563eb"/><text x="69.03125" y="70" font-size="9" fill="currentColor">8</text><text x="5" y="95" font-size="10" fill="currentColor">PCIe 3</text><rect x="58" y="84" height="14" width="13.8427734375" rx="2" fill="#2563eb"/><text x="75.8427734375" y="95" font-size="9" fill="currentColor">15.75</text><text x="5" y="120" font-size="10" fill="currentColor">PCIe 4</text><rect x="58" y="109" height="14" width="27.685546875" rx="2" fill="#2563eb"/><text x="89.685546875" y="120" font-size="9" fill="currentColor">31.5</text><text x="5" y="145" font-size="10" fill="currentColor">PCIe 5</text><rect x="58" y="134" height="14" width="55.37109375" rx="2" fill="#2563eb"/><text x="117.37109375" y="145" font-size="9" fill="currentColor">63</text><text x="5" y="170" font-size="10" fill="currentColor">PCIe 6</text><rect x="58" y="159" height="14" width="112.5" rx="2" fill="#2563eb"/><text x="174.5" y="170" font-size="9" fill="currentColor">128</text><text x="5" y="195" font-size="10" fill="currentColor">PCIe 7</text><rect x="58" y="184" height="14" width="225" rx="2" fill="#2563eb"/><text x="287" y="195" font-size="9" fill="currentColor">256</text><text x="170" y="222" font-size="10" text-anchor="middle" fill="currentColor">GB/s, one direction</text></svg></div>
+
+*Traditional PCI 32-bit/33 MHz versus PCIe x16 theoretical bandwidth, one direction.*
+
+## 8. What is PCI configuration space?
+
+Every PCI function has a standard configuration space that allows the BIOS and operating system to identify and configure it, even before its device driver is loaded.
+
+**PCI configuration space — Type 0 header**
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 373" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><text x="4" y="17" font-size="10" fill="currentColor">0x00</text><rect x="40" y="2" width="146" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="113" y="17" font-size="10" text-anchor="middle" fill="currentColor">Device ID</text><rect x="188" y="2" width="148" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="262" y="17" font-size="10" text-anchor="middle" fill="currentColor">Vendor ID</text><text x="4" y="40" font-size="10" fill="currentColor">0x04</text><rect x="40" y="25" width="146" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="113" y="40" font-size="10" text-anchor="middle" fill="currentColor">Status</text><rect x="188" y="25" width="148" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="262" y="40" font-size="10" text-anchor="middle" fill="currentColor">Command</text><text x="4" y="63" font-size="10" fill="currentColor">0x08</text><rect x="40" y="48" width="146" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="113" y="63" font-size="10" text-anchor="middle" fill="currentColor">Class Code</text><rect x="188" y="48" width="148" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="262" y="63" font-size="10" text-anchor="middle" fill="currentColor">Revision ID</text><text x="4" y="86" font-size="10" fill="currentColor">0x0C</text><rect x="40" y="71" width="146" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="113" y="86" font-size="10" text-anchor="middle" fill="currentColor">Header Type / BIST</text><rect x="188" y="71" width="148" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="262" y="86" font-size="10" text-anchor="middle" fill="currentColor">Latency / Cache</text><text x="4" y="109" font-size="10" fill="currentColor">0x10</text><rect x="40" y="94" width="296" height="21" rx="3" fill="#16a34a" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="188" y="109" font-size="10" text-anchor="middle" fill="currentColor">BAR 0</text><text x="4" y="132" font-size="10" fill="currentColor">0x14</text><rect x="40" y="117" width="296" height="21" rx="3" fill="#16a34a" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="188" y="132" font-size="10" text-anchor="middle" fill="currentColor">BAR 1</text><text x="4" y="155" font-size="10" fill="currentColor">0x18</text><rect x="40" y="140" width="296" height="21" rx="3" fill="#16a34a" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="188" y="155" font-size="10" text-anchor="middle" fill="currentColor">BAR 2</text><text x="4" y="178" font-size="10" fill="currentColor">0x1C</text><rect x="40" y="163" width="296" height="21" rx="3" fill="#16a34a" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="188" y="178" font-size="10" text-anchor="middle" fill="currentColor">BAR 3</text><text x="4" y="201" font-size="10" fill="currentColor">0x20</text><rect x="40" y="186" width="296" height="21" rx="3" fill="#16a34a" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="188" y="201" font-size="10" text-anchor="middle" fill="currentColor">BAR 4</text><text x="4" y="224" font-size="10" fill="currentColor">0x24</text><rect x="40" y="209" width="296" height="21" rx="3" fill="#16a34a" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="188" y="224" font-size="10" text-anchor="middle" fill="currentColor">BAR 5</text><text x="4" y="247" font-size="10" fill="currentColor">0x28</text><rect x="40" y="232" width="296" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="188" y="247" font-size="10" text-anchor="middle" fill="currentColor">CardBus CIS pointer</text><text x="4" y="270" font-size="10" fill="currentColor">0x2C</text><rect x="40" y="255" width="146" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="113" y="270" font-size="10" text-anchor="middle" fill="currentColor">Subsystem ID</text><rect x="188" y="255" width="148" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="262" y="270" font-size="10" text-anchor="middle" fill="currentColor">Subsystem Vendor ID</text><text x="4" y="293" font-size="10" fill="currentColor">0x30</text><rect x="40" y="278" width="296" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="188" y="293" font-size="10" text-anchor="middle" fill="currentColor">Expansion ROM BAR</text><text x="4" y="316" font-size="10" fill="currentColor">0x34</text><rect x="40" y="301" width="296" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="188" y="316" font-size="10" text-anchor="middle" fill="currentColor">Reserved / Capability pointer</text><text x="4" y="339" font-size="10" fill="currentColor">0x38</text><rect x="40" y="324" width="296" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="188" y="339" font-size="10" text-anchor="middle" fill="currentColor">Reserved</text><text x="4" y="362" font-size="10" fill="currentColor">0x3C</text><rect x="40" y="347" width="146" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="113" y="362" font-size="10" text-anchor="middle" fill="currentColor">Timing fields</text><rect x="188" y="347" width="148" height="21" rx="3" fill="#64748b" fill-opacity=".10" stroke="#94a3b8" stroke-opacity=".5"/><text x="262" y="362" font-size="10" text-anchor="middle" fill="currentColor">Interrupt pin / line</text></svg></div>
+
+*First 64 bytes of the configuration space for a normal PCI endpoint, simplified.*
+
+| Register | Purpose |
+|---|---|
+| Vendor ID | Identifies manufacturer |
+| Device ID | Identifies device |
+| Command | Enables MMIO, I/O and bus mastering |
+| Status | Device status |
+| Class Code | Identifies device category |
+| BAR | Describes device address resources |
+| Capability Pointer | Locates optional PCI capabilities |
+
+## 9. What is BAR (Base Address Register)?
+
+BAR tells the operating system about the address space required by a PCI device.
+
+For example, an Ethernet controller requires 4 KB of MMIO address space.
+
+The OS assigns the following illustrative address range:
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 214" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="15" y="8" width="310" height="34" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="29" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">CPU physical address space</text><path d="M170 42V63L165 56M170 63L175 56" stroke="#64748b" stroke-width="2" fill="none"/><rect x="15" y="64" width="310" height="34" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="85" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">BAR0 = 0xF0000000</text><path d="M170 98V119L165 112M170 119L175 112" stroke="#64748b" stroke-width="2" fill="none"/><rect x="15" y="120" width="310" height="22" fill="#64748b" fill-opacity=".07" stroke="#94a3b8" stroke-opacity=".5"/><text x="28" y="135" font-size="10" fill="currentColor">0xF0000000</text><text x="185" y="135" font-size="10" fill="currentColor">Control register</text><rect x="15" y="142" width="310" height="22" fill="#64748b" fill-opacity=".07" stroke="#94a3b8" stroke-opacity=".5"/><text x="28" y="157" font-size="10" fill="currentColor">0xF0000004</text><text x="185" y="157" font-size="10" fill="currentColor">Status register</text><rect x="15" y="164" width="310" height="22" fill="#64748b" fill-opacity=".07" stroke="#94a3b8" stroke-opacity=".5"/><text x="28" y="179" font-size="10" fill="currentColor">0xF0000008</text><text x="185" y="179" font-size="10" fill="currentColor">Data register</text><rect x="15" y="186" width="310" height="22" fill="#64748b" fill-opacity=".07" stroke="#94a3b8" stroke-opacity=".5"/><text x="28" y="201" font-size="10" fill="currentColor">0xF0000FFF</text><text x="185" y="201" font-size="10" fill="currentColor">End of 4 KB region</text></svg></div>
+
+The driver maps this address space into kernel virtual memory and accesses device registers using `readl()` and `writel()`.
+
+```c
+void __iomem *regs = pci_iomap(pdev, 0, 0);
+
+// Write control register
+writel(0x01, regs);
+
+// Read status register
+uint32_t status = readl(regs + 0x04);
+```
+
+A BAR can describe 32-bit memory, 64-bit memory or I/O port space.
+
+## 10. What is PCI enumeration?
+
+PCI enumeration is the process of discovering and configuring connected PCI devices.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0;text-align:center"><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Power ON / BIOS / UEFI</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Discover PCI buses and functions</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Read Vendor ID and Device ID</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Determine BAR size and assign resources</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Linux PCI subsystem matches driver</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Driver probe() → Device initialization</div></div>
+
+PCI devices are identified using **BDF (Bus, Device, Function)**.
+
+Example:
+
+```text
+0000:03:02.1
+
+0000 : PCI domain
+03   : Bus number
+02   : Device number
+1    : Function number
+```
+
+| Field | Bits | Maximum count |
+|---|---:|---:|
+| Bus | 8 | 256 |
+| Device | 5 | 32 |
+| Function | 3 | 8 |
+
+This is conventional BDF addressing. PCIe ARI extends function addressing.
+
+A Vendor ID of `0xFFFF` normally indicates that no function is present at the queried address.
+
+## 11. PCIe protocol layers
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0;text-align:center"><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c"><strong>Transaction Layer (TL)</strong><br>Memory, I/O and configuration requests<br>Creates TLPs</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c"><strong>Data Link Layer (DLL)</strong><br>Reliable delivery, error detection and replay<br>DLLPs, sequence numbers, ACK/NAK</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c"><strong>Physical Layer (PHY)</strong><br>Serialization, encoding and link training<br>Electrical transmission through differential pairs</div></div>
+
+- **TLP:** Transaction Layer Packet, carries requests, data and completions.
+- **DLLP:** Data Link Layer Packet, carries link management information.
+
+## 12. How does PCIe read and write data?
+
+<div data-pci-simulator style="margin:16px 0"><div style="display:flex;flex-wrap:wrap;gap:8px"><button type="button" data-pci-op="read" aria-pressed="true" style="padding:8px;border:1px solid #94a3b8;border-radius:6px;background:transparent;color:inherit;cursor:pointer">Memory read</button><button type="button" data-pci-op="write" aria-pressed="false" style="padding:8px;border:1px solid #94a3b8;border-radius:6px;background:transparent;color:inherit;cursor:pointer">Memory write</button><button type="button" data-pci-op="dma" aria-pressed="false" style="padding:8px;border:1px solid #94a3b8;border-radius:6px;background:transparent;color:inherit;cursor:pointer">DMA write</button></div><div data-pci-panel="read"><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 205" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="8" y="10" width="126" height="45" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="71" y="36.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Root Complex</text><rect x="206" y="10" width="126" height="45" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="269" y="36.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">PCIe Endpoint</text><path d="M71 55V195M269 55V195" stroke="#94a3b8" stroke-dasharray="4 4"/><path d="M71 91H269L261 85M269 91L261 97" stroke="#2563eb" stroke-width="2" fill="none"/><text x="170" y="78" font-size="10" text-anchor="middle" fill="currentColor">Memory Read TLP</text><g><rect x="-19" y="-8" width="38" height="16" rx="4" fill="#2563eb"/><text y="3" font-size="8" fill="white" text-anchor="middle">TLP</text><animateMotion path="M71 91H269" dur="1.8s" repeatCount="indefinite"/></g><path d="M269 147H71L79 141M71 147L79 153" stroke="#059669" stroke-width="2" fill="none"/><text x="170" y="134" font-size="10" text-anchor="middle" fill="currentColor">Completion with Data</text><g><rect x="-19" y="-8" width="38" height="16" rx="4" fill="#059669"/><text y="3" font-size="8" fill="white" text-anchor="middle">CplD</text><animateMotion path="M269 147H71" dur="1.8s" repeatCount="indefinite"/></g><text x="170" y="188" font-size="10" text-anchor="middle" fill="currentColor">Non-posted transaction</text></svg></div><p><strong>Memory read:</strong> CPU sends a read request. The endpoint returns a completion containing the requested data.</p></div><div data-pci-panel="write" style="display:none"><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 205" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="8" y="10" width="126" height="45" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="71" y="36.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Root Complex</text><rect x="206" y="10" width="126" height="45" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="269" y="36.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">PCIe Endpoint</text><path d="M71 55V195M269 55V195" stroke="#94a3b8" stroke-dasharray="4 4"/><path d="M71 91H269L261 85M269 91L261 97" stroke="#2563eb" stroke-width="2" fill="none"/><text x="170" y="78" font-size="10" text-anchor="middle" fill="currentColor">Memory Write TLP + Data</text><g><rect x="-19" y="-8" width="38" height="16" rx="4" fill="#2563eb"/><text y="3" font-size="8" fill="white" text-anchor="middle">TLP</text><animateMotion path="M71 91H269" dur="1.8s" repeatCount="indefinite"/></g><text x="170" y="188" font-size="10" text-anchor="middle" fill="currentColor">Posted transaction: no completion TLP</text></svg></div><p><strong>Memory write:</strong> CPU sends the address and data in a write TLP. No transaction-layer completion is required.</p></div><div data-pci-panel="dma" style="display:none"><div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 205" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="8" y="10" width="126" height="45" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="71" y="36.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Host RAM via RC</text><rect x="206" y="10" width="126" height="45" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="269" y="36.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">PCIe Endpoint</text><path d="M71 55V195M269 55V195" stroke="#94a3b8" stroke-dasharray="4 4"/><path d="M269 91H71L79 85M71 91L79 97" stroke="#2563eb" stroke-width="2" fill="none"/><text x="170" y="78" font-size="10" text-anchor="middle" fill="currentColor">DMA Memory Write TLP</text><g><rect x="-19" y="-8" width="38" height="16" rx="4" fill="#2563eb"/><text y="3" font-size="8" fill="white" text-anchor="middle">TLP</text><animateMotion path="M269 91H71" dur="1.8s" repeatCount="indefinite"/></g><text x="170" y="188" font-size="10" text-anchor="middle" fill="currentColor">Posted transaction: no completion TLP</text></svg></div><p><strong>DMA write:</strong> The endpoint initiates a memory write to system RAM without the CPU copying the data.</p></div></div>
+<script>
+(function(){document.querySelectorAll('[data-pci-simulator]').forEach(function(el){el.querySelectorAll('[data-pci-op]').forEach(function(btn){btn.addEventListener('click',function(){var op=btn.getAttribute('data-pci-op');el.querySelectorAll('[data-pci-panel]').forEach(function(panel){panel.style.display=panel.getAttribute('data-pci-panel')===op?'':'none';});el.querySelectorAll('[data-pci-op]').forEach(function(b){b.setAttribute('aria-pressed',String(b===btn));});});});});})();
+</script>
+
+PCIe supports three important transaction categories:
+
+| Transaction | Description |
+|---|---|
+| Posted | No completion required, e.g. memory write |
+| Non-posted | Completion required, e.g. memory read |
+| Completion | Response to a non-posted request |
+
+## 13. How does DMA work in PCI?
+
+Suppose an Ethernet controller receives a network packet.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 190" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="115" y="8" width="110" height="35" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="29.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">CPU / Driver</text><rect x="7" y="117" width="126" height="43" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="70" y="135.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Ethernet</text><text x="70" y="149.5" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">DMA Engine</text><rect x="207" y="117" width="126" height="43" rx="6" fill="#d97706" fill-opacity=".12" stroke="#d97706"/><text x="270" y="135.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">RAM</text><text x="270" y="149.5" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">DMA Buffer</text><path d="M130 43L60 117" stroke="#2563eb" stroke-width="2" stroke-dasharray="4 3"/><path d="M83 117L160 43" stroke="#9333ea" stroke-width="2" stroke-dasharray="4 3"/><path d="M133 139H207" stroke="#16a34a" stroke-width="3" fill="none"/><text x="53" y="64" font-size="10" text-anchor="middle" fill="currentColor">1. Configure</text><text x="185" y="91" font-size="10" text-anchor="middle" fill="currentColor">3. Interrupt</text><text x="170" y="177" font-size="10" text-anchor="middle" fill="currentColor">2. Direct data transfer</text><g><rect x="-19" y="-8" width="38" height="16" rx="4" fill="#2563eb"/><text y="3" font-size="8" fill="white" text-anchor="middle">CFG</text><animateMotion path="M130 43L60 117" dur="3s" repeatCount="indefinite"/></g><g><rect x="-19" y="-8" width="38" height="16" rx="4" fill="#059669"/><text y="3" font-size="8" fill="white" text-anchor="middle">DATA</text><animateMotion path="M133 139H207" dur="1s" repeatCount="indefinite"/></g><g><rect x="-19" y="-8" width="38" height="16" rx="4" fill="#9333ea"/><text y="3" font-size="8" fill="white" text-anchor="middle">IRQ</text><animateMotion path="M83 117L160 43" dur="3s" repeatCount="indefinite"/></g></svg></div>
+
+1. Driver allocates and maps a DMA buffer.
+2. Driver programs the device with its DMA address.
+3. Device initiates data transfer into system RAM.
+4. Device generates an interrupt.
+5. Driver processes the received data.
+
+**Bus mastering** allows a PCI device to initiate transactions independently of the CPU.
+
+In Linux:
+
+```c
+pci_set_master(pdev);
+```
+
+This enables bus mastering for the PCI device.
+
+## 14. PCI interrupts: INTx, MSI and MSI-X
+
+| Feature | INTx | MSI | MSI-X |
+|---|---|---|---|
+| Mechanism | Legacy interrupt signal | Memory write message | Memory write message |
+| Shared interrupt | Possible | No | No |
+| Maximum vectors per function | One active pin | 32 | 2048 |
+| Independent vector configuration | No | Limited | Yes |
+| Modern usage | Legacy devices | Common | High-performance devices |
+
+MSI-X is particularly useful for GPUs, NVMe devices and Ethernet controllers with multiple hardware queues.
+
+## 15. Linux PCI driver initialization flow
+
+A typical Linux PCI driver uses the following APIs:
+
+| Linux API | Purpose |
+|---|---|
+| `pci_register_driver()` | Registers PCI driver |
+| `probe()` | Called when a matching device is found |
+| `pci_enable_device()` | Enables device resources |
+| `pci_request_regions()` | Reserves device resources |
+| `dma_set_mask_and_coherent()` | Configures DMA addressing capability |
+| `pci_set_master()` | Enables bus mastering |
+| `pci_iomap()` | Maps BAR into kernel virtual memory |
+| `pci_alloc_irq_vectors()` | Allocates interrupt vectors |
+| `request_irq()` | Registers interrupt handler |
+| `readl()` / `writel()` | Accesses hardware registers |
+| `remove()` | Releases device resources |
+
+#### Important Linux PCI source files
+
+```text
+drivers/pci/
+├── probe.c          Device enumeration
+├── pci.c            Core PCI functionality
+├── pci-driver.c     Driver matching
+├── access.c         Configuration access
+├── setup-res.c      Resource assignment
+├── setup-bus.c      Bus resource management
+├── msi/             MSI/MSI-X management
+├── controller/      Host controller drivers
+└── pcie/            PCIe-specific services
+```
+
+## 16. Top 30 PCI and PCIe interview questions
+
+| Question | Short answer |
+|---|---|
+| 1. What is PCI? | Standard peripheral interconnect. |
+| 2. PCI vs PCIe? | Parallel shared bus versus serial point-to-point links. |
+| 3. What is a root complex? | Connects the CPU/memory subsystem to PCIe. |
+| 4. What is an endpoint? | A peripheral such as a GPU or NIC. |
+| 5. What is a PCIe switch? | Routes transactions between PCIe ports. |
+| 6. What is a PCI bridge? | Connects PCI bus segments or hierarchies. |
+| 7. What is BAR? | Describes device memory or I/O resources. |
+| 8. What is BDF? | Bus, Device and Function. |
+| 9. What is enumeration? | Discovery and configuration of devices. |
+| 10. What is configuration space? | Standard device identification and control registers. |
+| 11. How does PCI detect devices? | Reads configuration space and Vendor IDs. |
+| 12. What is bus mastering? | Allows devices to initiate transactions. |
+| 13. What is DMA? | Direct data transfer between devices and memory. |
+| 14. What is MMIO? | Accessing device registers using memory addresses. |
+| 15. What is MSI? | Interrupt generated through a memory write message. |
+| 16. MSI vs MSI-X? | MSI-X supports more independently configurable vectors. |
+| 17. What is TLP? | Transaction Layer Packet. |
+| 18. What is DLLP? | Data Link Layer Packet. |
+| 19. What is a PCIe lane? | One TX and one RX differential pair. |
+| 20. What is PCIe x16? | A link containing 16 lanes. |
+| 21. What is LTSSM? | Link Training and Status State Machine. |
+| 22. What is flow control? | Credit-based mechanism preventing receiver-buffer overflow. |
+| 23. What is a posted transaction? | Transaction not requiring a completion. |
+| 24. What is IOMMU? | Translates and restricts device DMA addresses. |
+| 25. What is SR-IOV? | Exposes virtual functions from a physical PCIe function. |
+| 26. What is hot-plug? | Adding or removing supported devices while running. |
+| 27. What is AER? | Advanced Error Reporting. |
+| 28. What is ECAM? | Memory-mapped PCIe configuration access mechanism. |
+| 29. What is ASPM? | Active State Power Management. |
+| 30. What is FLR? | Function Level Reset. |
+
+## 17. Advanced scenario-based interview questions
+
+#### How does the OS determine BAR size?
+
+During resource discovery:
+
+1. Save the original BAR value and disable relevant address decoding.
+2. Write all ones into the BAR.
+3. Read back the implemented address bits.
+4. Mask the attribute bits.
+5. Calculate the size using the inverted address mask plus one.
+6. Restore or assign the BAR value.
+
+Example:
+
+```text
+BAR address mask = 0xFFFFF000
+Size             = ~0xFFFFF000 + 1
+                 = 0x1000
+                 = 4096 bytes
+```
+
+A 64-bit BAR requires processing both BAR registers.
+
+#### What happens when two traditional PCI devices request the bus simultaneously?
+
+The arbiter grants bus ownership to one initiator. The other device waits until it receives its grant.
+
+PCIe does not use this shared electrical bus arbitration mechanism.
+
+#### What is PCIe link training?
+
+The LTSSM establishes communication, negotiates link width and speed, and brings the link into an operational state.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0;text-align:center"><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Detect</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Polling</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">Configuration</div><div style="padding:4px">↓</div><div style="border:1px solid #94a3b8;border-radius:6px;padding:9px;background:#64748b0c">L0 — Active communication</div></div>
+
+*Simplified successful link-training path.*
+
+Other important states include Recovery, L0s, L1, L2 and Disabled.
+
+#### What is the difference between BAR and configuration space?
+
+- **Configuration space:** Used for device discovery, identification and configuration.
+- **BAR-mapped space:** Used for accessing device-specific registers and memory.
+
+#### How does ECAM work?
+
+Each PCIe function is allocated a 4 KB configuration-space window.
+
+For an ECAM base corresponding to bus zero:
+
+```c
+address = ecam_base
+        + (bus << 20)
+        + (device << 15)
+        + (function << 12)
+        + offset;
+```
+
+The PCI host controller converts the access into a configuration transaction. Platform-specific addressing details may vary.
+
+#### What is the difference between DMA and MMIO?
+
+| MMIO | DMA |
+|---|---|
+| CPU initiates access | Device initiates access |
+| Normally device registers or memory | Normally system-memory buffers |
+| CPU executes load/store instructions | Device DMA engine performs transfer |
+| Used for control and configuration | Used for bulk data movement |
+
+#### How does IOMMU protect against faulty PCI devices?
+
+The IOMMU restricts which memory pages a device is permitted to access through DMA.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 170" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="7" y="50" width="92" height="50" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="53" y="72" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">PCIe Device</text><text x="53" y="86" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">DMA request</text><rect x="124" y="50" width="92" height="50" rx="6" fill="#8b5cf6" fill-opacity=".12" stroke="#8b5cf6"/><text x="170" y="72" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">IOMMU</text><text x="170" y="86" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Translation</text><rect x="241" y="8" width="92" height="55" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="287" y="32.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Allowed RAM</text><text x="287" y="46.5" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Accessible</text><rect x="241" y="101" width="92" height="55" rx="6" fill="#dc2626" fill-opacity=".12" stroke="#dc2626"/><text x="287" y="125.5" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Protected RAM</text><text x="287" y="139.5" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Blocked</text><path d="M99 75H124L117 69M124 75L117 81" stroke="#64748b" stroke-width="2" fill="none"/><path d="M216 64L241 35L231 37M241 35L239 45" stroke="#16a34a" stroke-width="2" fill="none"/><path d="M216 86L235 121" stroke="#dc2626" stroke-dasharray="4 3" stroke-width="2"/><path d="M230 115L240 125M240 115L230 125" stroke="#dc2626" stroke-width="2"/></svg></div>
+
+This is particularly important in virtualization, device passthrough and VFIO.
+
+#### What is SR-IOV?
+
+Single Root I/O Virtualization allows one physical PCIe function to expose multiple virtual functions.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg viewBox="0 0 340 190" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" xmlns="http://www.w3.org/2000/svg" role="img"><rect x="70" y="5" width="200" height="32" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="170" y="25" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Physical PCIe Ethernet Controller</text><path d="M170 37V47" stroke="#64748b" stroke-width="2" fill="none"/><rect x="90" y="47" width="160" height="30" rx="6" fill="#2563eb" fill-opacity=".12" stroke="#2563eb"/><text x="170" y="66" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">Physical Function (PF)</text><path d="M170 77V93M57 93H283M57 93V105M170 93V105M283 93V105" stroke="#64748b" stroke-width="2" fill="none"/><rect x="14" y="105" width="86" height="30" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="57" y="124" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">VF 1</text><path d="M57 135V151" stroke="#64748b" stroke-width="2" fill="none"/><rect x="14" y="151" width="86" height="30" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="57" y="170" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">VM 1</text><rect x="127" y="105" width="86" height="30" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="170" y="124" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">VF 2</text><path d="M170 135V151" stroke="#64748b" stroke-width="2" fill="none"/><rect x="127" y="151" width="86" height="30" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="170" y="170" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">VM 2</text><rect x="240" y="105" width="86" height="30" rx="6" fill="#16a34a" fill-opacity=".12" stroke="#16a34a"/><text x="283" y="124" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">VF 3</text><path d="M283 135V151" stroke="#64748b" stroke-width="2" fill="none"/><rect x="240" y="151" width="86" height="30" rx="6" fill="#64748b" fill-opacity=".12" stroke="#64748b"/><text x="283" y="170" font-size="11" font-weight="bold" text-anchor="middle" fill="currentColor">VM 3</text></svg></div>
+
+Each virtual machine can access its assigned virtual function with reduced hypervisor involvement.
+
+## 18. How to debug PCI devices in Linux?
+
+| Command | Purpose |
+|---|---|
+| `lspci` | List PCI devices |
+| `lspci -nn` | Display Vendor and Device IDs |
+| `lspci -vvv` | Detailed device capabilities |
+| `lspci -t` | Display PCI topology |
+| `lspci -k` | Show associated kernel drivers |
+| `lspci -xxx` | Dump conventional configuration space |
+| `lspci -xxxx` | Dump extended configuration space |
+| `dmesg \| grep -i pci` | Check PCI kernel logs |
+| `cat /proc/interrupts` | Check interrupt activity |
+| `ls /sys/bus/pci/devices/` | List PCI sysfs devices |
+
+#### Common PCI issues
+
+| Issue | Possible reason |
+|---|---|
+| Device not detected | Power, reset, reference clock or link-training failure |
+| Vendor ID returns `0xFFFF` | Device absent or configuration access failure |
+| Driver probe not called | Driver ID mismatch |
+| BAR allocation failed | Insufficient address space |
+| DMA not working | Bus mastering disabled, DMA mapping or IOMMU issue |
+| Interrupt not received | MSI configuration, masking or driver issue |
+| Low throughput | Reduced lane width or link speed |
+| Device intermittently disconnects | Signal integrity, power or link errors |
+| MMIO read fails | Invalid BAR mapping, device state or memory decoding disabled |
+
+## 19. PCI vs other communication protocols
+
+| Feature | UART | I2C | SPI | CAN | PCIe |
+|---|---|---|---|---|---|
+| Communication | Serial | Serial | Serial | Serial | Serial |
+| Topology | Point-to-point | Shared bus | Shared signals + CS | Multi-node bus | Switched hierarchy |
+| Clock | Asynchronous | Synchronous | Synchronous | Asynchronous bit synchronization | Embedded clock |
+| Addressing | None | Device address | Chip select | Message ID | BDF and memory address |
+| Standard enumeration | No | No | No | No | Yes |
+| Native bus mastering | No | No | No | No | Yes |
+| Typical application | Debug console | Sensors | Flash | Automotive | GPU, SSD, NIC |
+
+## 20. PCI — Quick interview revision
+
+- **PCI:** Parallel shared bus.
+- **PCIe:** Serial, full-duplex, point-to-point interconnect.
+- **BAR:** Device address resources.
+- **BDF:** Device identification.
+- **Enumeration:** Device discovery and configuration.
+- **MMIO:** CPU accessing device registers.
+- **DMA:** Device transferring data directly to or from memory.
+- **MSI/MSI-X:** Message-based interrupts.
+- **TLP:** Transaction packet.
+- **DLLP:** Link management packet.
+- **LTSSM:** Link training state machine.
+- **IOMMU:** DMA translation and protection.
+- **SR-IOV:** Hardware-assisted I/O virtualization.
+- **ECAM:** Configuration-space access.
+- **AER:** Error reporting.
+
+**One-line interview answer:** PCI is a standardized peripheral interconnect that provides device discovery, configuration, register access, DMA and interrupt support, while PCIe replaces the traditional shared parallel bus with high-speed serial, packet-based, point-to-point links.
+
+*The animated diagrams are simplified conceptual simulations, rather than actual hardware signal captures. PCIe bandwidth figures are theoretical, consistent with PCI-SIG specifications.*
+
+**References:** [PCI-SIG](https://pcisig.com/), [Linux PCI driver documentation](https://docs.kernel.org/PCI/pci.html), [Linux MSI driver guide](https://docs.kernel.org/PCI/msi-howto.html).
+
+
 ### Compare UART, SPI and I2C. {E}
 UART, SPI and I2C are serial communication interfaces widely used to connect microcontrollers to sensors, displays, memory and other devices.
 
