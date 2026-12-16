@@ -978,6 +978,439 @@ Official reference: [NXP I2C Bus Specification — UM10204](https://www.nxp.com/
 })();
 </script>
 
+
+### all about SPI {M}
+
+# All About SPI (Serial Peripheral Interface)
+
+## 1. What is SPI?
+
+SPI is a **synchronous, full-duplex, serial communication protocol** used to communicate between a controller (CPU/MCU) and peripheral devices.
+
+It was originally developed by Motorola and is commonly used in embedded systems for high-speed, short-distance communication.
+
+| Parameter | Description |
+|---|---|
+| Full form | Serial Peripheral Interface |
+| Communication | Synchronous |
+| Data transfer | Full-duplex |
+| Number of signals | Typically 4 |
+| Speed | Typically 1–50 MHz; can be higher |
+| Addressing | Chip select based |
+| Multiple peripherals | Supported |
+| Acknowledgement | No built-in ACK |
+| Clock generator | Master |
+| Hardware complexity | Low |
+
+## 2. Why do we use SPI?
+
+- High-speed communication compared to conventional I2C and UART.
+- Simultaneous transmission and reception.
+- No device addressing overhead.
+- Simple hardware implementation.
+- Suitable for transferring large amounts of data.
+
+**Applications:** Flash memory, EEPROM, ADC, DAC, TFT displays, SD cards, sensors, cameras and wireless modules.
+
+## 3. SPI signals
+
+| Signal | Full form | Direction |
+|---|---|---|
+| MOSI | Master Out Slave In | Master → Slave |
+| MISO | Master In Slave Out | Slave → Master |
+| SCLK | Serial Clock | Master → Slave |
+| CS/SS | Chip Select / Slave Select | Master → Slave |
+
+CS is typically active LOW.
+
+## 4. How does SPI work?
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div data-spi-live><strong>SPI live data transfer</strong><div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" data-spi-play>Pause</button><button type="button" data-spi-step>Step</button><button type="button" data-spi-reset>Reset</button></div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img"><rect x="5" y="25" width="85" height="184" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><rect x="270" y="25" width="85" height="184" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="47" y="45" text-anchor="middle" font-size="11" fill="currentColor">MASTER</text><text x="47" y="59" text-anchor="middle" font-size="11" fill="currentColor">MCU</text><text x="312" y="45" text-anchor="middle" font-size="11" fill="currentColor">SLAVE</text><text x="312" y="59" text-anchor="middle" font-size="11" fill="currentColor">Sensor</text><text x="47" y="122" text-anchor="middle" font-size="11" fill="currentColor">TX / RX</text><text x="312" y="122" text-anchor="middle" font-size="11" fill="currentColor">TX / RX</text><text x="180" y="25" text-anchor="middle" font-size="11" fill="#168b64">MOSI: 0xA5 →</text><text x="180" y="79" text-anchor="middle" font-size="11" fill="#4385d9">← MISO: 0x3C</text><text x="180" y="132" text-anchor="middle" font-size="11" fill="currentColor">SCLK →</text><text x="180" y="181" text-anchor="middle" font-size="11" fill="#d97706">CS → LOW (0)</text><path d="M90 46 H270 M264 42 L270 46 L264 50" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M90 100 H270 M96 96 L90 100 L96 104" fill="none" stroke="#4385d9" stroke-width="1.6" /><path d="M90 152 H100 V140 H110 V152 H120 V140 H130 V152 H140 V140 H150 V152 H160 V140 H170 V152 H180 V140 H190 V152 H200 V140 H210 V152 H220 V140 H230 V152 H240 V140 H250 V152 H270" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="M90 195 H270" fill="none" stroke="#d97706" stroke-width="1.6" /><g data-spi-mosi><rect x="94" y="37" width="18" height="18" rx="4" fill="#168b64"/><text x="103" y="50" text-anchor="middle" font-size="11" fill="white">1</text></g><g data-spi-miso><rect x="248" y="91" width="18" height="18" rx="4" fill="#4385d9"/><text x="257" y="104" text-anchor="middle" font-size="11" fill="white">0</text></g><circle data-spi-clock cx="102" cy="146" r="3" fill="#d97706"/><text x="180" y="228" text-anchor="middle" font-size="11" fill="currentColor">Both devices shift data simultaneously.</text></svg><div style="text-align:center" data-spi-status>Bit 1 of 8</div><small>Illustrative animation, not an electrical timing capture.</small></div></div>
+
+1. Master pulls the CS line LOW.
+2. Master generates the clock on SCLK.
+3. Master transmits data through MOSI.
+4. Slave simultaneously transmits data through MISO.
+5. Both devices sample data on the configured clock edge.
+6. After the transaction, master pulls CS HIGH.
+
+For an 8-bit transfer in standard single-data-rate SPI, eight clock cycles are required.
+
+**Example:**
+
+| Device | Transmitted | Received |
+|---|---|---|
+| Master | 0xA5 | 0x3C |
+| Slave | 0x3C | 0xA5 |
+
+Both devices exchange data using their shift registers.
+
+## 5. How are multiple slaves connected in SPI?
+
+MOSI, MISO and SCLK are shared among all slaves, but each slave normally has a separate CS line.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 310" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img"><rect x="8" y="63" width="82" height="219" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="49" y="91" text-anchor="middle" font-size="11" fill="currentColor">Master</text><rect x="258" y="13" width="84" height="82" rx="5" stroke="#168b64" fill="#168b64" fill-opacity=".10"/><text x="300" y="30" text-anchor="middle" font-size="11" fill="currentColor">Slave 1</text><path d="M124 44 H258" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M150 56 H258" fill="none" stroke="#4385d9" stroke-width="1.6" /><path d="M176 68 H258" fill="none" stroke="#d97706" stroke-width="1.6" /><text x="277" y="42" text-anchor="middle" font-size="8" fill="currentColor">MOSI</text><text x="277" y="54" text-anchor="middle" font-size="8" fill="currentColor">MISO</text><text x="277" y="66" text-anchor="middle" font-size="8" fill="currentColor">SCLK</text><text x="273" y="78" text-anchor="middle" font-size="8" fill="currentColor">CS</text><text x="310" y="89" text-anchor="middle" font-size="9" fill="#168b64">Selected</text><circle cx="124" cy="44" r="2.7" fill="#168b64"/><circle cx="150" cy="56" r="2.7" fill="#4385d9"/><circle cx="176" cy="68" r="2.7" fill="#d97706"/><path d="M90 208 H200 V80 H258" fill="none" stroke="#168b64" stroke-width="1.6" /><text x="63" y="211" text-anchor="middle" font-size="11" fill="currentColor">CS1=0</text><rect x="258" y="113" width="84" height="82" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="300" y="130" text-anchor="middle" font-size="11" fill="currentColor">Slave 2</text><path d="M124 144 H258" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M150 156 H258" fill="none" stroke="#4385d9" stroke-width="1.6" /><path d="M176 168 H258" fill="none" stroke="#d97706" stroke-width="1.6" /><text x="277" y="142" text-anchor="middle" font-size="8" fill="currentColor">MOSI</text><text x="277" y="154" text-anchor="middle" font-size="8" fill="currentColor">MISO</text><text x="277" y="166" text-anchor="middle" font-size="8" fill="currentColor">SCLK</text><text x="273" y="178" text-anchor="middle" font-size="8" fill="currentColor">CS</text><text x="310" y="189" text-anchor="middle" font-size="9" fill="#64748b">Inactive</text><circle cx="124" cy="144" r="2.7" fill="#168b64"/><circle cx="150" cy="156" r="2.7" fill="#4385d9"/><circle cx="176" cy="168" r="2.7" fill="#d97706"/><path d="M90 233 H220 V180 H258" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 3"/><text x="63" y="236" text-anchor="middle" font-size="11" fill="currentColor">CS2=1</text><rect x="258" y="213" width="84" height="82" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="300" y="230" text-anchor="middle" font-size="11" fill="currentColor">Slave 3</text><path d="M124 244 H258" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M150 256 H258" fill="none" stroke="#4385d9" stroke-width="1.6" /><path d="M176 268 H258" fill="none" stroke="#d97706" stroke-width="1.6" /><text x="277" y="242" text-anchor="middle" font-size="8" fill="currentColor">MOSI</text><text x="277" y="254" text-anchor="middle" font-size="8" fill="currentColor">MISO</text><text x="277" y="266" text-anchor="middle" font-size="8" fill="currentColor">SCLK</text><text x="273" y="278" text-anchor="middle" font-size="8" fill="currentColor">CS</text><text x="310" y="289" text-anchor="middle" font-size="9" fill="#64748b">Inactive</text><circle cx="124" cy="244" r="2.7" fill="#168b64"/><circle cx="150" cy="256" r="2.7" fill="#4385d9"/><circle cx="176" cy="268" r="2.7" fill="#d97706"/><path d="M90 258 H240 V280 H258" fill="none" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="4 3"/><text x="63" y="261" text-anchor="middle" font-size="11" fill="currentColor">CS3=1</text><path d="M90 113 H124 V244 M124 113 V44" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M90 137 H150 V256 M150 137 V56" fill="none" stroke="#4385d9" stroke-width="1.6" /><path d="M90 161 H176 V268 M176 161 V68" fill="none" stroke="#d97706" stroke-width="1.6" /><text x="62" y="116" text-anchor="middle" font-size="11" fill="#168b64">MOSI</text><text x="62" y="140" text-anchor="middle" font-size="11" fill="#4385d9">MISO</text><text x="62" y="164" text-anchor="middle" font-size="11" fill="#d97706">SCLK</text></svg><small>Three shared communication lines and three independent chip-select lines. Common ground omitted for clarity.</small></div>
+
+| Selected slave | CS1 | CS2 | CS3 |
+|---|---:|---:|---:|
+| Slave 1 | 0 | 1 | 1 |
+| Slave 2 | 1 | 0 | 1 |
+| Slave 3 | 1 | 1 | 0 |
+| No slave | 1 | 1 | 1 |
+
+Unselected slaves must keep their MISO output in a **high-impedance (Hi-Z) state** to avoid bus contention.
+
+For N independently selected slaves, typically N + 3 signal lines are required.
+
+## 6. What are CPOL and CPHA?
+
+SPI supports four operating modes based on clock polarity and clock phase.
+
+- **CPOL (Clock Polarity):** Determines the idle state of the clock.
+- **CPHA (Clock Phase):** Determines which clock edge is used to sample data.
+
+| Mode | CPOL | CPHA | Clock idle | Sampling edge |
+|---|---:|---:|---|---|
+| Mode 0 | 0 | 0 | LOW | Rising |
+| Mode 1 | 0 | 1 | LOW | Falling |
+| Mode 2 | 1 | 0 | HIGH | Falling |
+| Mode 3 | 1 | 1 | HIGH | Rising |
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div data-spi-timing><strong>Interactive SPI timing diagram</strong><div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"><label>SPI mode: <select data-spi-mode><option value="0">Mode 0</option><option value="1">Mode 1</option><option value="2">Mode 2</option><option value="3">Mode 3</option></select></label></div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 208" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img"><text x="15" y="39" text-anchor="middle" font-size="11" fill="currentColor">CS</text><path d="M48 28 H56 V44 H320 V28 H333" fill="none" stroke="#d97706" stroke-width="1.6" /><text x="19" y="77" text-anchor="middle" font-size="11" fill="currentColor">SCLK</text><path data-spi-wave fill="none" stroke="currentColor" stroke-width="1.8" d="M48 82 H68 V66 H84 V82 H100 V66 H116 V82 H132 V66 H148 V82 H164 V66 H180 V82 H196 V66 H212 V82 H228 V66 H244 V82 H260 V66 H276 V82 H292 V66 H308 V82 H333"/><g data-spi-samples></g><text x="18" y="122" text-anchor="middle" font-size="11" fill="currentColor">MOSI</text><g data-spi-bits="MOSI"><rect x="60" y="107" width="32" height="24" fill="#168b64" fill-opacity=".09" stroke="#168b64" stroke-width=".8"/><text x="76" y="123" text-anchor="middle" font-size="12" fill="#168b64">1</text><rect x="92" y="107" width="32" height="24" fill="#168b64" fill-opacity=".09" stroke="#168b64" stroke-width=".8"/><text x="108" y="123" text-anchor="middle" font-size="12" fill="#168b64">0</text><rect x="124" y="107" width="32" height="24" fill="#168b64" fill-opacity=".09" stroke="#168b64" stroke-width=".8"/><text x="140" y="123" text-anchor="middle" font-size="12" fill="#168b64">1</text><rect x="156" y="107" width="32" height="24" fill="#168b64" fill-opacity=".09" stroke="#168b64" stroke-width=".8"/><text x="172" y="123" text-anchor="middle" font-size="12" fill="#168b64">0</text><rect x="188" y="107" width="32" height="24" fill="#168b64" fill-opacity=".09" stroke="#168b64" stroke-width=".8"/><text x="204" y="123" text-anchor="middle" font-size="12" fill="#168b64">0</text><rect x="220" y="107" width="32" height="24" fill="#168b64" fill-opacity=".09" stroke="#168b64" stroke-width=".8"/><text x="236" y="123" text-anchor="middle" font-size="12" fill="#168b64">1</text><rect x="252" y="107" width="32" height="24" fill="#168b64" fill-opacity=".09" stroke="#168b64" stroke-width=".8"/><text x="268" y="123" text-anchor="middle" font-size="12" fill="#168b64">0</text><rect x="284" y="107" width="32" height="24" fill="#168b64" fill-opacity=".09" stroke="#168b64" stroke-width=".8"/><text x="300" y="123" text-anchor="middle" font-size="12" fill="#168b64">1</text></g><text x="18" y="164" text-anchor="middle" font-size="11" fill="currentColor">MISO</text><g data-spi-bits="MISO"><rect x="60" y="149" width="32" height="24" fill="#4385d9" fill-opacity=".09" stroke="#4385d9" stroke-width=".8"/><text x="76" y="165" text-anchor="middle" font-size="12" fill="#4385d9">0</text><rect x="92" y="149" width="32" height="24" fill="#4385d9" fill-opacity=".09" stroke="#4385d9" stroke-width=".8"/><text x="108" y="165" text-anchor="middle" font-size="12" fill="#4385d9">0</text><rect x="124" y="149" width="32" height="24" fill="#4385d9" fill-opacity=".09" stroke="#4385d9" stroke-width=".8"/><text x="140" y="165" text-anchor="middle" font-size="12" fill="#4385d9">1</text><rect x="156" y="149" width="32" height="24" fill="#4385d9" fill-opacity=".09" stroke="#4385d9" stroke-width=".8"/><text x="172" y="165" text-anchor="middle" font-size="12" fill="#4385d9">1</text><rect x="188" y="149" width="32" height="24" fill="#4385d9" fill-opacity=".09" stroke="#4385d9" stroke-width=".8"/><text x="204" y="165" text-anchor="middle" font-size="12" fill="#4385d9">1</text><rect x="220" y="149" width="32" height="24" fill="#4385d9" fill-opacity=".09" stroke="#4385d9" stroke-width=".8"/><text x="236" y="165" text-anchor="middle" font-size="12" fill="#4385d9">1</text><rect x="252" y="149" width="32" height="24" fill="#4385d9" fill-opacity=".09" stroke="#4385d9" stroke-width=".8"/><text x="268" y="165" text-anchor="middle" font-size="12" fill="#4385d9">0</text><rect x="284" y="149" width="32" height="24" fill="#4385d9" fill-opacity=".09" stroke="#4385d9" stroke-width=".8"/><text x="300" y="165" text-anchor="middle" font-size="12" fill="#4385d9">0</text></g><text x="76" y="15" text-anchor="middle" font-size="9" fill="currentColor">B7</text><text x="108" y="15" text-anchor="middle" font-size="9" fill="currentColor">B6</text><text x="140" y="15" text-anchor="middle" font-size="9" fill="currentColor">B5</text><text x="172" y="15" text-anchor="middle" font-size="9" fill="currentColor">B4</text><text x="204" y="15" text-anchor="middle" font-size="9" fill="currentColor">B3</text><text x="236" y="15" text-anchor="middle" font-size="9" fill="currentColor">B2</text><text x="268" y="15" text-anchor="middle" font-size="9" fill="currentColor">B1</text><text x="300" y="15" text-anchor="middle" font-size="9" fill="currentColor">B0</text><path d="M65 195 H86" fill="none" stroke="#168b64" stroke-width="1.6" stroke-dasharray="3 3"/><text x="151" y="199" text-anchor="middle" font-size="10" fill="currentColor">Data sampling edge</text></svg><div data-spi-mode-status>CPOL = 0 (Idle LOW), CPHA = 0 (First edge). Sampling occurs on the rising clock edge.</div><small>Master and slave must use the same SPI mode.</small></div></div>
+
+## 7. Internal hardware architecture of SPI
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 218" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img"><rect x="5" y="8" width="137" height="200" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="73" y="27" text-anchor="middle" font-size="11" fill="currentColor">Master</text><rect x="22" y="39" width="103" height="32" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="73" y="52" text-anchor="middle" font-size="11" fill="currentColor">TX / RX Buffer</text><text x="73" y="64" text-anchor="middle" font-size="9" fill="currentColor">CPU / DMA</text><path d="M73 71 V91" fill="none" stroke="currentColor" stroke-width="1.6" /><text x="73" y="105" text-anchor="middle" font-size="11" fill="currentColor">Shift register</text><rect x="13" y="112" width="15" height="24" rx="5" stroke="#168b64" fill="#168b64" fill-opacity=".10"/><text x="20.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">1</text><rect x="28" y="112" width="15" height="24" rx="5" stroke="#168b64" fill="#168b64" fill-opacity=".10"/><text x="35.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">0</text><rect x="43" y="112" width="15" height="24" rx="5" stroke="#168b64" fill="#168b64" fill-opacity=".10"/><text x="50.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">1</text><rect x="58" y="112" width="15" height="24" rx="5" stroke="#168b64" fill="#168b64" fill-opacity=".10"/><text x="65.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">0</text><rect x="73" y="112" width="15" height="24" rx="5" stroke="#168b64" fill="#168b64" fill-opacity=".10"/><text x="80.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">0</text><rect x="88" y="112" width="15" height="24" rx="5" stroke="#168b64" fill="#168b64" fill-opacity=".10"/><text x="95.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">1</text><rect x="103" y="112" width="15" height="24" rx="5" stroke="#168b64" fill="#168b64" fill-opacity=".10"/><text x="110.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">0</text><rect x="118" y="112" width="15" height="24" rx="5" stroke="#168b64" fill="#168b64" fill-opacity=".10"/><text x="125.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">1</text><rect x="198" y="8" width="137" height="200" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="266" y="27" text-anchor="middle" font-size="11" fill="currentColor">Slave</text><rect x="215" y="39" width="103" height="32" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="266" y="52" text-anchor="middle" font-size="11" fill="currentColor">TX / RX Buffer</text><text x="266" y="64" text-anchor="middle" font-size="9" fill="currentColor">Peripheral logic</text><path d="M266 71 V91" fill="none" stroke="currentColor" stroke-width="1.6" /><text x="266" y="105" text-anchor="middle" font-size="11" fill="currentColor">Shift register</text><rect x="206" y="112" width="15" height="24" rx="5" stroke="#4385d9" fill="#4385d9" fill-opacity=".10"/><text x="213.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">0</text><rect x="221" y="112" width="15" height="24" rx="5" stroke="#4385d9" fill="#4385d9" fill-opacity=".10"/><text x="228.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">0</text><rect x="236" y="112" width="15" height="24" rx="5" stroke="#4385d9" fill="#4385d9" fill-opacity=".10"/><text x="243.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">1</text><rect x="251" y="112" width="15" height="24" rx="5" stroke="#4385d9" fill="#4385d9" fill-opacity=".10"/><text x="258.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">1</text><rect x="266" y="112" width="15" height="24" rx="5" stroke="#4385d9" fill="#4385d9" fill-opacity=".10"/><text x="273.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">1</text><rect x="281" y="112" width="15" height="24" rx="5" stroke="#4385d9" fill="#4385d9" fill-opacity=".10"/><text x="288.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">1</text><rect x="296" y="112" width="15" height="24" rx="5" stroke="#4385d9" fill="#4385d9" fill-opacity=".10"/><text x="303.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">0</text><rect x="311" y="112" width="15" height="24" rx="5" stroke="#4385d9" fill="#4385d9" fill-opacity=".10"/><text x="318.5" y="128" text-anchor="middle" font-size="11" fill="currentColor">0</text><path d="M133 119 H206 M201 115 L206 119 L201 123" fill="none" stroke="#168b64" stroke-width="1.6" /><text x="170" y="112" text-anchor="middle" font-size="9" fill="#168b64">MOSI</text><path d="M326 136 V153 H13 V136 M9 141 L13 136 L17 141" fill="none" stroke="#4385d9" stroke-width="1.6" /><text x="170" y="149" text-anchor="middle" font-size="9" fill="#4385d9">MISO</text><rect x="22" y="170" width="103" height="25" rx="5" stroke="#d97706" fill="#d97706" fill-opacity=".10"/><text x="73" y="186" text-anchor="middle" font-size="11" fill="currentColor">Clock generator</text><path d="M125 182 H266 V161" fill="none" stroke="#d97706" stroke-width="1.6" /><text x="170" y="177" text-anchor="middle" font-size="9" fill="#d97706">SCLK</text></svg></div>
+
+The SPI controller typically contains:
+
+- Transmit and receive registers.
+- Shift registers.
+- Clock generator and prescaler.
+- TX/RX FIFOs.
+- Control and status registers.
+- Interrupt controller interface.
+- DMA interface.
+
+The CPU writes data into the TX register or FIFO. The shift register serializes the data, while incoming bits are assembled and stored in the RX register or FIFO.
+
+## 8. SPI communication using polling, interrupt and DMA
+
+| Method | Working | Suitable for |
+|---|---|---|
+| Polling | CPU continuously checks status flags | Small transfers |
+| Interrupt | CPU is notified when data is ready | Medium-sized transfers |
+| DMA | DMA transfers data between RAM and SPI | Large transfers |
+
+**DMA data flow:**
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px"><div style="border:1px solid #94a3b8;border-radius:6px;padding:10px;text-align:center"><strong>RAM</strong><br/><small>TX/RX buffer</small></div><span aria-hidden="true">↔</span><div style="border:1px solid #94a3b8;border-radius:6px;padding:10px;text-align:center"><strong>DMA</strong><br/><small>Controller</small></div><span aria-hidden="true">↔</span><div style="border:1px solid #94a3b8;border-radius:6px;padding:10px;text-align:center"><strong>SPI</strong><br/><small>TX/RX FIFO</small></div><span aria-hidden="true">↔</span><div style="border:1px solid #94a3b8;border-radius:6px;padding:10px;text-align:center"><strong>Slave</strong><br/><small>Peripheral</small></div></div></div>
+
+CPU configures DMA and SPI, then receives a completion notification.
+
+DMA reduces CPU utilization and is particularly useful for displays, flash memory and continuous high-speed data transfers.
+
+## 9. SPI vs I2C vs UART
+
+| Feature | SPI | I2C | UART |
+|---|---|---|---|
+| Communication | Synchronous | Synchronous | Asynchronous |
+| Signals | 4 typically | 2 | 2 |
+| Duplex | Full | Half | Full |
+| Speed | High | Moderate | Typically lower |
+| Addressing | Chip select | Address based | None built-in |
+| ACK | No | Yes | No built-in |
+| Multiple slaves | Yes | Yes | Not natively |
+| Pull-up resistors | Normally no | Yes | Normally no |
+| Arbitration | No built-in | Supported | No built-in |
+| Hardware complexity | Low | Moderate | Low |
+
+## 10. SPI variants
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div style="display:flex;align-items:center;gap:12px;margin:8px 0"><div style="width:116px;flex-shrink:0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 66" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img"><rect x="2" y="3" width="26" height="60" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><rect x="92" y="3" width="26" height="60" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="15" y="35" text-anchor="middle" font-size="11" fill="currentColor">M</text><text x="105" y="35" text-anchor="middle" font-size="11" fill="currentColor">S</text><path d="M28 8 H92" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M28 58 H92" fill="none" stroke="#168b64" stroke-width="1.6" /></svg></div><div><strong>Standard SPI</strong><br/>One data line per direction; full-duplex possible.</div></div><div style="display:flex;align-items:center;gap:12px;margin:8px 0"><div style="width:116px;flex-shrink:0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 66" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img"><rect x="2" y="3" width="26" height="60" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><rect x="92" y="3" width="26" height="60" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="15" y="35" text-anchor="middle" font-size="11" fill="currentColor">M</text><text x="105" y="35" text-anchor="middle" font-size="11" fill="currentColor">S</text><path d="M28 8 H92" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M28 58 H92" fill="none" stroke="#168b64" stroke-width="1.6" /></svg></div><div><strong>Dual SPI</strong><br/>Two bidirectional data lines.</div></div><div style="display:flex;align-items:center;gap:12px;margin:8px 0"><div style="width:116px;flex-shrink:0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 66" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img"><rect x="2" y="3" width="26" height="60" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><rect x="92" y="3" width="26" height="60" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="15" y="35" text-anchor="middle" font-size="11" fill="currentColor">M</text><text x="105" y="35" text-anchor="middle" font-size="11" fill="currentColor">S</text><path d="M28 8 H92" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M28 24.666666666666668 H92" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M28 41.333333333333336 H92" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M28 58 H92" fill="none" stroke="#168b64" stroke-width="1.6" /></svg></div><div><strong>Quad SPI (QSPI)</strong><br/>Four bidirectional data lines; commonly used for NOR flash.</div></div><div style="display:flex;align-items:center;gap:12px;margin:8px 0"><div style="width:116px;flex-shrink:0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 66" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img"><rect x="2" y="3" width="26" height="60" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><rect x="92" y="3" width="26" height="60" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="15" y="35" text-anchor="middle" font-size="11" fill="currentColor">M</text><text x="105" y="35" text-anchor="middle" font-size="11" fill="currentColor">S</text><path d="M28 8 H92" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M28 15.142857142857142 H92" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M28 22.285714285714285 H92" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M28 29.428571428571427 H92" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M28 36.57142857142857 H92" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M28 43.714285714285715 H92" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M28 50.857142857142854 H92" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M28 58 H92" fill="none" stroke="#168b64" stroke-width="1.6" /></svg></div><div><strong>Octal SPI (OSPI)</strong><br/>Eight data lines for high-speed memory access.</div></div><small>Data lines shown only; clock and chip-select lines are omitted.</small></div>
+
+QSPI and OSPI are commonly used for **Execute In Place (XIP)**, allowing processors to execute instructions directly from compatible external flash memory.
+
+# Frequently asked SPI interview questions
+
+## 11. Basic interview questions
+
+**Q1. Why is SPI synchronous?**
+
+Because the master provides a common clock for synchronizing transmission and reception.
+
+**Q2. Why is SPI full-duplex?**
+
+It uses separate MOSI and MISO lines, allowing simultaneous transmission and reception.
+
+**Q3. Why is SPI faster than I2C?**
+
+SPI typically uses push-pull outputs, higher clock frequencies and has no mandatory addressing or acknowledgement overhead.
+
+**Q4. Does SPI require pull-up resistors?**
+
+Normally no. SPI uses push-pull outputs. A pull-up on active-low CS may be used to keep slaves deselected during startup.
+
+**Q5. Does SPI have device addressing?**
+
+No. Devices are normally selected using dedicated chip-select signals.
+
+**Q6. Does SPI provide acknowledgement?**
+
+No. Acknowledgement, CRC and error detection must be implemented by the device-specific protocol or hardware extensions.
+
+**Q7. Who generates the SPI clock?**
+
+The master.
+
+**Q8. Can a slave initiate communication?**
+
+No. A slave can use a separate interrupt or data-ready GPIO to request service from the master.
+
+**Q9. What is the maximum SPI speed?**
+
+There is no universal maximum. It depends on the controller, slave, PCB design, signal integrity and timing requirements.
+
+**Q10. Is SPI MSB-first or LSB-first?**
+
+Both are possible depending on the controller and peripheral configuration. MSB-first is common.
+
+## 12. Intermediate interview questions
+
+**Q11. What happens if two slaves are selected simultaneously?**
+
+Both may drive MISO simultaneously, causing bus contention, corrupted data and potentially excessive current.
+
+**Q12. What happens if CPOL or CPHA is incorrect?**
+
+Data may be sampled on the wrong clock edge, resulting in corrupted or shifted data.
+
+**Q13. Why are dummy bytes required in SPI?**
+
+The master must generate clock cycles to receive data. It often transmits dummy bytes such as `0x00` or `0xFF` while reading from the slave.
+
+**Q14. Can SPI operate in half-duplex mode?**
+
+Yes. Some devices use a shared bidirectional data line, often called 3-wire SPI.
+
+**Q15. What is SPI daisy chaining?**
+
+Multiple compatible slaves are connected in series using a common clock and chip select.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 125" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img"><rect x="5" y="22" width="70" height="38" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="40" y="45" text-anchor="middle" font-size="11" fill="currentColor">Master</text><rect x="91" y="22" width="70" height="38" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="126" y="45" text-anchor="middle" font-size="11" fill="currentColor">Slave 1</text><rect x="177" y="22" width="70" height="38" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="212" y="45" text-anchor="middle" font-size="11" fill="currentColor">Slave 2</text><rect x="263" y="22" width="70" height="38" rx="5" stroke="#64748b" fill="#64748b" fill-opacity=".10"/><text x="298" y="45" text-anchor="middle" font-size="11" fill="currentColor">Slave 3</text><path d="M75 41 H91 l-5 -4 m5 4 l-5 4" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M161 41 H177 l-5 -4 m5 4 l-5 4" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M247 41 H263 l-5 -4 m5 4 l-5 4" fill="none" stroke="#168b64" stroke-width="1.6" /><path d="M333 41 H338 V78 H40 V60 l-4 5 m4 -5 l4 5" fill="none" stroke="#4385d9" stroke-width="1.6" /><text x="178" y="73" text-anchor="middle" font-size="10" fill="#4385d9">Return data to master</text><path d="M20 60 V97 H298 V60 M126 60 V97 M212 60 V97" fill="none" stroke="#d97706" stroke-width="1.6" stroke-dasharray="4 2"/><text x="170" y="114" text-anchor="middle" font-size="10" fill="currentColor">Shared SCLK and CS (schematic)</text></svg></div>
+
+Data passes through each slave's shift register. The devices must explicitly support daisy chaining.
+
+**Q16. What is SPI bus contention?**
+
+When multiple devices drive the same signal line to conflicting logic levels.
+
+**Q17. What is the role of a clock prescaler?**
+
+It divides the peripheral input clock to generate the required SPI clock.
+
+**f_SPI = f_Peripheral / Prescaler**
+
+For example, 80 MHz peripheral clock with a prescaler of 8 generates a 10 MHz SPI clock.
+
+**Q18. How much time is required to transfer 8 bits at 10 MHz?**
+
+**T = 8 / (10 × 10⁶) = 0.8 µs**
+
+This excludes chip-select delays and other transaction overhead.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div data-spi-calc><strong>SPI transfer time calculator</strong><div style="margin:8px 0"><label>SPI clock frequency (MHz): <input data-spi-freq type="range" min="1" max="100" step="1" value="10"/> <output data-spi-freq-output>10</output> MHz</label></div><div style="margin:8px 0"><label>Data size (bytes): <input data-spi-bytes type="number" min="0" step="1" value="256" style="width:100px"/></label></div><div style="display:flex;gap:20px;flex-wrap:wrap"><div>Ideal transfer time<br/><strong data-spi-time>204.8 µs</strong></div><div>Single-direction throughput<br/><strong data-spi-rate>1.25 MB/s</strong></div></div><small>Standard SPI, one bit per clock per direction, excluding overhead.</small></div></div>
+
+**Q19. Does SPI have start and stop bits?**
+
+No. Transaction framing is normally controlled through CS and the generated clock cycles.
+
+**Q20. Can multiple masters use SPI?**
+
+It is possible with additional coordination, but standard SPI does not provide built-in multi-master arbitration.
+
+## 13. Advanced interview questions
+
+**Q21. What is SPI receive overrun?**
+
+New incoming data arrives before the previous data has been read, potentially causing data loss.
+
+**Q22. What is SPI transmit underrun?**
+
+The transmitter does not have new data available when required, particularly when operating as a slave.
+
+**Q23. How do you improve SPI performance?**
+
+Use DMA, FIFOs, higher supported clock frequencies, burst transfers, hardware chip select and QSPI/OSPI where applicable.
+
+**Q24. What are setup time and hold time?**
+
+- **Setup time:** Minimum duration for which data must be stable before the sampling edge.
+- **Hold time:** Minimum duration for which data must remain stable after the sampling edge.
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 155" width="100%" style="display:block;max-width:680px;margin:auto;color:inherit" role="img"><rect x="125" y="18" width="55" height="110" fill="#4385d9" opacity=".12"/><rect x="180" y="18" width="55" height="110" fill="#168b64" opacity=".12"/><text x="152" y="12" text-anchor="middle" font-size="10" fill="#4385d9">Setup time</text><text x="207" y="12" text-anchor="middle" font-size="10" fill="#168b64">Hold time</text><text x="27" y="52" text-anchor="middle" font-size="11" fill="currentColor">Clock</text><path d="M52 66 H180 V33 H327" fill="none" stroke="currentColor" stroke-width="1.6" /><text x="27" y="104" text-anchor="middle" font-size="11" fill="currentColor">Data</text><path d="M52 88 H99 L125 122 H235 L261 88 H327 M52 122 H99 L125 88 H235 L261 122 H327" fill="none" stroke="#4385d9" stroke-width="1.6" /><text x="180" y="109" text-anchor="middle" font-size="10" fill="currentColor">Stable data</text><path d="M180 18 V139" fill="none" stroke="#d97706" stroke-width="1.6" stroke-dasharray="4 3"/><text x="180" y="150" text-anchor="middle" font-size="10" fill="currentColor">Sampling edge</text></svg></div>
+
+**Q25. What is the difference between hardware CS and software CS?**
+
+Hardware CS is controlled automatically by the SPI controller. Software CS is controlled manually using a GPIO or driver logic.
+
+**Q26. Can SPI support 16-bit or 32-bit transfers?**
+
+Yes, depending on the controller and peripheral-supported word sizes. SPI is not restricted to 8-bit data.
+
+**Q27. Why is SPI unsuitable for long-distance communication?**
+
+High-frequency single-ended signals are susceptible to noise, capacitance, reflections and clock-to-data timing differences.
+
+**Q28. What are common SPI signal integrity issues?**
+
+Ringing, overshoot, undershoot, crosstalk, impedance mismatch and excessive capacitive loading.
+
+**Q29. What cache-related issues can occur with SPI DMA?**
+
+On non-coherent systems, DMA may read stale TX data or the CPU may read stale RX data. Proper DMA mapping and cache synchronization are required.
+
+**Q30. Does DMA completion mean the SPI transaction is complete?**
+
+Not necessarily. DMA may have finished filling the TX FIFO while the SPI controller is still shifting data. Check the controller's end-of-transfer or busy status before deasserting CS.
+
+## 14. How to debug SPI communication failure?
+
+| Problem | Possible cause |
+|---|---|
+| No SCLK | Clock disabled or incorrect configuration |
+| No MOSI data | TX register, pin multiplexing or DMA issue |
+| MISO always `0xFF` | Floating/pulled-high MISO or unselected slave |
+| MISO always `0x00` | Slave not responding or line held LOW |
+| Incorrect data | Wrong CPOL, CPHA or bit order |
+| First bit corrupted | CS setup time or timing mismatch |
+| Failure at high speed | Signal integrity or timing violation |
+| Intermittent corruption | Bus contention, overrun or electrical noise |
+| DMA data corruption | Buffer lifetime, cache or DMA configuration |
+| Slave not responding | Incorrect command, CS, reset or power supply |
+
+**Debugging tools:** Oscilloscope, logic analyzer, JTAG, register dump and software logs.
+
+## 15. SPI register read example
+
+Suppose a sensor has register `0x20`, and bit 7 of its command indicates a read operation.
+
+```c
+uint8_t spi_read_register(uint8_t reg)
+{
+    uint8_t data;
+
+    CS_LOW();
+
+    // Send register address with read bit
+    spi_transfer(reg | 0x80);
+
+    // Generate clock cycles to receive data
+    data = spi_transfer(0xFF);
+
+    CS_HIGH();
+
+    return data;
+}
+```
+
+Actual read/write command formats depend on the peripheral datasheet.
+
+## 16. SPI architecture in Linux kernel
+
+<div style="border:1px solid #94a3b8;border-radius:8px;padding:12px;margin:16px 0"><div style="display:flex;flex-direction:column;align-items:center;gap:4px"><div style="border:1px solid #94a3b8;border-radius:6px;padding:8px;width:90%;text-align:center"><strong>Userspace Application</strong><br/><small>read(), write(), ioctl()</small></div><span>↕</span><div style="border:1px solid #94a3b8;border-radius:6px;padding:8px;width:90%;text-align:center"><strong>SPI Protocol Driver / spidev</strong><br/><small>Device-specific communication</small></div><span>↕</span><div style="border:1px solid #94a3b8;border-radius:6px;padding:8px;width:90%;text-align:center"><strong>Linux SPI Core</strong><br/><small>drivers/spi/spi.c</small></div><span>↕</span><div style="border:1px solid #94a3b8;border-radius:6px;padding:8px;width:90%;text-align:center"><strong>SPI Controller Driver</strong><br/><small>Configures clock, FIFO, IRQ and DMA</small></div><span>↕</span><div style="border:1px solid #94a3b8;border-radius:6px;padding:8px;width:90%;text-align:center"><strong>SPI Hardware Controller</strong><br/><small>MOSI, MISO, SCLK, CS</small></div><span>↕</span><div style="border:1px solid #94a3b8;border-radius:6px;padding:8px;width:90%;text-align:center"><strong>SPI Peripheral</strong><br/><small>Sensor, Flash, ADC, Display</small></div></div></div>
+
+Important Linux SPI structures and APIs:
+
+| Structure / API | Purpose |
+|---|---|
+| `struct spi_device` | Represents an SPI peripheral |
+| `struct spi_controller` | Represents the SPI controller |
+| `struct spi_driver` | Peripheral driver |
+| `struct spi_transfer` | Individual data transfer |
+| `struct spi_message` | Collection of SPI transfers |
+| `spi_sync()` | Synchronous communication |
+| `spi_async()` | Asynchronous communication |
+| `spi_write()` | Write data |
+| `spi_read()` | Read data |
+| `spi_write_then_read()` | Write followed by read |
+| `spi_setup()` | Configure SPI device |
+
+#### Linux SPI Device Tree example
+
+```dts
+&spi0 {
+    status = "okay";
+
+    flash@0 {
+        compatible = "jedec,spi-nor";
+        reg = <0>;
+        spi-max-frequency = <10000000>;
+    };
+};
+```
+
+`reg` represents the chip-select index, and `spi-max-frequency` defines the maximum allowed clock frequency for that peripheral.
+
+#### Linux SPI driver read example
+
+```c
+static int sensor_read(struct spi_device *spi,
+                       u8 reg, u8 *value)
+{
+    u8 cmd = reg | 0x80;
+
+    return spi_write_then_read(spi,
+                               &cmd, 1,
+                               value, 1);
+}
+```
+
+The SPI core coordinates the write and read transfers with the controller driver.
+
+## 17. Advantages and disadvantages of SPI
+
+| Advantages | Disadvantages |
+|---|---|
+| High-speed communication | Requires more signal lines |
+| Full-duplex operation | No built-in acknowledgement |
+| Simple hardware | No built-in error detection |
+| Low protocol overhead | No standard device addressing |
+| DMA-friendly | Separate CS for each independent slave |
+| Flexible data size | No built-in multi-master arbitration |
+
+## 18. SPI interview answer in 30 seconds
+
+**SPI is a synchronous, full-duplex serial communication protocol that uses MOSI, MISO, SCLK and CS signals. The master generates the clock and selects the slave using chip select. Both master and slave exchange data simultaneously through shift registers. SPI supports four modes based on CPOL and CPHA. Multiple slaves can share the same communication lines with independent chip-select signals. SPI is widely used for high-speed communication with flash memory, sensors, ADCs and displays, and supports polling, interrupt and DMA-based transfers.**
+
+<script>
+(function () {
+  document.querySelectorAll('[data-spi-live]').forEach(function(root) {
+    if(root.dataset.ready) return; root.dataset.ready='1';
+    var a=root.querySelector('[data-spi-mosi]'), b=root.querySelector('[data-spi-miso]'), c=root.querySelector('[data-spi-clock]'), status=root.querySelector('[data-spi-status]'), play=root.querySelector('[data-spi-play]');
+    var pos=0, running=true;
+    function draw(){var bit=Math.min(7,Math.floor(pos/20));var x=(pos%20)/20*156; a.setAttribute('transform','translate('+x+' 0)');b.setAttribute('transform','translate('+(-x)+' 0)');c.setAttribute('cx',102+(pos%20)/20*148);a.querySelector('text').textContent='10100101'[bit];b.querySelector('text').textContent='00111100'[bit];status.textContent='Bit '+(bit+1)+' of 8 — MOSI: '+ '10100101'[bit]+' | MISO: '+'00111100'[bit];}
+    var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(reduced){running=false;play.textContent='Play';}
+    play.addEventListener('click',function(){running=!running;play.textContent=running?'Pause':'Play';});
+    root.querySelector('[data-spi-step]').addEventListener('click',function(){running=false;play.textContent='Play';pos=(Math.floor(pos/20)*20+20)%160;draw();});
+    root.querySelector('[data-spi-reset]').addEventListener('click',function(){pos=0;draw();});
+    draw();setInterval(function(){if(running&&root.isConnected){pos=(pos+1)%160;draw();}},45);
+  });
+  document.querySelectorAll('[data-spi-timing]').forEach(function(root){
+    if(root.dataset.ready)return;root.dataset.ready='1';
+    var select=root.querySelector('[data-spi-mode]');
+    function draw(){var mode=Number(select.value),p=mode>>1,h=mode&1,idle=p?66:82,active=p?82:66,d='M48 '+idle+' H60',samples='';
+      for(var i=0;i<8;i++){d+=' H'+(68+i*32)+' V'+active+' H'+(84+i*32)+' V'+idle;var x=60+i*32+(h?24:8);samples+='<line x1="'+x+'" y1="20" x2="'+x+'" y2="179" stroke="#16a34a" stroke-dasharray="3 4" opacity=".65"/><circle cx="'+x+'" cy="'+(h?idle:active)+'" r="3" fill="#16a34a"/>';}
+      root.querySelector('[data-spi-wave]').setAttribute('d',d+' H333');root.querySelector('[data-spi-samples]').innerHTML=samples;
+      root.querySelectorAll('[data-spi-bits]').forEach(function(group){Array.from(group.children).forEach(function(el,j){var i=Math.floor(j/2);if(el.tagName.toLowerCase()==='rect'){el.setAttribute('x',60+i*32+(h?8:0));el.setAttribute('width',h&&i===7?24:32);}else{el.setAttribute('x',76+i*32+(h?5:0));}});});
+      root.querySelector('[data-spi-mode-status]').textContent='CPOL = '+p+' (Idle '+(p?'HIGH':'LOW')+'), CPHA = '+h+' ('+(h?'Second':'First')+' edge). Sampling occurs on the '+(p===h?'rising':'falling')+' clock edge.';
+    }select.addEventListener('change',draw);draw();
+  });
+  document.querySelectorAll('[data-spi-calc]').forEach(function(root){if(root.dataset.ready)return;root.dataset.ready='1';var f=root.querySelector('[data-spi-freq]'),n=root.querySelector('[data-spi-bytes]');function draw(){var hz=Number(f.value),bytes=Math.max(0,Number(n.value)||0);root.querySelector('[data-spi-freq-output]').textContent=hz;root.querySelector('[data-spi-time]').textContent=(bytes*8/hz).toLocaleString(undefined,{maximumFractionDigits:3})+' µs';root.querySelector('[data-spi-rate]').textContent=hz/8+' MB/s';}f.addEventListener('input',draw);n.addEventListener('input',draw);draw();});
+})();
+</script>
+
 ### Compare UART, SPI and I2C. {E}
 UART, SPI and I2C are serial communication interfaces widely used to connect microcontrollers to sensors, displays, memory and other devices.
 
