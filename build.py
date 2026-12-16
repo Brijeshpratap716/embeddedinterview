@@ -615,6 +615,7 @@ def build_problems(problems):
 <link rel="stylesheet" href="../../static/ai-practice.css?v={ASSET_V}">
 <div class="ai-panel" id="ai-code-panel" data-api="{ai_api}" data-title="{html.escape(p["title"])}">
 <h2>AI Code Evaluation</h2>
+<div hidden>
 <p class="ai-muted">Quick feedback and a suggested solution. Tests are optional; AI feedback is advisory.</p>
 <details id="ai-run"><summary>Compiler and tests</summary><pre id="ai-current">Run tests to see results for this code.</pre><button class="ghost sm" id="ai-run-btn" type="button">Run tests</button></details>
 <div id="ai-access">
@@ -627,8 +628,9 @@ def build_problems(problems):
 <details id="ai-history"><summary>Review history <span id="ai-count"></span></summary><div id="ai-list"></div><button class="ghost sm" id="ai-clear">Delete review history</button></details>
 </div>
 <p class="ai-muted" id="ai-quota"></p>
+</div>
 <form id="ai-code-form">
-<p class="ai-muted" id="ai-review-notice">By clicking AI review, you send your code, problem and test observations to OpenAI for evaluation. <span id="ai-save-note">Guest submissions are not saved in review history.</span> Do not submit confidential code. <a href="../../privacy/">Privacy policy</a>.</p>
+<p hidden class="ai-muted" id="ai-review-notice">By clicking AI review, you send your code, problem and test observations to OpenAI for evaluation. <span id="ai-save-note">Guest submissions are not saved in review history.</span> Do not submit confidential code. <a href="../../privacy/">Privacy policy</a>.</p>
 <button class="btn" id="ai-code-submit" type="submit" disabled>AI review</button></form>
 <p id="ai-code-status" role="status" aria-live="polite">Checking AI availability…</p>
 <div id="ai-code-result" hidden>
@@ -648,8 +650,8 @@ def build_problems(problems):
 <section class="ide-right">
 <div class="workspace-label code-label"><span>&lt;/&gt; &nbsp; Code</span><span id="editorSaved">Saved locally</span></div>
 <div class="edtop"><select id="codeLang" aria-label="Programming language" title="Select programming language"><option value="c">C (GCC)</option><option value="cpp">C++ (G++)</option></select><span class="file" id="codeFile">solution.c</span>
-<span class="sp"></span><button class="ghost sm" id="resetCode" title="Restore the starter code">Reset</button><button class="ghost sm" id="copyCode">Copy</button><button class="btn run" id="runCode">▶ Run tests</button><button class="ghost sm" id="ai-code-open" type="button" aria-describedby="ai-toolbar-notice" title="Review sends your code to OpenAI">AI review</button></div>
-<p class="ai-toolbar-notice" id="ai-toolbar-notice">AI review sends code to OpenAI; signed-in reviews are saved. <a href="../../privacy/">Privacy</a></p>
+<span class="sp"></span><button class="ghost sm" id="resetCode" title="Restore the starter code">Reset</button><button class="ghost sm" id="copyCode">Copy</button><button class="btn run" id="runCode">▶ Run tests</button><button class="btn ai-review-primary" id="ai-code-open" type="button" aria-describedby="ai-toolbar-notice" title="Review sends your code to OpenAI">AI review</button></div>
+<p class="ai-toolbar-notice" id="ai-toolbar-notice">AI review sends code to OpenAI; signed-in reviews are saved for up to 30 days. Do not submit confidential code. <a href="../../privacy/">Privacy</a></p>
 <div class="edwrap"><pre class="gutter" id="gutter" aria-hidden="true">1</pre><div class="code-layer"><pre id="codeHighlight" aria-hidden="true"></pre><textarea id="code" aria-label="Solution code editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off">{html.escape(user_code)}</textarea></div></div>
 <div class="editor-footer"><span id="editorPosition">Ln 1, Col 1</span><span>Spaces: 4 · Ctrl / ⌘ + Space: suggest · Ctrl / ⌘ + Enter: run</span></div>
 <div class="test-panel">

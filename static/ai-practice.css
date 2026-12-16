@@ -134,3 +134,9 @@ body.iv-meeting-open{overflow:hidden}
 
 /* Compact one-click code review. */
 .ai-toolbar-notice{margin:0;padding:5px 12px;color:#a5b5c7;background:#111a25;font-size:11px;line-height:1.4}.ai-toolbar-notice a{color:#b6d9ff;text-decoration:underline}#ai-code-panel .ai-quick-score{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0}#ai-code-total{font-size:1.55rem;color:var(--accent);font-weight:800}#ai-code-panel .ai-quick-feedback p{margin:.45rem 0;line-height:1.45;overflow-wrap:anywhere}#ai-code-panel .ai-corrected-heading{justify-content:space-between;align-items:center;margin-top:12px}#ai-code-panel .ai-corrected-heading h3{margin:0}#ai-code-panel pre.ai-corrected-code{white-space:pre;overflow-wrap:normal;max-height:30rem;background:#0d1117;color:#e6edf3;font-family:var(--mono);line-height:1.55}#ai-code-panel .ai-corrected-code code{white-space:pre;color:inherit;background:transparent;padding:0}#ai-code-panel details{margin:.5rem 0}
+
+/* Highlight the one-click review action next to Run tests. */
+.edtop .ai-review-primary{background:#ffb020;color:#17202a!important;border:1px solid #ffc65c;border-radius:9px;padding:7px 18px;font-weight:700;box-shadow:0 0 0 2px #ffb02025;white-space:nowrap}
+.edtop .ai-review-primary:hover:not(:disabled){background:#ffc04d;box-shadow:0 0 0 3px #ffb02040}
+.edtop .ai-review-primary:focus-visible{outline:2px solid #ffdf99;outline-offset:3px}
+.edtop .ai-review-primary:disabled{opacity:.65;cursor:wait;box-shadow:none}
