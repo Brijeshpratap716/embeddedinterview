@@ -165,7 +165,7 @@
   function updateDomain() {
     const needsResume = domain.value === "resume";
     $("resume").required = needsResume;
-    $("file-label").textContent = needsResume ? "Resume (required)" : "Resume (optional)";
+    $("file-label").textContent = needsResume ? "Resume (required)" : "Resume (Recommended)";
     $("hint").textContent = domain.selectedOptions[0].dataset.hint;
   }
   domain.addEventListener("change", updateDomain);
