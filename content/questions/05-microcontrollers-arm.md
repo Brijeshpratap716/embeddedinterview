@@ -176,6 +176,580 @@ On standard Cortex-M exception entry, hardware stacks R0–R3, R12, LR, PC and x
 
 **Interview takeaway:** R0–R12 hold untyped bits; the instruction determines whether they represent data or addresses. Optional registers and features vary between Cortex-M cores.
 
+### Explain STM32 startup file in brief {M}
+
+#### STM32 Startup File
+
+The STM32 startup file (`startup_stm32xxxx.s`) is usually written in assembly and contains the initial code executed by the ARM Cortex-M processor after reset.
+
+Its main purpose is to initialize the execution environment before calling `main()`.
+
+#### 1. Startup sequence
+
+<div style="max-width:550px;margin:1rem auto;border:1px solid #94a3b8;border-radius:8px;padding:12px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 330" role="img" aria-label="Power ON / Reset then Load MSP from vector table then Execute Reset_Handler then Initialize .data and .bss sections then SystemInit() / C runtime initialization then main()" style="display:block;width:100%;height:auto"><rect x="20" y="3" width="300" height="37" rx="6" fill="#64748b" fill-opacity=".13" stroke="#64748b"/><text x="170" y="25.5" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">Power ON / Reset</text><path d="M170 40 v17 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="20" y="60" width="300" height="37" rx="6" fill="#64748b" fill-opacity=".13" stroke="#64748b"/><text x="170" y="82.5" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">Load MSP from vector table</text><path d="M170 97 v17 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="20" y="117" width="300" height="37" rx="6" fill="#64748b" fill-opacity=".13" stroke="#64748b"/><text x="170" y="139.5" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">Execute Reset_Handler</text><path d="M170 154 v17 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="20" y="174" width="300" height="37" rx="6" fill="#d97706" fill-opacity=".13" stroke="#d97706"/><text x="170" y="196.5" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">Initialize .data and .bss sections</text><path d="M170 211 v17 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="20" y="231" width="300" height="37" rx="6" fill="#2563eb" fill-opacity=".13" stroke="#2563eb"/><text x="170" y="253.5" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">SystemInit() / C runtime initialization</text><path d="M170 268 v17 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="20" y="288" width="300" height="37" rx="6" fill="#18865d" fill-opacity=".13" stroke="#18865d"/><text x="170" y="310.5" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">main()</text></svg></div>
+
+The exact order of `SystemInit()` and memory initialization can vary depending on the startup file and toolchain.
+
+#### 2. Main components
+
+| Component | Purpose |
+|---|---|
+| Vector table | Contains initial stack pointer and exception/interrupt handler addresses |
+| Reset_Handler | Executes immediately after reset |
+| `.data` initialization | Copies initialized global and static variables from Flash to RAM |
+| `.bss` initialization | Initializes uninitialized global and static variables to zero |
+| SystemInit() | Performs early system initialization |
+| Default_Handler | Handles interrupts without a defined handler |
+| `__libc_init_array()` | Initializes C/C++ runtime, including constructors |
+
+#### 3. Interrupt vector table
+
+```asm
+.word _estack
+.word Reset_Handler
+.word NMI_Handler
+.word HardFault_Handler
+.word MemManage_Handler
+.word BusFault_Handler
+.word UsageFault_Handler
+```
+
+- First entry: Initial Main Stack Pointer (MSP).
+- Second entry: Address of `Reset_Handler`.
+- Remaining entries: Exception and interrupt handler addresses.
+
+The processor automatically loads the MSP and reset handler address upon reset.
+
+#### 4. Why initialize `.data` and `.bss`?
+
+```c
+int a = 10;       // .data
+int b;            // .bss
+const int c = 20; // typically .rodata
+```
+
+<div style="max-width:550px;margin:1rem auto;border:1px solid #94a3b8;border-radius:8px;padding:12px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 160" role="img" aria-label="Flash and RAM memory initialization" style="display:block;width:100%;height:auto"><text x="66" y="18" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Flash</text><text x="264" y="18" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">RAM</text><rect x="8" y="28" width="116" height="43" rx="4" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="66" y="54" font-size="12" font-weight="normal" text-anchor="middle" fill="currentColor">.data (a = 10)</text><rect x="8" y="80" width="116" height="43" rx="4" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="66" y="106" font-size="12" font-weight="normal" text-anchor="middle" fill="currentColor">.rodata (c = 20)</text><rect x="206" y="28" width="116" height="43" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/><text x="264" y="54" font-size="12" font-weight="normal" text-anchor="middle" fill="currentColor">.data (a = 10)</text><rect x="206" y="80" width="116" height="43" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/><text x="264" y="106" font-size="12" font-weight="normal" text-anchor="middle" fill="currentColor">.bss (b = 0)</text><path d="M126 50 H201 l-7 -4 m7 4 l-7 4" fill="none" stroke="#3b82f6" stroke-width="1.8"/><text x="165" y="43" font-size="10" font-weight="normal" text-anchor="middle" fill="currentColor">Copy</text><text x="264" y="141" font-size="10" font-weight="normal" text-anchor="middle" fill="currentColor">Zero initialization</text></svg></div>
+
+#### 5. Startup file vs linker script
+
+- **Startup file:** Performs memory initialization and transfers control to `main()`.
+- **Linker script (`.ld`):** Defines Flash and RAM memory layout, section addresses, stack location and symbols used by the startup file.
+
+#### 6. Weak interrupt handlers
+
+```asm
+.weak USART1_IRQHandler
+.thumb_set USART1_IRQHandler, Default_Handler
+```
+
+The weak handler can be overridden by defining your own interrupt handler in C:
+
+```c
+void USART1_IRQHandler(void)
+{
+    // Handle UART interrupt
+}
+```
+
+**Interview answer:** The STM32 startup file defines the interrupt vector table, provides the reset handler, initializes RAM sections and the runtime environment, and finally transfers execution to `main()`.
+
+### Write STM32 startup file code with explanation {M}
+
+#### STM32 Startup File with Code and Explanation
+
+Let's take the **STM32F411 (ARM Cortex-M4)** using the GNU ARM GCC toolchain.
+
+The startup file performs four major operations:
+
+1. Defines the interrupt vector table.
+2. Copies the `.data` section from Flash to RAM.
+3. Initializes the `.bss` section to zero.
+4. Initializes the system and calls `main()`.
+
+#### 1. Startup execution flow
+
+<div style="max-width:550px;margin:1rem auto;border:1px solid #94a3b8;border-radius:8px;padding:12px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 390" role="img" aria-label="Power ON / Reset then MSP = Vector Table[0] then PC = Vector Table[1] then Reset_Handler() then Copy .data: Flash → RAM then Initialize .bss = 0 then SystemInit() then __libc_init_array() then main()" style="display:block;width:100%;height:auto"><rect x="50" y="3" width="240" height="30" rx="6" fill="#64748b" fill-opacity=".13" stroke="#64748b"/><text x="170" y="22" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">Power ON / Reset</text><path d="M170 33 v10 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="50" y="46" width="240" height="30" rx="6" fill="#64748b" fill-opacity=".13" stroke="#64748b"/><text x="170" y="65" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">MSP = Vector Table[0]</text><path d="M170 76 v10 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="50" y="89" width="240" height="30" rx="6" fill="#64748b" fill-opacity=".13" stroke="#64748b"/><text x="170" y="108" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">PC = Vector Table[1]</text><path d="M170 119 v10 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="50" y="132" width="240" height="30" rx="6" fill="#2563eb" fill-opacity=".13" stroke="#2563eb"/><text x="170" y="151" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">Reset_Handler()</text><path d="M170 162 v10 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="50" y="175" width="240" height="30" rx="6" fill="#d97706" fill-opacity=".13" stroke="#d97706"/><text x="170" y="194" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">Copy .data: Flash → RAM</text><path d="M170 205 v10 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="50" y="218" width="240" height="30" rx="6" fill="#d97706" fill-opacity=".13" stroke="#d97706"/><text x="170" y="237" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">Initialize .bss = 0</text><path d="M170 248 v10 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="50" y="261" width="240" height="30" rx="6" fill="#2563eb" fill-opacity=".13" stroke="#2563eb"/><text x="170" y="280" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">SystemInit()</text><path d="M170 291 v10 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="50" y="304" width="240" height="30" rx="6" fill="#2563eb" fill-opacity=".13" stroke="#2563eb"/><text x="170" y="323" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">__libc_init_array()</text><path d="M170 334 v10 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="50" y="347" width="240" height="30" rx="6" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/><text x="170" y="366" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">main()</text></svg></div>
+
+#### 2. Startup file code
+
+`startup_stm32f411.s`
+
+Below is a simplified educational startup file supporting the core exceptions and providing USART2 as an example peripheral interrupt.
+
+```asm
+.syntax unified
+.cpu cortex-m4
+.thumb
+
+.global Reset_Handler
+.global g_pfnVectors
+
+.extern SystemInit
+.extern __libc_init_array
+.extern main
+
+/* =====================================
+ * 1. Interrupt Vector Table
+ * ===================================== */
+
+.section .isr_vector, "a", %progbits
+.balign 512
+
+g_pfnVectors:
+    .word _estack
+    .word Reset_Handler
+    .word NMI_Handler
+    .word HardFault_Handler
+    .word MemManage_Handler
+    .word BusFault_Handler
+    .word UsageFault_Handler
+
+    .word 0, 0, 0, 0
+
+    .word SVC_Handler
+    .word DebugMon_Handler
+    .word 0
+    .word PendSV_Handler
+    .word SysTick_Handler
+
+    /* External IRQs 0-37 */
+    .rept 38
+        .word Default_Handler
+    .endr
+
+    /* External IRQ 38 */
+    .word USART2_IRQHandler
+
+    /* External IRQs 39-85 */
+    .rept 47
+        .word Default_Handler
+    .endr
+
+/* =====================================
+ * 2. Reset Handler
+ * ===================================== */
+
+.section .text.Reset_Handler, "ax"
+.thumb_func
+Reset_Handler:
+
+    /* Copy .data from Flash to RAM */
+
+    ldr r0, =_sidata
+    ldr r1, =_sdata
+    ldr r2, =_edata
+
+copy_data:
+    cmp r1, r2
+    bhs init_bss
+
+    ldrb r3, [r0], #1
+    strb r3, [r1], #1
+
+    b copy_data
+
+    /* Initialize .bss to zero */
+
+init_bss:
+    ldr r0, =_sbss
+    ldr r1, =_ebss
+    movs r2, #0
+
+clear_bss:
+    cmp r0, r1
+    bhs system_init
+
+    strb r2, [r0], #1
+    b clear_bss
+
+    /* System and runtime initialization */
+
+system_init:
+    bl SystemInit
+    bl __libc_init_array
+
+    /* Call application */
+
+    bl main
+
+    /* If main returns, stay here */
+
+stop:
+    b stop
+
+/* =====================================
+ * 3. Default Interrupt Handler
+ * ===================================== */
+
+.section .text.Default_Handler, "ax"
+.thumb_func
+Default_Handler:
+    b Default_Handler
+
+/* =====================================
+ * 4. Weak Interrupt Handlers
+ * ===================================== */
+
+.macro weak_handler name
+    .weak \name
+    .thumb_set \name, Default_Handler
+.endm
+
+weak_handler NMI_Handler
+weak_handler HardFault_Handler
+weak_handler MemManage_Handler
+weak_handler BusFault_Handler
+weak_handler UsageFault_Handler
+weak_handler SVC_Handler
+weak_handler DebugMon_Handler
+weak_handler PendSV_Handler
+weak_handler SysTick_Handler
+weak_handler USART2_IRQHandler
+```
+
+#### 3. Code explanation
+
+##### A. Interrupt vector table
+
+```asm
+.word _estack
+.word Reset_Handler
+.word NMI_Handler
+.word HardFault_Handler
+```
+
+When the processor comes out of reset, hardware automatically loads the first vector into the MSP and obtains the reset handler address from the second vector. [Arm reference](https://developer.arm.com/community/arm-community-blogs/b/architectures-and-processors-blog/posts/decoding-the-startup-file-for-arm-cortex-m4)
+
+<div style="max-width:550px;margin:1rem auto;border:1px solid #94a3b8;border-radius:8px;padding:12px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 205" role="img" aria-label="Vector table loads MSP and PC" style="display:block;width:100%;height:auto"><text x="90" y="14" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Vector table</text><rect x="2" y="25" width="182" height="34" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="9" y="46" font-size="10" font-weight="normal" text-anchor="start" fill="currentColor">0x00000000</text><text x="81" y="46" font-size="10" font-weight="normal" text-anchor="start" fill="currentColor">_estack</text><rect x="2" y="59" width="182" height="34" rx="0" fill="#3b82f6" fill-opacity=".13" stroke="#3b82f6"/><text x="9" y="80" font-size="10" font-weight="normal" text-anchor="start" fill="currentColor">0x00000004</text><text x="81" y="80" font-size="10" font-weight="normal" text-anchor="start" fill="currentColor">Reset_Handler</text><rect x="2" y="93" width="182" height="34" rx="0" fill="#94a3b8" fill-opacity=".13" stroke="#94a3b8"/><text x="9" y="114" font-size="10" font-weight="normal" text-anchor="start" fill="currentColor">0x00000008</text><text x="81" y="114" font-size="10" font-weight="normal" text-anchor="start" fill="currentColor">NMI_Handler</text><rect x="2" y="127" width="182" height="34" rx="0" fill="#94a3b8" fill-opacity=".13" stroke="#94a3b8"/><text x="9" y="148" font-size="10" font-weight="normal" text-anchor="start" fill="currentColor">0x0000000C</text><text x="81" y="148" font-size="10" font-weight="normal" text-anchor="start" fill="currentColor">HardFault_Handler</text><rect x="2" y="161" width="182" height="34" rx="0" fill="#94a3b8" fill-opacity=".13" stroke="#94a3b8"/><text x="9" y="182" font-size="10" font-weight="normal" text-anchor="start" fill="currentColor">...</text><text x="81" y="182" font-size="10" font-weight="normal" text-anchor="start" fill="currentColor">...</text><path d="M184 42 H249 l-5 -4 m5 4 l-5 4" fill="none" stroke="#2563eb" stroke-width="1.5"/><rect x="252" y="28" width="90" height="28" rx="4" fill="#2563eb" fill-opacity=".13" stroke="#2563eb"/><text x="297" y="46" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">MSP</text><path d="M184 76 H249 l-5 -4 m5 4 l-5 4" fill="none" stroke="#2563eb" stroke-width="1.5"/><rect x="252" y="62" width="90" height="28" rx="4" fill="#2563eb" fill-opacity=".13" stroke="#2563eb"/><text x="297" y="80" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">PC</text></svg></div>
+
+For normal STM32 Flash boot, Flash starts at `0x08000000` and is aliased to `0x00000000` at reset.
+
+**Important:** The processor sets MSP automatically. Software does not need to initialize it again during a normal hardware reset.
+
+##### B. Copy `.data` section
+
+Consider:
+
+```c
+int count = 10;
+```
+
+The initial value is stored in Flash, but the variable must reside in RAM because it is writable.
+
+```asm
+ldr r0, =_sidata   /* Flash source */
+ldr r1, =_sdata    /* RAM destination */
+ldr r2, =_edata    /* RAM end address */
+```
+
+<div style="max-width:550px;margin:1rem auto;border:1px solid #94a3b8;border-radius:8px;padding:12px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 130" role="img" aria-label="Copy initial data from Flash to RAM" style="display:block;width:100%;height:auto"><text x="62" y="16" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Flash</text><text x="275" y="16" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">RAM</text><rect x="5" y="31" width="115" height="70" rx="4" fill="#2563eb" fill-opacity=".13" stroke="#2563eb"/><text x="62" y="51" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">_sidata</text><text x="62" y="78" font-size="14" font-weight="normal" text-anchor="middle" fill="currentColor">10</text><rect x="218" y="31" width="115" height="70" rx="4" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/><text x="275" y="51" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">_sdata</text><text x="275" y="78" font-size="14" font-weight="normal" text-anchor="middle" fill="currentColor">count = 10</text><path d="M122 66 H214 l-7 -5 m7 5 l-7 5" fill="none" stroke="#2563eb" stroke-width="2"/><text x="168" y="55" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Copy</text></svg></div>
+
+The following instructions copy one byte at a time and increment the source and destination addresses.
+
+```asm
+ldrb r3, [r0], #1
+strb r3, [r1], #1
+```
+
+Equivalent C code:
+
+```c
+while (dest < end)
+{
+    *dest++ = *src++;
+}
+```
+
+##### C. Initialize `.bss` section
+
+Consider:
+
+```c
+int counter;
+static int status;
+```
+
+These variables must be initialized to zero before `main()` executes.
+
+```asm
+ldr r0, =_sbss
+ldr r1, =_ebss
+movs r2, #0
+
+clear_bss:
+    cmp r0, r1
+    bhs system_init
+    strb r2, [r0], #1
+    b clear_bss
+```
+
+Equivalent C code:
+
+```c
+while (bss_start < bss_end)
+{
+    *bss_start++ = 0;
+}
+```
+
+The initial zero values do not need to occupy storage in the Flash image.
+
+##### D. System initialization
+
+```asm
+bl SystemInit
+```
+
+`SystemInit()` is generally defined in `system_stm32f4xx.c`.
+
+Depending on its implementation, it handles:
+
+- FPU initialization.
+- Early clock configuration.
+- Vector table relocation.
+- External memory initialization, where applicable.
+
+In STM32Cube projects, application-specific clock configuration is commonly performed later by `SystemClock_Config()`.
+
+##### E. C/C++ runtime initialization
+
+```asm
+bl __libc_init_array
+```
+
+This executes runtime initialization functions, including C++ global object constructors, before entering `main()`.
+
+##### F. Call main
+
+```asm
+bl main
+```
+
+`BL` means Branch with Link. It stores the return address in the LR register and transfers execution to `main()`.
+
+#### 4. How interrupt handlers work
+
+The startup file declares handlers as weak symbols.
+
+```asm
+.weak USART2_IRQHandler
+.thumb_set USART2_IRQHandler, Default_Handler
+```
+
+If you define the same handler in your application:
+
+```c
+void USART2_IRQHandler(void)
+{
+    // Handle USART2 interrupt
+}
+```
+
+The linker selects your strong definition instead of the weak definition.
+
+<div style="max-width:550px;margin:1rem auto;border:1px solid #94a3b8;border-radius:8px;padding:12px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" role="img" aria-label="USART2 Interrupt then NVIC then Interrupt Vector Table then USART2_IRQHandler()" style="display:block;width:100%;height:auto"><rect x="40" y="3" width="240" height="32" rx="6" fill="#2563eb" fill-opacity=".13" stroke="#2563eb"/><text x="160" y="23" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">USART2 Interrupt</text><path d="M160 35 v13 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="40" y="51" width="240" height="32" rx="6" fill="#2563eb" fill-opacity=".13" stroke="#2563eb"/><text x="160" y="71" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">NVIC</text><path d="M160 83 v13 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="40" y="99" width="240" height="32" rx="6" fill="#2563eb" fill-opacity=".13" stroke="#2563eb"/><text x="160" y="119" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">Interrupt Vector Table</text><path d="M160 131 v13 m-4 -4 l4 4 4 -4" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="40" y="147" width="240" height="32" rx="6" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/><text x="160" y="167" font-size="12" font-weight="500" text-anchor="middle" fill="currentColor">USART2_IRQHandler()</text></svg></div>
+
+#### 5. Where do `_sdata`, `_estack` and other symbols come from?
+
+These symbols are defined in the **linker script (`.ld`)**, not in the startup file.
+
+| Symbol | Meaning |
+|---|---|
+| `_estack` | Initial stack top address |
+| `_sidata` | Load address of `.data` in Flash |
+| `_sdata` | Start of `.data` in RAM |
+| `_edata` | End of `.data` in RAM |
+| `_sbss` | Start of `.bss` in RAM |
+| `_ebss` | End of `.bss` in RAM |
+
+Example linker script fragment:
+
+```ld
+_estack = ORIGIN(RAM) + LENGTH(RAM);
+
+SECTIONS
+{
+    .isr_vector :
+    {
+        KEEP(*(.isr_vector))
+    } > FLASH
+
+    .data :
+    {
+        _sdata = .;
+        *(.data*)
+        _edata = .;
+    } > RAM AT> FLASH
+
+    .bss (NOLOAD) :
+    {
+        _sbss = .;
+        *(.bss*)
+        *(COMMON)
+        _ebss = .;
+    } > RAM
+}
+```
+
+#### 6. Important interview questions
+
+| Question | Answer |
+|---|---|
+| Who initializes MSP? | Processor hardware |
+| Who calls `Reset_Handler`? | Processor hardware using the reset vector |
+| Who calls `main()`? | Startup code |
+| Who initializes global variables? | Startup code and runtime |
+| Where is the vector table located? | Normally at the beginning of application Flash |
+| Who decides memory layout? | Linker script |
+| Can the vector table be relocated? | Yes, using the SCB VTOR register on Cortex-M4 |
+| Can startup code be written in C? | Yes, with appropriate compiler and runtime precautions |
+| What happens if an interrupt handler is not defined? | Typically, `Default_Handler` executes |
+
+**Note:** This is an educational implementation, not a hardware-tested production startup file. I have intentionally simplified the peripheral interrupt table and linker script. For a production STM32F411 project, use the complete device-specific vector table from the [official STMicroelectronics startup file](https://github.com/STMicroelectronics/STM32CubeF4/blob/master/Projects/STM32F411RE-Nucleo/Examples_LL/TIM/TIM_OnePulse/STM32CubeIDE/Example/Startup/startup_stm32f411retx.s).
+
+### Explain linker script in brief for STM32 {M}
+
+#### STM32 Linker Script
+
+A linker script (`.ld`) defines how the program's code, global variables, stack and heap are arranged in the microcontroller's Flash and RAM.
+
+It also provides memory address symbols used by the startup file.
+
+#### 1. STM32F411 Memory Layout
+
+For an STM32F411xE with 512 KB Flash and 128 KB RAM:
+
+<div style="max-width:550px;margin:1rem auto;border:1px solid #94a3b8;border-radius:8px;padding:12px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 280" role="img" aria-label="Illustrative STM32F411 Flash and RAM memory layout" style="display:block;width:100%;height:auto"><text x="84" y="14" font-size="13" font-weight="bold" text-anchor="middle" fill="currentColor">Flash (512 KB)</text><text x="258" y="14" font-size="13" font-weight="bold" text-anchor="middle" fill="currentColor">RAM (128 KB)</text><text x="84" y="33" font-size="10" font-weight="normal" text-anchor="middle" fill="currentColor">0x08000000</text><text x="258" y="33" font-size="10" font-weight="normal" text-anchor="middle" fill="currentColor">0x20000000</text><rect x="7" y="42" width="154" height="35" rx="0" fill="#64748b" fill-opacity=".13" stroke="#64748b"/><text x="84" y="63.5" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">.isr_vector</text><rect x="7" y="77" width="154" height="80" rx="0" fill="#2563eb" fill-opacity=".13" stroke="#2563eb"/><text x="84" y="121" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">.text (Code)</text><rect x="7" y="157" width="154" height="45" rx="0" fill="#7c3aed" fill-opacity=".13" stroke="#7c3aed"/><text x="84" y="183.5" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">.rodata</text><rect x="7" y="202" width="154" height="40" rx="0" fill="#d97706" fill-opacity=".13" stroke="#d97706"/><text x="84" y="226" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">.data (Initial values)</text><rect x="181" y="42" width="153" height="40" rx="0" fill="#d97706" fill-opacity=".13" stroke="#d97706"/><text x="257" y="66" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">.data</text><rect x="181" y="82" width="153" height="40" rx="0" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/><text x="257" y="106" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">.bss</text><rect x="181" y="122" width="153" height="40" rx="0" fill="#64748b" fill-opacity=".13" stroke="#64748b"/><text x="257" y="146" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Heap ↓</text><rect x="181" y="162" width="153" height="40" rx="0" fill="#94a3b8" fill-opacity=".13" stroke="#94a3b8"/><text x="257" y="186" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Free RAM</text><rect x="181" y="202" width="153" height="40" rx="0" fill="#dc2626" fill-opacity=".13" stroke="#dc2626"/><text x="257" y="226" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Stack ↑</text><text x="84" y="259" font-size="10" font-weight="normal" text-anchor="middle" fill="currentColor">0x0807FFFF</text><text x="258" y="259" font-size="10" font-weight="normal" text-anchor="middle" fill="currentColor">0x2001FFFF</text><text x="170" y="277" font-size="10" font-weight="normal" text-anchor="middle" fill="#64748b">Addresses increase from top to bottom</text></svg></div>
+
+#### 2. Linker script code
+
+`STM32F411_FLASH.ld`
+
+```ld
+ENTRY(Reset_Handler)
+
+/* Define physical memory */
+
+MEMORY
+{
+    FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 512K
+    RAM   (rwx) : ORIGIN = 0x20000000, LENGTH = 128K
+}
+
+/* Initial stack pointer */
+
+_estack = ORIGIN(RAM) + LENGTH(RAM);
+
+SECTIONS
+{
+    /* Interrupt vector table */
+    .isr_vector :
+    {
+        KEEP(*(.isr_vector))
+    } > FLASH
+
+    /* Executable code */
+    .text :
+    {
+        *(.text*)
+        *(.rodata*)
+    } > FLASH
+
+    /* Initialized global variables */
+    .data :
+    {
+        _sdata = .;
+        *(.data*)
+        _edata = .;
+    } > RAM AT> FLASH
+
+    _sidata = LOADADDR(.data);
+
+    /* Zero-initialized global variables */
+    .bss (NOLOAD) :
+    {
+        _sbss = .;
+        *(.bss*)
+        *(COMMON)
+        _ebss = .;
+    } > RAM
+}
+```
+
+#### 3. Understanding each section
+
+| Section | Memory | Example |
+|---|---|---|
+| `.isr_vector` | Flash | Interrupt handler addresses |
+| `.text` | Flash | Executable instructions |
+| `.rodata` | Flash | Read-only constants |
+| `.data` | RAM, initial values in Flash | `int x = 10;` |
+| `.bss` | RAM | `int x;` |
+| Heap | RAM | `malloc()` allocations |
+| Stack | RAM | Local variables, function calls |
+
+#### 4. Important linker script keywords
+
+##### MEMORY
+
+Defines the physical memory regions, their starting addresses and sizes.
+
+##### SECTIONS
+
+Defines where the input sections from compiled object files are placed.
+
+##### KEEP()
+
+```ld
+KEEP(*(.isr_vector))
+```
+
+Prevents the linker from removing the interrupt vector table during unused-section elimination.
+
+##### AT>
+
+```ld
+.data : { ... } > RAM AT> FLASH
+```
+
+Defines two different addresses:
+
+- **VMA (Virtual Memory Address):** RAM address where the variable is accessed during execution.
+- **LMA (Load Memory Address):** Flash address where its initial value is stored.
+
+##### Dot operator (.)
+
+```ld
+_sdata = .;
+```
+
+Represents the current linker location counter.
+
+##### LOADADDR()
+
+```ld
+_sidata = LOADADDR(.data);
+```
+
+Returns the Flash load address of the `.data` section.
+
+#### 5. How the linker script and startup file work together
+
+<div style="max-width:550px;margin:1rem auto;border:1px solid #94a3b8;border-radius:8px;padding:12px"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 180" role="img" aria-label="Linker script provides initialization symbols to the startup file" style="display:block;width:100%;height:auto"><rect x="4" y="12" width="145" height="146" rx="6" fill="#2563eb" fill-opacity=".13" stroke="#2563eb"/><rect x="191" y="12" width="145" height="146" rx="6" fill="#16a34a" fill-opacity=".13" stroke="#16a34a"/><text x="76" y="33" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Linker Script</text><text x="263" y="33" font-size="12" font-weight="bold" text-anchor="middle" fill="currentColor">Startup File</text><text x="76" y="60" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">_estack</text><path d="M150 56 H188 l-5 -4 m5 4 l-5 4" fill="none" stroke="currentColor" stroke-width="1.3"/><text x="263" y="60" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Initial MSP</text><text x="76" y="87" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">_sidata</text><path d="M150 83 H188 l-5 -4 m5 4 l-5 4" fill="none" stroke="currentColor" stroke-width="1.3"/><text x="263" y="87" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Flash source</text><text x="76" y="114" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">_sdata, _edata</text><path d="M150 110 H188 l-5 -4 m5 4 l-5 4" fill="none" stroke="currentColor" stroke-width="1.3"/><text x="263" y="114" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Copy .data</text><text x="76" y="141" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">_sbss, _ebss</text><path d="M150 137 H188 l-5 -4 m5 4 l-5 4" fill="none" stroke="currentColor" stroke-width="1.3"/><text x="263" y="141" font-size="11" font-weight="normal" text-anchor="middle" fill="currentColor">Clear .bss</text></svg></div>
+
+The linker script **defines the addresses**, and the startup file **uses those addresses to initialize memory**.
+
+#### 6. Important interview questions
+
+- **What happens if Flash or RAM overflows?** The linker generally reports a memory-region overflow error for statically allocated sections.
+- **Who decides the address of `main()`?** The linker.
+- **Does the linker script execute at runtime?** No, it is processed during the linking stage.
+- **Where can you verify the memory allocation?** The generated `.map` file.
+- **Which file contains the linked sections and symbols?** The `.elf` file.
+
+**Note:** This is a simplified linker script for learning. A production STM32 linker script also includes alignment, heap and stack reservation, ARM exception tables and C/C++ runtime initialization sections.
+
+
 ### What are MSP and PSP and why are there two stack pointers? {M}
 Cortex-M provides two stack pointers: the Main Stack Pointer (MSP) and the Process Stack Pointer (PSP). They allow firmware or an RTOS to separate handler stack usage from thread stack usage.
 
