@@ -853,3 +853,108 @@ BIOS is legacy PC firmware; UEFI provides a standardized boot interface, EFI app
 
 GRUB is a bootloader that selects and loads an OS kernel and optional initramfs, then transfers control to the kernel.
 
+### Explain ARMv8 Secure Boot {H}
+
+Secure boot ensures that a device runs only authenticated boot software. The **chain of trust** starts in immutable Boot ROM and extends to the Linux kernel. Each trusted loader checks the images it loads before allowing them to run.
+
+#### 1. Complete boot flow
+
+This example uses Trusted Firmware-A (TF-A), OP-TEE and U-Boot with secure boot enabled. The exact stages and exception levels depend on the SoC.
+
+<div style="text-align:center;margin:1em auto;max-width:30rem">
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Power-on reset</strong></div>
+<div>↓ </div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL1 · Boot ROM (EL3)</strong></div>
+<div>↓ Verifies BL2</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL2 · Trusted boot firmware (S-EL1)</strong></div>
+<div>↓ Verifies BL31, BL32 and BL33</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL31 · Secure monitor (EL3)</strong></div>
+<div>↓ Initializes OP-TEE</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL32 · OP-TEE (S-EL1)</strong></div>
+<div>↓ Returns control to BL31</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL31 · Secure monitor (EL3)</strong></div>
+<div>↓ Enters the normal world</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL33 · U-Boot (NS-EL2)</strong></div>
+<div>↓ Verifies the signed FIT configuration and images</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Linux kernel (NS-EL1 or NS-EL2)</strong></div>
+<div>↓ Starts user space</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Applications (NS-EL0)</strong></div>
+</div>
+
+#### 2. Responsibility of each stage
+
+| Stage | Exception level | Responsibility |
+|---|---|---|
+| BL1 | EL3 | Authenticates BL2 using the hardware root of trust. |
+| BL2 | Secure EL1 | Initializes DRAM and verifies BL31, BL32 and BL33. |
+| BL31 | EL3 | Handles world switches, secure monitor calls and power management. |
+| BL32 | Secure EL1 | Runs OP-TEE and hosts trusted applications. |
+| BL33 | Non-secure EL2 or EL1 | Runs U-Boot, verifies the OS images and starts Linux. |
+| Linux | Non-secure EL1 or EL2 | Initializes drivers and starts user space. |
+
+#### 3. How signature verification works
+
+1. The manufacturer stores a hash of the root public key in one-time programmable memory (OTP) or eFuses.
+2. The firmware signer uses the corresponding private key to sign a certificate containing the expected hash of BL2.
+3. BL1 hashes the public key supplied in the certificate and compares it with the fused hash.
+4. BL1 verifies the certificate signature, then hashes BL2 and compares the result with the authenticated image hash.
+5. If all checks pass, BL1 runs BL2. If a check fails, the device halts or enters a trusted recovery mode.
+
+#### 4. What happens after Linux boots?
+
+BL31 and OP-TEE remain resident. For example, a Linux application can request a cryptographic operation from a trusted application.
+
+<div style="text-align:center;margin:1em auto;max-width:30rem">
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Linux application</strong></div>
+<div>↓ Request through the TEE client library</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Linux OP-TEE driver</strong></div>
+<div>↓ Secure Monitor Call (SMC)</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL31 · Secure monitor</strong></div>
+<div>↓ Switches to the secure world</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>OP-TEE</strong></div>
+<div>↓ Invokes the requested service</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Trusted application</strong></div>
+</div>
+
+The result returns through OP-TEE, BL31 and the Linux driver to the calling application.
+
+#### 5. Common interview follow-ups
+
+**Why does BL31 remain in memory?**
+
+Linux still needs BL31 to start secondary CPUs, manage power through PSCI and switch between the normal and secure worlds.
+
+**Who verifies OP-TEE and U-Boot?**
+
+BL2 verifies both in this TF-A reference flow. BL31 then initializes OP-TEE and transfers control to U-Boot.
+
+**Who verifies Linux?**
+
+U-Boot can verify a signed FIT configuration and check the hashes of the kernel, device tree and optional initramfs.
+
+**What prevents booting older signed firmware?**
+
+Anti-rollback counters in trusted non-volatile storage set the minimum acceptable firmware version. An older image can have a valid signature and still fail this check.
+
+**What is the difference between SMC and ERET?**
+
+- `SMC` requests a secure monitor service.
+- `ERET` returns from an exception using the saved processor state and return address. BL31 uses it to enter the selected execution context.
+
+#### 6. AMD boot flow examples
+
+**Zynq UltraScale+**  
+CSU Boot ROM → FSBL → BL31 → optional OP-TEE initialization → BL31 → U-Boot → Linux
+
+**Versal**  
+PMC ROM → PLM → BL31 → optional OP-TEE initialization → BL31 → U-Boot → Linux
+
+When OP-TEE is omitted, BL31 transfers control directly to U-Boot.
+
+**Easy way to remember the stages**
+
+- **BL1** anchors trust in ROM.
+- **BL2** loads and verifies firmware.
+- **BL31** manages transitions between worlds.
+- **BL32** runs the secure OS.
+- **BL33** boots the normal-world OS.
