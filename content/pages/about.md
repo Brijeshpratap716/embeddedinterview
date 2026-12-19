@@ -1,12 +1,12 @@
 ---
 title: About EmbeddedInterview
-desc: EmbeddedInterview.com is written by Brijesh Pratap Singh, a senior embedded software engineer with about 7 years at Qualcomm, Intel, Boeing and Cyient.
+desc: EmbeddedInterview.com is written by Brijesh Pratap Singh, a senior embedded software engineer with about 8 years of experience across Qualcomm, Intel, Boeing and Cyient.
 ---
 EmbeddedInterview.com is a free resource for engineers preparing for embedded software, firmware, BSP and Linux kernel interviews.
 
 ## Who writes it
 
-I'm **[Brijesh Pratap Singh](https://www.linkedin.com/in/brijesh9/)**, a senior embedded software engineer with about **7 years of experience** across bare-metal firmware, the Linux kernel, device drivers and virtualization.
+I'm **[Brijesh Pratap Singh](https://www.linkedin.com/in/brijesh9/)**, a senior embedded software engineer with about **8 years of experience** across bare-metal firmware, the Linux kernel, device drivers and virtualization. I also completed a six-month postgraduate diploma in Embedded Systems Design at C-DAC Chennai.
 
 - **Qualcomm** — Senior Engineer, display and touch drivers (DRM/KMS, MIPI DSI).
 - **Boeing** — QEMU/KVM virtualization.
