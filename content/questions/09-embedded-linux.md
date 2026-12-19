@@ -958,3 +958,373 @@ When OP-TEE is omitted, BL31 transfers control directly to U-Boot.
 - **BL31** manages transitions between worlds.
 - **BL32** runs the secure OS.
 - **BL33** boots the normal-world OS.
+
+### Explain ARMv8 Secure Boot in brief {H}
+
+#### ARMv8 Secure Boot – Step-by-Step with Code
+
+The following explains the TF-A, OP-TEE and U-Boot reference boot flow. Code snippets are simplified for understanding.
+
+#### 1. Power ON / Reset (EL3)
+
+When power is supplied, the CPU starts executing instructions from the reset address specified by `RVBAR_EL3`.
+
+- MMU and caches are initially disabled in this example.
+- Boot ROM execution starts.
+- Stack pointer and exception vector table are initialized.
+
+```asm
+reset_handler:
+    ldr x0, =stack_top
+    mov sp, x0
+
+    ldr x0, =vector_table
+    msr VBAR_EL3, x0
+
+    bl bl1_main
+```
+
+- `sp` sets the stack pointer.
+- `VBAR_EL3` holds the exception vector table address.
+- `bl` calls the BL1 main function.
+
+#### 2. BL1 – Boot ROM (EL3)
+
+BL1 is immutable code stored inside the SoC.
+
+It initializes minimum hardware, loads BL2 from flash into SRAM and verifies its authenticity.
+
+```c
+void bl1_main(void)
+{
+    platform_init();
+    storage_init();
+
+    if (load_auth_image(BL2_IMAGE_ID, &bl2_info))
+        panic();
+
+    enter_bl2();
+}
+```
+
+**How authentication works**
+
+1. Reads the root public key hash from eFuse.
+2. Validates the supplied public key.
+3. Verifies the certificate signature.
+4. Compares BL2's calculated hash with its authenticated hash.
+
+After successful verification, BL1 transfers control to BL2.
+
+```asm
+msr ELR_EL3, x0     // BL2 entry address
+msr SPSR_EL3, x1    // Target S-EL1 state
+eret
+```
+
+`ERET` transfers execution to BL2 using the prepared processor state.
+
+#### 3. BL2 – Trusted Boot Firmware (S-EL1)
+
+BL2 initializes external DDR because internal SRAM is too small for larger firmware images.
+
+It also configures secure memory access and authenticates the remaining firmware.
+
+```c
+void bl2_main(void)
+{
+    ddr_init();
+    tzasc_init();
+
+    load_and_verify(BL31);
+    load_and_verify(BL32);
+    load_and_verify(BL33);
+
+    smc_run_bl31();
+}
+```
+
+- `ddr_init()` configures the DDR controller and performs memory training.
+- `tzasc_init()` restricts normal-world access to secure memory.
+- `load_and_verify()` loads and authenticates firmware, stopping on failure.
+
+BL2 cannot directly jump from S-EL1 to EL3. It executes an SMC instruction.
+
+```asm
+mov x0, #BL1_SMC_RUN_IMAGE
+mov x1, x19         // BL31 entry-point information
+smc #0
+```
+
+BL1 receives the exception and transfers control to BL31.
+
+#### 4. BL31 – Secure Monitor (EL3)
+
+BL31 manages communication between the secure and normal worlds.
+
+It initializes:
+
+- GIC for interrupt management.
+- PSCI for CPU power management.
+- SMC handlers.
+- OP-TEE dispatcher.
+
+```c
+void bl31_main(void)
+{
+    bl31_platform_setup();
+    runtime_svc_init();
+
+    initialize_bl32();
+
+    bl31_prepare_next_image_entry();
+}
+```
+
+BL31 first initializes OP-TEE and then prepares U-Boot execution.
+
+```c
+scr = read_scr_el3();
+
+scr |= (1UL << 0);   // NS = 1
+
+write_scr_el3(scr);
+```
+
+`SCR_EL3.NS` controls the security state of lower exception levels in this configuration.
+
+| NS bit | Execution world |
+|---|---|
+| 0 | Secure world |
+| 1 | Non-secure world |
+
+BL31 then uses `ERET` to enter U-Boot.
+
+BL31 remains resident throughout system execution.
+
+#### 5. BL32 – OP-TEE (S-EL1)
+
+OP-TEE is a secure operating system running inside TrustZone.
+
+It initializes secure memory, MMU, cryptographic services and Trusted Application support.
+
+```c
+void optee_init(void)
+{
+    secure_mmu_init();
+    secure_heap_init();
+    crypto_init();
+    init_ta_manager();
+
+    return_to_bl31();
+}
+```
+
+- Secure MMU maps protected memory.
+- Secure heap provides memory for secure operations.
+- TA manager loads and manages Trusted Applications.
+
+After initialization, OP-TEE returns control to BL31 using SMC.
+
+```asm
+mov x0, #ENTRY_DONE
+smc #0
+```
+
+OP-TEE remains available for secure operations such as fingerprint authentication, key management and encryption.
+
+#### 6. BL33 – U-Boot (Non-secure EL2)
+
+U-Boot initializes remaining hardware and loads Linux into DDR.
+
+##### U-Boot execution flow
+
+```c
+board_init_f();   // Early initialization
+relocate_code();  // Relocate U-Boot
+board_init_r();   // Remaining initialization
+main_loop();      // Execute boot commands
+```
+
+##### Loading Linux
+
+Example U-Boot commands:
+
+```bash
+fatload mmc 0:1 0x48000000 image.itb
+bootm 0x48000000
+```
+
+- `fatload` loads the FIT image from MMC into DDR.
+- `bootm` processes the FIT image and starts Linux.
+
+With mandatory signature verification configured, U-Boot authenticates the FIT configuration and checks the included images.
+
+A FIT image can contain:
+
+- Linux kernel
+- Device Tree Blob (DTB)
+- Initramfs
+- Digital signatures
+
+##### Jumping to Linux
+
+```c
+kernel_entry(dtb_addr, 0, 0, 0);
+```
+
+ARM64 Linux expects the following register values.
+
+| Register | Value |
+|---|---|
+| x0 | DTB physical address |
+| x1 | 0 |
+| x2 | 0 |
+| x3 | 0 |
+
+U-Boot prepares the required CPU state, disables the MMU and transfers execution to Linux.
+
+#### 7. Linux Kernel Boot (NS-EL1/EL2)
+
+Linux execution starts from `arch/arm64/kernel/head.S`.
+
+##### Assembly initialization
+
+```asm
+// Simplified execution sequence
+bl create_page_tables
+bl __cpu_setup
+bl __enable_mmu
+b  start_kernel
+```
+
+Linux prepares page tables, configures the CPU and enables virtual memory.
+
+##### C initialization
+
+File `init/main.c`
+
+```c
+void start_kernel(void)
+{
+    setup_arch(&command_line);
+    mm_core_init();
+    sched_init();
+    init_IRQ();
+    time_init();
+    console_init();
+
+    arch_call_rest_init();
+}
+```
+
+| Function | Responsibility |
+|---|---|
+| `setup_arch()` | Architecture and device tree initialization |
+| `mm_core_init()` | Memory management initialization |
+| `sched_init()` | Scheduler initialization |
+| `init_IRQ()` | Interrupt initialization |
+| `time_init()` | Timer initialization |
+| `console_init()` | Console initialization |
+
+Eventually, `rest_init()` creates the initial kernel tasks.
+
+```c
+user_mode_thread(kernel_init, NULL, CLONE_FS);
+
+kernel_thread(kthreadd, NULL,
+              CLONE_FS | CLONE_FILES);
+```
+
+- PID 1 — `kernel_init`
+- PID 2 — `kthreadd`
+
+#### 8. Init Process (NS-EL0)
+
+The kernel completes driver initialization, prepares the root filesystem and launches the first userspace program.
+
+```c
+run_init_process("/sbin/init");
+```
+
+On many Linux systems, `/sbin/init` points to `systemd`.
+
+Systemd starts services such as:
+
+- Networking
+- SSH
+- Logging
+- Login services
+- User applications
+
+If initramfs provides `/init`, Linux can execute that first.
+
+#### 9. How Linux Communicates with OP-TEE After Boot
+
+Suppose a Linux application requests a secure operation.
+
+<div style="text-align:center;margin:1em auto;max-width:30rem">
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Linux Application — EL0</strong></div>
+<div>↓ </div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>OP-TEE Driver — EL1</strong></div>
+<div>↓ SMC</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL31 — EL3</strong></div>
+<div>↓ World switch</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>OP-TEE — S-EL1</strong></div>
+<div>↓ </div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Trusted Application — S-EL0</strong></div>
+<div>↓ Result</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>OP-TEE — S-EL1</strong></div>
+<div>↓ </div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL31 — EL3</strong></div>
+<div>↓ </div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>OP-TEE Driver — EL1</strong></div>
+<div>↓ </div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Linux Application — EL0</strong></div>
+</div>
+
+Linux can issue an SMC using the ARM SMCCC interface.
+
+```c
+struct arm_smccc_res res;
+
+arm_smccc_smc(function_id,
+              arg1, arg2, arg3,
+              0, 0, 0, 0, &res);
+```
+
+BL31 identifies the requested service, switches the execution context and transfers control to OP-TEE when required.
+
+#### 10. Complete Boot Flow to Remember
+
+<div style="text-align:center;margin:1em auto;max-width:30rem">
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Power ON</strong></div>
+<div>↓ </div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL1 – Boot ROM – EL3</strong></div>
+<div>↓ ERET</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL2 – DDR and Authentication – S-EL1</strong></div>
+<div>↓ SMC</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL1 – EL3</strong></div>
+<div>↓ </div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL31 – Secure Monitor – EL3</strong></div>
+<div>↓ ERET</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL32 – OP-TEE – S-EL1</strong></div>
+<div>↓ SMC</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL31 – Secure Monitor – EL3</strong></div>
+<div>↓ ERET</div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL33 – U-Boot – NS-EL2</strong></div>
+<div>↓ </div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Linux head.S</strong></div>
+<div>↓ </div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>start_kernel</strong></div>
+<div>↓ </div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>rest_init</strong></div>
+<div>↓ </div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>kernel_init</strong></div>
+<div>↓ </div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>systemd – EL0</strong></div>
+<div>↓ </div>
+<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>User Applications</strong></div>
+</div>
+
+**Most important point for your AMD interview:** Understand how `SMC`, `ERET`, `SCR_EL3`, `SPSR_EL3` and `ELR_EL3` work together to transfer execution between exception levels and secure/non-secure worlds.
