@@ -2713,3 +2713,129 @@ Standard AXI alone does not provide full hardware cache coherency. ACE and CHI p
 
 **Official reference:** [Arm AMBA Protocol Specifications](https://www.arm.com/architecture/system-architectures/amba/amba-specifications).
 
+### Why does AArch64 use fixed 32-bit instruction encoding, even though its general-purpose registers are 64 bits wide? {M}
+
+Because **instruction size and data size are two different things.**
+
+An instruction tells the CPU **what operation to perform and which registers to use**. It doesn't need to contain the actual values stored in those registers.
+
+#### 1. Example
+
+Consider this AArch64 instruction.
+
+```asm
+ADD X0, X1, X2
+```
+
+Suppose the registers contain:
+
+```asm
+X1 = 0x123456789ABCDEF0  // 64-bit data
+X2 = 0x1111111111111111  // 64-bit data
+```
+
+The CPU performs:
+
+```asm
+X0 = X1 + X2
+```
+
+However, the actual machine instruction is only 32 bits.
+
+```asm
+0x8B020020
+```
+
+#### 2. How does everything fit into 32 bits?
+
+The binary encoding of `ADD X0, X1, X2` is:
+
+```text
+1 0001011 00 0 00010 000000 00001 00000
+```
+
+| Field | Bits | Value | Meaning |
+|---|---:|---|---|
+| sf | 1 | 1 | 64-bit operation |
+| Opcode | 7 | 0001011 | ADD operation |
+| Shift type | 2 | 00 | Logical left shift |
+| Fixed bit | 1 | 0 | Encoding requirement |
+| Rm | 5 | 00010 | X2 |
+| Shift amount | 6 | 000000 | No shift |
+| Rn | 5 | 00001 | X1 |
+| Rd | 5 | 00000 | X0 |
+| **Total** | **32** | | |
+
+This follows [Arm's official ADD instruction encoding](https://support.arm.com/documentation/ddi0602/2025-06/Base-Instructions/ADD--shifted-register---Add-optionally-shifted-register-).
+
+#### 3. Why only 5 bits for each register?
+
+AArch64 has 31 general-purpose registers, X0–X30, plus a special encoding for register number 31.
+
+With 5 bits, we can represent:
+
+2<sup>5</sup> = 32
+
+```text
+00000 → X0
+00001 → X1
+00010 → X2
+00011 → X3
+...
+11110 → X30
+11111 → XZR (for this instruction)
+```
+
+The instruction stores the **register number**, while the register itself stores the **64-bit data**.
+
+#### 4. How does the CPU know whether to perform 32-bit or 64-bit addition?
+
+Just one bit, called `sf` (bit 31), determines the operand width for this instruction.
+
+| Instruction | Machine code | sf | Operation |
+|---|---|---|---|
+| `ADD W0, W1, W2` | `0x0B020020` | 0 | 32-bit addition |
+| `ADD X0, X1, X2` | `0x8B020020` | 1 | 64-bit addition |
+
+Both instructions occupy exactly **4 bytes in memory**.
+
+#### 5. Why did ARM choose fixed 32-bit instructions?
+
+- Simpler instruction decoding.
+- Predictable instruction boundaries.
+- Reduced instruction memory consumption compared with 64-bit encoding.
+- Better instruction cache utilization.
+- Easier parallel instruction fetching and decoding.
+
+#### 6. What if we want to load a 64-bit constant?
+
+A single 32-bit instruction cannot directly encode every possible 64-bit constant.
+
+For example:
+
+```c
+uint64_t value = 0x123456789ABCDEF0;
+```
+
+The compiler can generate multiple instructions.
+
+```asm
+MOVZ X0, #0xDEF0
+MOVK X0, #0x9ABC, LSL #16
+MOVK X0, #0x5678, LSL #32
+MOVK X0, #0x1234, LSL #48
+```
+
+Each instruction occupies 4 bytes.
+
+Final result:
+
+```asm
+X0 = 0x123456789ABCDEF0
+```
+
+**Total instruction memory consumed = 16 bytes.**
+
+#### Interview answer
+
+AArch64 is a 64-bit execution state because it supports 64-bit general-purpose registers and operations. Its instructions are fixed at 32 bits because they encode the operation, register identifiers and control information. The actual 64-bit operands reside inside registers.
