@@ -15,7 +15,6 @@ class AccountTests(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, OPENAI_API_KEY='fake',AI_INVITE_CODE='x'*18))
         accounts.attempts.clear()
         reviews.attempts.clear()
-        reviews.logins.clear()
         self.client=self.enterContext(TestClient(main.app))
 
     def auth(self,action="login",**kw):
@@ -46,9 +45,28 @@ class AccountTests(unittest.TestCase):
         c=self.headers(self.auth("register",email="another@example.com"))
         self.assertEqual(self.sync(c).json()["done"],[])
         self.assertEqual(self.sync({}).status_code,401)
-        reviews.logins.clear()
+        reviews.init()
         accounts.init()
+        self.assertEqual(self.sync(b).json()["best"],8)
         self.assertEqual(self.sync(self.headers(self.auth())).json()["best"],8)
+
+    def test_session_lifetime(self):
+        with patch.object(reviews.time, "time", return_value=2000000000) as clock:
+            headers = [{"Authorization": "Bearer " + reviews.issue(owner)}
+                       for owner in ("email:test", "google:test", "invite:test")]
+            with reviews.db() as con:
+                hashes = {row[0] for row in con.execute("SELECT token_hash FROM login_sessions")}
+            self.assertEqual(hashes, {reviews.digest(h["Authorization"][7:]) for h in headers})
+            clock.return_value += 3600
+            for h in headers[:2]:
+                self.assertEqual(self.sync(h).status_code, 200)
+            self.assertEqual(self.client.get("/code/history", headers=headers[2]).status_code, 401)
+            clock.return_value = 2000000000 + 30 * 86400
+            for h in headers[:2]:
+                self.assertEqual(self.sync(h).status_code, 401)
+            reviews.prune()
+            with reviews.db() as con:
+                self.assertEqual(con.execute("SELECT COUNT(*) FROM login_sessions").fetchone()[0], 0)
 
     def test_password(self):
         self.assertEqual(self.auth("register",password="abc").status_code,400)

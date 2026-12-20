@@ -29,6 +29,6 @@ The default model is billed by API tokens, not ChatGPT Plus/Pro. See https://dev
 
 ## Limitations and launch checklist
 
-Private pilot only. In-memory quotas and sessions reset on restart and are not shared across instances. Add durable user auth, rate limits at the edge, per-user quotas, spending controls, logging without content, and payments before public launch. Browser speech and AI feedback need end-to-end testing. Review text parsing resource limits, data retention and regional privacy requirements. Do not use personal ChatGPT subscription credentials as a server API. No actual API requests or voice tests are performed in CI.
+Private pilot only. Account sessions persist in reviews.sqlite3 on the mounted volume for up to 30 days. Invite sessions last one hour. Active mock interviews and in-memory rate limits reset on restart. Add rate limits at the edge, per-user quotas, spending controls, logging without content, and payments before public launch. Browser speech and AI feedback need end-to-end testing. Review text parsing resource limits, data retention and regional privacy requirements. Do not use personal ChatGPT subscription credentials as a server API. No actual API requests or voice tests are performed in CI.
 
 Smoke test: invalid invite, missing consent, disabled configuration, correct score aggregation, test-output snapshot behavior, invalid model response, PDF/DOCX/TXT resume, unsupported mic fallback, timer, follow-up, report and discard. Verify a correct alternative algorithm and wrong answer with failed tests.

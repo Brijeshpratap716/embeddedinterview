@@ -17,7 +17,8 @@ from google.oauth2 import id_token
 CLIENT = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 DATABASE = os.path.join(os.getenv("RAILWAY_VOLUME_MOUNT_PATH", "."), "reviews.sqlite3")
 pending = set()
-logins = {}
+ACCOUNT_TTL = 30 * 86400
+INVITE_TTL = 3600
 attempts = {}
 
 
@@ -38,6 +39,10 @@ def db():
 def init():
     with db() as con:
         con.executescript("""
+        CREATE TABLE IF NOT EXISTS login_sessions(
+            token_hash TEXT PRIMARY KEY NOT NULL, owner TEXT NOT NULL, expires REAL NOT NULL);
+        CREATE INDEX IF NOT EXISTS login_expiry ON login_sessions(expires);
+        CREATE INDEX IF NOT EXISTS login_owner ON login_sessions(owner);
         CREATE TABLE IF NOT EXISTS interview_seen(candidate TEXT, fingerprint TEXT,
             topic TEXT, created INTEGER, PRIMARY KEY(candidate,fingerprint));
         CREATE INDEX IF NOT EXISTS seen_expiry ON interview_seen(created);
@@ -53,6 +58,7 @@ def init():
 
 def prune():
     with db() as con:
+        con.execute("DELETE FROM login_sessions WHERE expires <= ?", (time.time(),))
         con.execute("DELETE FROM interview_seen WHERE created < ?", (int(time.time()) - 90*86400,))
         con.execute("DELETE FROM reviews WHERE created < ?", (int(time.time()) - 30*86400,))
         con.execute("DELETE FROM usage WHERE day < date('now','-1 day')")
@@ -106,22 +112,32 @@ async def google_owner(credential):
 
 
 def issue(owner):
-    now = time.time()
-    for key in list(logins):
-        if logins[key][1] <= now:
-            del logins[key]
-    if len(logins) >= 5000:
-        raise HTTPException(503, "Too many active sessions.")
+    ttl = ACCOUNT_TTL if owner.startswith(("email:", "google:")) else INVITE_TTL
     token = secrets.token_urlsafe(32)
-    logins[digest(token)] = (owner, now + 3600)
+    now = time.time()
+    with db() as con:
+        con.execute("DELETE FROM login_sessions WHERE expires <= ?", (now,))
+        if con.execute("SELECT COUNT(*) FROM login_sessions").fetchone()[0] >= 5000:
+            raise HTTPException(503, "Too many active sessions.")
+        con.execute("INSERT INTO login_sessions(token_hash, owner, expires) VALUES(?,?,?)",
+                    (digest(token), owner, now + ttl))
     return token
+
+
+def revoke(request):
+    token = request.headers.get("authorization", "")
+    if token.startswith("Bearer "):
+        with db() as con:
+            con.execute("DELETE FROM login_sessions WHERE token_hash=?", (digest(token[7:]),))
 
 
 def user(request):
     token = request.headers.get("authorization", "")
     if token.startswith("Bearer "):
-        session = logins.get(digest(token[7:]))
-        if session and session[1] > time.time():
+        with db() as con:
+            session = con.execute("SELECT owner FROM login_sessions WHERE token_hash=? AND expires>?",
+                                  (digest(token[7:]), time.time())).fetchone()
+        if session:
             return session[0]
     raise HTTPException(401, "Session expired. Sign in again.")
 

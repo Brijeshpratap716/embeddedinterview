@@ -100,9 +100,7 @@ async def authenticate(request, data):
                     WHERE login=? AND recovery_hash=?""",
                     (encoded,reviews.digest(recovery),login,row[2])).rowcount:
                     raise fail
-                for key, session in list(reviews.logins.items()):
-                    if session[0] == owner:
-                        del reviews.logins[key]
+                con.execute("DELETE FROM login_sessions WHERE owner=?", (owner,))
         return owner, recovery
 
 

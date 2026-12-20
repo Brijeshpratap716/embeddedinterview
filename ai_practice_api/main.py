@@ -168,7 +168,7 @@ async def login(request: Request):
 
 @app.post("/code/logout")
 async def logout(request: Request):
-    reviews.logins.pop(reviews.digest(request.headers.get("authorization", "")[7:]), None)
+    reviews.revoke(request)
     return {"ok": True}
 
 

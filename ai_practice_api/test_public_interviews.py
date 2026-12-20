@@ -32,7 +32,6 @@ class PublicInterviewTests(unittest.TestCase):
         main.attempts.clear()
         main.accounts.attempts.clear()
         reviews.attempts.clear()
-        reviews.logins.clear()
         self.client = TestClient(main.app)
         self.auth = {"Authorization": "Bearer " + reviews.issue("email:test")}
         self.domain = next(k for k in main.DOMAINS if k != "resume")
