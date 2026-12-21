@@ -410,75 +410,37 @@ void dispatch(void)
 **Example.** Call `dispatch()` repeatedly from the main loop with a millisecond counter starting at zero. At 30 ms both jobs are due, so sampling runs first. Late jobs run once and skip missed releases. Split slow sensor reads into start and check steps to keep the LED responsive.
 
 ### Write a watchdog service routine. {E}
-**Short answer:** Configure an independent watchdog timer early in start-up and refresh ('kick') it only when the whole system is healthy. A robust design has every critical task set its bit in a 'checked-in' word; a supervisor kicks the watchdog only when all bits are set, then clears them for the next period. If any task hangs, the watchdog is not refreshed and the MCU resets.
+
+Feed the hardware watchdog only after every critical task reports progress. A periodic interrupt can keep running even when a task is stuck, so feeding unconditionally from that interrupt can hide a fault.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sensor done 01 → Control done 01 OR 10 = 11 → Supervisor 11 → reload" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Sensor done</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">01</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Control done</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">01 OR 10 = 11</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Supervisor</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">11 → reload</text></g></svg></div>
 
 ```c
-#include <stdint.h>
+#include <stdatomic.h>
 #include <stdbool.h>
 
-#define IWDG_KR (*(volatile uint32_t *)0x40003000u)      /* STM32 independent watchdog key register */
-#define TASK_SENSOR (1u << 0)
-#define TASK_COMMS  (1u << 1)
-#define TASK_CTRL   (1u << 2)
-#define ALL_ALIVE   (TASK_SENSOR | TASK_COMMS | TASK_CTRL)
+enum { SENSOR = 1u, CONTROL = 2u, ALL = 3u };
+static atomic_uint progress;
+static bool failed;
+void watchdog_reload(void);
 
-static volatile uint32_t alive_flags;
-
-void wdg_checkin(uint32_t task_bit)                      /* each task calls this when it completes a cycle */
+void report_done(unsigned bit)
 {
-    __atomic_fetch_or(&alive_flags, task_bit, __ATOMIC_RELAXED);
+    atomic_fetch_or(&progress, bit);
 }
 
-void wdg_service(void)                                   /* called periodically, e.g. every 100 ms */
+// Called by one supervisor every 100 ms.
+void supervise(void)
 {
-    uint32_t seen = __atomic_exchange_n(&alive_flags, 0u, __ATOMIC_RELAXED);
-    if ((seen & ALL_ALIVE) == ALL_ALIVE) {
-        IWDG_KR = 0xAAAAu;                               /* reload (kick) the watchdog */
-    }
-    /* else: do not kick; the watchdog resets the MCU */
+    unsigned seen = atomic_exchange(&progress, 0u);
+    if ((seen & ALL) != ALL)
+        failed = true;
+    if (!failed)
+        watchdog_reload();
 }
 ```
 
-**Points:** kick only when **every** critical task has proven it is running, not from a timer interrupt alone; use a window watchdog to also catch code that runs too fast; record the reset cause at boot; freeze the watchdog in debug halt. On Cortex-M0 (no atomic OR instructions) wrap the read-modify-write in a short critical section.
-
-**Why not kick from a timer interrupt:** the interrupt keeps running even if the main loop or a task is stuck, so the watchdog would never fire — the most common watchdog design mistake.
-
-**Independent vs window watchdog**
-
-| Type | Detects | Notes |
-|---|---|---|
-| Independent (IWDG) | code stopped or too slow | own low-speed clock, keeps running if the main clock fails |
-| Window (WWDG) | too slow **or too fast** | refreshing too early also resets: catches runaway loops that kick repeatedly |
-| External watchdog chip | MCU completely dead, clock failure | safety designs |
-
-**Choosing the timeout:** longer than the worst-case normal loop or task period (including flash erase operations — kick or pause the watchdog around long erases), short enough that recovery time is acceptable (typically 100 ms – a few seconds).
-
-**At boot:** read and log the reset cause (watchdog, brown-out, pin, software) and any crash record; count consecutive watchdog resets and enter a safe/recovery mode if they repeat (to avoid a reset loop).
-
-**During debugging:** freeze the watchdog when the core is halted (`DBGMCU` freeze bits on STM32), otherwise breakpoints cause resets.
-
-**Note:** once enabled, an independent watchdog usually cannot be disabled by software (by design) until the next reset.
-
-#### Atomic snapshot of health flags
-
-```c
-static _Atomic uint32_t health;
-
-void task_checkin(uint32_t bit)
-{
-    atomic_fetch_or_explicit(&health, bit, memory_order_relaxed);
-}
-
-void supervisor(void)
-{
-    uint32_t seen = atomic_exchange_explicit(
-        &health, 0, memory_order_relaxed);
-    if ((seen & ALL_ALIVE) == ALL_ALIVE)
-        watchdog_refresh();
-}
-```
-
-The exchange defines a monitoring-window boundary atomically. A check-in arriving after the exchange remains for the next window, unlike separate load and clear operations that can erase a concurrent update. This example assumes each required task must report progress within each window, and lock-free atomics or an appropriate task-context implementation. Longer-period tasks need individual deadlines rather than the same check-in window. The watchdog register and key must match the target's reference manual.
+**Failure case.** If only the sensor completes, the mask is `01`. The supervisor latches the failure and withholds further reloads. The enabled watchdog eventually resets the MCU. Allow startup time and scheduling jitter when choosing the check interval and watchdog timeout. Each task must report after useful work.
 
 ### Implement a state machine for a traffic light. {E}
 **Short answer:** Model the light as a set of states (for example RED, RED_AMBER, GREEN, AMBER), each with an output pattern and a duration, stored in a constant table along with the next state. The main loop checks whether the current state's time has elapsed (using a timestamp, not a blocking delay); if so, it moves to the next state and sets the lamp outputs for that state.
