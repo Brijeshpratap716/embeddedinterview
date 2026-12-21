@@ -1446,8 +1446,13 @@ B must recompute the desired value from the latest counter before retrying. This
 
 ### What is lock-free programming? {M}
 
-Algorithms use atomic operations rather than blocking locks and guarantee system-wide progress, not necessarily progress for every thread.
+A **lock-free algorithm** guarantees system-wide progress. As threads keep taking steps, some operation completes even if another thread is paused indefinitely. An individual thread may still retry many times.
 
+Consider a counter increment implemented with a loop around a lock-free compare-and-swap operation.
+
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 158" style="display:block;width:100%;height:auto" role="img" aria-label="Round 1, Round 2, Round 3. A  ·  0 → 1, B  ·  1 → 2, A  ·  2 → 3. C retries, C retries, C retries"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="100" y="34">Round 1</text><rect x="205" y="5" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">Round 2</text><rect x="405" y="5" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="500" y="34">Round 3</text><rect x="5" y="57" width="190" height="44" rx="7" fill="#b4f1df"/><text x="100" y="86">A  ·  0 → 1</text><rect x="205" y="57" width="190" height="44" rx="7" fill="#b4f1df"/><text x="300" y="86">B  ·  1 → 2</text><rect x="405" y="57" width="190" height="44" rx="7" fill="#b4f1df"/><text x="500" y="86">A  ·  2 → 3</text><rect x="5" y="109" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="100" y="138">C retries</text><rect x="205" y="109" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="138">C retries</text><rect x="405" y="109" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="500" y="138">C retries</text></g></svg></div>
+
+Every failed comparison by C in this example means another thread changed the counter. The system advances, but C could starve. A **wait-free** algorithm gives each operation a bound on its own steps to completion.
 
 ### What is a compiler barrier versus a CPU memory barrier? {M}
 
