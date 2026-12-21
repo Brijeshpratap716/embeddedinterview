@@ -1,0 +1,85 @@
+<svg width="455pt" height="327pt"
+ viewBox="0.00 0.00 454.92 326.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 313.96)">
+<title>The sleeping body control module retains RAM and selected wake sources</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-313.96 441.96,-313.96 441.96,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M148,-168C148,-168 12,-168 12,-168 6,-168 0,-162 0,-156 0,-156 0,-144 0,-144 0,-138 6,-132 12,-132 12,-132 148,-132 148,-132 154,-132 160,-138 160,-144 160,-144 160,-156 160,-156 160,-162 154,-168 148,-168"/>
+<text text-anchor="middle" x="80" y="-146.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Body Control Module</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#fef3c7" stroke="#64748b" d="M350.5,-301C350.5,-301 263.5,-301 263.5,-301 257.5,-301 251.5,-295 251.5,-289 251.5,-289 251.5,-277 251.5,-277 251.5,-271 257.5,-265 263.5,-265 263.5,-265 350.5,-265 350.5,-265 356.5,-265 362.5,-271 362.5,-277 362.5,-277 362.5,-289 362.5,-289 362.5,-295 356.5,-301 350.5,-301"/>
+<text text-anchor="middle" x="307" y="-279.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CPU Sleeping</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M93.44,-168.35C110.91,-192.62 145.11,-234.92 185,-257 203,-266.96 224.46,-273.11 244.27,-276.9"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="243.96,-279.41 251.49,-278.2 244.85,-274.45 243.96,-279.41"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M352.5,-248C352.5,-248 261.5,-248 261.5,-248 255.5,-248 249.5,-242 249.5,-236 249.5,-236 249.5,-224 249.5,-224 249.5,-218 255.5,-212 261.5,-212 261.5,-212 352.5,-212 352.5,-212 358.5,-212 364.5,-218 364.5,-224 364.5,-224 364.5,-236 364.5,-236 364.5,-242 358.5,-248 352.5,-248"/>
+<text text-anchor="middle" x="307" y="-226.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">RAM Retained</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n0&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M110.52,-168.04C130.83,-179.76 158.77,-194.57 185,-204 203.12,-210.52 223.38,-215.66 242.06,-219.59"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="241.85,-222.11 249.4,-221.09 242.85,-217.18 241.85,-222.11"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M379,-195C379,-195 235,-195 235,-195 229,-195 223,-189 223,-183 223,-183 223,-171 223,-171 223,-165 229,-159 235,-159 235,-159 379,-159 379,-159 385,-159 391,-165 391,-171 391,-171 391,-183 391,-183 391,-189 385,-195 379,-195"/>
+<text text-anchor="middle" x="307" y="-173.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Wake&#45;up Enabled</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n0&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M160.01,-159.48C178.01,-161.64 197.26,-163.95 215.69,-166.16"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="215.53,-168.68 222.98,-167.04 216.13,-163.68 215.53,-168.68"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M374,-142C374,-142 240,-142 240,-142 234,-142 228,-136 228,-130 228,-130 228,-118 228,-118 228,-112 234,-106 240,-106 240,-106 374,-106 374,-106 380,-106 386,-112 386,-118 386,-118 386,-130 386,-130 386,-136 380,-142 374,-142"/>
+<text text-anchor="middle" x="307" y="-120.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Door Switch Enabled</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n0&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M160.01,-140.87C179.63,-138.6 200.75,-136.16 220.66,-133.86"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="221.08,-136.35 227.94,-133.02 220.5,-131.34 221.08,-136.35"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M348.5,-89C348.5,-89 265.5,-89 265.5,-89 259.5,-89 253.5,-83 253.5,-77 253.5,-77 253.5,-65 253.5,-65 253.5,-59 259.5,-53 265.5,-53 265.5,-53 348.5,-53 348.5,-53 354.5,-53 360.5,-59 360.5,-65 360.5,-65 360.5,-77 360.5,-77 360.5,-83 354.5,-89 348.5,-89"/>
+<text text-anchor="middle" x="307" y="-67.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">RTC Enabled</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n0&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M112.44,-131.75C132.62,-120.68 159.7,-106.99 185,-98 204.51,-91.06 226.44,-85.53 246.22,-81.32"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="246.86,-83.76 253.4,-79.83 245.83,-78.83 246.86,-83.76"/>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#e5e7eb" stroke="#64748b" d="M417,-36C417,-36 197,-36 197,-36 191,-36 185,-30 185,-24 185,-24 185,-12 185,-12 185,-6 191,0 197,0 197,0 417,0 417,0 423,0 429,-6 429,-12 429,-12 429,-24 429,-24 429,-30 423,-36 417,-36"/>
+<text text-anchor="middle" x="307" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Unnecessary Peripherals Disabled</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n0&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M93.84,-131.64C111.53,-107.81 145.7,-66.72 185,-45 189.02,-42.78 193.21,-40.74 197.51,-38.87"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="198.65,-41.13 204.36,-36.07 196.74,-36.46 198.65,-41.13"/>
+</g>
+</g>
+</svg>

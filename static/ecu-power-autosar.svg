@@ -1,0 +1,155 @@
+<svg width="386pt" height="428pt"
+ viewBox="0.00 0.00 385.92 427.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 414.96)">
+<title>AUTOSAR power management connects application requests to MCU and transceiver drivers</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-414.96 372.96,-414.96 372.96,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M230,-402C230,-402 114,-402 114,-402 108,-402 102,-396 102,-390 102,-390 102,-378 102,-378 102,-372 108,-366 114,-366 114,-366 230,-366 230,-366 236,-366 242,-372 242,-378 242,-378 242,-390 242,-390 242,-396 236,-402 230,-402"/>
+<text text-anchor="middle" x="172" y="-380.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Application SWCs</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M187,-341C187,-341 157,-341 157,-341 151,-341 145,-335 145,-329 145,-329 145,-317 145,-317 145,-311 151,-305 157,-305 157,-305 187,-305 187,-305 193,-305 199,-311 199,-317 199,-317 199,-329 199,-329 199,-335 193,-341 187,-341"/>
+<text text-anchor="middle" x="172" y="-319.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">RTE</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M172,-365.93C172,-360.48 172,-354.33 172,-348.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="174.52,-348.43 172,-341.23 169.48,-348.43 174.52,-348.43"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#fef3c7" stroke="#64748b" d="M162.5,-280C162.5,-280 123.5,-280 123.5,-280 117.5,-280 111.5,-274 111.5,-268 111.5,-268 111.5,-256 111.5,-256 111.5,-250 117.5,-244 123.5,-244 123.5,-244 162.5,-244 162.5,-244 168.5,-244 174.5,-250 174.5,-256 174.5,-256 174.5,-268 174.5,-268 174.5,-274 168.5,-280 162.5,-280"/>
+<text text-anchor="middle" x="143" y="-258.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">BswM</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M163.61,-304.93C160.87,-299.36 157.77,-293.05 154.83,-287.06"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="156.91,-285.58 151.47,-280.23 152.38,-287.8 156.91,-285.58"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#fed7aa" stroke="#64748b" d="M231.5,-219C231.5,-219 190.5,-219 190.5,-219 184.5,-219 178.5,-213 178.5,-207 178.5,-207 178.5,-195 178.5,-195 178.5,-189 184.5,-183 190.5,-183 190.5,-183 231.5,-183 231.5,-183 237.5,-183 243.5,-189 243.5,-195 243.5,-195 243.5,-207 243.5,-207 243.5,-213 237.5,-219 231.5,-219"/>
+<text text-anchor="middle" x="211" y="-197.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">ComM</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n1&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M177.59,-304.81C184.28,-284.22 195.53,-249.61 203.1,-226.3"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="205.59,-226.79 205.42,-219.16 200.8,-225.23 205.59,-226.79"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#dbeafe" stroke="#64748b" d="M77.5,-219C77.5,-219 42.5,-219 42.5,-219 36.5,-219 30.5,-213 30.5,-207 30.5,-207 30.5,-195 30.5,-195 30.5,-189 36.5,-183 42.5,-183 42.5,-183 77.5,-183 77.5,-183 83.5,-183 89.5,-189 89.5,-195 89.5,-195 89.5,-207 89.5,-207 89.5,-213 83.5,-219 77.5,-219"/>
+<text text-anchor="middle" x="60" y="-197.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">EcuM</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M112.89,-239.59C105.45,-234.31 97.48,-228.64 90.05,-223.36"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="111.66,-241.82 118.99,-243.93 114.58,-237.71 111.66,-241.82"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="91.28,-221.14 83.95,-219.03 88.36,-225.25 91.28,-221.14"/>
+</g>
+
+<g id="edge5" class="edge">
+<title>n2&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M168.29,-239.06C173.95,-234.15 179.95,-228.94 185.62,-224.02"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="166.46,-237.31 162.67,-243.93 169.76,-241.12 166.46,-237.31"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="187.35,-225.85 191.14,-219.23 184.05,-222.05 187.35,-225.85"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M149,-219C149,-219 119,-219 119,-219 113,-219 107,-213 107,-207 107,-207 107,-195 107,-195 107,-189 113,-183 119,-183 119,-183 149,-183 149,-183 155,-183 161,-189 161,-195 161,-195 161,-207 161,-207 161,-213 155,-219 149,-219"/>
+<text text-anchor="middle" x="134" y="-197.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">NvM</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n2&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M140.4,-243.93C139.56,-238.48 138.63,-232.33 137.73,-226.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="140.21,-225.97 136.63,-219.23 135.22,-226.73 140.21,-225.97"/>
+</g>
+
+<g id="node9" class="node">
+<title>n8</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M94.5,-158C94.5,-158 25.5,-158 25.5,-158 19.5,-158 13.5,-152 13.5,-146 13.5,-146 13.5,-134 13.5,-134 13.5,-128 19.5,-122 25.5,-122 25.5,-122 94.5,-122 94.5,-122 100.5,-122 106.5,-128 106.5,-134 106.5,-134 106.5,-146 106.5,-146 106.5,-152 100.5,-158 94.5,-158"/>
+<text text-anchor="middle" x="60" y="-136.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Mcu Driver</text>
+</g>
+
+<g id="edge9" class="edge">
+<title>n3&#45;&gt;n8</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M60,-182.93C60,-177.48 60,-171.33 60,-165.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="62.52,-165.43 60,-158.23 57.48,-165.43 62.52,-165.43"/>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M226.5,-158C226.5,-158 181.5,-158 181.5,-158 175.5,-158 169.5,-152 169.5,-146 169.5,-146 169.5,-134 169.5,-134 169.5,-128 175.5,-122 181.5,-122 181.5,-122 226.5,-122 226.5,-122 232.5,-122 238.5,-128 238.5,-134 238.5,-134 238.5,-146 238.5,-146 238.5,-152 232.5,-158 226.5,-158"/>
+<text text-anchor="middle" x="204" y="-136.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CanSM</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>n4&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M208.12,-175.73C207.72,-172.33 207.3,-168.84 206.9,-165.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="205.62,-176.08 208.98,-182.93 210.63,-175.49 205.62,-176.08"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="209.4,-165.08 206.04,-158.23 204.39,-165.68 209.4,-165.08"/>
+</g>
+
+<g id="node8" class="node">
+<title>n7</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M348,-158C348,-158 268,-158 268,-158 262,-158 256,-152 256,-146 256,-146 256,-134 256,-134 256,-128 262,-122 268,-122 268,-122 348,-122 348,-122 354,-122 360,-128 360,-134 360,-134 360,-146 360,-146 360,-152 354,-158 348,-158"/>
+<text text-anchor="middle" x="308" y="-136.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Nm / CanNm</text>
+</g>
+
+<g id="edge8" class="edge">
+<title>n4&#45;&gt;n7</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M245.24,-179.17C254.49,-173.55 264.5,-167.46 273.74,-161.84"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="243.9,-177.04 239.06,-182.93 246.52,-181.35 243.9,-177.04"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="275.16,-163.92 280.01,-158.03 272.55,-159.62 275.16,-163.92"/>
+</g>
+
+<g id="node10" class="node">
+<title>n9</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M251.5,-97C251.5,-97 156.5,-97 156.5,-97 150.5,-97 144.5,-91 144.5,-85 144.5,-85 144.5,-73 144.5,-73 144.5,-67 150.5,-61 156.5,-61 156.5,-61 251.5,-61 251.5,-61 257.5,-61 263.5,-67 263.5,-73 263.5,-73 263.5,-85 263.5,-85 263.5,-91 257.5,-97 251.5,-97"/>
+<text text-anchor="middle" x="204" y="-75.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CanTrcv Driver</text>
+</g>
+
+<g id="edge11" class="edge">
+<title>n6&#45;&gt;n9</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M204,-121.93C204,-116.48 204,-110.33 204,-104.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="206.52,-104.43 204,-97.23 201.48,-104.43 206.52,-104.43"/>
+</g>
+
+<g id="node11" class="node">
+<title>n10</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M108,-97C108,-97 12,-97 12,-97 6,-97 0,-91 0,-85 0,-85 0,-73 0,-73 0,-67 6,-61 12,-61 12,-61 108,-61 108,-61 114,-61 120,-67 120,-73 120,-73 120,-85 120,-85 120,-91 114,-97 108,-97"/>
+<text text-anchor="middle" x="60" y="-75.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">MCU Hardware</text>
+</g>
+
+<g id="edge10" class="edge">
+<title>n8&#45;&gt;n10</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M60,-121.93C60,-116.48 60,-110.33 60,-104.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="62.52,-104.43 60,-97.23 57.48,-104.43 62.52,-104.43"/>
+</g>
+
+<g id="node12" class="node">
+<title>n11</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M257.5,-36C257.5,-36 150.5,-36 150.5,-36 144.5,-36 138.5,-30 138.5,-24 138.5,-24 138.5,-12 138.5,-12 138.5,-6 144.5,0 150.5,0 150.5,0 257.5,0 257.5,0 263.5,0 269.5,-6 269.5,-12 269.5,-12 269.5,-24 269.5,-24 269.5,-30 263.5,-36 257.5,-36"/>
+<text text-anchor="middle" x="204" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Transceiver</text>
+</g>
+
+<g id="edge12" class="edge">
+<title>n9&#45;&gt;n11</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M204,-60.93C204,-55.48 204,-49.33 204,-43.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="206.52,-43.43 204,-36.23 201.48,-43.43 206.52,-43.43"/>
+</g>
+</g>
+</svg>

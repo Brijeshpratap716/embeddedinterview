@@ -1,0 +1,73 @@
+<svg width="235pt" height="367pt"
+ viewBox="0.00 0.00 234.92 366.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 353.96)">
+<title>Hardware interrupt initiates wake-up validation in HALT</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-353.96 221.96,-353.96 221.96,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M194,-341C194,-341 15,-341 15,-341 9,-341 3,-335 3,-329 3,-329 3,-317 3,-317 3,-311 9,-305 15,-305 15,-305 194,-305 194,-305 200,-305 206,-311 206,-317 206,-317 206,-329 206,-329 206,-335 200,-341 194,-341"/>
+<text text-anchor="middle" x="104.5" y="-319.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Configure Wake&#45;up Sources</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#e5e7eb" stroke="#64748b" d="M197,-280C197,-280 12,-280 12,-280 6,-280 0,-274 0,-268 0,-268 0,-256 0,-256 0,-250 6,-244 12,-244 12,-244 197,-244 197,-244 203,-244 209,-250 209,-256 209,-256 209,-268 209,-268 209,-274 203,-280 197,-280"/>
+<text text-anchor="middle" x="104.5" y="-258.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Enter MCU Low&#45;Power Mode</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M104.5,-304.93C104.5,-299.48 104.5,-293.33 104.5,-287.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="107.02,-287.43 104.5,-280.23 101.98,-287.43 107.02,-287.43"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M192,-219C192,-219 17,-219 17,-219 11,-219 5,-213 5,-207 5,-207 5,-195 5,-195 5,-189 11,-183 17,-183 17,-183 192,-183 192,-183 198,-183 204,-189 204,-195 204,-195 204,-207 204,-207 204,-213 198,-219 192,-219"/>
+<text text-anchor="middle" x="104.5" y="-197.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Wait for Hardware Wake&#45;up</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M104.5,-243.93C104.5,-238.48 104.5,-232.33 104.5,-226.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="107.02,-226.43 104.5,-219.23 101.98,-226.43 107.02,-226.43"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#fef3c7" stroke="#64748b" d="M161.5,-158C161.5,-158 47.5,-158 47.5,-158 41.5,-158 35.5,-152 35.5,-146 35.5,-146 35.5,-134 35.5,-134 35.5,-128 41.5,-122 47.5,-122 47.5,-122 161.5,-122 161.5,-122 167.5,-122 173.5,-128 173.5,-134 173.5,-134 173.5,-146 173.5,-146 173.5,-152 167.5,-158 161.5,-158"/>
+<text text-anchor="middle" x="104.5" y="-136.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Wake&#45;up Interrupt</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M104.5,-182.93C104.5,-177.48 104.5,-171.33 104.5,-165.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="107.02,-165.43 104.5,-158.23 101.98,-165.43 107.02,-165.43"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M165.5,-97C165.5,-97 43.5,-97 43.5,-97 37.5,-97 31.5,-91 31.5,-85 31.5,-85 31.5,-73 31.5,-73 31.5,-67 37.5,-61 43.5,-61 43.5,-61 165.5,-61 165.5,-61 171.5,-61 177.5,-67 177.5,-73 177.5,-73 177.5,-85 177.5,-85 177.5,-91 171.5,-97 165.5,-97"/>
+<text text-anchor="middle" x="104.5" y="-75.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Wake&#45;up Validation</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n3&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M104.5,-121.93C104.5,-116.48 104.5,-110.33 104.5,-104.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="107.02,-104.43 104.5,-97.23 101.98,-104.43 107.02,-104.43"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M164.5,-36C164.5,-36 44.5,-36 44.5,-36 38.5,-36 32.5,-30 32.5,-24 32.5,-24 32.5,-12 32.5,-12 32.5,-6 38.5,0 44.5,0 44.5,0 164.5,0 164.5,0 170.5,0 176.5,-6 176.5,-12 176.5,-12 176.5,-24 176.5,-24 176.5,-30 170.5,-36 164.5,-36"/>
+<text text-anchor="middle" x="104.5" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Resume Operation</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n4&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M104.5,-60.93C104.5,-55.48 104.5,-49.33 104.5,-43.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="107.02,-43.43 104.5,-36.23 101.98,-43.43 107.02,-43.43"/>
+</g>
+</g>
+</svg>

@@ -1,0 +1,87 @@
+<svg width="278pt" height="403pt"
+ viewBox="0.00 0.00 278.42 402.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 389.96)">
+<title>The CPU executes WFI when work is complete and resumes on interrupt</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-389.96 265.46,-389.96 265.46,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M240.5,-377C240.5,-377 109.5,-377 109.5,-377 103.5,-377 97.5,-371 97.5,-365 97.5,-365 97.5,-353 97.5,-353 97.5,-347 103.5,-341 109.5,-341 109.5,-341 240.5,-341 240.5,-341 246.5,-341 252.5,-347 252.5,-353 252.5,-353 252.5,-365 252.5,-365 252.5,-371 246.5,-377 240.5,-377"/>
+<text text-anchor="middle" x="175" y="-355.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CPU Executes Tasks</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M193,-301C193,-301 95,-301 95,-301 89,-301 83,-295 83,-289 83,-289 83,-277 83,-277 83,-271 89,-265 95,-265 95,-265 193,-265 193,-265 199,-265 205,-271 205,-277 205,-277 205,-289 205,-289 205,-295 199,-301 193,-301"/>
+<text text-anchor="middle" x="144" y="-279.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Pending Work?</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M163.76,-340.95C161.32,-336.82 158.91,-332.34 157,-328 154.28,-321.81 151.94,-314.9 150.02,-308.41"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="152.33,-307.33 147.97,-301.07 147.48,-308.68 152.33,-307.33"/>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n0</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M151.15,-301.07C155.25,-310.86 160.46,-323.3 164.97,-334.06"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="162.7,-335.17 167.81,-340.84 167.35,-333.22 162.7,-335.17"/>
+<text text-anchor="middle" x="173" y="-317.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Yes</text>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#dbeafe" stroke="#64748b" d="M162,-225C162,-225 82,-225 82,-225 76,-225 70,-219 70,-213 70,-213 70,-201 70,-201 70,-195 76,-189 82,-189 82,-189 162,-189 162,-189 168,-189 174,-195 174,-201 174,-201 174,-213 174,-213 174,-219 168,-225 162,-225"/>
+<text text-anchor="middle" x="122" y="-203.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Execute WFI</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M138.9,-264.84C136.01,-255.12 132.35,-242.82 129.18,-232.15"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="131.54,-231.25 127.07,-225.07 126.71,-232.69 131.54,-231.25"/>
+<text text-anchor="middle" x="144" y="-241.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">No</text>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#fef3c7" stroke="#64748b" d="M147,-162C147,-162 67,-162 67,-162 61,-162 55,-156 55,-150 55,-150 55,-138 55,-138 55,-132 61,-126 67,-126 67,-126 147,-126 147,-126 153,-126 159,-132 159,-138 159,-138 159,-150 159,-150 159,-156 153,-162 147,-162"/>
+<text text-anchor="middle" x="107" y="-140.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CPU Waiting</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M117.74,-188.68C116.27,-182.71 114.6,-175.9 113.02,-169.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="115.38,-168.54 111.22,-162.15 110.49,-169.74 115.38,-168.54"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M194,-99C194,-99 12,-99 12,-99 6,-99 0,-93 0,-87 0,-87 0,-75 0,-75 0,-69 6,-63 12,-63 12,-63 194,-63 194,-63 200,-63 206,-69 206,-75 206,-75 206,-87 206,-87 206,-93 200,-99 194,-99"/>
+<text text-anchor="middle" x="103" y="-77.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Timer / CAN / GPIO Interrupt</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n3&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M105.86,-125.68C105.47,-119.71 105.03,-112.9 104.6,-106.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="107.11,-106.17 104.12,-99.15 102.08,-106.5 107.11,-106.17"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M218.5,-36C218.5,-36 115.5,-36 115.5,-36 109.5,-36 103.5,-30 103.5,-24 103.5,-24 103.5,-12 103.5,-12 103.5,-6 109.5,0 115.5,0 115.5,0 218.5,0 218.5,0 224.5,0 230.5,-6 230.5,-12 230.5,-12 230.5,-24 230.5,-24 230.5,-30 224.5,-36 218.5,-36"/>
+<text text-anchor="middle" x="167" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Handle Interrupt</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n4&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M121.17,-62.68C128.12,-56.06 136.15,-48.41 143.52,-41.38"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="145.53,-42.94 149.01,-36.15 142.06,-39.29 145.53,-42.94"/>
+</g>
+
+<g id="edge7" class="edge">
+<title>n5&#45;&gt;n0</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M201.78,-36.12C217.24,-46.38 232,-61.12 232,-80 232,-284 232,-284 232,-284 232,-304.33 218.33,-322.49 204.38,-335.74"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="202.49,-334.05 198.84,-340.75 205.87,-337.79 202.49,-334.05"/>
+</g>
+</g>
+</svg>

@@ -1,0 +1,141 @@
+<svg width="416pt" height="492pt"
+ viewBox="0.00 0.00 415.92 491.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 478.96)">
+<title>Ignition, idle, sleep, wake validation and shutdown transitions</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-478.96 402.96,-478.96 402.96,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#e5e7eb" stroke="#64748b" d="M292.5,-466C292.5,-466 221.5,-466 221.5,-466 215.5,-466 209.5,-460 209.5,-454 209.5,-454 209.5,-442 209.5,-442 209.5,-436 215.5,-430 221.5,-430 221.5,-430 292.5,-430 292.5,-430 298.5,-430 304.5,-436 304.5,-442 304.5,-442 304.5,-454 304.5,-454 304.5,-460 298.5,-466 292.5,-466"/>
+<text text-anchor="middle" x="257" y="-444.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Power OFF</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M250.5,-390C250.5,-390 115.5,-390 115.5,-390 109.5,-390 103.5,-384 103.5,-378 103.5,-378 103.5,-366 103.5,-366 103.5,-360 109.5,-354 115.5,-354 115.5,-354 250.5,-354 250.5,-354 256.5,-354 262.5,-360 262.5,-366 262.5,-366 262.5,-378 262.5,-378 262.5,-384 256.5,-390 250.5,-390"/>
+<text text-anchor="middle" x="183" y="-368.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Startup / Initialization</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M239.84,-429.84C229.56,-419.56 216.39,-406.39 205.32,-395.32"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="206.94,-393.38 200.07,-390.07 203.38,-396.94 206.94,-393.38"/>
+<text text-anchor="middle" x="260.5" y="-406.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Ignition ON</text>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M119,-327C119,-327 89,-327 89,-327 83,-327 77,-321 77,-315 77,-315 77,-303 77,-303 77,-297 83,-291 89,-291 89,-291 119,-291 119,-291 125,-291 131,-297 131,-303 131,-303 131,-315 131,-315 131,-321 125,-327 119,-327"/>
+<text text-anchor="middle" x="104" y="-305.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">RUN</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M160.57,-353.68C151.66,-346.8 141.31,-338.81 131.91,-331.55"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="133.45,-329.55 126.21,-327.15 130.37,-333.54 133.45,-329.55"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#dbeafe" stroke="#64748b" d="M88,-251C88,-251 58,-251 58,-251 52,-251 46,-245 46,-239 46,-239 46,-227 46,-227 46,-221 52,-215 58,-215 58,-215 88,-215 88,-215 94,-215 100,-221 100,-227 100,-227 100,-239 100,-239 100,-245 94,-251 88,-251"/>
+<text text-anchor="middle" x="73" y="-229.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">IDLE</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M96.81,-290.84C92.7,-281.03 87.49,-268.58 82.99,-257.84"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="85.26,-256.74 80.15,-251.07 80.61,-258.68 85.26,-256.74"/>
+<text text-anchor="middle" x="134.5" y="-267.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">No CPU Work</text>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#fef3c7" stroke="#64748b" d="M237.5,-251C237.5,-251 148.5,-251 148.5,-251 142.5,-251 136.5,-245 136.5,-239 136.5,-239 136.5,-227 136.5,-227 136.5,-221 142.5,-215 148.5,-215 148.5,-215 237.5,-215 237.5,-215 243.5,-215 249.5,-221 249.5,-227 249.5,-227 249.5,-239 249.5,-239 249.5,-245 243.5,-251 237.5,-251"/>
+<text text-anchor="middle" x="193" y="-229.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Prepare Sleep</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n2&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M131.03,-303.79C147.65,-299.84 168.14,-292.29 181,-278 185.82,-272.64 188.73,-265.53 190.48,-258.58"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="193.02,-258.76 191.96,-251.21 188.07,-257.78 193.02,-258.76"/>
+<text text-anchor="middle" x="226" y="-267.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Ignition OFF</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n3&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M45.78,-247.96C33.65,-256.12 23.59,-266.95 31,-278 39.72,-291.01 55.2,-298.38 69.68,-302.56"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="69.06,-305 76.66,-304.36 70.32,-300.12 69.06,-305"/>
+<text text-anchor="middle" x="56.5" y="-267.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Interrupt</text>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#fed7aa" stroke="#64748b" d="M200.5,-175C200.5,-175 81.5,-175 81.5,-175 75.5,-175 69.5,-169 69.5,-163 69.5,-163 69.5,-151 69.5,-151 69.5,-145 75.5,-139 81.5,-139 81.5,-139 200.5,-139 200.5,-139 206.5,-139 212.5,-145 212.5,-151 212.5,-151 212.5,-163 212.5,-163 212.5,-169 206.5,-175 200.5,-175"/>
+<text text-anchor="middle" x="141" y="-153.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Sleep / Deep Sleep</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n4&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M180.94,-214.84C173.92,-204.84 164.97,-192.11 157.32,-181.23"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="159.2,-179.51 153,-175.07 155.07,-182.41 159.2,-179.51"/>
+</g>
+
+<g id="node9" class="node">
+<title>n8</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M378,-175C378,-175 242,-175 242,-175 236,-175 230,-169 230,-163 230,-163 230,-151 230,-151 230,-145 236,-139 242,-139 242,-139 378,-139 378,-139 384,-139 390,-145 390,-151 390,-151 390,-163 390,-163 390,-169 384,-175 378,-175"/>
+<text text-anchor="middle" x="310" y="-153.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Controlled Shutdown</text>
+</g>
+
+<g id="edge11" class="edge">
+<title>n4&#45;&gt;n8</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M188.83,-214.89C187.7,-205.98 188.11,-195.43 194,-188 196.49,-184.85 208.03,-180.88 222.92,-176.86"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="223.65,-179.27 229.98,-175.01 222.38,-174.4 223.65,-179.27"/>
+<text text-anchor="middle" x="245.5" y="-191.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Full Power Down</text>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#dbeafe" stroke="#64748b" d="M158,-99C158,-99 38,-99 38,-99 32,-99 26,-93 26,-87 26,-87 26,-75 26,-75 26,-69 32,-63 38,-63 38,-63 158,-63 158,-63 164,-63 170,-69 170,-75 170,-75 170,-87 170,-87 170,-93 164,-99 158,-99"/>
+<text text-anchor="middle" x="98" y="-77.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Wake&#45;up Detection</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>n5&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M109.67,-138.89C105.4,-135.2 101.6,-130.91 99,-126 95.92,-120.17 94.8,-113.28 94.67,-106.7"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="97.2,-106.48 94.92,-99.2 92.16,-106.31 97.2,-106.48"/>
+<text text-anchor="middle" x="145" y="-115.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Wake&#45;up Event</text>
+</g>
+
+<g id="node8" class="node">
+<title>n7</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M159,-36C159,-36 37,-36 37,-36 31,-36 25,-30 25,-24 25,-24 25,-12 25,-12 25,-6 31,0 37,0 37,0 159,0 159,0 165,0 171,-6 171,-12 171,-12 171,-24 171,-24 171,-30 165,-36 159,-36"/>
+<text text-anchor="middle" x="98" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Wake&#45;up Validation</text>
+</g>
+
+<g id="edge8" class="edge">
+<title>n6&#45;&gt;n7</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M98,-62.68C98,-56.71 98,-49.9 98,-43.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="100.52,-43.35 98,-36.15 95.48,-43.35 100.52,-43.35"/>
+</g>
+
+<g id="edge9" class="edge">
+<title>n7&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M35.1,-36.07C16.02,-45.32 0,-59.26 0,-80 0,-234 0,-234 0,-234 0,-256.49 7.92,-263.36 25,-278 37.64,-288.83 54.59,-295.95 69.55,-300.53"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="69.09,-303.02 76.7,-302.57 70.47,-298.17 69.09,-303.02"/>
+<text text-anchor="middle" x="14.5" y="-153.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Valid</text>
+</g>
+
+<g id="edge10" class="edge">
+<title>n7&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M143.79,-36.11C156.44,-42.79 169.11,-51.64 178,-63 192.58,-81.65 200.25,-109.66 191,-126 189.43,-128.77 187.49,-131.32 185.29,-133.65"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="183.37,-131.99 179.75,-138.71 186.77,-135.71 183.37,-131.99"/>
+<text text-anchor="middle" x="215" y="-77.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Invalid</text>
+</g>
+
+<g id="edge12" class="edge">
+<title>n8&#45;&gt;n0</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M310,-175.05C310,-190.05 310,-212.47 310,-232 310,-373 310,-373 310,-373 310,-393.39 308.64,-400.25 297,-417 295.16,-419.65 293.01,-422.16 290.69,-424.51"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="288.6,-423.01 284.99,-429.73 292,-426.72 288.6,-423.01"/>
+</g>
+</g>
+</svg>

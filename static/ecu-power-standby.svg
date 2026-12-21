@@ -1,0 +1,104 @@
+<svg width="406pt" height="375pt"
+ viewBox="0.00 0.00 405.92 374.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 361.96)">
+<title>Retained context resumes after restoring clocks. Reset-based wake-up runs startup again.</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-361.96 392.96,-361.96 392.96,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M230,-349C230,-349 135,-349 135,-349 129,-349 123,-343 123,-337 123,-337 123,-325 123,-325 123,-319 129,-313 135,-313 135,-313 230,-313 230,-313 236,-313 242,-319 242,-325 242,-325 242,-337 242,-337 242,-343 236,-349 230,-349"/>
+<text text-anchor="middle" x="182.5" y="-327.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Wake&#45;up Event</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M252.5,-288C252.5,-288 112.5,-288 112.5,-288 106.5,-288 100.5,-282 100.5,-276 100.5,-276 100.5,-264 100.5,-264 100.5,-258 106.5,-252 112.5,-252 112.5,-252 252.5,-252 252.5,-252 258.5,-252 264.5,-258 264.5,-264 264.5,-264 264.5,-276 264.5,-276 264.5,-282 258.5,-288 252.5,-288"/>
+<text text-anchor="middle" x="182.5" y="-266.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Previous Power Mode</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M182.5,-312.93C182.5,-307.48 182.5,-301.33 182.5,-295.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="185.02,-295.43 182.5,-288.23 179.98,-295.43 185.02,-295.43"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#dbeafe" stroke="#64748b" d="M167,-227C167,-227 12,-227 12,-227 6,-227 0,-221 0,-215 0,-215 0,-203 0,-203 0,-197 6,-191 12,-191 12,-191 167,-191 167,-191 173,-191 179,-197 179,-203 179,-203 179,-215 179,-215 179,-221 173,-227 167,-227"/>
+<text text-anchor="middle" x="89.5" y="-205.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Context&#45;Retaining Sleep</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M155.6,-251.93C145.29,-245.39 133.4,-237.85 122.57,-230.98"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="123.77,-228.76 116.34,-227.03 121.07,-233.01 123.77,-228.76"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#fed7aa" stroke="#64748b" d="M346,-227C346,-227 209,-227 209,-227 203,-227 197,-221 197,-215 197,-215 197,-203 197,-203 197,-197 203,-191 209,-191 209,-191 346,-191 346,-191 352,-191 358,-197 358,-203 358,-203 358,-215 358,-215 358,-221 352,-227 346,-227"/>
+<text text-anchor="middle" x="277.5" y="-205.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Reset&#45;Based Standby</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n1&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M209.98,-251.93C220.51,-245.39 232.66,-237.85 243.72,-230.98"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="245.3,-232.97 250.08,-227.03 242.64,-228.68 245.3,-232.97"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M148,-105C148,-105 23,-105 23,-105 17,-105 11,-99 11,-93 11,-93 11,-73 11,-73 11,-67 17,-61 23,-61 23,-61 148,-61 148,-61 154,-61 160,-67 160,-73 160,-73 160,-93 160,-93 160,-99 154,-105 148,-105"/>
+<text text-anchor="middle" x="85.5" y="-86.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Restore Clocks and</text>
+<text text-anchor="middle" x="85.5" y="-71.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Peripherals</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n2&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M88.94,-190.76C88.29,-170.58 87.21,-136.87 86.43,-112.72"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="88.94,-112.36 86.19,-105.25 83.9,-112.52 88.94,-112.36"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M350,-166C350,-166 205,-166 205,-166 199,-166 193,-160 193,-154 193,-154 193,-142 193,-142 193,-136 199,-130 205,-130 205,-130 350,-130 350,-130 356,-130 362,-136 362,-142 362,-142 362,-154 362,-154 362,-160 356,-166 350,-166"/>
+<text text-anchor="middle" x="277.5" y="-144.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Execute Reset Handler</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n3&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M277.5,-190.93C277.5,-185.48 277.5,-179.33 277.5,-173.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="280.02,-173.43 277.5,-166.23 274.98,-173.43 280.02,-173.43"/>
+</g>
+
+<g id="node8" class="node">
+<title>n7</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M251.5,-36C251.5,-36 111.5,-36 111.5,-36 105.5,-36 99.5,-30 99.5,-24 99.5,-24 99.5,-12 99.5,-12 99.5,-6 105.5,0 111.5,0 111.5,0 251.5,0 251.5,0 257.5,0 263.5,-6 263.5,-12 263.5,-12 263.5,-24 263.5,-24 263.5,-30 257.5,-36 251.5,-36"/>
+<text text-anchor="middle" x="181.5" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Application Execution</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n4&#45;&gt;n7</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M117.73,-60.85C127.93,-54.16 139.19,-46.77 149.38,-40.08"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="150.92,-42.08 155.56,-36.02 148.16,-37.87 150.92,-42.08"/>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M368,-101C368,-101 189,-101 189,-101 183,-101 177,-95 177,-89 177,-89 177,-77 177,-77 177,-71 183,-65 189,-65 189,-65 368,-65 368,-65 374,-65 380,-71 380,-77 380,-77 380,-89 380,-89 380,-95 374,-101 368,-101"/>
+<text text-anchor="middle" x="278.5" y="-79.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Bootloader and Initialization</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>n5&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M277.77,-129.78C277.88,-123.26 278,-115.69 278.11,-108.61"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="280.63,-108.43 278.23,-101.19 275.59,-108.35 280.63,-108.43"/>
+</g>
+
+<g id="edge8" class="edge">
+<title>n6&#45;&gt;n7</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M252.25,-64.95C240.5,-57.32 226.52,-48.24 214.1,-40.17"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="215.18,-37.87 207.77,-36.06 212.44,-42.1 215.18,-37.87"/>
+</g>
+</g>
+</svg>

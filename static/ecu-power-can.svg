@@ -1,0 +1,97 @@
+<svg width="243pt" height="489pt"
+ viewBox="0.00 0.00 242.92 488.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 475.96)">
+<title>The transceiver detects a CAN wake pattern and wakes the MCU through the regulator</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-475.96 229.96,-475.96 229.96,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M137,-463C137,-463 80,-463 80,-463 74,-463 68,-457 68,-451 68,-451 68,-439 68,-439 68,-433 74,-427 80,-427 80,-427 137,-427 137,-427 143,-427 149,-433 149,-439 149,-439 149,-451 149,-451 149,-457 143,-463 137,-463"/>
+<text text-anchor="middle" x="108.5" y="-441.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Bus</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#dbeafe" stroke="#64748b" d="M200.5,-402C200.5,-402 16.5,-402 16.5,-402 10.5,-402 4.5,-396 4.5,-390 4.5,-390 4.5,-378 4.5,-378 4.5,-372 10.5,-366 16.5,-366 16.5,-366 200.5,-366 200.5,-366 206.5,-366 212.5,-372 212.5,-378 212.5,-378 212.5,-390 212.5,-390 212.5,-396 206.5,-402 200.5,-402"/>
+<text text-anchor="middle" x="108.5" y="-380.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Low&#45;Power CAN Transceiver</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M108.5,-426.93C108.5,-421.48 108.5,-415.33 108.5,-409.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="111.02,-409.43 108.5,-402.23 105.98,-409.43 111.02,-409.43"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#fef3c7" stroke="#64748b" d="M190.5,-341C190.5,-341 26.5,-341 26.5,-341 20.5,-341 14.5,-335 14.5,-329 14.5,-329 14.5,-317 14.5,-317 14.5,-311 20.5,-305 26.5,-305 26.5,-305 190.5,-305 190.5,-305 196.5,-305 202.5,-311 202.5,-317 202.5,-317 202.5,-329 202.5,-329 202.5,-335 196.5,-341 190.5,-341"/>
+<text text-anchor="middle" x="108.5" y="-319.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Wake&#45;up Pattern Detector</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M108.5,-365.93C108.5,-360.48 108.5,-354.33 108.5,-348.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="111.02,-348.43 108.5,-341.23 105.98,-348.43 111.02,-348.43"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#fed7aa" stroke="#64748b" d="M177.5,-280C177.5,-280 39.5,-280 39.5,-280 33.5,-280 27.5,-274 27.5,-268 27.5,-268 27.5,-256 27.5,-256 27.5,-250 33.5,-244 39.5,-244 39.5,-244 177.5,-244 177.5,-244 183.5,-244 189.5,-250 189.5,-256 189.5,-256 189.5,-268 189.5,-268 189.5,-274 183.5,-280 177.5,-280"/>
+<text text-anchor="middle" x="108.5" y="-258.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Wake&#45;up Output / INH</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M108.5,-304.93C108.5,-299.48 108.5,-293.33 108.5,-287.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="111.02,-287.43 108.5,-280.23 105.98,-287.43 111.02,-287.43"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M188,-219C188,-219 29,-219 29,-219 23,-219 17,-213 17,-207 17,-207 17,-195 17,-195 17,-189 23,-183 29,-183 29,-183 188,-183 188,-183 194,-183 200,-189 200,-195 200,-195 200,-207 200,-207 200,-213 194,-219 188,-219"/>
+<text text-anchor="middle" x="108.5" y="-197.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">PMIC / Voltage Regulator</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n3&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M108.5,-243.93C108.5,-238.48 108.5,-232.33 108.5,-226.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="111.02,-226.43 108.5,-219.23 105.98,-226.43 111.02,-226.43"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M205,-158C205,-158 12,-158 12,-158 6,-158 0,-152 0,-146 0,-146 0,-134 0,-134 0,-128 6,-122 12,-122 12,-122 205,-122 205,-122 211,-122 217,-128 217,-134 217,-134 217,-146 217,-146 217,-152 211,-158 205,-158"/>
+<text text-anchor="middle" x="108.5" y="-136.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Sleeping or Powered&#45;Off MCU</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n4&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M108.5,-182.93C108.5,-177.48 108.5,-171.33 108.5,-165.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="111.02,-165.43 108.5,-158.23 105.98,-165.43 111.02,-165.43"/>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M197.5,-97C197.5,-97 19.5,-97 19.5,-97 13.5,-97 7.5,-91 7.5,-85 7.5,-85 7.5,-73 7.5,-73 7.5,-67 13.5,-61 19.5,-61 19.5,-61 197.5,-61 197.5,-61 203.5,-61 209.5,-67 209.5,-73 209.5,-73 209.5,-85 209.5,-85 209.5,-91 203.5,-97 197.5,-97"/>
+<text text-anchor="middle" x="108.5" y="-75.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Controller Initialization</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n5&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M108.5,-121.93C108.5,-116.48 108.5,-110.33 108.5,-104.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="111.02,-104.43 108.5,-97.23 105.98,-104.43 111.02,-104.43"/>
+</g>
+
+<g id="node8" class="node">
+<title>n7</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M201.5,-36C201.5,-36 15.5,-36 15.5,-36 9.5,-36 3.5,-30 3.5,-24 3.5,-24 3.5,-12 3.5,-12 3.5,-6 9.5,0 15.5,0 15.5,0 201.5,0 201.5,0 207.5,0 213.5,-6 213.5,-12 213.5,-12 213.5,-24 213.5,-24 213.5,-30 207.5,-36 201.5,-36"/>
+<text text-anchor="middle" x="108.5" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Normal CAN Communication</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>n6&#45;&gt;n7</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M108.5,-60.93C108.5,-55.48 108.5,-49.33 108.5,-43.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="111.02,-43.43 108.5,-36.23 105.98,-43.43 111.02,-43.43"/>
+</g>
+</g>
+</svg>

@@ -1,0 +1,91 @@
+<svg width="323pt" height="367pt"
+ viewBox="0.00 0.00 323.42 366.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 353.96)">
+<title>Ignition and MCU power hold control the main relay through enable logic</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-353.96 310.46,-353.96 310.46,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M156.5,-341C156.5,-341 74.5,-341 74.5,-341 68.5,-341 62.5,-335 62.5,-329 62.5,-329 62.5,-317 62.5,-317 62.5,-311 68.5,-305 74.5,-305 74.5,-305 156.5,-305 156.5,-305 162.5,-305 168.5,-311 168.5,-317 168.5,-317 168.5,-329 168.5,-329 168.5,-335 162.5,-341 156.5,-341"/>
+<text text-anchor="middle" x="115.5" y="-319.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Battery KL30</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#fef3c7" stroke="#64748b" d="M173.5,-280C173.5,-280 57.5,-280 57.5,-280 51.5,-280 45.5,-274 45.5,-268 45.5,-268 45.5,-256 45.5,-256 45.5,-250 51.5,-244 57.5,-244 57.5,-244 173.5,-244 173.5,-244 179.5,-244 185.5,-250 185.5,-256 185.5,-256 185.5,-268 185.5,-268 185.5,-274 179.5,-280 173.5,-280"/>
+<text text-anchor="middle" x="115.5" y="-258.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Main Relay / PMIC</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M115.5,-304.93C115.5,-299.48 115.5,-293.33 115.5,-287.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="118.02,-287.43 115.5,-280.23 112.98,-287.43 118.02,-287.43"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M125,-219C125,-219 12,-219 12,-219 6,-219 0,-213 0,-207 0,-207 0,-195 0,-195 0,-189 6,-183 12,-183 12,-183 125,-183 125,-183 131,-183 137,-189 137,-195 137,-195 137,-207 137,-207 137,-213 131,-219 125,-219"/>
+<text text-anchor="middle" x="68.5" y="-197.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Voltage Regulator</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M101.91,-243.93C97.17,-237.99 91.78,-231.23 86.74,-224.89"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="88.68,-223.29 82.23,-219.23 84.74,-226.43 88.68,-223.29"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#dbeafe" stroke="#64748b" d="M83.5,-158C83.5,-158 53.5,-158 53.5,-158 47.5,-158 41.5,-152 41.5,-146 41.5,-146 41.5,-134 41.5,-134 41.5,-128 47.5,-122 53.5,-122 53.5,-122 83.5,-122 83.5,-122 89.5,-122 95.5,-128 95.5,-134 95.5,-134 95.5,-146 95.5,-146 95.5,-152 89.5,-158 83.5,-158"/>
+<text text-anchor="middle" x="68.5" y="-136.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">MCU</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M68.5,-182.93C68.5,-177.48 68.5,-171.33 68.5,-165.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="71.02,-165.43 68.5,-158.23 65.98,-165.43 71.02,-165.43"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M125,-97C125,-97 12,-97 12,-97 6,-97 0,-91 0,-85 0,-85 0,-73 0,-73 0,-67 6,-61 12,-61 12,-61 125,-61 125,-61 131,-61 137,-67 137,-73 137,-73 137,-85 137,-85 137,-91 131,-97 125,-97"/>
+<text text-anchor="middle" x="68.5" y="-75.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Power Hold GPIO</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n3&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M68.5,-121.93C68.5,-116.48 68.5,-110.33 68.5,-104.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="71.02,-104.43 68.5,-97.23 65.98,-104.43 71.02,-104.43"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M285.5,-97C285.5,-97 201.5,-97 201.5,-97 195.5,-97 189.5,-91 189.5,-85 189.5,-85 189.5,-73 189.5,-73 189.5,-67 195.5,-61 201.5,-61 201.5,-61 285.5,-61 285.5,-61 291.5,-61 297.5,-67 297.5,-73 297.5,-73 297.5,-85 297.5,-85 297.5,-91 291.5,-97 285.5,-97"/>
+<text text-anchor="middle" x="243.5" y="-75.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Ignition KL15</text>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M205,-36C205,-36 122,-36 122,-36 116,-36 110,-30 110,-24 110,-24 110,-12 110,-12 110,-6 116,0 122,0 122,0 205,0 205,0 211,0 217,-6 217,-12 217,-12 217,-24 217,-24 217,-30 211,-36 205,-36"/>
+<text text-anchor="middle" x="163.5" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Enable Logic</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n4&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M220.36,-60.93C211.65,-54.51 201.64,-47.13 192.47,-40.37"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="193.88,-38.27 186.59,-36.03 190.89,-42.33 193.88,-38.27"/>
+</g>
+
+<g id="edge6" class="edge">
+<title>n5&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M95.98,-60.93C106.51,-54.39 118.66,-46.85 129.72,-39.98"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="131.3,-41.97 136.08,-36.03 128.64,-37.68 131.3,-41.97"/>
+</g>
+
+<g id="edge7" class="edge">
+<title>n6&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M164.91,-36.25C167.18,-71.73 169.25,-154.93 145.5,-219 143.08,-225.54 139.35,-231.99 135.34,-237.79"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="133.15,-236.52 130.93,-243.81 137.22,-239.5 133.15,-236.52"/>
+</g>
+</g>
+</svg>

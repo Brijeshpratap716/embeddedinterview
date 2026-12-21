@@ -1,0 +1,79 @@
+<svg width="410pt" height="306pt"
+ viewBox="0.00 0.00 410.42 305.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 292.96)">
+<title>Battery feeds KL30 directly and KL15 through the ignition switch. KL31 is ground.</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-292.96 397.46,-292.96 397.46,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M235,-280C235,-280 162,-280 162,-280 156,-280 150,-274 150,-268 150,-268 150,-256 150,-256 150,-250 156,-244 162,-244 162,-244 235,-244 235,-244 241,-244 247,-250 247,-256 247,-256 247,-268 247,-268 247,-274 241,-280 235,-280"/>
+<text text-anchor="middle" x="198.5" y="-258.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">12V Battery</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M185,-158C185,-158 12,-158 12,-158 6,-158 0,-152 0,-146 0,-146 0,-134 0,-134 0,-128 6,-122 12,-122 12,-122 185,-122 185,-122 191,-122 197,-128 197,-134 197,-134 197,-146 197,-146 197,-152 191,-158 185,-158"/>
+<text text-anchor="middle" x="98.5" y="-136.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">KL30 — Permanent Supply</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M184.17,-243.81C166.65,-222.78 136.92,-187.11 117.5,-163.8"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="119.35,-162.08 112.8,-158.16 115.47,-165.31 119.35,-162.08"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M318,-219C318,-219 223,-219 223,-219 217,-219 211,-213 211,-207 211,-207 211,-195 211,-195 211,-189 217,-183 223,-183 223,-183 318,-183 318,-183 324,-183 330,-189 330,-195 330,-195 330,-207 330,-207 330,-213 324,-219 318,-219"/>
+<text text-anchor="middle" x="270.5" y="-197.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Ignition Switch</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n0&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M219.33,-243.93C226.87,-237.75 235.51,-230.68 243.51,-224.12"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="245.5,-225.74 249.47,-219.23 242.31,-221.85 245.5,-225.74"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#dbeafe" stroke="#64748b" d="M235,-97C235,-97 162,-97 162,-97 156,-97 150,-91 150,-85 150,-85 150,-73 150,-73 150,-67 156,-61 162,-61 162,-61 235,-61 235,-61 241,-61 247,-67 247,-73 247,-73 247,-85 247,-85 247,-91 241,-97 235,-97"/>
+<text text-anchor="middle" x="198.5" y="-75.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">ECU / PMIC</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M127.42,-121.93C138.62,-115.33 151.54,-107.71 163.27,-100.79"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="164.72,-102.86 169.64,-97.03 162.16,-98.52 164.72,-102.86"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#fef3c7" stroke="#64748b" d="M372.5,-158C372.5,-158 226.5,-158 226.5,-158 220.5,-158 214.5,-152 214.5,-146 214.5,-146 214.5,-134 214.5,-134 214.5,-128 220.5,-122 226.5,-122 226.5,-122 372.5,-122 372.5,-122 378.5,-122 384.5,-128 384.5,-134 384.5,-134 384.5,-146 384.5,-146 384.5,-152 378.5,-158 372.5,-158"/>
+<text text-anchor="middle" x="299.5" y="-136.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">KL15 — Ignition Signal</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M278.89,-182.93C281.63,-177.36 284.73,-171.05 287.67,-165.06"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="290.12,-165.8 291.03,-158.23 285.59,-163.58 290.12,-165.8"/>
+</g>
+
+<g id="edge5" class="edge">
+<title>n3&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M270.29,-121.93C258.98,-115.33 245.93,-107.71 234.09,-100.79"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="235.14,-98.48 227.65,-97.03 232.59,-102.83 235.14,-98.48"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M250,-36C250,-36 147,-36 147,-36 141,-36 135,-30 135,-24 135,-24 135,-12 135,-12 135,-6 141,0 147,0 147,0 250,0 250,0 256,0 262,-6 262,-12 262,-12 262,-24 262,-24 262,-30 256,-36 250,-36"/>
+<text text-anchor="middle" x="198.5" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">KL31 — Ground</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n4&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M198.5,-60.93C198.5,-55.48 198.5,-49.33 198.5,-43.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="201.02,-43.43 198.5,-36.23 195.98,-43.43 201.02,-43.43"/>
+</g>
+</g>
+</svg>

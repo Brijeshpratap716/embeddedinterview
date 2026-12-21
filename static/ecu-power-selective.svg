@@ -1,0 +1,92 @@
+<svg width="576pt" height="274pt"
+ viewBox="0.00 0.00 575.92 273.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 260.96)">
+<title>A selective unlock frame wakes the body and door modules while other ECUs sleep</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-260.96 562.96,-260.96 562.96,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M110,-146C110,-146 12,-146 12,-146 6,-146 0,-140 0,-134 0,-134 0,-114 0,-114 0,-108 6,-102 12,-102 12,-102 110,-102 110,-102 116,-102 122,-108 122,-114 122,-114 122,-134 122,-134 122,-140 116,-146 110,-146"/>
+<text text-anchor="middle" x="61" y="-127.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Remote Unlock</text>
+<text text-anchor="middle" x="61" y="-112.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Request</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#dbeafe" stroke="#64748b" d="M261,-146C261,-146 161,-146 161,-146 155,-146 149,-140 149,-134 149,-134 149,-114 149,-114 149,-108 155,-102 161,-102 161,-102 261,-102 261,-102 267,-102 273,-108 273,-114 273,-114 273,-134 273,-134 273,-140 267,-146 261,-146"/>
+<text text-anchor="middle" x="211" y="-127.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Selective</text>
+<text text-anchor="middle" x="211" y="-112.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Wake&#45;up Frame</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M122.2,-124C128.52,-124 134.99,-124 141.4,-124"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="141.69,-126.52 148.89,-124 141.69,-121.48 141.69,-126.52"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M538,-248C538,-248 402,-248 402,-248 396,-248 390,-242 390,-236 390,-236 390,-224 390,-224 390,-218 396,-212 402,-212 402,-212 538,-212 538,-212 544,-212 550,-218 550,-224 550,-224 550,-236 550,-236 550,-242 544,-248 538,-248"/>
+<text text-anchor="middle" x="470" y="-226.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Body Control Module</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M237.6,-146.18C251.22,-157.04 268.7,-169.57 286,-178 316.22,-192.73 351.35,-203.97 382.7,-212.17"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="382.14,-214.63 389.74,-213.97 383.39,-209.74 382.14,-214.63"/>
+<text text-anchor="middle" x="331.5" y="-212.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Wake</text>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M537,-195C537,-195 403,-195 403,-195 397,-195 391,-189 391,-183 391,-183 391,-171 391,-171 391,-165 397,-159 403,-159 403,-159 537,-159 537,-159 543,-159 549,-165 549,-171 549,-171 549,-183 549,-183 549,-189 543,-195 537,-195"/>
+<text text-anchor="middle" x="470" y="-173.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Door Control Module</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n1&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M273.32,-139.16C277.61,-140.15 281.87,-141.1 286,-142 317.75,-148.89 352.76,-155.77 383.58,-161.57"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="383.37,-164.1 390.91,-162.95 384.3,-159.14 383.37,-164.1"/>
+<text text-anchor="middle" x="331.5" y="-163.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Wake</text>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#e5e7eb" stroke="#64748b" d="M508,-142C508,-142 432,-142 432,-142 426,-142 420,-136 420,-130 420,-130 420,-118 420,-118 420,-112 426,-106 432,-106 432,-106 508,-106 508,-106 514,-106 520,-112 520,-118 520,-118 520,-130 520,-130 520,-136 514,-142 508,-142"/>
+<text text-anchor="middle" x="470" y="-120.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Engine ECU</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n1&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" stroke-dasharray="5,2" d="M273.23,-124C315.53,-124 371.37,-124 412.58,-124"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="412.64,-126.52 419.84,-124 412.64,-121.48 412.64,-126.52"/>
+<text text-anchor="middle" x="331.5" y="-127.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Remain Asleep</text>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#e5e7eb" stroke="#64748b" d="M529.5,-89C529.5,-89 410.5,-89 410.5,-89 404.5,-89 398.5,-83 398.5,-77 398.5,-77 398.5,-65 398.5,-65 398.5,-59 404.5,-53 410.5,-53 410.5,-53 529.5,-53 529.5,-53 535.5,-53 541.5,-59 541.5,-65 541.5,-65 541.5,-77 541.5,-77 541.5,-83 535.5,-89 529.5,-89"/>
+<text text-anchor="middle" x="470" y="-67.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Transmission ECU</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n1&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" stroke-dasharray="5,2" d="M273.32,-108.84C277.61,-107.85 281.87,-106.9 286,-106 320.38,-98.53 358.59,-91.09 391.16,-85.01"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="391.83,-87.44 398.44,-83.65 390.9,-82.49 391.83,-87.44"/>
+<text text-anchor="middle" x="331.5" y="-109.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Remain Asleep</text>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#e5e7eb" stroke="#64748b" d="M526.5,-36C526.5,-36 413.5,-36 413.5,-36 407.5,-36 401.5,-30 401.5,-24 401.5,-24 401.5,-12 401.5,-12 401.5,-6 407.5,0 413.5,0 413.5,0 526.5,0 526.5,0 532.5,0 538.5,-6 538.5,-12 538.5,-12 538.5,-24 538.5,-24 538.5,-30 532.5,-36 526.5,-36"/>
+<text text-anchor="middle" x="470" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Infotainment ECU</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n1&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" stroke-dasharray="5,2" d="M236.85,-101.9C250.54,-90.7 268.32,-77.66 286,-69 319.87,-52.41 360,-40.46 394.04,-32.32"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="394.77,-34.74 401.21,-30.64 393.62,-29.83 394.77,-34.74"/>
+<text text-anchor="middle" x="331.5" y="-72.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Remain Asleep</text>
+</g>
+</g>
+</svg>

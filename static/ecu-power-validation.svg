@@ -1,0 +1,93 @@
+<svg width="317pt" height="390pt"
+ viewBox="0.00 0.00 316.92 389.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 376.96)">
+<title>A valid wake event leads to RUN. Invalid events return to sleep.</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-376.96 303.96,-376.96 303.96,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#e5e7eb" stroke="#64748b" d="M215.5,-364C215.5,-364 128.5,-364 128.5,-364 122.5,-364 116.5,-358 116.5,-352 116.5,-352 116.5,-340 116.5,-340 116.5,-334 122.5,-328 128.5,-328 128.5,-328 215.5,-328 215.5,-328 221.5,-328 227.5,-334 227.5,-340 227.5,-340 227.5,-352 227.5,-352 227.5,-358 221.5,-364 215.5,-364"/>
+<text text-anchor="middle" x="172" y="-342.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">ECU Sleeping</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M189,-301C189,-301 33,-301 33,-301 27,-301 21,-295 21,-289 21,-289 21,-277 21,-277 21,-271 27,-265 33,-265 33,-265 189,-265 189,-265 195,-265 201,-271 201,-277 201,-277 201,-289 201,-289 201,-295 195,-301 189,-301"/>
+<text text-anchor="middle" x="111" y="-279.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Wake&#45;up Event Detected</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M154.68,-327.68C148.06,-321.06 140.41,-313.41 133.38,-306.38"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="135.02,-304.46 128.15,-301.15 131.46,-308.02 135.02,-304.46"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M192,-238C192,-238 12,-238 12,-238 6,-238 0,-232 0,-226 0,-226 0,-214 0,-214 0,-208 6,-202 12,-202 12,-202 192,-202 192,-202 198,-202 204,-208 204,-214 204,-214 204,-226 204,-226 204,-232 198,-238 192,-238"/>
+<text text-anchor="middle" x="102" y="-216.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Initialize Required Hardware</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M108.45,-264.68C107.56,-258.71 106.56,-251.9 105.61,-245.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="108.07,-244.9 104.53,-238.15 103.09,-245.64 108.07,-244.9"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#fef3c7" stroke="#64748b" d="M181.5,-175C181.5,-175 22.5,-175 22.5,-175 16.5,-175 10.5,-169 10.5,-163 10.5,-163 10.5,-151 10.5,-151 10.5,-145 16.5,-139 22.5,-139 22.5,-139 181.5,-139 181.5,-139 187.5,-139 193.5,-145 193.5,-151 193.5,-151 193.5,-163 193.5,-163 193.5,-169 187.5,-175 181.5,-175"/>
+<text text-anchor="middle" x="102" y="-153.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Validate Wake&#45;up Source</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M102,-201.68C102,-195.71 102,-188.9 102,-182.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="104.52,-182.35 102,-175.15 99.48,-182.35 104.52,-182.35"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M141.5,-112C141.5,-112 62.5,-112 62.5,-112 56.5,-112 50.5,-106 50.5,-100 50.5,-100 50.5,-88 50.5,-88 50.5,-82 56.5,-76 62.5,-76 62.5,-76 141.5,-76 141.5,-76 147.5,-76 153.5,-82 153.5,-88 153.5,-88 153.5,-100 153.5,-100 153.5,-106 147.5,-112 141.5,-112"/>
+<text text-anchor="middle" x="102" y="-90.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Valid Event?</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n3&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M102,-138.68C102,-132.71 102,-125.9 102,-119.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="104.52,-119.35 102,-112.15 99.48,-119.35 104.52,-119.35"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M140,-36C140,-36 34,-36 34,-36 28,-36 22,-30 22,-24 22,-24 22,-12 22,-12 22,-6 28,0 34,0 34,0 140,0 140,0 146,0 152,-6 152,-12 152,-12 152,-24 152,-24 152,-30 146,-36 140,-36"/>
+<text text-anchor="middle" x="87" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Enter RUN Mode</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n4&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M98.52,-75.84C96.55,-66.12 94.06,-53.82 91.89,-43.15"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="94.36,-42.63 90.46,-36.07 89.42,-43.63 94.36,-42.63"/>
+<text text-anchor="middle" x="107" y="-52.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Yes</text>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#fed7aa" stroke="#64748b" d="M279,-36C279,-36 181,-36 181,-36 175,-36 169,-30 169,-24 169,-24 169,-12 169,-12 169,-6 175,0 181,0 181,0 279,0 279,0 285,0 291,-6 291,-12 291,-12 291,-24 291,-24 291,-30 285,-36 279,-36"/>
+<text text-anchor="middle" x="230" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Return to Sleep</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n4&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M131.69,-75.84C150.27,-65.1 174.32,-51.19 193.99,-39.82"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="195.5,-41.86 200.47,-36.07 192.98,-37.49 195.5,-41.86"/>
+<text text-anchor="middle" x="187" y="-52.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">No</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>n6&#45;&gt;n0</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M230,-36.05C230,-51.05 230,-73.47 230,-93 230,-284 230,-284 230,-284 230,-299.7 219.79,-312.96 207.93,-323.07"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="206.08,-321.32 202.02,-327.78 209.22,-325.27 206.08,-321.32"/>
+</g>
+</g>
+</svg>

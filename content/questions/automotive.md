@@ -4105,3 +4105,1095 @@ An automotive watchdog is a monitoring mechanism that detects abnormal software 
 In AUTOSAR, the Watchdog Manager (WdgM) supports Alive, Deadline and Logical supervision to monitor software execution.
 
 The watchdog timeout and recovery mechanism must be designed to satisfy the system's Fault Tolerant Time Interval (FTTI).
+
+### Explain automotive ECU power management. How are sleep, wake-up, ignition and low-power modes handled? {M}
+
+Automotive ECU power management is the mechanism used to control the power consumption and operating states of Electronic Control Units (ECUs) according to vehicle operating conditions, ignition status, network activity and application requirements.
+
+Its primary objectives are to:
+
+- Reduce vehicle battery consumption.
+- Prevent battery discharge when the vehicle is parked.
+- Ensure fast ECU startup.
+- Support controlled shutdown.
+- Maintain required vehicle functionality during low-power operation.
+- Support local and remote wake-up.
+- Protect the ECU against abnormal supply voltage conditions.
+
+---
+
+#### 1. Why is Automotive ECU Power Management Required?
+
+A modern vehicle may contain more than 100 ECUs, including:
+
+- Engine Control Module (ECM).
+- Body Control Module (BCM).
+- Battery Management System (BMS).
+- Airbag Control Unit.
+- Infotainment System.
+- Door Control Module.
+- Telematics Control Unit.
+- ADAS Controller.
+
+Suppose a vehicle contains 50 ECUs, and each ECU consumes 100 mA when active.
+
+Total current consumption:
+
+I<sub>total</sub> = 50 × 100 mA
+
+= 5 A
+
+For a 60 Ah battery, the theoretical discharge time is:
+
+Time = 60 Ah / 5 A = 12 hours
+
+The vehicle may become unable to start considerably earlier.
+
+Now suppose each ECU enters sleep mode and consumes only 100 µA.
+
+I<sub>total</sub> = 50 × 100 µA
+
+= 5 mA
+
+This significantly reduces battery consumption while the vehicle is parked.
+
+These values are illustrative. Actual battery life depends on battery condition, temperature, self-discharge and other vehicle loads.
+
+---
+
+#### 2. Automotive ECU Power Supply Architecture
+
+An automotive ECU typically receives power from the vehicle battery through protection circuits, voltage regulators, a Power Management IC (PMIC) or a System Basis Chip (SBC).
+
+<img src="/static/ecu-power-supply.svg" style="width:100%;max-width:643px;height:auto" alt="Battery protection and PMIC distribute power to sensors, CAN and MCU rails">
+
+##### Main Components
+
+| Component | Responsibility |
+|---|---|
+| Battery | Provides primary electrical power |
+| PMIC | Controls voltage regulators and power sequencing |
+| SBC | May integrate power management, communication and watchdog functionality |
+| MCU | Executes application software |
+| CAN Transceiver | Provides CAN physical communication and wake-up detection |
+| LIN Transceiver | Provides LIN communication and wake-up detection |
+| RTC | Provides timekeeping and scheduled wake-up |
+| Watchdog | Monitors software execution |
+| Voltage Monitor | Detects undervoltage and overvoltage conditions |
+
+---
+
+#### 3. What are KL30, KL15 and KL31?
+
+Automotive systems commonly use terminal designations derived from DIN 72552.
+
+| Terminal | Description | Purpose |
+|---|---|---|
+| KL30 | Permanent battery positive | Continuous battery supply |
+| KL15 | Ignition-switched positive | Indicates ignition ON |
+| KL31 | Ground | Battery negative reference |
+| KL50 | Starter control | Indicates starter activation |
+| KL75 | Accessory supply | Supplies selected accessories |
+
+KL stands for the German word **Klemme**, meaning terminal.
+
+##### KL30 — Permanent Battery Supply
+
+KL30 is connected to the battery independently of the ignition switch.
+
+It can supply circuits that must remain operational when the ignition is OFF.
+
+Examples include:
+
+- Remote keyless entry.
+- Real-time clock.
+- Anti-theft system.
+- Wake-up circuitry.
+- Low-power CAN transceiver.
+- Battery monitoring.
+
+##### KL15 — Ignition Supply
+
+KL15 generally becomes active when the vehicle ignition is switched ON.
+
+The ECU can use KL15 to determine whether it should enter normal operation or prepare for shutdown.
+
+##### KL31 — Ground
+
+KL31 provides the electrical ground reference for the ECU.
+
+##### Architecture
+
+<img src="/static/ecu-power-terminals.svg" style="width:100%;max-width:554px;height:auto" alt="Battery feeds KL30 directly and KL15 through the ignition switch. KL31 is ground.">
+
+An ECU may continue receiving power from [KL30 after KL15 becomes inactive](https://www.bosch-motorsport.com/media/downloads/ecu_ms_4_sport_en.pdf#page=9), allowing it to complete shutdown operations.
+
+Modern vehicles may also distribute ignition and vehicle power-mode information through CAN or Ethernet messages.
+
+---
+
+#### 4. Automotive Ignition States
+
+Traditional automotive ignition systems commonly have four major states.
+
+| Ignition State | Description | Typical ECU Behavior |
+|---|---|---|
+| OFF | Ignition switched off | Sleep, shutdown or standby |
+| ACC | Accessory mode | Infotainment and selected accessories active |
+| ON / RUN | Ignition switched on | Required ECUs operational |
+| START / CRANK | Engine starting | Starter operation and selected load management |
+
+<img src="/static/ecu-power-ignition.svg" style="width:100%;max-width:771px;height:auto" alt="Ignition cycle from off through accessories, run, cranking and engine running">
+
+In electric vehicles, equivalent operating states may include OFF, Accessory, Ready-to-Drive, Charging and Sleep.
+
+##### What Happens During Ignition ON?
+
+1. The ignition signal becomes active.
+2. The PMIC enables the required voltage regulators.
+3. The MCU comes out of reset or low-power mode.
+4. The bootloader validates the application if a reset occurred.
+5. System clocks and memory are initialized.
+6. CAN and LIN communication are initialized.
+7. Sensors and actuators are initialized.
+8. Application tasks start executing.
+
+##### What Happens During Ignition OFF?
+
+1. The ECU detects the ignition OFF condition.
+2. Application software begins controlled shutdown.
+3. Required diagnostic and application data are saved.
+4. Actuators are placed into appropriate safe states.
+5. Network communication is released when permitted.
+6. Wake-up sources are configured.
+7. Unnecessary peripherals and clocks are disabled.
+8. The ECU enters sleep mode or switches off its main power supply.
+
+---
+
+#### 5. Different ECU Power States
+
+Automotive ECUs typically support multiple operating and low-power states.
+
+| Power State | CPU | RAM | Main Clocks | Power Consumption |
+|---|---|---|---|---|
+| RUN | Active | Retained | Enabled | Highest |
+| IDLE | Temporarily halted | Retained | Mostly enabled | Medium |
+| SLEEP | Stopped or suspended | Usually retained | Partially disabled | Low |
+| DEEP SLEEP / STOP | Stopped | Configurable retention | Mostly disabled | Very low |
+| STANDBY | Powered down or suspended | Limited or optional retention | Mostly disabled | Extremely low |
+| OFF | Unpowered | Normally lost | Disabled | Minimum |
+
+##### ECU Power State Transition Diagram
+
+<img src="/static/ecu-power-states.svg" style="width:100%;max-width:562px;height:auto" alt="Ignition, idle, sleep, wake validation and shutdown transitions">
+
+Depending on whether the selected sleep mode retains CPU context, a valid wake-up may require a complete startup sequence.
+
+---
+
+#### 6. RUN Mode
+
+RUN mode is the normal operating state of the ECU.
+
+In this mode:
+
+- CPU executes application software.
+- RTOS tasks are scheduled.
+- CAN and LIN communication are active.
+- Sensors are monitored.
+- Actuators are controlled.
+- Diagnostic requests are processed.
+- Watchdog supervision is active.
+
+##### Example
+
+An engine control ECU in RUN mode continuously performs:
+
+```c
+while (1)
+{
+    Read_Engine_Sensors();
+
+    Calculate_Fuel_Injection();
+
+    Control_Ignition();
+
+    Process_CAN_Messages();
+
+    Monitor_Diagnostics();
+
+    Update_System_Health();
+}
+```
+
+RUN mode generally consumes the highest amount of power.
+
+---
+
+#### 7. IDLE Mode
+
+In IDLE mode, the CPU temporarily stops executing instructions while waiting for an interrupt or event.
+
+Most required peripherals can continue operating.
+
+ARM Cortex-M processors provide instructions such as:
+
+- `WFI` — Wait For Interrupt.
+- `WFE` — Wait For Event.
+
+##### Example
+
+```c
+int main(void)
+{
+    System_Init();
+
+    while (1)
+    {
+        Process_Pending_Events();
+
+        __WFI();
+    }
+}
+```
+
+When `__WFI()` executes:
+
+1. The CPU enters an appropriate low-power state based on its configuration.
+2. CPU instruction execution stops.
+3. Enabled peripherals can continue operating.
+4. An eligible interrupt wakes the CPU.
+5. Interrupt processing and application execution continue.
+
+<img src="/static/ecu-power-idle.svg" style="width:100%;max-width:375px;height:auto" alt="The CPU executes WFI when work is complete and resumes on interrupt">
+
+This example is simplified. Production implementations must prevent race conditions between checking pending work and entering sleep.
+
+---
+
+#### 8. Sleep Mode
+
+In Sleep mode, the MCU reduces power consumption by stopping CPU execution and disabling unnecessary clocks and peripherals.
+
+Typical characteristics include:
+
+- CPU execution suspended.
+- RAM retained.
+- Selected peripherals operational.
+- Wake-up interrupts enabled.
+- Peripheral clocks selectively disabled.
+- Reduced current consumption.
+
+##### Example
+
+When a vehicle is parked, the Body Control Module may enter sleep mode while keeping selected wake-up sources operational.
+
+<img src="/static/ecu-power-sleep.svg" style="width:100%;max-width:614px;height:auto" alt="The sleeping body control module retains RAM and selected wake sources">
+
+---
+
+#### 9. Deep Sleep / STOP Mode
+
+Deep Sleep mode provides additional power savings by disabling more hardware resources.
+
+Depending on the MCU, the following components may be disabled:
+
+- Main oscillator.
+- PLL.
+- High-speed peripheral clocks.
+- ADC.
+- Communication controllers.
+- Flash memory interface.
+- Unnecessary voltage regulators.
+
+Selected SRAM regions and wake-up circuits may remain powered.
+
+##### Normal Sleep vs Deep Sleep
+
+| Feature | Normal Sleep | Deep Sleep |
+|---|---|---|
+| CPU execution | Stopped | Stopped |
+| Main oscillator | May remain active | Usually disabled |
+| PLL | May remain active | Usually disabled |
+| RAM retention | Generally yes | Configurable |
+| Peripheral operation | Many peripherals available | Limited peripherals |
+| Wake-up latency | Lower | Higher |
+| Power consumption | Low | Very low |
+
+##### ARM Cortex-M Deep Sleep Example
+
+```c
+void Enter_Deep_Sleep(void)
+{
+    Configure_Wakeup_Sources();
+
+    Disable_Unused_Peripherals();
+
+    /* Select deep sleep */
+    SCB->SCR |= SCB_SCR_SLEEPDEEP_Msk;
+
+    __DSB();
+    __WFI();
+    __ISB();
+
+    /* Executed after a context-retaining wake-up */
+    SCB->SCR &= ~SCB_SCR_SLEEPDEEP_Msk;
+
+    Restore_System_Clocks();
+
+    Restore_Peripherals();
+}
+```
+
+The `SLEEPDEEP` bit tells the processor to request deep sleep when executing the sleep instruction.
+
+The MCU-specific power controller determines which hardware resources are actually disabled.
+
+---
+
+#### 10. Standby Mode and Power-Off Mode
+
+Standby mode is generally one of the lowest-power operating states available in a microcontroller.
+
+In this mode:
+
+- CPU power may be removed.
+- Main voltage regulators may be disabled.
+- Main SRAM contents may be lost.
+- RTC and backup registers may remain active.
+- Dedicated wake-up hardware remains available.
+- Wake-up may generate a reset-like startup sequence.
+
+Some automotive microcontrollers support [configurable RAM retention during standby](https://www.st.com/resource/en/application_note/an4231-standby-mode-exit-from-flash-to-ram-configuration-settings-for-spc564bxx-and-spc56ecxx-device-family-stmicroelectronics.pdf#page=5).
+
+##### Sleep vs Standby Wake-up
+
+<img src="/static/ecu-power-standby.svg" style="width:100%;max-width:548px;height:auto" alt="Retained context resumes after restoring clocks. Reset-based wake-up runs startup again.">
+
+##### Important Interview Question
+
+**Does the MCU always execute the instruction immediately after `WFI` when it wakes up?**
+
+No.
+
+- In context-retaining sleep modes, execution generally resumes around the instruction following `WFI`, with interrupt handling as applicable.
+- In reset-based standby modes, execution starts from the reset handler.
+- If the PMIC completely removes MCU power, the MCU performs a cold boot when power is restored.
+
+---
+
+#### 11. What are ECU Wake-up Sources?
+
+A wake-up source is a hardware or software event capable of initiating the transition from a low-power state to an active state.
+
+| Wake-up Source | Practical Example |
+|---|---|
+| Ignition | Driver switches ignition ON |
+| CAN wake-up | Another ECU initiates network activity |
+| LIN wake-up | Door module requests communication |
+| GPIO wake-up | Door handle switch pressed |
+| RTC alarm | Scheduled battery monitoring |
+| Remote key | Vehicle unlock request |
+| Charger detection | EV charging cable connected |
+| Ethernet wake-up | Supported network wake-up event |
+| PMIC wake-up | External supply or monitored event |
+| Sensor interrupt | Motion or security event |
+
+Wake-up sources are broadly classified into local wake-up, remote wake-up and timer-based wake-up.
+
+##### A. Local Wake-up
+
+A local hardware event wakes the ECU.
+
+Examples include:
+
+- Ignition ON.
+- Door opening.
+- Brake pedal activation.
+- Push-button press.
+- Charging cable insertion.
+
+##### B. Remote Wake-up
+
+Another ECU or network device initiates the wake-up through a communication network.
+
+Examples include:
+
+- CAN wake-up.
+- LIN wake-up.
+- Automotive Ethernet wake-up.
+
+##### C. Timer-Based Wake-up
+
+A low-power timer or RTC periodically wakes the ECU to perform a specific operation.
+
+For example, an electric vehicle BMS may periodically wake to monitor battery conditions.
+
+---
+
+#### 12. How Does CAN Wake-up Work When the MCU is Sleeping?
+
+This is one of the most important automotive embedded interview questions.
+
+Suppose the vehicle is parked and the MCU is in deep sleep.
+
+The CAN controller inside the MCU may be completely disabled.
+
+**How can the ECU detect CAN communication if the CAN controller is not running?**
+
+The answer is the **low-power CAN transceiver**.
+
+Many automotive CAN transceivers contain dedicated low-power wake-up detection circuitry that can monitor CAN_H and CAN_L independently of the MCU.
+
+##### Architecture
+
+<img src="/static/ecu-power-can.svg" style="width:100%;max-width:328px;height:auto" alt="The transceiver detects a CAN wake pattern and wakes the MCU through the regulator">
+
+##### Step-by-Step CAN Wake-up
+
+1. The MCU requests the CAN transceiver to enter low-power mode.
+2. The MCU enters sleep or switches off its main power supply.
+3. The transceiver's low-power receiver remains operational.
+4. Another ECU generates CAN bus activity.
+5. The transceiver detects a valid wake-up pattern.
+6. The transceiver asserts its wake-up indication or INH output.
+7. The PMIC enables the required power supplies, if necessary.
+8. The MCU resumes execution or performs a reset-based startup.
+9. The CAN controller is initialized.
+10. The ECU validates the wake-up event and resumes communication.
+
+Automotive transceivers such as the [TI TCAN1043 family](https://www.ti.com/lit/ds/symlink/tcan1043hg-q1.pdf#page=27) support low-power bus monitoring and local wake-up functionality.
+
+##### What is INH?
+
+**INH stands for Inhibit.**
+
+In supported automotive transceivers, the INH output can control an external voltage regulator.
+
+During sleep, the MCU supply can be disabled while the transceiver remains connected to the permanent battery supply.
+
+When a valid wake-up occurs, INH enables the regulator and restores MCU power.
+
+<img src="/static/ecu-power-inh.svg" style="width:100%;max-width:320px;height:auto" alt="The CAN transceiver enables the voltage regulator through INH">
+
+---
+
+#### 13. What is Selective Wake-up in CAN?
+
+In conventional CAN wake-up, a qualifying wake-up pattern may wake multiple ECUs connected to the same network.
+
+However, every ECU may not be required for a particular vehicle operation.
+
+Selective wake-up allows supported transceivers to wake an ECU only when a matching wake-up frame is received under the configured conditions.
+
+This functionality supports **CAN Partial Networking (PN)**.
+
+##### Example — Remote Door Unlock
+
+Suppose a parked vehicle receives a remote unlock request.
+
+The following ECUs may be required:
+
+- Body Control Module.
+- Door Control Module.
+- Security Controller.
+
+Other ECUs may remain asleep.
+
+<img src="/static/ecu-power-selective.svg" style="width:100%;max-width:778px;height:auto" alt="A selective unlock frame wakes the body and door modules while other ECUs sleep">
+
+Selective wake-up transceivers can support filtering using configured identifiers, masks and data fields.
+
+For example, [TI TCAN1145-Q1 and TCAN1146-Q1](https://www.ti.com/lit/ds/symlink/tcan1145-q1.pdf#page=39) support selective wake-up functionality.
+
+##### Normal Wake-up vs Selective Wake-up
+
+| Feature | Normal Wake-up | Selective Wake-up |
+|---|---|---|
+| Trigger | Valid bus wake-up pattern | Matching wake-up frame |
+| Identifier filtering | Generally no | Supported |
+| Unnecessary ECU wake-ups | More likely | Reduced |
+| Battery consumption | Potentially higher | Potentially lower |
+| Hardware complexity | Lower | Higher |
+| Partial networking | Limited | Supported |
+
+---
+
+#### 14. What is Wake-up Validation?
+
+Wake-up validation is the process of confirming that a detected wake-up event is genuine and requires the ECU to remain operational.
+
+An ECU may receive an unintended wake-up indication because of:
+
+- Electrical noise.
+- Transient voltage disturbances.
+- Switch bouncing.
+- Unwanted network activity.
+- Temporary sensor signals.
+
+Without proper validation, the ECU may repeatedly wake up and discharge the vehicle battery.
+
+##### Example — Ignition Wake-up Validation
+
+Suppose the ECU detects an ignition signal transition.
+
+Instead of immediately entering full operation, the ECU checks whether the ignition signal remains active for a configured debounce period.
+
+```c
+bool Validate_Ignition_Wakeup(void)
+{
+    if (Read_Ignition_Pin() == HIGH)
+    {
+        Delay_ms(20);
+
+        if (Read_Ignition_Pin() == HIGH)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+```
+
+This is a simplified debounce example. Production implementations generally use timer-based, non-blocking validation and appropriate signal qualification.
+
+##### Wake-up Validation Flow
+
+<img src="/static/ecu-power-validation.svg" style="width:100%;max-width:428px;height:auto" alt="A valid wake event leads to RUN. Invalid events return to sleep.">
+
+---
+
+#### 15. What is Controlled Shutdown or After-Run?
+
+When ignition is switched OFF, an ECU does not necessarily switch off immediately.
+
+It may continue executing for a configured period to complete important operations.
+
+This period is commonly called:
+
+- After-run.
+- Post-run.
+- Power latch period.
+- Controlled shutdown period.
+
+##### Why is After-Run Required?
+
+The ECU may need to:
+
+- Store Diagnostic Trouble Codes (DTCs).
+- Save calibration parameters.
+- Save odometer information.
+- Complete EEPROM or flash writes.
+- Complete communication shutdown.
+- Move actuators into safe positions.
+- Continue engine cooling.
+- Perform battery thermal management.
+- Complete required diagnostics.
+
+##### Example — Engine ECU Shutdown
+
+<img src="/static/ecu-power-afterrun.svg" style="width:100%;max-width:656px;height:auto" alt="The engine ECU saves data before releasing power hold after ignition off">
+
+##### Simplified C Example
+
+```c
+void ECU_Shutdown(void)
+{
+    Stop_Normal_Application();
+
+    Set_Actuators_Safe();
+
+    Save_Diagnostic_Data();
+
+    Save_Application_Data();
+
+    Wait_For_Memory_Write_Completion();
+
+    Request_Network_Shutdown();
+
+    Configure_Wakeup_Sources();
+
+    Release_Power_Hold();
+}
+```
+
+Production shutdown software must handle timeouts, failed memory operations and wake-up requests arriving during shutdown.
+
+---
+
+#### 16. What is a Power Latch Circuit?
+
+A power latch allows the ECU to maintain its power supply after the ignition signal becomes inactive.
+
+This gives software sufficient time to complete the controlled shutdown process.
+
+##### Architecture
+
+<img src="/static/ecu-power-latch.svg" style="width:100%;max-width:436px;height:auto" alt="Ignition and MCU power hold control the main relay through enable logic">
+
+##### Working Principle
+
+1. Ignition ON enables the power supply.
+2. MCU starts executing.
+3. MCU asserts the Power Hold GPIO.
+4. Ignition is switched OFF.
+5. Power Hold keeps the ECU powered.
+6. MCU completes shutdown operations.
+7. MCU deasserts Power Hold.
+8. PMIC or relay removes the ECU's main supply.
+
+##### Example Code
+
+```c
+void ECU_Power_Hold_Enable(void)
+{
+    HAL_GPIO_WritePin(POWER_HOLD_GPIO_Port,
+                      POWER_HOLD_Pin,
+                      GPIO_PIN_SET);
+}
+```
+
+```c
+void ECU_Power_Hold_Disable(void)
+{
+    HAL_GPIO_WritePin(POWER_HOLD_GPIO_Port,
+                      POWER_HOLD_Pin,
+                      GPIO_PIN_RESET);
+}
+```
+
+The actual GPIO polarity and circuit implementation depend on the hardware design.
+
+---
+
+#### 17. How Does AUTOSAR Handle ECU Power Management?
+
+AUTOSAR Classic provides several Basic Software modules to coordinate ECU startup, shutdown, communication and sleep transitions.
+
+##### Important AUTOSAR Modules
+
+| Module | Full Form | Responsibility |
+|---|---|---|
+| EcuM | ECU State Manager | ECU startup, shutdown, sleep and wake-up handling |
+| BswM | Basic Software Mode Manager | Mode arbitration and action execution |
+| ComM | Communication Manager | Manage communication requests |
+| Nm | Network Management Interface | Coordinate network management |
+| CanNm | CAN Network Management | Manage CAN network sleep and wake-up |
+| CanSM | CAN State Manager | Manage CAN communication states |
+| NvM | Non-Volatile Memory Manager | Manage persistent data |
+| Mcu | MCU Driver | Configure MCU clocks and power modes |
+| CanTrcv | CAN Transceiver Driver | Control transceiver operating modes |
+| WdgM | Watchdog Manager | Supervise software execution |
+
+##### AUTOSAR Power Management Architecture
+
+<img src="/static/ecu-power-autosar.svg" style="width:100%;max-width:521px;height:auto" alt="AUTOSAR power management connects application requests to MCU and transceiver drivers">
+
+The exact module interactions depend on the AUTOSAR release and ECU configuration.
+
+##### A. ECU State Manager (EcuM)
+
+EcuM is responsible for coordinating ECU lifecycle operations.
+
+Its responsibilities include:
+
+- Startup initialization.
+- Shutdown target selection.
+- Sleep mode entry.
+- Wake-up source management.
+- Wake-up validation.
+- Reset and switch-off coordination.
+
+Important EcuM APIs include:
+
+```c
+EcuM_Init();
+
+EcuM_StartupTwo();
+
+EcuM_SelectShutdownTarget();
+
+EcuM_SetWakeupEvent();
+
+EcuM_ValidateWakeupEvent();
+
+EcuM_GoDownHaltPoll();
+```
+
+These are representative API names. Their arguments and availability depend on the AUTOSAR release and configuration.
+
+##### B. Basic Software Mode Manager (BswM)
+
+BswM performs mode arbitration based on configured rules.
+
+For example, it may evaluate:
+
+- Ignition status.
+- Communication requests.
+- Application requests.
+- Diagnostic activity.
+- Memory write status.
+- Wake-up events.
+
+Based on these conditions, it executes configured action lists for startup, normal operation or shutdown.
+
+##### C. Communication Manager (ComM)
+
+ComM manages communication requirements from different software components.
+
+It supports three primary communication modes.
+
+| Mode | Description |
+|---|---|
+| `COMM_NO_COMMUNICATION` | Normal network communication disabled |
+| `COMM_SILENT_COMMUNICATION` | Reception available while normal transmission is restricted |
+| `COMM_FULL_COMMUNICATION` | Normal transmission and reception enabled |
+
+When a wake-up is validated, [EcuM can notify ComM](https://www.autosar.org/fileadmin/standards/R25-11/CP/AUTOSAR_CP_SWS_COMManager.pdf#page=21) so that the appropriate communication channels are activated.
+
+---
+
+#### 18. What is AUTOSAR EcuM Sleep and Wake-up Handling?
+
+EcuM supports sleep handling using mechanisms commonly referred to as HALT and POLL.
+
+##### A. HALT Mode
+
+The MCU enters a low-power mode and waits for a configured wake-up interrupt or hardware event.
+
+<img src="/static/ecu-power-halt.svg" style="width:100%;max-width:317px;height:auto" alt="Hardware interrupt initiates wake-up validation in HALT">
+
+##### B. POLL Mode
+
+The ECU uses configured polling mechanisms to check wake-up sources that may not provide suitable hardware wake-up interrupts.
+
+The MCU may periodically wake or remain in a suitable low-power execution mode to perform these checks.
+
+<img src="/static/ecu-power-poll.svg" style="width:100%;max-width:392px;height:auto" alt="POLL checks wake-up sources periodically and validates detected events">
+
+##### HALT vs POLL
+
+| Feature | HALT | POLL |
+|---|---|---|
+| Wake-up detection | Hardware event or interrupt | Periodic software checking |
+| CPU activity | Minimal | Periodic or continuous checking |
+| Power consumption | Generally lower | Generally higher |
+| Wake-up latency | Hardware dependent | Polling interval dependent |
+| Example | CAN transceiver interrupt | Periodic status monitoring |
+
+[EcuM](https://www.autosar.org/fileadmin/standards/R24-11/CP/AUTOSAR_CP_SWS_ECUStateManager.pdf#page=141) manages configured wake-up sources and their validation according to the selected sleep mode.
+
+---
+
+#### 19. How Does CAN Network Management Handle Sleep?
+
+In automotive systems, multiple ECUs share a CAN network.
+
+If one ECU enters sleep while other ECUs still require its functionality, communication may be disrupted.
+
+AUTOSAR CAN Network Management (CanNm) coordinates network availability and transitions toward sleep.
+
+##### CanNm States
+
+<img src="/static/ecu-power-cannm.svg" style="width:100%;max-width:780px;height:auto" alt="CAN network management moves between bus sleep, repeat message, normal operation, ready sleep and prepare bus sleep">
+
+##### A. Repeat Message State
+
+- Entered during network startup or certain network management events.
+- NM messages are transmitted according to configuration.
+- Helps announce network participation.
+
+##### B. Normal Operation State
+
+- The ECU requires the network.
+- NM communication continues according to configuration.
+- Application communication can operate normally.
+
+##### C. Ready Sleep State
+
+- The local ECU no longer requires the network.
+- Active NM message transmission generally stops.
+- The ECU waits for other nodes to release the network.
+
+##### D. Prepare Bus-Sleep Mode
+
+- The network is preparing for sleep.
+- Remaining communication activity can settle.
+- The ECU waits for the configured bus-sleep delay.
+
+##### E. Bus-Sleep Mode
+
+- Normal network management communication stops.
+- Wake-up detection may remain operational.
+- The ECU can proceed toward low-power operation when other conditions permit.
+
+These states are defined by [AUTOSAR CAN Network Management](https://www.autosar.org/fileadmin/standards/R24-11/CP/AUTOSAR_CP_SWS_CANNetworkManagement.pdf#page=27).
+
+**Important interview point:** CAN Bus-Sleep does not necessarily mean that the entire ECU is sleeping. The ECU may remain active because of another communication channel, an application request or a pending shutdown operation.
+
+---
+
+#### 20. Complete ECU Sleep and Wake-up Sequence
+
+Consider a Body Control Module in an AUTOSAR-based vehicle.
+
+##### Sleep Sequence
+
+<img src="/static/ecu-power-shutdown.svg" style="width:100%;max-width:820px;height:auto" alt="Sleep follows network release, non-volatile storage and wake-up configuration">
+
+##### Wake-up Sequence
+
+<img src="/static/ecu-power-wakeup.svg" style="width:100%;max-width:820px;height:auto" alt="The MCU reports the event to EcuM and communication resumes after wake validation">
+
+These sequences illustrate a typical configuration. Actual ordering depends on the ECU's architecture and AUTOSAR configuration.
+
+---
+
+#### 21. Practical Embedded C Example — ECU Power Management State Machine
+
+```c
+typedef enum
+{
+    ECU_INIT,
+    ECU_RUN,
+    ECU_PREPARE_SLEEP,
+    ECU_SLEEP,
+    ECU_WAKEUP,
+    ECU_SHUTDOWN
+} ECU_PowerState;
+
+static ECU_PowerState ecu_state = ECU_INIT;
+```
+
+##### State Machine Implementation
+
+```c
+void ECU_PowerManager(void)
+{
+    switch (ecu_state)
+    {
+        case ECU_INIT:
+
+            Initialize_Hardware();
+            Initialize_Communication();
+
+            ecu_state = ECU_RUN;
+            break;
+
+        case ECU_RUN:
+
+            if (!Ignition_Is_ON() &&
+                !Communication_Required() &&
+                !Application_Run_Required())
+            {
+                ecu_state = ECU_PREPARE_SLEEP;
+            }
+
+            break;
+
+        case ECU_PREPARE_SLEEP:
+
+            if (Wakeup_Requested())
+            {
+                ecu_state = ECU_WAKEUP;
+                break;
+            }
+
+            if (Shutdown_Preparation_Complete())
+            {
+                Configure_Wakeup_Sources();
+
+                ecu_state = ECU_SLEEP;
+            }
+
+            break;
+
+        case ECU_SLEEP:
+
+            Enter_Low_Power_Mode();
+
+            ecu_state = ECU_WAKEUP;
+            break;
+
+        case ECU_WAKEUP:
+
+            Restore_System_Clocks();
+            Restore_Peripherals();
+
+            if (Validate_Wakeup_Source())
+            {
+                Initialize_Communication();
+
+                ecu_state = ECU_RUN;
+            }
+            else
+            {
+                ecu_state = ECU_PREPARE_SLEEP;
+            }
+
+            break;
+
+        case ECU_SHUTDOWN:
+
+            Release_Power_Hold();
+            break;
+
+        default:
+
+            Handle_Power_State_Fault();
+            break;
+    }
+}
+```
+
+This example assumes a context-retaining low-power mode and abstracts the asynchronous shutdown and wake-up handling.
+
+A production implementation must also consider:
+
+- Concurrent wake-up requests.
+- Atomic sleep entry.
+- Watchdog supervision.
+- Non-volatile memory write completion.
+- Communication shutdown confirmation.
+- Power supply failure.
+- Reset-based wake-up.
+- Safe actuator handling.
+- Shutdown timeouts.
+
+---
+
+#### 22. How is the Watchdog Handled During Sleep Mode?
+
+Suppose an MCU enters deep sleep for 10 seconds while an independent watchdog has a timeout of one second.
+
+If the watchdog continues operating during deep sleep, it may reset the MCU after one second.
+
+Possible solutions include:
+
+- Configure the watchdog's supported low-power mode behavior.
+- Use a watchdog with an appropriate sleep timeout.
+- Configure periodic RTC wake-up for permitted watchdog servicing.
+- Use an external PMIC watchdog with a dedicated standby mode.
+- Coordinate watchdog mode transitions through AUTOSAR WdgM and WdgIf.
+
+The selected approach must satisfy the ECU's functional safety requirements.
+
+---
+
+#### 23. How to Debug an ECU That is Not Entering Sleep?
+
+This is a frequently asked automotive embedded debugging question.
+
+Suppose the vehicle ignition is OFF, but the ECU continues consuming 200 mA instead of the expected 100 µA.
+
+##### Step 1. Check Ignition Status
+
+Verify:
+
+- KL15 voltage.
+- Ignition GPIO status.
+- Ignition CAN signals.
+- GPIO debounce logic.
+- Incorrect pull-up or pull-down configuration.
+
+##### Step 2. Check CAN Network Activity
+
+Verify whether:
+
+- Another ECU is continuously transmitting NM messages.
+- A diagnostic session is active.
+- TesterPresent messages are being transmitted.
+- An application is requesting full communication.
+- A faulty ECU is repeatedly waking the network.
+
+##### Step 3. Check AUTOSAR Module States
+
+| Module | What to Check |
+|---|---|
+| EcuM | Selected shutdown target and pending wake-up events |
+| BswM | Mode arbitration rules |
+| ComM | Active communication requests |
+| CanNm | Network management state |
+| CanSM | CAN controller and communication state |
+| NvM | Pending memory operations |
+| WdgM | Supervision mode and failures |
+
+##### Step 4. Check MCU Hardware Configuration
+
+- Unnecessary clocks still enabled.
+- ADC running continuously.
+- DMA transfers still active.
+- UART transmission pending.
+- Periodic timer interrupts.
+- SysTick interrupt enabled.
+- Floating GPIO pins.
+- Debugger preventing low-power entry.
+- Incorrect voltage regulator configuration.
+
+##### Step 5. Check External Hardware
+
+- CAN transceiver operating mode.
+- LIN transceiver operating mode.
+- PMIC status registers.
+- External sensor supply.
+- Power Hold GPIO.
+- Wake-up pin voltage.
+- Leakage through external interfaces.
+- Back-powering through GPIO pins.
+
+##### Step 6. Measure Current Consumption
+
+Use an appropriate current measurement instrument to observe ECU power transitions and distinguish steady-state consumption from periodic wake-ups.
+
+| Observed Behavior | Possible Reason |
+|---|---|
+| Constant high current | ECU never enters sleep |
+| Periodic current spikes | RTC, timer or network wake-up |
+| Immediate wake-up after sleep | Pending interrupt or active wake-up pin |
+| Repeated resets | Watchdog or brownout |
+| MCU sleeping but high ECU current | External peripherals still powered |
+| Current decreases after disconnecting CAN | Network-related wake-up |
+| Current decreases after disconnecting debugger | Debug configuration preventing low-power operation |
+
+---
+
+#### 24. Important Automotive Power Management Terminologies
+
+| Term | Description |
+|---|---|
+| KL30 | Permanent battery supply |
+| KL15 | Ignition-switched supply |
+| KL31 | Ground |
+| PMIC | Power Management Integrated Circuit |
+| SBC | System Basis Chip |
+| EcuM | ECU State Manager |
+| BswM | Basic Software Mode Manager |
+| ComM | Communication Manager |
+| CanNm | CAN Network Management |
+| WFI | Wait For Interrupt |
+| WFE | Wait For Event |
+| RTC | Real-Time Clock |
+| PN | Partial Networking |
+| WUP | Wake-up Pattern |
+| WUF | Wake-up Frame |
+| INH | Inhibit output |
+| Quiescent Current | Current consumed in an inactive or low-power condition |
+| After-Run | Continued ECU operation after ignition OFF |
+| Power Latch | Mechanism that maintains ECU power during shutdown |
+| Brownout | Supply voltage dropping below an acceptable operating threshold |
+
+---
+
+#### Short Interview Answer
+
+Automotive ECU power management controls the transition between active, idle, sleep, standby and power-off states to minimize battery consumption while maintaining required vehicle functionality.
+
+When ignition is switched OFF, the ECU completes pending operations, saves non-volatile data, releases network communication, configures wake-up sources and enters a low-power state.
+
+The ECU can wake up through ignition, CAN, LIN, GPIO, RTC or other supported hardware events.
+
+In AUTOSAR Classic, EcuM manages ECU lifecycle and wake-up handling, BswM performs mode arbitration, ComM manages communication requests, and CanNm coordinates CAN network sleep and wake-up.
+
+A low-power CAN transceiver can detect network wake-up activity even when the main microcontroller is sleeping or powered off.
