@@ -1318,8 +1318,11 @@ If the high-priority tasks block, the logger gets a chance to run. A scheduler c
 
 ### What is priority inversion? {M}
 
-A high-priority task waits for a lock held by a low-priority task, potentially delayed by medium-priority tasks.
+**Priority inversion** happens when a high-priority task depends on a lower-priority task to release a resource. Imagine three tasks on one core. Low locks a mutex protecting an SPI bus. High wakes up, requests that mutex and blocks. Medium now preempts Low, delaying High even though Medium never uses SPI.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 262" style="display:block;width:100%;height:auto" role="img" aria-label="Low holds SPI mutex  →  High blocks. Without priority inheritance. Medium runs, Low unlocks, High runs. With priority inheritance. Low boosted, High runs, Medium runs"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">Low holds SPI mutex  →  High blocks</text><rect x="5" y="57" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="86">Without priority inheritance</text><rect x="5" y="109" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="100" y="138">Medium runs</text><rect x="205" y="109" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="138">Low unlocks</text><rect x="405" y="109" width="190" height="44" rx="7" fill="#b4f1df"/><text x="500" y="138">High runs</text><rect x="5" y="161" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="190">With priority inheritance</text><rect x="5" y="213" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="100" y="242">Low boosted</text><rect x="205" y="213" width="190" height="44" rx="7" fill="#b4f1df"/><text x="300" y="242">High runs</text><rect x="405" y="213" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="500" y="242">Medium runs</text></g></svg></div>
+
+With **priority inheritance**, Low temporarily inherits High’s priority while High waits. Low can finish the critical section and release the mutex before Medium runs. High still waits for the SPI operation itself.
 
 ### What is priority inheritance? {M}
 
