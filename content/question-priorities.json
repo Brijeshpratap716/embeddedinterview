@@ -894,5 +894,8 @@
     "what-are-misra-c-coding-guidelines-why-are-dynamic-memory-allocation-r": 2,
     "how-do-you-design-and-debug-a-safety-critical-embedded-system-that-exp": 3,
     "what-are-the-differences-between-do-178b-do-178c-do-254-arp4754b-and-a": 2
+  },
+  "automotive": {
+    "explain-autosar-architecture-what-are-the-responsibilities-of-swc-rte": 3
   }
 }
