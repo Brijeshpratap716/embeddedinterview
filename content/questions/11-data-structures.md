@@ -982,3 +982,79 @@ bool deadlock(const bool wait[N][N])
 ```
 
 If T0 waits for T1 and T1 waits for T0, a cycle exists. Take a consistent graph snapshot; timeouts, multiple interchangeable resource instances and alternative acquisition conditions require more analysis. Time O(N²) with a matrix, O(V+E) with adjacency lists.
+### What is a radix tree and how does it work? {M}
+
+A **Radix Tree** is a tree data structure where a key is divided into smaller groups of bits or digits, and each group determines which child node to visit.
+
+#### 1. Simple example
+
+Suppose we have an 8-bit key:
+
+```c
+key = 0xB6;  // Binary: 10110110
+```
+
+Divide it into groups of 2 bits.
+
+| Level | Bits | Decimal index |
+|---|---|---:|
+| L0 | 10 | 2 |
+| L1 | 11 | 3 |
+| L2 | 01 | 1 |
+| L3 | 10 | 2 |
+
+Each node has four possible children because 2<sup>2</sup> = 4.
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Root</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Child 0</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Child 1</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere"><strong>Child 2</strong></div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Child 3</div></div><div style="font-weight:600;padding:3px">↓ 3</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Child 3</div></div><div style="font-weight:600;padding:3px">↓ 1</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Child 1</div></div><div style="font-weight:600;padding:3px">↓ 2</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Stored Data</div></div></div>
+
+#### 2. C implementation
+
+```c
+typedef struct Node {
+    struct Node *child[4];
+    int data;
+} Node;
+
+Node *search(Node *root, uint8_t key)
+{
+    for (int i = 6; i >= 0; i -= 2)
+    {
+        int index = (key >> i) & 0x3;
+
+        root = root->child[index];
+
+        if (root == NULL)
+            return NULL;
+    }
+
+    return root;
+}
+```
+
+The traversal directly uses the bits of the key without comparing keys.
+
+#### 3. How does MMU use a Radix Tree?
+
+The same concept applies to ARM page tables.
+
+| Feature | Simple example | ARM64 MMU example |
+|---|---|---|
+| Key | 8-bit number | 48-bit virtual address |
+| Bits per level | 2 | 9 |
+| Children per node | 4 | 512 |
+| Tree depth | 4 | 4 |
+| Leaf contains | Data | Physical page mapping |
+
+The MMU uses 36 bits for tree traversal and the remaining 12 bits as the page offset.
+
+#### 4. Radix Tree vs Binary Search Tree
+
+| Feature | Radix Tree | Binary Search Tree |
+|---|---|---|
+| Traversal | Key bits | Key comparison |
+| Children | Multiple | Maximum two |
+| Lookup | O(key length) | O(log n) when balanced |
+| Application | Page tables, routing tables | Ordered data searching |
+
+**Interview answer:** A Radix Tree is a tree in which individual bits or groups of bits from a key are used as indexes to traverse different levels. It enables efficient lookup without key comparisons and is commonly used in MMU page tables and IP routing.
+
