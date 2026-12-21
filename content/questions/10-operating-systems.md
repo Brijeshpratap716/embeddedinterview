@@ -1284,8 +1284,11 @@ Here the parent waits for the child to finish before reading `x`. Sharing memory
 
 ### What is copy-on-write? {M}
 
-Parent and child initially share read-only physical pages. A write fault causes a private copy when necessary.
+**Copy-on-write (COW)** delays copying data until a process tries to modify it. After `fork()`, Linux can map a private writable page into both processes and mark the page table entries read-only. Reads still work normally.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" style="display:block;width:100%;height:auto" role="img" aria-label="After fork  ·  both mappings point to frame A. Parent → A (42), Child → A (42). Child writes 99  →  page fault  →  copy. Parent → A (42), Child → B (99)"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">After fork  ·  both mappings point to frame A</text><rect x="5" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="86">Parent → A (42)</text><rect x="305" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="86">Child → A (42)</text><rect x="5" y="109" width="590" height="44" rx="7" fill="#b4f1df"/><text x="300" y="138">Child writes 99  →  page fault  →  copy</text><rect x="5" y="161" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="190">Parent → A (42)</text><rect x="305" y="161" width="290" height="44" rx="7" fill="#b4f1df"/><text x="450" y="190">Child → B (99)</text></g></svg></div>
+
+If the page is still shared, the kernel copies it into a new frame, updates the writer’s mapping and retries the instruction. The parent still sees **42**. If the child immediately calls `exec()` instead, pages it never modified need no private copy.
 
 ### What are Linux scheduling classes? {M}
 
