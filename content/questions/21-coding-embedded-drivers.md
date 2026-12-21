@@ -477,81 +477,54 @@ void light_tick(uint32_t now)
 **Trace.** Call `light_init(0)` once and pass milliseconds to `light_tick()` in the main loop. If the first transition occurs at 5,200 ms, green stays on until at least 9,200 ms. The board function `show()` selects exactly one lamp. This is a single-signal teaching model.
 
 ### Implement a finite state machine for a device driver. {M}
-**Short answer:** Represent the driver as a per-device context with a current state, and convert everything that happens — API calls, interrupts, timeouts — into events. A transition function (a `switch` on the state, or a state × event table) decides, for each event, the action to perform and the next state. Events that are illegal in the current state are rejected, and errors move to a recovery state with limited retries.
+
+A driver state machine decides which events are valid right now. This example accepts a request only in `IDLE`, polls the hardware in `BUSY` and requires recovery after a fault.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="IDLE Start accepted → BUSY Wait up to 10 ms → Result IDLE or FAULT" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">IDLE</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Start accepted</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">BUSY</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Wait up to 10 ms</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Result</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">IDLE or FAULT</text></g></svg></div>
 
 ```c
 #include <stdint.h>
+#include <stdbool.h>
 
-typedef enum { DRV_OFF, DRV_INIT, DRV_IDLE, DRV_BUSY, DRV_ERROR } drv_state_t;
-typedef enum { EV_POWER_ON, EV_INIT_OK, EV_INIT_FAIL, EV_START, EV_DONE, EV_FAULT, EV_RESET } drv_event_t;
+static enum { IDLE, BUSY, FAULT } state;
+static uint32_t started;
+bool hw_start(void), hw_done(void), hw_error(void);
+bool hw_reset(void);
+void hw_abort(void);
 
-typedef struct { drv_state_t state; uint8_t retries; } drv_t;
-
-void hw_power_on(void); void hw_start_transfer(void); void hw_reset(void); void report(int err);
-
-void drv_handle(drv_t *d, drv_event_t ev)
+bool request(uint32_t now)
 {
-    switch (d->state) {
-    case DRV_OFF:
-        if (ev == EV_POWER_ON) { hw_power_on(); d->retries = 0; d->state = DRV_INIT; }
-        break;
-    case DRV_INIT:
-        if (ev == EV_INIT_OK) d->state = DRV_IDLE;
-        else if (ev == EV_INIT_FAIL) {
-            if (++d->retries < 3) hw_power_on();           /* retry */
-            else { report(1); d->state = DRV_ERROR; }
-        }
-        break;
-    case DRV_IDLE:
-        if (ev == EV_START) { hw_start_transfer(); d->state = DRV_BUSY; }
-        break;
-    case DRV_BUSY:
-        if (ev == EV_DONE) d->state = DRV_IDLE;
-        else if (ev == EV_FAULT) { report(2); d->state = DRV_ERROR; }
-        break;
-    case DRV_ERROR:
-        if (ev == EV_RESET) { hw_reset(); d->retries = 0; d->state = DRV_INIT; }
-        break;
+    if (state != IDLE) return false;
+    if (!hw_start()) {
+        state = FAULT;
+        return false;
     }
-    /* events not handled in a state are ignored here; log them in real code */
+    started = now;
+    state = BUSY;
+    return true;
+}
+
+void poll_driver(uint32_t now)
+{
+    if (state != BUSY) return;
+    if (hw_error()) {
+        hw_abort();
+        state = FAULT;
+    } else if (hw_done()) {
+        state = IDLE;
+    } else if ((uint32_t)(now - started) >= 10) {
+        hw_abort();
+        state = FAULT;
+    }
+}
+
+void recover(void)
+{
+    if (state == FAULT && hw_reset()) state = IDLE;
 }
 ```
 
-**Points:** the driver's API calls and interrupts become events; the state decides what is legal (e.g. `EV_START` is ignored or rejected unless IDLE); errors move to a recovery state with limited retries; the state is per device instance (a struct), so several devices can share the code. Feed events from ISRs through a queue so the FSM runs in one context.
-
-**Example states for a sensor/ADC driver**
-
-```
-UNINIT --init--> IDLE --start--> BUSY --irq_done--> DATA_READY --read--> IDLE
-                  ^                |  \--timeout/err--> ERROR --reset(ok)--> IDLE
-                  |                                       \--retries exceeded--> FAULT
-                  +---------------------------------------- stop (from BUSY) ----+
-```
-
-**Why FSMs suit drivers**
-
-- Interrupt-driven hardware is naturally event based.
-- Each state documents what is allowed: `start` in BUSY returns `-EBUSY` instead of corrupting a transfer in progress.
-- Error recovery becomes explicit and testable (feed events in unit tests and check the transitions).
-
-**Running the FSM in one context:** ISRs should only post events to a queue; the FSM runs in a task or the main loop, so state changes are never interleaved and no locking is needed inside the FSM.
-
-**Implementation choices**
-
-| Style | Pros | Cons |
-|---|---|---|
-| `switch (state)` with nested `switch (event)` | readable, flexible actions | grows long |
-| Table of `{next_state, action_fn}` per state/event | compact, data-driven, easy to review | actions separate from the table |
-| State functions (`state = state(event)`) | each state self-contained | harder to see the whole picture |
-| Hierarchical (QP framework, UML statecharts) | shared behaviour in parent states | more machinery |
-
-**Testing:** a transition coverage test that feeds every event in every state; log every transition (state, event, next) to a trace buffer for field debugging.
-
-#### Complete the asynchronous lifecycle
-
-A robust driver serializes events through one worker or lock-protected state machine. Before starting a transfer, establish BUSY state and a transaction identifier so a fast completion cannot arrive before state is ready. On timeout or fault, stop DMA/interrupt activity, invalidate the old transaction, release resources and notify the caller exactly once. Ignore or diagnose late completions from the previous transaction.
-
-Test every valid state/event pair, repeated START while BUSY, initialization retry exhaustion, timeout and RESET during failure. Hardware actions must have error-return handling; a state transition is not proof that the peripheral actually changed state.
+**Trace.** A request at 40 ms rejects a second start at 42 ms. If still pending at 50 ms, the driver aborts and enters `FAULT`. Run all three functions in one event loop. The hardware reset hook must clear stale completion flags before accepting another request.
 
 ### Implement atomic bit set and clear on a shared flags word. {M}
 **Short answer:** `flags |= bit` is a load, OR and store, so an interrupt or another core can change the word in between and one update is lost. Use an atomic read-modify-write: C11 `atomic_fetch_or` / `atomic_fetch_and` (LDREX/STREX loops on Cortex-M3 and above), or on cores without exclusive instructions, a tiny critical section that disables interrupts around the read-modify-write.
