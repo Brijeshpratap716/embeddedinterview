@@ -1376,8 +1376,11 @@ In both cases the CPU retries the instruction once the mapping is ready. A major
 
 ### What is the difference between a page fault and a segmentation fault? {M}
 
-A page fault is a hardware exception that may be resolved normally. SIGSEGV is a signal typically delivered when an access violates a mapping or its permissions.
+A **page fault** is a CPU exception raised when a memory access cannot proceed with the current translation or permissions. A **segmentation fault** usually means Linux delivered `SIGSEGV` to the process because the access was invalid.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" style="display:block;width:100%;height:auto" role="img" aria-label="User-mode memory access  →  page fault. Kernel checks the address and requested access. Valid first write, Unmapped address. Allocate page → retry, Deliver SIGSEGV"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">User-mode memory access  →  page fault</text><rect x="5" y="57" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="86">Kernel checks the address and requested access</text><rect x="5" y="109" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="138">Valid first write</text><rect x="305" y="109" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="138">Unmapped address</text><rect x="5" y="161" width="290" height="44" rx="7" fill="#b4f1df"/><text x="150" y="190">Allocate page → retry</text><rect x="305" y="161" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="190">Deliver SIGSEGV</text></g></svg></div>
+
+For example, the first write to a fresh anonymous mapping may simply require a zero-filled page. The program continues without seeing the fault. Dereferencing an unmapped null pointer typically triggers `SIGSEGV`, whose default action terminates the process.
 
 ### What is NUMA? {M}
 
