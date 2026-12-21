@@ -1326,8 +1326,11 @@ With **priority inheritance**, Low temporarily inherits High’s priority while 
 
 ### What is priority inheritance? {M}
 
-The lock owner temporarily inherits the waiting higher-priority task's priority to reduce priority inversion.
+**Priority inheritance** lets a mutex owner temporarily run at the priority of its highest-priority waiter if that priority is higher. This keeps unrelated work from delaying the owner while a more urgent task waits.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" style="display:block;width:100%;height:auto" role="img" aria-label="Example  ·  larger number means higher priority. Low locks mutex, Effective priority 2. High (9) blocks, Owner boosted to 9. Owner unlocks, Back to 2"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">Example  ·  larger number means higher priority</text><rect x="5" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="86">Low locks mutex</text><rect x="305" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="86">Effective priority 2</text><rect x="5" y="109" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="138">High (9) blocks</text><rect x="305" y="109" width="290" height="44" rx="7" fill="#b4f1df"/><text x="450" y="138">Owner boosted to 9</text><rect x="5" y="161" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="190">Owner unlocks</text><rect x="305" y="161" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="190">Back to 2</text></g></svg></div>
+
+A medium-priority task at level 5 can normally preempt the owner at level 2. During the boost it cannot. After unlocking, the OS recalculates the owner’s priority, taking any other inherited boosts into account. The mutex must support this protocol.
 
 ### What is the difference between virtual and physical addresses? {M}
 
