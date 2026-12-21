@@ -1366,8 +1366,13 @@ Here each lower table has `2¹⁰ = 1024` entries, covering **4 MiB**. If a proc
 
 ### What is the difference between minor and major page faults? {M}
 
-A minor fault can be resolved without storage I/O; a major fault requires I/O. Invalid accesses may instead cause SIGSEGV or SIGBUS.
+A **minor page fault** can be resolved without reading the page from storage. A **major page fault** requires I/O to bring the page into memory. Both can occur during a perfectly valid memory access.
 
+Suppose a program reads a file through `mmap()` and the required page has no entry in its page table yet.
+
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" style="display:block;width:100%;height:auto" role="img" aria-label="First access  →  page fault  →  kernel checks cache. Page already in RAM, Page on storage. Install mapping, Read page, then map. Minor fault, Major fault"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">First access  →  page fault  →  kernel checks cache</text><rect x="5" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="86">Page already in RAM</text><rect x="305" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="86">Page on storage</text><rect x="5" y="109" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="138">Install mapping</text><rect x="305" y="109" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="138">Read page, then map</text><rect x="5" y="161" width="290" height="44" rx="7" fill="#b4f1df"/><text x="150" y="190">Minor fault</text><rect x="305" y="161" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="190">Major fault</text></g></svg></div>
+
+In both cases the CPU retries the instruction once the mapping is ready. A major fault can add substantial latency because the thread may sleep waiting for I/O. An invalid access can instead result in a signal such as `SIGSEGV` or `SIGBUS`.
 
 ### What is the difference between a page fault and a segmentation fault? {M}
 
