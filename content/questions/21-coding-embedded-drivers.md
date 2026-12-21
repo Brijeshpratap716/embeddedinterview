@@ -527,62 +527,34 @@ void recover(void)
 **Trace.** A request at 40 ms rejects a second start at 42 ms. If still pending at 50 ms, the driver aborts and enters `FAULT`. Run all three functions in one event loop. The hardware reset hook must clear stale completion flags before accepting another request.
 
 ### Implement atomic bit set and clear on a shared flags word. {M}
-**Short answer:** `flags |= bit` is a load, OR and store, so an interrupt or another core can change the word in between and one update is lost. Use an atomic read-modify-write: C11 `atomic_fetch_or` / `atomic_fetch_and` (LDREX/STREX loops on Cortex-M3 and above), or on cores without exclusive instructions, a tiny critical section that disables interrupts around the read-modify-write.
+
+Use an atomic read-modify-write on a shared RAM word. OR sets the selected bits. AND with the inverted mask clears them. Each operation preserves unrelated flags even when another thread updates the word.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Initial 0100 → Set bit 0 0101 → Clear bit 2 0001" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Initial</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">0100</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Set bit 0</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">0101</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Clear bit 2</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">0001</text></g></svg></div>
 
 ```c
 #include <stdatomic.h>
 #include <stdint.h>
-#include <stdbool.h>
 
 static _Atomic uint32_t flags;
 
-static inline void flag_set(unsigned n)    { if (n >= 32) return; atomic_fetch_or_explicit(&flags,  UINT32_C(1) << n,  memory_order_relaxed); }
-static inline void flag_clear(unsigned n)  { if (n >= 32) return; atomic_fetch_and_explicit(&flags, ~(UINT32_C(1) << n), memory_order_relaxed); }
-static inline bool flag_test(unsigned n)   { return n < 32 && ((atomic_load_explicit(&flags, memory_order_relaxed) >> n) & 1u); }
-static inline bool flag_test_and_clear(unsigned n)
+void set_flags(uint32_t mask)
 {
-    if (n >= 32) return false;
-    return (atomic_fetch_and_explicit(&flags, ~(UINT32_C(1) << n), memory_order_acq_rel) >> n) & 1u;
+    atomic_fetch_or_explicit(&flags, mask, memory_order_relaxed);
+}
+
+void clear_flags(uint32_t mask)
+{
+    atomic_fetch_and_explicit(&flags, ~mask, memory_order_relaxed);
+}
+
+uint32_t snapshot(void)
+{
+    return atomic_load_explicit(&flags, memory_order_relaxed);
 }
 ```
 
-**Points:** `flags |= bit` is a non-atomic read-modify-write; C11 atomics compile to an `LDREX`/`STREX` retry loop on Cortex-M3+ (or single `LDSET`/`LDCLR` instructions on Armv8.1-A). On Cortex-M0/M0+, which lack exclusives, the compiler calls a library helper that disables interrupts; doing that yourself in a tiny critical section is equivalent. For hardware registers, use the peripheral's set/clear registers or bit-banding instead (atomic instructions often do not work on device memory). `test_and_clear` is the typical "consume an event flag" operation.
-
-**The lost update**
-
-```
-task: r = flags            (0b0001)
-      ISR: flags |= 0b0100 (now 0b0101)
-task: flags = r | 0b0010   (0b0011)  ← the ISR's bit is lost
-```
-
-**How LDREX/STREX works:** `LDREX` loads the value and marks the address as exclusively monitored; `STREX` stores only if nothing touched that address (or an exception occurred) since the `LDREX`, and returns failure otherwise, so the code retries. This gives an atomic update without disabling interrupts.
-
-**Alternatives worth mentioning**
-
-| Technique | Where |
-|---|---|
-| Bit-banding (alias address per bit, single write sets/clears one bit atomically) | Cortex-M3/M4 SRAM and peripheral regions only |
-| Peripheral set/clear registers (GPIO `BSRR`, `ODR` set/clear, NVIC ISER/ICER) | hardware registers designed for atomic bit access |
-| One variable (byte/word) per flag | each flag has one writer; reads and writes of aligned words are atomic |
-| RTOS event groups / task notifications | flags plus waiting |
-| Linux `set_bit()`, `clear_bit()`, `test_and_set_bit()` | kernel atomic bitops |
-
-**Test-and-set:** `atomic_fetch_or` returns the old value, so `if (!(atomic_fetch_or(&flags, BIT) & BIT))` tells you whether this caller was the one that set it — useful for "only one context may start this operation".
-
-#### Validate the bit index and define event semantics
-
-```c
-bool set_event(unsigned n)
-{
-    if (n >= 32) return false;
-    atomic_fetch_or_explicit(&flags, UINT32_C(1) << n,
-                             memory_order_release);
-    return true;
-}
-```
-
-A producer can write associated data before publishing the flag; a consumer uses an acquire operation that observes the publication. This only works with a complete payload ownership protocol: multiple producers writing the same non-atomic payload can still race. Repeated set operations coalesce into one flag, so use a counter or queue if every event matters. Atomic operations on ordinary RAM are not interchangeable with special MMIO register operations.
+**Example.** `set_flags(1u << 0)` followed by `clear_flags(1u << 2)` changes `0100` to `0001`. Relaxed ordering works for independent flags. If a flag announces a ready buffer, use a suitable release/acquire protocol. For peripheral registers, follow the device’s SET, CLEAR or write-one-to-clear rules.
 
 ### Parse a hardware status register into named fields. {E}
 **Short answer:** Read the register **once** into a local variable, then extract each field with mask-then-shift: `(val & FIELD_Msk) >> FIELD_Pos`. Define every field's position and mask once in macros (or use `FIELD_GET`/`GENMASK` style helpers), and fill a struct of named values that the rest of the code uses.
