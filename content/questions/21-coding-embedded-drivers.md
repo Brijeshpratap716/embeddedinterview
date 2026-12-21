@@ -341,73 +341,41 @@ bool take_task(uint8_t *out)
 **Why restore the mask?** The caller may already have interrupts disabled. Restoring the saved value preserves that state even when the queue is empty. This assumes a maskable producer interrupt. In an RTOS, use its matching critical-section API and verify that it masks the producer.
 
 ### Implement a software timer module. {M}
-**Short answer:** Keep a table of timers, each with an expiry time, a period (0 for one-shot), an active flag and a callback. A 1 ms tick interrupt only increments a time counter; the main loop (or a timer task) calls `timer_process()`, which compares each active timer's expiry with the current time using a wrap-safe signed difference, runs the callback for expired timers, and re-arms periodic ones by adding the period to the previous expiry.
+
+Use one millisecond clock for many timers. Store a start tick, interval and callback per timer. Poll from the main loop so callbacks run outside the tick interrupt.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Start 100 ms → Due 120 ms → Poll at 127 Next due 140" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Start</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">100 ms</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Due</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">120 ms</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Poll at 127</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Next due 140</text></g></svg></div>
 
 ```c
 #include <stdint.h>
 #include <stdbool.h>
-#include <stddef.h>
 
-typedef void (*timer_cb_t)(void *arg);
-typedef struct { uint32_t expiry, period; timer_cb_t cb; void *arg; bool active; } swtimer_t;
+typedef struct {
+    uint32_t start, period;
+    bool repeat;
+    void (*fire)(void);
+} Timer;
 
-#define MAX_TIMERS 8
-static swtimer_t timers[MAX_TIMERS];
-extern volatile uint32_t g_ms;                        /* 1 ms tick */
-
-int timer_start(uint32_t delay_ms, uint32_t period_ms, timer_cb_t cb, void *arg)
+void arm(Timer *t, uint32_t now, uint32_t ms,
+         bool repeat, void (*fn)(void))
 {
-    for (int i = 0; i < MAX_TIMERS; i++) {
-        if (!timers[i].active) {
-            timers[i] = (swtimer_t){ g_ms + delay_ms, period_ms, cb, arg, true };
-            return i;                                  /* handle */
-        }
-    }
-    return -1;
+    *t = (Timer){now, ms, repeat, ms ? fn : 0};
 }
 
-void timer_stop(int h) { if (h >= 0 && h < MAX_TIMERS) timers[h].active = false; }
-
-void timer_poll(void)                                 /* call from the main loop / a timer task */
+void poll_timer(Timer *t, uint32_t now)
 {
-    uint32_t now = g_ms;
-    for (int i = 0; i < MAX_TIMERS; i++) {
-        swtimer_t *t = &timers[i];
-        if (t->active && (int32_t)(now - t->expiry) >= 0) {   /* wrap-safe "now >= expiry" */
-            if (t->period) t->expiry += t->period;            /* periodic: no drift */
-            else t->active = false;                           /* one-shot */
-            t->cb(t->arg);
-        }
-    }
+    uint32_t elapsed = now - t->start;
+    if (!t->fire || elapsed < t->period) return;
+    void (*fn)(void) = t->fire;
+    if (t->repeat)
+        t->start += (elapsed / t->period) * t->period;
+    else
+        t->fire = 0;
+    fn();
 }
 ```
 
-**Points:** wrap-safe comparison with signed difference; periodic timers add the period to the old expiry (not to "now") so they do not drift; callbacks run in the main loop, not in the tick ISR, so they can take time (but must not block). Scaling up: keep timers in a list sorted by expiry (or a timer wheel) so each tick checks only the first one, and program a hardware timer for the next expiry (tickless) to save power. RTOS equivalents: FreeRTOS software timers (run in the timer service task), Zephyr `k_timer`.
-
-**Wrap-safe comparison:** `(int32_t)(now - expiry) >= 0` is true when `now` has reached `expiry`, even when the 32-bit counter wraps (valid as long as timeouts are shorter than 2³¹ ticks ≈ 24.8 days at 1 kHz).
-
-**Drift-free periodic timers:** `expiry += period` keeps the long-term rate exact even if a callback runs late; `expiry = now + period` would accumulate the lateness every period.
-
-**Dry run:** timer A one-shot at 100 ms, timer B periodic 50 ms. At t = 50 → B fires, B.expiry = 100. At t = 100 → A fires (deactivated) and B fires, B.expiry = 150.
-
-**API to present**
-
-| Function | Purpose |
-|---|---|
-| `timer_start(id, delay, period, cb, arg)` | arm a timer |
-| `timer_stop(id)` | cancel |
-| `timer_process()` | run expired callbacks (main loop / timer task) |
-| `timer_next_expiry()` | how long the CPU may sleep (tickless low power) |
-
-**Scaling up:** a sorted list or min-heap of timers makes `timer_process` check only the earliest one; hierarchical timer wheels (Linux) give O(1) insert and expiry; programming a hardware compare register for the next expiry allows tickless sleep.
-
-**Pitfalls:** running callbacks inside the tick ISR (they then delay all other interrupts), modifying the timer table from an ISR without protection, and starting/stopping a timer from inside its own callback (design the loop to handle it).
-
-#### Wrap-safe deadlines and missed periods
-
-With expiry=0xFFFFFFF0 and now=0x00000010, unsigned now−expiry equals 32, so the deadline has passed. A half-range test (difference < 0x80000000U) avoids relying on an out-of-range conversion to signed int32_t. Restrict delays/periods to less than half the counter range and poll often enough to avoid ambiguity.
-
-If a periodic timer expires several times while polling is delayed, define whether to execute all missed callbacks, coalesce them, or skip to the next future expiry. Mark/update timer state before invoking the callback so it can safely stop or restart itself under the documented single-context model. Reject null callbacks and consider generation-tagged handles to distinguish a reused timer slot.
+**Example.** `arm(&t, 100, 20, true, sample)` schedules a sample every 20 ms. Polling at 127 ms advances the baseline to 120, keeping the next deadline at 140. Missed periods produce one callback. A zero interval cancels the timer. Poll each initialized timer before elapsed time wraps.
 
 ### Implement a simple cooperative task scheduler. {M}
 **Short answer:** Store tasks in a table with a function pointer, a period and the next run time. The main loop repeatedly checks each task: if its time has come, it calls the function and adds the period to its next run time. Each task must do a little work and return quickly (no blocking), so the scheduler needs no stacks, no context switching and no locks between tasks.
