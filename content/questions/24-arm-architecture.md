@@ -3104,8 +3104,168 @@ Note: ARM Cortex-M uses an NVIC instead of a GIC and has a different hardware co
 
 ### What are L1, L2 and L3 caches? {M}
 
-They are cache hierarchy levels, typically progressing from smaller and faster to larger and slower; sharing depends on the processor.
+Cache is a small, high-speed memory, typically implemented using SRAM, that stores frequently or recently accessed instructions and data to reduce CPU access to slower main memory (DRAM).
 
+#### 1. Cache hierarchy
+
+A typical modern multicore Cortex-A architecture:
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU Core 0</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU Core 1</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L1 Instruction Cache<br>L1 Data Cache</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L1 Instruction Cache<br>L1 Data Cache</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L2 Cache</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L2 Cache</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Shared L3 Cache</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Main Memory - DRAM</div></div></div>
+
+#### 2. L1 Cache — Level 1
+
+L1 is the smallest and fastest cache, located closest to the CPU execution units.
+
+Generally, each CPU core has its own L1 cache, divided into two parts:
+
+- **L1 I-Cache** — Stores instructions.
+- **L1 D-Cache** — Stores data.
+
+##### Example
+
+```c
+int a = 10;
+int b = 20;
+int c = a + b;
+```
+
+- Instructions such as `LDR`, `ADD` and `STR` are fetched through the I-Cache.
+- Memory-resident variable values are accessed through the D-Cache.
+
+#### 3. L2 Cache — Level 2
+
+L2 is larger but slower than L1.
+
+- Usually a unified cache containing both instructions and data.
+- Serves L1 cache misses.
+- Can be private or shared, depending on processor architecture.
+- Reduces accesses to L3 and main memory.
+
+#### 4. L3 Cache — Level 3
+
+L3 is generally larger and slower than L1 and L2.
+
+- Commonly shared among multiple CPU cores.
+- Stores both instructions and data.
+- Reduces DRAM accesses.
+- Helps support efficient data sharing between CPU cores.
+- Often acts as the Last Level Cache (LLC).
+
+Not every ARM processor implements an L3 cache.
+
+#### 5. Comparison table
+
+| Feature | L1 Cache | L2 Cache | L3 Cache |
+|---|---|---|---|
+| Speed | Fastest | Intermediate | Slower |
+| Typical size | 16–128 KB per type | 128 KB–2 MB | 1–64 MB or more |
+| Typical latency | 1–5 cycles | 5–20 cycles | 20–80 cycles |
+| Sharing | Private | Private or shared | Generally shared |
+| Organization | Separate I/D | Unified | Unified |
+| Memory technology | SRAM | SRAM | Usually SRAM |
+| Distance from CPU | Closest | Intermediate | Further away |
+
+Sizes and latencies are illustrative and processor-dependent.
+
+For example, [Cortex-A76](https://documentation-service.arm.com/static/5f562083235b3560a01e03bc#page=98) has a private L2 cache configurable as 128 KB, 256 KB or 512 KB and uses 64-byte cache lines.
+
+#### 6. How does cache work during a memory read?
+
+Suppose the CPU executes:
+
+```asm
+LDR X0, [X1]
+```
+
+The CPU needs to read data from the memory address held in X1.
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU requests data</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L1 Cache Hit? → Yes → Return data to CPU</div></div><div style="font-weight:600;padding:3px">↓ No</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L2 Cache Hit? → Yes → Return data to CPU</div></div><div style="font-weight:600;padding:3px">↓ No</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L3 Cache Hit? → Yes → Return data to CPU</div></div><div style="font-weight:600;padding:3px">↓ No</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Fetch from DRAM or coherent source</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Fill applicable cache levels</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Return data to CPU</div></div></div>
+
+This is a simplified conceptual lookup sequence. Actual implementations can perform operations in parallel.
+
+- **Cache hit** — Requested data is available in the cache.
+- **Cache miss** — Requested data must be obtained from another memory hierarchy level.
+
+#### 7. What is a cache line?
+
+A cache line is the basic unit of data transfer and storage in a cache.
+
+Suppose the cache line size is 64 bytes.
+
+```c
+int arr[100];
+
+int a = arr[0];
+int b = arr[1];
+```
+
+Assuming `int` is 4 bytes and the array is cache-line aligned:
+
+```c
+64 / 4 = 16 integers
+```
+
+When the CPU reads `arr[0]`, it can fetch the entire cache line containing `arr[0]` through `arr[15]`.
+
+| Access | Expected result |
+|---|---|
+| `arr[0]` | Cache miss |
+| `arr[1]` | Cache hit |
+| `arr[2]` | Cache hit |
+| `arr[15]` | Cache hit |
+| `arr[16]` | Potential cache miss |
+
+This demonstrates **spatial locality**.
+
+#### 8. What data structure is used in cache?
+
+CPU caches commonly use **set-associative organization**.
+
+Each cache entry typically contains:
+
+| Field | Purpose |
+|---|---|
+| Valid bit | Indicates whether the entry is valid |
+| Dirty bit | Indicates modified data awaiting write-back |
+| Tag | Identifies the memory block |
+| Data | Actual cached instructions or data |
+| Coherency state | Tracks sharing and ownership |
+
+Cache addresses are divided into:
+
+- **Tag** — Identifies the memory block.
+- **Index** — Selects the cache set.
+- **Offset** — Selects the byte within the cache line.
+
+#### 9. Cache write policies
+
+##### Write-through
+
+- CPU updates the cache and forwards the write to the next memory level.
+- Generates more memory traffic.
+
+##### Write-back
+
+- CPU updates the cache.
+- Cache line is marked dirty.
+- Modified data is written back later, for example during eviction or cache cleaning.
+
+Write-back is commonly used in high-performance processors.
+
+#### 10. L1/L2/L3 Cache vs TLB
+
+| Feature | CPU Cache | TLB |
+|---|---|---|
+| Stores | Instructions and data | Address translations |
+| Purpose | Faster memory access | Faster address translation |
+| Miss handling | Access another cache level or memory | Page table walk |
+| ARM maintenance | `DC`, `IC` | `TLBI` |
+
+**Important:** Page table levels L0–L3 and cache levels L1–L3 are completely different concepts.
+
+#### Interview answer
+
+L1, L2 and L3 caches form a memory hierarchy designed to reduce average memory access latency. L1 is the smallest and fastest, usually divided into instruction and data caches. L2 is larger and generally unified. L3 is typically shared among CPU cores and reduces expensive main memory accesses.
 
 ### What is a cache line? {M}
 
