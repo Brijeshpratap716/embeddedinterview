@@ -1358,8 +1358,11 @@ A read at offset `0x120` in this 4 KiB page accesses physical address `0x35120`.
 
 ### What is a page directory? {M}
 
-An upper-level page-table structure points to lower-level tables or directly maps large pages.
+A **page directory** is an upper level of a multi-level page table. Each entry covers a range of virtual addresses. It can point to a lower-level table, mark the range as unmapped or, on supported hardware, map a large page directly.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" style="display:block;width:100%;height:auto" role="img" aria-label="32-bit example  ·  4 KiB pages. Directory 10 bits, Table 10 bits, Offset 12 bits. Directory[2]  →  table B  →  B[5]  →  frame 9. Frame 9 + unchanged byte offset"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">32-bit example  ·  4 KiB pages</text><rect x="5" y="57" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="100" y="86">Directory 10 bits</text><rect x="205" y="57" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="86">Table 10 bits</text><rect x="405" y="57" width="190" height="44" rx="7" fill="#b4f1df"/><text x="500" y="86">Offset 12 bits</text><rect x="5" y="109" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="138">Directory[2]  →  table B  →  B[5]  →  frame 9</text><rect x="5" y="161" width="590" height="44" rx="7" fill="#b4f1df"/><text x="300" y="190">Frame 9 + unchanged byte offset</text></g></svg></div>
+
+Here each lower table has `2¹⁰ = 1024` entries, covering **4 MiB**. If a process uses none of that range, the OS can leave the directory entry empty and save the memory needed for the entire lower table.
 
 ### What is the difference between minor and major page faults? {M}
 
