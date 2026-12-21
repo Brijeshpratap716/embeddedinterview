@@ -1256,8 +1256,13 @@ Linux schedules each thread independently. Each has its own stack and register s
 
 ### What is a thread? {M}
 
-A thread is a schedulable execution context with its own registers and stack, sharing process resources with other threads.
+A **thread** is a sequence of instructions the OS can schedule independently. Its program counter records where execution continues, its stack holds active function calls, and its registers hold working values. Threads in one process share code, globals and heap memory.
 
+Imagine a single-core data logger. Its sensor thread blocks while waiting for a sample. The scheduler can now run the display thread.
+
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 158" style="display:block;width:100%;height:auto" role="img" aria-label="One CPU core  ·  time →. Read sensor, Draw display, Use sample. Running, Waiting for I, O, Ready → runs"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">One CPU core  ·  time →</text><rect x="5" y="57" width="190" height="44" rx="7" fill="#b4f1df"/><text x="100" y="86">Read sensor</text><rect x="205" y="57" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="86">Draw display</text><rect x="405" y="57" width="190" height="44" rx="7" fill="#b4f1df"/><text x="500" y="86">Use sample</text><rect x="5" y="109" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="75" y="138">Running</text><rect x="155" y="109" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="225" y="138">Waiting for I</text><rect x="305" y="109" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="375" y="138">O</text><rect x="455" y="109" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="525" y="138">Ready → runs</text></g></svg></div>
+
+The bottom row tracks the sensor thread. When the sample arrives, that thread becomes **ready**. It resumes only when the scheduler selects it. This is how two threads can make progress even on one core.
 
 ### What is the difference between fork() and clone()? {M}
 
