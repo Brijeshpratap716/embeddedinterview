@@ -1456,8 +1456,13 @@ Every failed comparison by C in this example means another thread changed the co
 
 ### What is a compiler barrier versus a CPU memory barrier? {M}
 
-A compiler barrier restricts compiler reordering; a CPU barrier enforces specified hardware memory ordering. Neither alone necessarily provides both guarantees.
+A **compiler barrier** restricts how the compiler moves memory accesses during optimization. For example, GCC’s `asm volatile("" ::: "memory")` acts as a compiler memory barrier and emits no CPU instruction.
 
+A **CPU memory barrier** orders specified memory accesses as observed by hardware. On Arm, `DMB ISH` orders relevant accesses in the inner shareable domain.
+
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 262" style="display:block;width:100%;height:auto" role="img" aria-label="Source code  ·  write data, then publish ready. ↓  Compiler barrier constrains optimization  ↓. Machine instructions. ↓  CPU barrier orders hardware accesses  ↓. Other cores observe the required ordering"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">Source code  ·  write data, then publish ready</text><rect x="5" y="57" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="86">↓  Compiler barrier constrains optimization  ↓</text><rect x="5" y="109" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="138">Machine instructions</text><rect x="5" y="161" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="190">↓  CPU barrier orders hardware accesses  ↓</text><rect x="5" y="213" width="590" height="44" rx="7" fill="#b4f1df"/><text x="300" y="242">Other cores observe the required ordering</text></g></svg></div>
+
+For a Linux kernel producer and consumer, use `smp_store_release()` to publish the ready flag and `smp_load_acquire()` to check it. When the consumer observes the published value, it can safely read the preceding data, assuming the producer leaves it unchanged.
 
 ### Why can spinlocks be inefficient in user space? {M}
 
