@@ -303,74 +303,42 @@ int get(void)
 **Why use `while`?** Another consumer might take the last item before the awakened thread regains the mutex. Rechecking also handles spurious wakeups. This POSIX example assumes successful library calls and waits indefinitely. Use a timed wait if the caller has a deadline.
 
 ### Implement an ISR-safe queue (interrupt producer, task consumer) using a critical section. {M}
-**Short answer:** Let the ISR enqueue and the task dequeue, and protect any state that both sides modify. If the design keeps a shared `count`, the task must disable the relevant interrupt (a short critical section) while it updates the queue, because the ISR could fire in the middle of its read-modify-write. The ISR itself needs no lock on a single core, since the task cannot run while the ISR runs (unless a higher-priority ISR also uses the queue).
+
+On a single Cortex-M core, the task can briefly mask interrupts while removing one byte. With one non-reentrant producer ISR and one consumer task, the ISR can enqueue without waiting.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Task Save PRIMASK → IRQs masked Pop one byte → Task Restore mask" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Task</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Save PRIMASK</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">IRQs masked</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Pop one byte</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Task</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Restore mask</text></g></svg></div>
 
 ```c
 #include <stdint.h>
 #include <stdbool.h>
+// CMSIS intrinsics supplied by the device header.
+static volatile uint8_t q[16];
+static volatile unsigned rd, wr;
 
-typedef struct { uint16_t id; uint8_t len; uint8_t data[8]; } msg_t;   /* e.g. a CAN frame */
-#define MQ 16u
-
-static msg_t mq[MQ];
-static volatile unsigned mq_head, mq_tail, mq_count;
-
-uint32_t irq_save(void);            /* save PRIMASK and disable interrupts */
-void     irq_restore(uint32_t s);
-
-bool mq_put_from_isr(const msg_t *m)               /* called only from the ISR */
+bool put_isr(uint8_t byte)
 {
-    if (mq_count == MQ) return false;
-    mq[mq_head] = *m;
-    mq_head = (mq_head + 1u) % MQ;
-    mq_count++;
+    unsigned next = (wr + 1) % 16;
+    if (next == rd) return false;
+    q[wr] = byte;
+    wr = next;
     return true;
 }
 
-bool mq_get(msg_t *out)                            /* called from task context */
+bool take_task(uint8_t *out)
 {
-    bool ok = false;
-    uint32_t s = irq_save();                       /* short critical section: copy one message */
-    if (mq_count) {
-        *out = mq[mq_tail];
-        mq_tail = (mq_tail + 1u) % MQ;
-        mq_count--;
-        ok = true;
+    uint32_t saved = __get_PRIMASK();
+    __disable_irq();
+    bool ready = rd != wr;
+    if (ready) {
+        *out = q[rd];
+        rd = (rd + 1) % 16;
     }
-    irq_restore(s);
-    return ok;
+    __set_PRIMASK(saved);
+    return ready;
 }
 ```
 
-**Points:** the shared `count` is modified by both sides, so the task side needs a critical section (the ISR cannot be interrupted by the task on a single core, so it needs none, unless a higher-priority ISR also uses the queue). Keep the critical section to a single copy. Alternatives: the lock-free SPSC ring (no shared counter), or an RTOS queue with `xQueueSendFromISR` and a context-switch request.
-
-**The race being prevented**
-
-```
-task: load count (5)      ← ISR fires here: count = 6
-task: store count - 1 (4) ← the ISR's increment is lost; count is now wrong
-```
-
-**Critical section options on Cortex-M**
-
-| Method | Effect |
-|---|---|
-| `__disable_irq()` / restore PRIMASK | blocks all maskable interrupts (simplest) |
-| Raise `BASEPRI` | blocks only interrupts at or below a priority; urgent ISRs still run |
-| `NVIC_DisableIRQ(irq)` | blocks only the producing interrupt |
-| RTOS `taskENTER_CRITICAL()` | the RTOS's own version (BASEPRI on Cortex-M3+) |
-
-**Keep it short:** copy one item (or just update the index) inside the critical section, not the processing. Interrupt latency grows by the length of the critical section.
-
-**Signalling the task:** after enqueueing, the ISR can give a semaphore or send a task notification (`vTaskNotifyGiveFromISR` + `portYIELD_FROM_ISR`) so the task blocks instead of polling, which saves CPU and power.
-
-**Alternative without any critical section:** the SPSC ring with separate head/tail indices (no shared count), as in the lock-free question.
-
-#### Establish the single-core contract
-
-The example assumes exactly one interrupt producer that cannot reenter or be preempted by another producer, and one task consumer. The task masks the producing IRQ before examining count or copying a message. The platform irq_save/restore implementation must also provide required compiler ordering and preserve the previous mask. Validate message length against eight-byte storage; a full queue must report loss.
-
-An ISR can notify a task after successful enqueue using the RTOS's documented ISR API. Never sleep or acquire a blocking mutex in the interrupt. Local interrupt masking does not serialize another CPU, NMI or DMA.
+**Why restore the mask?** The caller may already have interrupts disabled. Restoring the saved value preserves that state even when the queue is empty. This assumes a maskable producer interrupt. In an RTOS, use its matching critical-section API and verify that it masks the producer.
 
 ### Implement a software timer module. {M}
 **Short answer:** Keep a table of timers, each with an expiry time, a period (0 for one-shot), an active flag and a callback. A 1 ms tick interrupt only increments a time counter; the main loop (or a timer task) calls `timer_process()`, which compares each active timer's expiry with the current time using a wrap-safe signed difference, runs the callback for expired timers, and re-arms periodic ones by adding the period to the previous expiry.
