@@ -358,17 +358,24 @@ def build_topics(topics):
         seo_title, seo_desc = TOPIC_SEO.get(t["slug"], (f"{t['title']} Interview Questions and Answers", t.get("desc", "")))
         rows = []
         priorities = OS_PRIORITY if t["slug"] == "operating-systems" else {}
-        legend = ""
+        priority_filters = ""
         if priorities:
-            legend = '<p class="practice-priority-help">Interview priority · ' + " · ".join(
-                f'<span class="problem-stars" aria-hidden="true">{"★" * rank}</span> {label}'
+            options = "".join(
+                f'<label class="f"><input type="checkbox" value="{rank}" autocomplete="off"> '
+                f'<span class="problem-stars" aria-hidden="true">{"★" * rank}</span> {label}</label>'
                 for rank, label in OS_PRIORITY_LABELS.items()
-            ) + '</p>'
+            )
+            priority_filters = (
+                '<div class="filters practice-priority-help" id="priorityFilters" role="group" '
+                'aria-label="Filter by interview priority"><strong>Interview priority</strong>'
+                f'{options}<span class="muted" role="status" id="priorityCount"></span></div>'
+            )
         for i, q in enumerate(t["qs"], 1):
             qid = f"{t['slug']}/{q['slug']}"
             rank = priorities.get(q["slug"])
             stars = priority_stars({"priority": rank}, OS_PRIORITY_LABELS) + " " if rank else ""
-            rows.append(f"""<details class="qa" id="{q['slug']}" data-id="{qid}" data-d="{q['d']}">
+            priority_attr = f' data-priority="{rank}"' if rank else ""
+            rows.append(f"""<details class="qa" id="{q['slug']}" data-id="{qid}" data-d="{q['d']}"{priority_attr}>
 <summary><span class="num">{i:02d}</span><span class="qt">{stars}{inline(q['q'])}</span>{badge(q['d'])}<span class="tick" title="Mark as done">✓</span></summary>
 <div class="ans">{md(q['md'])}<p class="permalink"><a href="{url(q['slug'] + '/')}">Open as page →</a> <button class="mark" data-id="{qid}">Mark as done</button></p></div>
 </details>""")
@@ -389,7 +396,7 @@ def build_topics(topics):
 {related}
 <p class="byline">Written by <a href="../../{url('about/')}">Brijesh Pratap Singh</a>, senior embedded software engineer (Qualcomm, Intel, Boeing)</p>
 <div class="meta"><span>{len(t['qs'])} questions</span><span>Level: {t.get('level','')}</span><span class="prog" data-topic="{t['slug']}" data-total="{len(t['qs'])}"></span></div>
-{legend}<div class="filters" data-target=".qa"><button class="f on" data-f="all">All</button><button class="f" data-f="E">Easy</button><button class="f" data-f="M">Medium</button><button class="f" data-f="H">Hard</button><button class="f" data-f="todo">Not done</button><button class="ghost" id="expandAll">Expand all</button></div>
+{priority_filters}<div class="filters" data-target=".qa"><button class="f on" data-f="all">All</button><button class="f" data-f="E">Easy</button><button class="f" data-f="M">Medium</button><button class="f" data-f="H">Hard</button><button class="f" data-f="todo">Not done</button><button class="ghost" id="expandAll">Expand all</button></div>
 </section>
 <section class="wrap qlist">{''.join(rows)}</section>"""
         write(f"topics/{t['slug']}/index.html", page(f"topics/{t['slug']}/index.html",

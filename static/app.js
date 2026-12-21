@@ -16,8 +16,6 @@
     done = state.done;
     if (qd) { best = state.best; $("#quizBest").textContent = best !== null ? "Best score: " + best + " / 10" : ""; }
     refresh();
-    var todo = $(".filters[data-target] .f.on[data-f=todo]");
-    if (todo) todo.click();
   });
   function isDone(id) { return !!done[id]; }
   function toggle(id) { if (done[id]) delete done[id]; else done[id] = 1; if (accountSync) accountSync.mark(id, !!done[id]); else store.set("ei-done", done); refresh(); }
@@ -46,6 +44,7 @@
       else el.textContent = n + " / " + total + " done";
     });
     applyBank && applyBank();
+    if ($("#priorityFilters") || $(".filters[data-target] .f.on[data-f=todo]")) applyTopicFilters();
   }
   document.addEventListener("click", function (e) {
     var m = e.target.closest(".mark");
@@ -55,15 +54,31 @@
   });
 
   /* ---------- topic filters ---------- */
+  function applyTopicFilters() {
+    var active = $(".filters[data-target] .f.on");
+    var f = active ? active.dataset.f : "all";
+    var ranks = $$("#priorityFilters input:checked").map(function (box) { return box.value; });
+    var rows = $$(".qa"), count = 0;
+    rows.forEach(function (q) {
+      var matches = f === "all" || q.dataset.d === f || (f === "todo" && !isDone(q.dataset.id));
+      var show = matches && (!ranks.length || ranks.indexOf(q.dataset.priority) !== -1);
+      q.classList.toggle("hidden", !show);
+      if (show) count++;
+    });
+    var status = $("#priorityCount");
+    if (status) status.textContent = count ? count + " of " + rows.length + " questions" : "No matches. Select All to reset.";
+  }
+  $$("#priorityFilters input").forEach(function (box) {
+    box.addEventListener("change", applyTopicFilters);
+  });
   $$(".filters[data-target] .f").forEach(function (b) {
     b.addEventListener("click", function () {
-      $$(".filters .f").forEach(function (x) { x.classList.remove("on"); });
+      $$(".filters[data-target] .f").forEach(function (x) { x.classList.remove("on"); });
       b.classList.add("on");
-      var f = b.dataset.f;
-      $$(".qa").forEach(function (q) {
-        var show = f === "all" || q.dataset.d === f || (f === "todo" && !isDone(q.dataset.id));
-        q.classList.toggle("hidden", !show);
-      });
+      if (b.dataset.f === "all") {
+        $$("#priorityFilters input").forEach(function (box) { box.checked = false; });
+      }
+      applyTopicFilters();
     });
   });
   var ex = $("#expandAll");
