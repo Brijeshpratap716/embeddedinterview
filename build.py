@@ -282,71 +282,13 @@ TOPIC_SEO = {
 }
 
 
-# Embedded/Linux interview priorities keyed by permalink, independent of difficulty.
-OS_PRIORITY = {
-    "what-are-the-main-jobs-of-an-operating-system-kernel-and-what-is-the-d": 3,
-    "what-is-the-difference-between-a-process-and-a-thread": 3,
-    "what-are-the-states-of-a-process-and-how-does-a-process-move-between-t": 3,
-    "what-information-does-the-os-keep-about-each-process-the-pcb-task-stru": 2,
-    "what-happens-during-an-os-context-switch-and-why-is-it-expensive": 3,
-    "what-happens-during-fork-and-exec": 3,
-    "what-is-a-zombie-process-and-an-orphan-process": 2,
-    "what-is-virtual-memory-and-why-is-it-used": 3,
-    "what-is-paging-and-what-is-a-page-fault": 3,
-    "how-do-multi-level-page-tables-work-calculate-the-size-of-the-page-tab": 2,
-    "what-is-a-tlb-and-how-do-you-calculate-the-effective-memory-access-tim": 3,
-    "why-is-the-page-size-usually-4-kb-what-happens-with-smaller-or-larger": 2,
-    "what-are-page-replacement-algorithms-fifo-lru-clock-and-what-is-belady": 1,
-    "what-is-an-inverted-page-table": 1,
-    "what-is-the-difference-between-an-mmu-and-an-mpu": 3,
-    "what-are-the-common-ipc-mechanisms": 3,
-    "what-is-a-race-condition-and-what-is-a-critical-section": 3,
-    "what-is-a-spinlock-and-what-are-its-advantages-and-disadvantages": 3,
-    "what-is-a-semaphore-and-how-does-it-differ-from-a-mutex-in-posix-how-a": 3,
-    "what-is-a-condition-variable-and-how-do-you-build-a-thread-safe-queue": 3,
-    "why-does-an-os-need-a-scheduler-and-what-criteria-are-used-to-judge-sc": 2,
-    "compare-fcfs-sjf-srtf-and-round-robin-with-a-worked-example": 1,
-    "how-does-the-linux-scheduler-work-cfs-and-eevdf": 2,
-    "what-is-the-difference-between-sched-fifo-sched-rr-and-sched-deadline": 3,
-    "what-is-processor-affinity-and-when-should-you-control-it": 2,
-    "what-are-the-ways-a-cpu-can-communicate-with-an-i-o-device-polling-int": 3,
-    "what-is-a-system-call-and-how-does-it-work": 3,
-    "what-is-thrashing": 1,
-    "walk-through-what-happens-when-malloc4-kb-is-called-on-arm64-linux": 2,
-    "what-is-a-memory-barrier-and-why-is-it-needed-on-arm": 3,
-    "what-is-a-linux-process": 2,
-    "what-is-a-thread": 2,
-    "what-is-the-difference-between-fork-and-clone": 2,
-    "what-do-wait-and-exit-do": 2,
-    "what-is-copy-on-write": 3,
-    "what-are-linux-scheduling-classes": 2,
-    "what-are-nice-values": 1,
-    "what-is-starvation": 2,
-    "what-is-priority-inversion": 3,
-    "what-is-priority-inheritance": 3,
-    "what-is-the-difference-between-virtual-and-physical-addresses": 3,
-    "what-is-a-page-and-a-page-frame": 2,
-    "what-is-a-page-table-entry-pte": 2,
-    "what-is-a-page-directory": 1,
-    "what-is-the-difference-between-minor-and-major-page-faults": 2,
-    "what-is-the-difference-between-a-page-fault-and-a-segmentation-fault": 3,
-    "what-is-numa": 2,
-    "what-is-numa-versus-uma": 1,
-    "what-is-numa-first-touch-allocation": 1,
-    "what-is-numa-aware-scheduling": 1,
-    "what-is-a-binary-semaphore": 3,
-    "what-is-a-reader-writer-lock": 2,
-    "what-is-compare-and-swap-cas": 3,
-    "what-is-lock-free-programming": 2,
-    "what-is-a-compiler-barrier-versus-a-cpu-memory-barrier": 3,
-    "why-can-spinlocks-be-inefficient-in-user-space": 2,
-    "which-ipc-mechanism-is-fastest": 2,
-    "explain-mutex-semaphore-and-spinlock-in-very-brief": 3,
-}
-OS_PRIORITY_LABELS = {3: "Most important", 2: "Medium importance", 1: "Less important"}
+QUESTION_PRIORITY_LABELS = {3: "Most important", 2: "Medium importance", 1: "Less important"}
 
 
 def build_topics(topics):
+    # Keep priorities tied to stable permalinks even when questions are reordered.
+    with open(os.path.join(CONTENT, "question-priorities.json"), encoding="utf-8") as f:
+        topic_priorities = json.load(f)
     total = sum(len(t["qs"]) for t in topics)
     # topics index
     cards = "".join(topic_card(t, "../") for t in topics)
@@ -357,13 +299,13 @@ def build_topics(topics):
     for t in topics:
         seo_title, seo_desc = TOPIC_SEO.get(t["slug"], (f"{t['title']} Interview Questions and Answers", t.get("desc", "")))
         rows = []
-        priorities = OS_PRIORITY if t["slug"] == "operating-systems" else {}
+        priorities = topic_priorities.get(t["slug"], {})
         priority_filters = ""
         if priorities:
             options = "".join(
                 f'<label class="f"><input type="checkbox" value="{rank}" autocomplete="off"> '
                 f'<span class="problem-stars" aria-hidden="true">{"★" * rank}</span> {label}</label>'
-                for rank, label in OS_PRIORITY_LABELS.items()
+                for rank, label in QUESTION_PRIORITY_LABELS.items()
             )
             priority_filters = (
                 '<div class="filters practice-priority-help" id="priorityFilters" role="group" '
@@ -372,8 +314,9 @@ def build_topics(topics):
             )
         for i, q in enumerate(t["qs"], 1):
             qid = f"{t['slug']}/{q['slug']}"
-            rank = priorities.get(q["slug"])
-            stars = priority_stars({"priority": rank}, OS_PRIORITY_LABELS) + " " if rank else ""
+            # New questions in rated sections start at medium priority.
+            rank = priorities.get(q["slug"], 2) if priorities else None
+            stars = priority_stars({"priority": rank}, QUESTION_PRIORITY_LABELS) + " " if rank else ""
             priority_attr = f' data-priority="{rank}"' if rank else ""
             rows.append(f"""<details class="qa" id="{q['slug']}" data-id="{qid}" data-d="{q['d']}"{priority_attr}>
 <summary><span class="num">{i:02d}</span><span class="qt">{stars}{inline(q['q'])}</span>{badge(q['d'])}<span class="tick" title="Mark as done">✓</span></summary>
