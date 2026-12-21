@@ -242,3 +242,298 @@ AUTOSAR Classic is a layered automotive software architecture that separates app
 - **MCAL** provides low-level peripheral drivers and directly accesses microcontroller hardware.
 
 This architecture allows application software to be reused across different microcontrollers with minimal application-level changes.
+
+### What is the difference between CAN, CAN FD, LIN, FlexRay and Automotive Ethernet? {M}
+
+CAN, CAN FD, LIN, FlexRay and Automotive Ethernet are communication protocols used in automotive systems to exchange data between Electronic Control Units (ECUs), sensors and actuators.
+
+They differ primarily in **communication speed, payload size, cost, reliability, topology and real-time capabilities.**
+
+#### 1. Comparison Table
+
+| Feature | CAN | CAN FD | LIN | FlexRay | Automotive Ethernet |
+|---|---|---|---|---|---|
+| Full form | Controller Area Network | CAN Flexible Data Rate | Local Interconnect Network | FlexRay | Automotive Ethernet |
+| Data rate | Up to 1 Mbps | Typically 2–8 Mbps during data phase | Up to 20 Kbps | 10 Mbps per channel | 10 Mbps to 10 Gbps and beyond |
+| Maximum payload | 8 bytes | 64 bytes | 8 bytes | 254 bytes | 1500 bytes (standard MTU) |
+| Communication | Multi-master | Multi-master | Single commander, multiple responders | Time-triggered and event-triggered | Typically switched |
+| Wiring | 2 wires | 2 wires | 1 signal wire | 2 wires per channel | Typically single twisted pair |
+| Topology | Bus | Bus | Bus | Bus, star or hybrid | Typically switched star |
+| Arbitration | Message ID based | Message ID based | Schedule based | Time slots and minislots | Switch-based forwarding |
+| Determinism | Priority dependent | Priority dependent | Scheduled | High in static segment | High with configured TSN |
+| Cost | Low | Low–Medium | Very low | High | Varies |
+| Typical application | Engine, ABS | Modern ECUs, diagnostics | Windows, mirrors | Chassis control | ADAS, cameras, infotainment |
+
+Technical specifications are based on [CAN in Automation](https://can-cia.org/can-knowledge/can-fd-the-basic-idea), [LIN](https://www.lin-cia.org/technology), [Vector](https://certification.vector.com/mod/page/view.php?id=400) and [OPEN Alliance](https://opensig.org/wp-content/uploads/2024/05/TC9-MultiGBASE-T1-channel-and-components-v1.1-public.pdf) documentation.
+
+#### 2. CAN (Controller Area Network)
+
+CAN is a multi-master, message-based communication protocol developed by Bosch for reliable communication between automotive ECUs.
+
+##### Architecture
+
+<img src="/static/vehicle-can.svg" style="width:100%;max-width:540px;height:auto" alt="Engine, ABS, airbag and transmission ECUs share the CAN bus">
+
+##### Key features
+
+- Maximum speed of 1 Mbps for Classical CAN.
+- Maximum payload of 8 bytes.
+- Uses differential signaling through CAN_H and CAN_L.
+- Supports multiple transmitting nodes.
+- Supports automatic error detection and retransmission.
+- Uses 11-bit or 29-bit message identifiers.
+
+##### How arbitration works
+
+Suppose three ECUs start transmitting simultaneously.
+
+| ECU | Message ID | Priority |
+|---|---|---|
+| Brake ECU | 0x100 | Highest |
+| Engine ECU | 0x200 | Medium |
+| Dashboard ECU | 0x300 | Lowest |
+
+For these standard CAN frames, the message with the lowest numerical identifier wins arbitration.
+
+CAN uses two logical states.
+
+- **Dominant bit:** Logic 0
+- **Recessive bit:** Logic 1
+
+If one ECU transmits a recessive bit but reads a dominant bit during arbitration, it loses arbitration and stops transmitting.
+
+The winning ECU continues transmitting without losing its data.
+
+This mechanism is called **non-destructive bitwise arbitration**.
+
+##### Applications
+
+- Engine management
+- ABS
+- Transmission control
+- Instrument cluster
+
+#### 3. CAN FD (CAN Flexible Data Rate)
+
+CAN FD is an enhanced version of Classical CAN that supports larger payloads and higher data transfer rates.
+
+##### CAN vs CAN FD
+
+| Feature | Classical CAN | CAN FD |
+|---|---|---|
+| Maximum payload | 8 bytes | 64 bytes |
+| Arbitration speed | Up to 1 Mbps | Up to 1 Mbps |
+| Data phase speed | Up to 1 Mbps | Typically 2–8 Mbps |
+| Bit rate switching | No | Yes |
+| CRC | 15-bit | 17-bit or 21-bit |
+| Remote frames | Supported | Not supported in FD format |
+
+##### How CAN FD works
+
+CAN FD can use [two different bit rates](https://can-cia.org/can-knowledge/can-fd-the-basic-idea) within a single frame.
+
+<img src="/static/vehicle-fd.svg" style="width:100%;max-width:540px;height:auto" alt="CAN FD arbitration at 500 Kbps, BRS, data and CRC at 5 Mbps, ACK and EOF at 500 Kbps">
+
+**BRS (Bit Rate Switch)** allows switching to a higher bit rate during the data phase.
+
+##### Example
+
+Suppose an ECU needs to transmit 64 bytes of sensor data.
+
+- Classical CAN requires at least 8 data frames.
+- CAN FD requires only 1 data frame.
+
+This reduces communication overhead and improves throughput.
+
+##### Applications
+
+- ECU firmware updates
+- Advanced diagnostics
+- Battery management systems
+- ADAS sensor communication
+
+**Important interview point:** Classical CAN controllers generally cannot receive CAN FD frames without generating errors unless they have specific FD-tolerant capabilities.
+
+#### 4. LIN (Local Interconnect Network)
+
+LIN is a low-cost, single-wire serial communication protocol used for low-speed automotive applications.
+
+##### Architecture
+
+<img src="/static/vehicle-lin.svg" style="width:100%;max-width:540px;height:auto" alt="Body control module commands window motor, mirror controller and door lock over LIN">
+
+##### Key features
+
+- Maximum speed of 20 Kbps.
+- Single signal wire.
+- Maximum payload of 8 bytes.
+- UART-based communication.
+- Single commander and multiple responders.
+- Schedule-based communication.
+- Low implementation cost.
+
+##### How LIN works
+
+The commander controls communication using a predefined schedule table.
+
+A LIN frame consists of two parts.
+
+| Header | Response |
+|---|---|
+| Break | Data |
+| Sync | Checksum |
+| Protected Identifier | |
+
+1. The commander sends a frame header.
+2. The configured publisher identifies the requested frame.
+3. The publisher transmits the response.
+4. Interested nodes receive the data.
+
+##### Example
+
+The Body Control Module periodically requests the window position from the window controller.
+
+Since window movement requires relatively low communication bandwidth, LIN provides a cost-effective solution.
+
+##### Applications
+
+- Power windows
+- Seat adjustment
+- Side mirrors
+- Door locks
+- Interior lighting
+
+#### 5. FlexRay
+
+FlexRay is a high-speed, deterministic automotive communication protocol designed for applications requiring predictable timing and fault tolerance.
+
+##### Architecture
+
+<img src="/static/vehicle-flexray.svg" style="width:100%;max-width:540px;height:auto" alt="Steering, brake and suspension ECUs connect to both FlexRay channels">
+
+##### Key features
+
+- 10 Mbps per channel.
+- Supports two independent communication channels.
+- Maximum payload of 254 bytes.
+- Supports clock synchronization.
+- Supports redundant communication.
+- Provides deterministic communication through scheduled time slots.
+
+##### How FlexRay works
+
+FlexRay divides communication into repeating communication cycles.
+
+<img src="/static/vehicle-cycle.svg" style="width:100%;max-width:540px;height:auto" alt="FlexRay cycle with static segment, dynamic segment, symbol window and network idle time">
+
+| Segment | Responsibility |
+|---|---|
+| Static Segment | Fixed time slots for deterministic communication |
+| Dynamic Segment | Flexible communication using minislots |
+| Symbol Window | Special network symbols |
+| Network Idle Time | Idle period supporting clock synchronization |
+
+##### Example
+
+Suppose a communication cycle has the following static slots.
+
+| Time slot | ECU |
+|---|---|
+| Slot 1 | Brake ECU |
+| Slot 2 | Steering ECU |
+| Slot 3 | Suspension ECU |
+
+Each ECU knows exactly when it is allowed to transmit.
+
+This provides predictable communication latency.
+
+##### Applications
+
+- Brake-by-wire
+- Steer-by-wire
+- Active suspension
+- Safety-critical chassis control
+
+FlexRay adoption in newer vehicle architectures has declined as CAN FD and Automotive Ethernet have become more widely used.
+
+#### 6. Automotive Ethernet
+
+Automotive Ethernet adapts Ethernet technology for automotive environments, supporting high-bandwidth communication between ECUs, sensors and computing platforms.
+
+##### Architecture
+
+<img src="/static/vehicle-ethernet.svg" style="width:100%;max-width:540px;height:auto" alt="Camera, LiDAR, ADAS, infotainment and gateway connected to an Ethernet switch">
+
+##### Key features
+
+- High communication bandwidth.
+- Typically uses a single twisted pair.
+- Supports switched, full-duplex communication on common point-to-point variants.
+- Supports TCP/IP and UDP/IP.
+- Supports Time-Sensitive Networking (TSN).
+- Supports service-oriented communication.
+
+##### Automotive Ethernet standards
+
+| Standard | Speed |
+|---|---:|
+| 10BASE-T1S | 10 Mbps |
+| 100BASE-T1 | 100 Mbps |
+| 1000BASE-T1 | 1 Gbps |
+| 2.5GBASE-T1 | 2.5 Gbps |
+| 5GBASE-T1 | 5 Gbps |
+| 10GBASE-T1 | 10 Gbps |
+
+##### Common protocols
+
+| Protocol | Purpose |
+|---|---|
+| SOME/IP | Service-oriented communication |
+| DoIP | Diagnostics over IP |
+| TCP | Reliable data transmission |
+| UDP | Low-overhead data transmission |
+| TSN | Deterministic Ethernet communication |
+| PTP/gPTP | Clock synchronization |
+
+##### Why is Automotive Ethernet required?
+
+Consider an ADAS camera generating uncompressed video.
+
+- Resolution = 1920 × 1080
+- Frame rate = 30 FPS
+- Pixel size = 24 bits
+
+Required bandwidth:
+
+1920 × 1080 × 30 × 24
+
+= 1,492,992,000 bits/sec
+
+≈ 1.49 Gbps
+
+Classical CAN, CAN FD, LIN and FlexRay cannot directly handle this bandwidth.
+
+Even 1 Gbps Ethernet would require compression or reduced image data. A 2.5 Gbps Ethernet link could accommodate this stream, subject to overhead and available capacity.
+
+##### Applications
+
+- ADAS cameras
+- LiDAR
+- Autonomous driving
+- Infotainment
+- Over-the-air software updates
+- Centralized vehicle computing
+
+#### 7. How all these protocols are used in a vehicle
+
+<img src="/static/vehicle-gateway.svg" style="width:100%;max-width:540px;height:auto" alt="Central gateway links LIN, CAN, CAN FD, FlexRay and Automotive Ethernet to vehicle subsystems">
+
+The gateway ECU enables communication between different vehicle networks. Actual vehicle architectures vary, and a vehicle may use only a subset of these protocols.
+
+#### Short interview answer
+
+- **LIN** is used for low-cost, low-speed applications such as windows and mirrors.
+- **CAN** is used for reliable, priority-based ECU communication.
+- **CAN FD** provides higher bandwidth and larger payloads than Classical CAN.
+- **FlexRay** provides deterministic, time-triggered communication with optional redundancy.
+- **Automotive Ethernet** provides high-bandwidth communication for cameras, ADAS, infotainment and modern vehicle computing architectures.
