@@ -3284,8 +3284,164 @@ A coherence protocol with Modified, Exclusive, Shared and Invalid cache-line sta
 
 ### What is write-back versus write-through caching? {M}
 
-Write-back delays lower-level writes until eviction or cleaning; write-through propagates writes to the next level promptly.
+Write-through and write-back are two cache policies that determine **when CPU-written data is propagated from cache to the next memory level.**
 
+#### 1. Write-Through Cache
+
+Whenever the CPU writes data, the cache is updated and the write is also forwarded to the next memory level.
+
+Assume a single cache level and RAM for simplicity.
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU writes 100</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Cache = 100</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">RAM = 100</div></div></div>
+
+##### Example
+
+```c
+int a = 10;
+a = 20;
+a = 30;
+a = 40;
+```
+
+Assuming each assignment generates a memory store and writes have completed:
+
+| Operation | Cache | RAM |
+|---|---:|---:|
+| Initially | 10 | 10 |
+| `a = 20` | 20 | 20 |
+| `a = 30` | 30 | 30 |
+| `a = 40` | 40 | 40 |
+
+##### Advantages
+
+- Simpler memory consistency management.
+- No dirty write-back required on eviction.
+- Less risk of modified data remaining exclusively in cache.
+
+##### Disadvantages
+
+- Higher memory traffic.
+- Potentially slower write performance.
+- Higher power consumption.
+
+Write buffers may allow the CPU to continue execution before the memory write completes.
+
+#### 2. Write-Back Cache
+
+Whenever the CPU writes data to a cached location, it updates the cache and marks the cache line as **dirty**.
+
+The modified data is written to the next memory level later.
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU writes 100</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Cache = 100</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Dirty bit = 1</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">RAM still contains old value<br>RAM = 10</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Cache eviction or cleaning</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">RAM = 100</div></div></div>
+
+##### Example
+
+```c
+int a = 10;
+a = 20;
+a = 30;
+a = 40;
+```
+
+| Operation | Cache | RAM | Dirty bit |
+|---|---:|---:|---:|
+| Initially | 10 | 10 | 0 |
+| `a = 20` | 20 | 10 | 1 |
+| `a = 30` | 30 | 10 | 1 |
+| `a = 40` | 40 | 10 | 1 |
+| Cache clean | 40 | 40 | 0 |
+
+Three CPU writes can result in only one write-back to RAM.
+
+##### When is data written back?
+
+- Dirty cache line eviction.
+- Explicit cache cleaning.
+- Certain cache coherency operations.
+
+##### Advantages
+
+- Reduced memory traffic.
+- Better performance for repeated writes.
+- Lower power consumption in many workloads.
+
+##### Disadvantages
+
+- More complex hardware management.
+- Requires dirty-state tracking.
+- Requires careful handling of non-coherent DMA.
+
+#### 3. Comparison table
+
+| Feature | Write-Through | Write-Back |
+|---|---|---|
+| Cache update | Immediately on write hit | Immediately on write hit |
+| Next memory level update | Every write is forwarded | Deferred |
+| Dirty bit | Generally unnecessary | Required or equivalent tracking |
+| Memory traffic | Higher | Lower |
+| Write performance | Generally slower | Generally faster |
+| Eviction | No write-back needed | Dirty lines require write-back |
+| Hardware complexity | Lower | Higher |
+| DMA synchronization | Simpler for CPU-produced data | Requires careful cache maintenance |
+
+[Write-back](https://support.arm.com/documentation/den0013/latest/Caches/Cache-policies/Write-policy) is commonly preferred for performance-sensitive normal memory.
+
+#### 4. Practical example — DMA issue with write-back cache
+
+Suppose the CPU prepares a transmit buffer.
+
+```c
+uint8_t buffer[64];
+
+buffer[0] = 100;
+
+start_dma_transfer(buffer, 64);
+```
+
+Assume non-coherent DMA.
+
+| Memory location | Value |
+|---|---:|
+| CPU cache | 100 |
+| RAM | 0 |
+| DMA reads | 0 |
+
+The CPU updated the cache, but the DMA controller reads stale data from RAM.
+
+##### Solution — Clean the cache before DMA
+
+Example for ARM Cortex-M7 using CMSIS, assuming an appropriately aligned buffer:
+
+```c
+SCB_CleanDCache_by_Addr(
+    (uint32_t *)buffer, 64);
+
+__DSB();
+
+start_dma_transfer(buffer, 64);
+```
+
+For Linux drivers, use the DMA mapping API to manage synchronization.
+
+#### 5. ARMv8-A cache maintenance instructions
+
+| Instruction | Purpose |
+|---|---|
+| `DC CVAC, X0` | Clean cache line to Point of Coherency |
+| `DC IVAC, X0` | Invalidate cache line to Point of Coherency |
+| `DC CIVAC, X0` | Clean and invalidate cache line |
+| `DSB SY` | Wait for preceding maintenance operations to complete |
+
+#### 6. What is the dirty bit?
+
+A dirty bit indicates that a cache line has been modified and its updated contents have not yet been written back to the backing memory level.
+
+- **Dirty = 0:** Clean cache line.
+- **Dirty = 1:** Modified cache line requiring write-back before ordinary eviction.
+
+#### Interview answer
+
+In write-through, every CPU write updates the cache and is forwarded to the next memory level. In write-back, the CPU updates the cache and marks the cache line dirty. Data is written back later during eviction or explicit cleaning. Write-back improves performance and reduces memory traffic but requires careful cache maintenance for non-coherent DMA.
 
 ### What is cache eviction? {M}
 
