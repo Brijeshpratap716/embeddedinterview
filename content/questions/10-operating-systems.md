@@ -1392,8 +1392,11 @@ For example, a thread on node 0 may repeatedly scan a buffer allocated on node 1
 
 ### What is NUMA versus UMA? {M}
 
-UMA offers broadly uniform memory access costs; NUMA has faster local and typically slower remote memory access.
+In **UMA (Uniform Memory Access)**, CPUs have roughly the same baseline latency to main memory. In **NUMA**, CPUs share an address space but access costs depend on which node holds a page. Compare two CPUs reading the same location after a cache miss.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 262" style="display:block;width:100%;height:auto" role="img" aria-label="UMA  ·  shared RAM. CPU A → RAM, CPU B → RAM. Similar latency, Similar latency. NUMA  ·  page in node A RAM. CPU A → local RAM, CPU B → remote RAM"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">UMA  ·  shared RAM</text><rect x="5" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="86">CPU A → RAM</text><rect x="305" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="86">CPU B → RAM</text><rect x="5" y="109" width="290" height="44" rx="7" fill="#b4f1df"/><text x="150" y="138">Similar latency</text><rect x="305" y="109" width="290" height="44" rx="7" fill="#b4f1df"/><text x="450" y="138">Similar latency</text><rect x="5" y="161" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="190">NUMA  ·  page in node A RAM</text><rect x="5" y="213" width="290" height="44" rx="7" fill="#b4f1df"/><text x="150" y="242">CPU A → local RAM</text><rect x="305" y="213" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="242">CPU B → remote RAM</text></g></svg></div>
+
+Moving a worker from CPU A to CPU B on a NUMA system can slow it down if its data stays on node A. This is why thread placement and memory placement are often tuned together. Cache hits and contention affect timing on both designs.
 
 ### What is NUMA first-touch allocation? {M}
 
