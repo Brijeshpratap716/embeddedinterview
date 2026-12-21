@@ -639,76 +639,52 @@ void reclaim(void)
 **Why keep `used`?** A completed descriptor can have `OWN = 0` while its packet still needs releasing. The count prevents premature reuse. The board supplies the descriptor layout, DMA mapping, barriers and doorbell. On non-coherent systems also synchronize buffers and descriptors for the device and CPU using the platform DMA API.
 
 ### Implement a packet queue for a network driver (TX path). {M}
-**Short answer:** Keep a fixed pool of packet buffers and a FIFO of packets waiting for transmission. `net_send()` (called by the protocol stack) copies or attaches the packet to a free buffer, appends it to the queue and, if the hardware is idle, starts the first transmission. The TX-complete interrupt frees the finished buffer and starts the next queued packet, so the link stays busy. When the pool or queue is full, `net_send()` returns an error so the stack slows down.
+
+Queue packet pointers in FIFO order. Keep the active packet at the front until transmission finishes. One driver task owns the queue and handles completion events forwarded by the ISR.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Queue A active · B waits → TX complete Release A → Next transfer Start B" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Queue</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">A active · B waits</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">TX complete</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Release A</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Next transfer</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Start B</text></g></svg></div>
 
 ```c
-#include <stdint.h>
 #include <stdbool.h>
-#include <string.h>
+typedef struct Packet Packet;
+static Packet *q[8];
+static unsigned rd, count;
+static bool busy;
+bool start_tx(Packet *p);
+void finish(Packet *p, bool sent);
 
-#define PKT_MAX  1518u
-#define TXQ_LEN  8u
-
-typedef struct { uint16_t len; uint8_t data[PKT_MAX]; } pkt_t;
-
-static pkt_t    pool[TXQ_LEN];                  /* static packet pool, no malloc */
-static unsigned q_head, q_tail, q_count;        /* protect with a lock or critical section */
-static bool     hw_busy;
-
-bool nic_hw_start_tx(const pkt_t *p);           /* starts DMA/transmit, completes via tx_done_isr */
-
-static void kick(void)
+static void pump(void)
 {
-    if (!hw_busy && q_count) {
-        hw_busy = true;
-        nic_hw_start_tx(&pool[q_tail]);
+    while (!busy && count) {
+        if (start_tx(q[rd])) {
+            busy = true;
+            return;
+        }
+        finish(q[rd], false);  // Start failed, drop packet
+        rd = (rd + 1) % 8;
+        --count;
     }
 }
 
-int net_send(const uint8_t *frame, uint16_t len)
+bool enqueue(Packet *p)
 {
-    if (len > PKT_MAX) return -1;
-    if (q_count == TXQ_LEN) return -2;          /* queue full: back-pressure the stack */
-    pkt_t *p = &pool[q_head];
-    memcpy(p->data, frame, len);
-    p->len = len;
-    q_head = (q_head + 1) % TXQ_LEN;
-    q_count++;
-    kick();
-    return 0;
+    if (!p || count == 8) return false;
+    q[(rd + count) % 8] = p;
+    ++count;
+    pump();
+    return true;
 }
 
-void tx_done_isr(void)                          /* hardware finished sending pool[q_tail] */
+void tx_complete(bool sent)
 {
-    q_tail = (q_tail + 1) % TXQ_LEN;
-    q_count--;
-    hw_busy = false;
-    kick();                                     /* start the next queued packet */
+    if (!busy) return;
+    finish(q[rd], sent);
+    rd = (rd + 1) % 8;
+    --count;
+    busy = false;
+    pump();
 }
 ```
 
-**Points:** a fixed pool avoids fragmentation; when the queue is full, return an error so the protocol stack applies back-pressure (Linux drivers call `netif_stop_queue()` and wake it in the TX-complete interrupt); the completion interrupt starts the next packet so the link stays busy; shared counters need a critical section because `net_send` (task) and `tx_done_isr` (interrupt) both modify them. Zero-copy designs pass buffer ownership (pointers) instead of copying frames.
-
-**Flow**
-
-```
-stack → net_send() → [free pool] → [TX queue] → hardware/DMA → TX-done IRQ → buffer back to pool
-                         ↑ full? return -EBUSY / stop queue                 ↓ start next packet
-```
-
-**Shared state and locking:** the queue head/tail and counters are touched by both `net_send` (task context) and the TX-done ISR, so updates need a short critical section — or split ownership so the task only writes the tail and the ISR only writes the head (SPSC).
-
-**Back-pressure:** in Linux, the driver calls `netif_stop_queue()` when the ring is full and `netif_wake_queue()` from the completion interrupt when space returns; this tells the network stack to hold packets in its own queues (qdiscs) instead of dropping them in the driver.
-
-**Statistics to keep:** packets sent, bytes, drops because the queue was full, errors, and the queue high-water mark (to size the pool).
-
-**Priorities:** for real-time traffic (e.g. control messages over Ethernet), use several queues with a strict priority or weighted scheduling, which is what TSN-capable MACs and Linux `mqprio` provide.
-
-**Zero-copy option:** instead of copying into driver buffers, keep a pointer to the stack's buffer (lwIP `pbuf`, Linux `sk_buff`) and release it in the completion handler — fewer copies, but the buffer must stay valid until the DMA finishes.
-
-#### TX ownership and backpressure
-
-A queue entry remains occupied until hardware has completed transmission and no longer reads its buffer. Enqueue copies the packet into an available slot; kick submits the tail entry; completion retires that same entry and starts the next one. For a full queue, report backpressure rather than overwriting an in-flight frame.
-
-Handle a failed hardware submission: do not leave hw_busy set indefinitely, and define a retry/drop policy. Serialize queue indices and busy state between producer and completion ISR, including the transition that starts a new transfer. On shutdown stop DMA before releasing buffers. Real Linux network drivers integrate with netdev queue stop/wake and skb ownership rules; the example is a simplified firmware queue.
+**Who frees the packet?** On rejection the caller keeps it. On acceptance the driver owns it and calls `finish()` once, even if starting fails. Assume non-reentrant hooks and one completion per successful start. If completion times out, stop DMA and clear pending events before releasing the packet.
 
