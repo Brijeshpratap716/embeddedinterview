@@ -3463,3 +3463,97 @@ At EL1 and above, `SPSel` selects the active stack pointer.
 
 **Important interview point:** `BL` automatically updates LR but does not automatically update SP or FP. Stack allocation and register preservation are performed explicitly by software.
 
+### What is the difference between synchronous and asynchronous exceptions in ARMv8-A? {M}
+
+An exception is an event that interrupts normal program execution and transfers control to an exception handler.
+
+#### 1. Synchronous Exceptions
+
+A synchronous exception occurs as a direct result of executing a particular instruction.
+
+##### Examples
+
+- Undefined instruction.
+- Data Abort.
+- Instruction Abort.
+- Page fault.
+- Alignment fault.
+- `SVC`, `HVC`, `SMC` instructions.
+- Breakpoint (`BRK`).
+
+##### Example — Data Abort
+
+```asm
+MOV X0, #0
+LDR X1, [X0]    // Access unmapped memory
+```
+
+Assuming address `0x0` is unmapped, the `LDR` instruction generates a synchronous exception.
+
+The CPU can identify exactly which instruction caused the exception.
+
+#### 2. Asynchronous Exceptions
+
+An asynchronous exception occurs independently of the instruction currently executing.
+
+ARMv8-A defines three types.
+
+| Exception | Full form | Example |
+|---|---|---|
+| IRQ | Interrupt Request | Timer, UART, GPIO, DMA |
+| FIQ | Fast Interrupt Request | High-priority interrupt |
+| SError | System Error | Asynchronous memory or bus error |
+
+##### Example — Timer interrupt
+
+```asm
+ADD X0, X1, X2
+SUB X3, X4, X5
+MOV X6, X7
+```
+
+A timer interrupt can arrive between these instructions. None of these instructions caused the interrupt.
+
+Similarly, an [SError](https://documentation-service.arm.com/static/63a065c41d698c4dc521cb1c#page=24) may occur when previously modified cache data fails to write back to external memory.
+
+#### 3. Comparison table
+
+| Feature | Synchronous | Asynchronous |
+|---|---|---|
+| Cause | Instruction execution | Independent event or delayed error |
+| Timing | Associated with a specific instruction | Independent of current instruction |
+| Examples | Page fault, SVC, Data Abort | IRQ, FIQ, SError |
+| Masking through DAIF | Generally no | Yes, subject to routing rules |
+| Faulting instruction | Identifiable | May be unrelated or unknown |
+| Vector entry | Synchronous vector | IRQ, FIQ or SError vector |
+| Return instruction | `ERET` | `ERET` |
+
+#### 4. What happens when an exception occurs?
+
+Suppose an exception is taken to EL1.
+
+1. CPU saves the return address in `ELR_EL1`.
+2. CPU saves PSTATE in `SPSR_EL1`.
+3. CPU records exception information in `ESR_EL1`, where applicable.
+4. CPU records the fault address in `FAR_EL1`, where applicable.
+5. CPU jumps to the appropriate exception vector using `VBAR_EL1 + offset`.
+6. Software saves general-purpose registers and handles the exception.
+7. Software restores registers and executes `ERET`.
+
+#### 5. Exception vector table
+
+For exceptions taken from a lower exception level executing AArch64:
+
+| Exception | Vector address |
+|---|---|
+| Synchronous | `VBAR_EL1 + 0x400` |
+| IRQ | `VBAR_EL1 + 0x480` |
+| FIQ | `VBAR_EL1 + 0x500` |
+| SError | `VBAR_EL1 + 0x580` |
+
+#### Interview answer
+
+A **synchronous exception** is directly caused by instruction execution, such as a page fault, undefined instruction or system call.
+
+An **asynchronous exception** occurs independently of the currently executing instruction, such as a timer interrupt, peripheral interrupt or asynchronous hardware error.
+
