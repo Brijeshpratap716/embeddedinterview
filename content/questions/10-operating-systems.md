@@ -1350,8 +1350,11 @@ A 12 KiB page-aligned array can occupy these three virtual pages. Accessing byte
 
 ### What is a page table entry (PTE)? {M}
 
-A PTE describes a mapping or its absence, including a physical frame number and attributes such as permissions and access status.
+A **page table entry (PTE)** is a record in a page table. A valid leaf entry typically identifies a physical frame and describes which accesses are allowed. During a page table walk, the MMU uses the virtual page number to locate the entry.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 158" style="display:block;width:100%;height:auto" role="img" aria-label="Example leaf PTE  ·  simplified fields. Valid = 1, Frame 0x35, Read only. Read → allowed, Write → fault"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">Example leaf PTE  ·  simplified fields</text><rect x="5" y="57" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="100" y="86">Valid = 1</text><rect x="205" y="57" width="190" height="44" rx="7" fill="#b4f1df"/><text x="300" y="86">Frame 0x35</text><rect x="405" y="57" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="500" y="86">Read only</text><rect x="5" y="109" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="138">Read → allowed</text><rect x="305" y="109" width="290" height="44" rx="7" fill="#b4f1df"/><text x="450" y="138">Write → fault</text></g></svg></div>
+
+A read at offset `0x120` in this 4 KiB page accesses physical address `0x35120`. A write triggers a protection fault. The kernel checks whether it can resolve the fault, for example by copying a shared page. Exact flag positions and access or dirty tracking depend on the architecture.
 
 ### What is a page directory? {M}
 
