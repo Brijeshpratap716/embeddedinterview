@@ -155,80 +155,33 @@ timeout:
 **Example.** `spi_transfer(0, &value, 1, 1000)` sends a dummy byte to generate eight clocks. Even a write-only call must drain `DR` to prevent overrun. The budget counts unsuccessful polls. The board supplies chip select and recovery hooks to reset and reinitialize SPI after a timeout.
 
 ### Write I2C register read and write functions. {M}
-**Short answer:** A **register write** is: START, device address + W, register address, data byte(s), STOP. A **register read** is: START, address + W, register address, then a **repeated START**, address + R, read the data bytes (ACK each except the last, which gets a NACK), STOP. Every step needs a timeout and a check for NACK, and the driver must be able to recover a stuck bus.
+
+For a device with an 8-bit register address, write the register number first. A write appends the value. A read changes direction with a repeated START while keeping the bus.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="START + W 0x50 · reg 0x10 → Restart + R 0x50 · read byte → Master NACK + STOP" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">START + W</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">0x50 · reg 0x10</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Restart + R</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">0x50 · read byte</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Master</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">NACK + STOP</text></g></svg></div>
 
 ```c
 #include <stdint.h>
-#include <stddef.h>
+#include <stdbool.h>
 
-/* Portable version on top of a bus primitive: write `wlen` bytes then (repeated START) read `rlen`.
-   On Linux, the same primitive is the I2C_RDWR ioctl; on MCUs it wraps the I2C peripheral. */
-int i2c_xfer(uint8_t addr7, const uint8_t *w, size_t wlen, uint8_t *r, size_t rlen);
+// Board API uses a 7-bit address and a timeout in ms.
+bool i2c_xfer(uint8_t addr, const uint8_t *tx, unsigned nt,
+              uint8_t *rx, unsigned nr, unsigned timeout_ms);
 
-int i2c_write_reg(uint8_t addr, uint8_t reg, const uint8_t *data, size_t len)
+bool reg_write(uint8_t addr, uint8_t reg, uint8_t value)
 {
-    uint8_t buf[1 + 16];
-    if (len > 16) return -1;
-    buf[0] = reg;                                     /* register address first */
-    for (size_t i = 0; i < len; i++) buf[1 + i] = data[i];
-    return i2c_xfer(addr, buf, 1 + len, NULL, 0);     /* START, addr+W, reg, data..., STOP */
+    uint8_t msg[] = {reg, value};
+    return i2c_xfer(addr, msg, 2, 0, 0, 10);
 }
 
-int i2c_read_reg(uint8_t addr, uint8_t reg, uint8_t *data, size_t len)
+bool reg_read(uint8_t addr, uint8_t reg, uint8_t *out)
 {
-    return i2c_xfer(addr, &reg, 1, data, len);        /* START, addr+W, reg, RESTART, addr+R, data..., NACK, STOP */
+    if (!out) return false;
+    return i2c_xfer(addr, &reg, 1, out, 1, 10);
 }
-
-/* Linux user-space implementation of the primitive */
-#ifdef __linux__
-#include <linux/i2c.h>
-#include <linux/i2c-dev.h>
-#include <sys/ioctl.h>
-extern int g_i2c_fd;                                  /* open("/dev/i2c-1", O_RDWR) */
-
-int i2c_xfer(uint8_t addr7, const uint8_t *w, size_t wlen, uint8_t *r, size_t rlen)
-{
-    struct i2c_msg msgs[2];
-    int n = 0;
-    if (wlen) msgs[n++] = (struct i2c_msg){ .addr = addr7, .flags = 0, .len = (uint16_t)wlen, .buf = (uint8_t *)w };
-    if (rlen) msgs[n++] = (struct i2c_msg){ .addr = addr7, .flags = I2C_M_RD, .len = (uint16_t)rlen, .buf = r };
-    struct i2c_rdwr_ioctl_data d = { .msgs = msgs, .nmsgs = (uint32_t)n };
-    return ioctl(g_i2c_fd, I2C_RDWR, &d) == n ? 0 : -1;
-}
-#endif
 ```
 
-**Points:** a register read is a write of the register address followed by a **repeated START** and a read (no STOP in between, or some devices lose the address); the controller NACKs the last byte to tell the target to stop sending; check for NACK on the address (device missing) and on data; add timeouts and bus recovery (clock out 9 pulses if SDA is stuck low); respect the device's maximum burst length and page boundaries (EEPROMs); 16-bit register addresses send two address bytes, usually MSB first.
-
-**Bus sequence for reading 2 bytes from register 0x0F of device 0x68**
-
-```
-S | 0xD0 (0x68<<1 | W) | A | 0x0F | A | Sr | 0xD1 (0x68<<1 | R) | A | data0 | A | data1 | N | P
-```
-
-**Error handling to include**
-
-| Condition | Meaning | Action |
-|---|---|---|
-| NACK after the address | device missing, wrong address, or busy (EEPROM writing) | return `-ENODEV`/retry later |
-| NACK after a data byte | device rejected the data/register | return an error |
-| Timeout waiting for a flag | bus stuck (SDA or SCL held low), clock stretching too long | reset the peripheral, run bus recovery |
-| Arbitration lost | another controller on the bus | retry after the bus is free |
-
-**Bus recovery:** if a device holds SDA low (it was reset in the middle of a read), switch SCL to GPIO, clock up to 9 pulses until SDA is released, generate a STOP, then re-initialise the I2C peripheral.
-
-**Device-specific details:** EEPROMs need page-aligned writes and a write-cycle delay (poll with address NACK until ready); multi-byte registers may need an auto-increment bit in the register address; some devices require no STOP between write and read (repeated START).
-
-**On Linux:** `i2c_smbus_read_byte_data()` / `i2c_transfer()` in drivers, or `ioctl(I2C_RDWR)` from user space with `/dev/i2c-N`.
-
-#### Read sequence for a two-byte register value
-
-```text
-S | 0xA0 | ACK | 0x10 | ACK
-Sr| 0xA1 | ACK | MSB  | ACK | LSB | NACK | P
-```
-
-The target's unshifted address is 0x50. The register pointer is written first, followed by a repeated START for reading. Decode the two data bytes according to the target's byte order, e.g. ((uint16_t)data[0] << 8) | data[1] for big-endian data. Validate length, address, buffers and transfer result; an I2C_RDWR call succeeds fully only when its return equals the number of requested messages. Check that lengths fit the message structure's fields and controller limits. Use a synchronous primitive for the local stack buffers, not an asynchronous submission that outlives them.
+**Example.** `reg_read(0x50, 0x10, &v)` selects register `0x10` on slave `0x50`. The synchronous board routine must issue a repeated START between phases, NACK the last received byte and send STOP. It returns false on a slave NACK, arbitration loss or timeout. Check success before using `v`.
 
 ### Implement a lock-free single-producer single-consumer (SPSC) ring buffer. {H}
 **Short answer:** Use a power-of-two buffer with two free-running indices: only the producer writes `head`, only the consumer writes `tail`. The producer writes the data, then publishes the new head with a **release** store; the consumer reads head with an **acquire** load before reading the data, then publishes the new tail with a release store. Full is `head - tail == N`, empty is `head == tail`. No locks, no disabled interrupts, O(1) per operation.
