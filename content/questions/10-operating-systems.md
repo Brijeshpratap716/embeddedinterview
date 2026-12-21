@@ -1334,8 +1334,11 @@ A medium-priority task at level 5 can normally preempt the owner at level 2. Dur
 
 ### What is the difference between virtual and physical addresses? {M}
 
-Virtual addresses belong to an address space; physical addresses identify locations in the system physical address map. The MMU translates between them.
+A **virtual address** is the address a program uses in a load or store. A **physical address** identifies a location in the system memory map, such as RAM or a device register. With paging enabled, the MMU uses the active address space’s mappings to translate between them.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 262" style="display:block;width:100%;height:auto" role="img" aria-label="Virtual address  ·  0x00401234. Page 0x00401, Offset 0x234. ↓  MMU translation  ·  4 KiB pages  ↓. Frame 0x8A002, Offset 0x234. Physical address  ·  0x8A002234"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">Virtual address  ·  0x00401234</text><rect x="5" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="86">Page 0x00401</text><rect x="305" y="57" width="290" height="44" rx="7" fill="#b4f1df"/><text x="450" y="86">Offset 0x234</text><rect x="5" y="109" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="138">↓  MMU translation  ·  4 KiB pages  ↓</text><rect x="5" y="161" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="190">Frame 0x8A002</text><rect x="305" y="161" width="290" height="44" rx="7" fill="#b4f1df"/><text x="450" y="190">Offset 0x234</text><rect x="5" y="213" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="242">Physical address  ·  0x8A002234</text></g></svg></div>
+
+A 4 KiB page contains 4096 bytes, so the lowest 12 bits select the byte within it. Only the page number changes. Another process can use the same virtual address and reach a different physical frame.
 
 ### What is a page and a page frame? {M}
 
