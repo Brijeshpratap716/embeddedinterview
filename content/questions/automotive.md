@@ -2266,3 +2266,803 @@ ASIL defines the required level of safety integrity and is determined through HA
 ASIL D requires the highest engineering rigor. Common safety mechanisms include watchdog timers, redundant sensors, lockstep processors, ECC memory, fault monitoring and controlled recovery.
 
 The actual ASIL classification depends on the hazardous event and vehicle operating conditions.
+
+### What are CAN Error States? Explain Error Active, Error Passive, Bus-Off and Recovery Mechanisms. {M}
+
+CAN (Controller Area Network) uses an automatic error detection and fault confinement mechanism to prevent a faulty node from continuously disturbing communication between other nodes on the CAN bus.
+
+Every CAN controller maintains two error counters and operates in one of three error states:
+
+- **Error Active**
+- **Error Passive**
+- **Bus-Off**
+
+These states are determined by the values of the transmit and receive error counters.
+
+---
+
+#### 1. Why Does CAN Require Error States?
+
+Consider a vehicle with four ECUs communicating over a CAN bus.
+
+<img src="/static/can-error-fault.svg" style="width:100%;max-width:480px;height:auto" alt="Dashboard ECU errors disturb the CAN bus shared by three other ECUs">
+
+Suppose the Dashboard ECU starts generating communication errors because of:
+
+- Incorrect CAN bit timing.
+- Faulty CAN transceiver.
+- Electrical interference.
+- Damaged wiring.
+- Clock instability.
+- Incorrect termination resistance.
+
+If the faulty ECU continuously transmits error frames, it can disturb communication between healthy ECUs.
+
+CAN handles this situation through **Fault Confinement**, which progressively restricts the faulty node's participation in bus communication.
+
+---
+
+#### 2. CAN Error Counters
+
+Every CAN controller maintains two error counters.
+
+| Counter | Full Form | Responsibility |
+|---|---|---|
+| TEC | Transmit Error Counter | Tracks transmission-related errors |
+| REC | Receive Error Counter | Tracks reception-related errors |
+
+##### How Error Counters Change
+
+| Event | TEC | REC |
+|---|---:|---:|
+| Normal successful transmission | −1 | Unchanged |
+| Normal successful reception | Unchanged | −1* |
+| Typical transmission error | +8 | Unchanged |
+| Typical reception error | Unchanged | +1 |
+| Arbitration lost | Unchanged | Unchanged |
+
+\* When REC is above 127, a successful reception sets it to a value between 119 and 127. Counters cannot decrease below zero.
+
+These are simplified counter rules. The [CAN specification](https://www.circuitstate.com/wp-content/uploads/2023/01/CAN-Bus-Specifications-2.0-Bosch.pdf#page=64) defines additional exceptions for ACK errors, error flags and other special conditions.
+
+##### Why Does TEC Increase Faster Than REC?
+
+A faulty transmitter can repeatedly disturb communication for every other node on the bus.
+
+Increasing TEC more aggressively helps isolate a malfunctioning transmitter faster while allowing healthy receivers to continue communicating.
+
+---
+
+#### 3. CAN Error State Transition Diagram
+
+<img src="/static/can-error-states.svg" style="width:100%;max-width:480px;height:auto" alt="At 128 either counter triggers Error Passive. Only TEC reaching 256 triggers Bus-Off. Recovery resets both counters.">
+
+##### Comparison of CAN Error States
+
+| Feature | Error Active | Error Passive | Bus-Off |
+|---|---|---|---|
+| TEC | 0–127 | 128–255 or REC ≥ 128 | ≥ 256 |
+| REC | 0–127 | ≥ 128 or TEC ≥ 128 | Any |
+| Normal transmission | Yes | Yes, with restrictions | No |
+| Normal reception | Yes | Yes | No normal participation |
+| Send ACK | Yes | Yes | No |
+| Error flag | Active | Passive | None |
+| Error flag bits | 6 dominant bits | 6 recessive bits | None |
+| Additional transmission delay | No | 8 bit times after own transmission | Not applicable |
+| Recovery | Normal operation | Successful communication | Bus-Off recovery procedure |
+
+---
+
+#### 4. Error Active State
+
+Error Active is the normal operating state of a CAN controller.
+
+A node remains Error Active when:
+
+```c
+TEC < 128 && REC < 128
+```
+
+In this state, the CAN controller can:
+
+- Transmit messages.
+- Receive messages.
+- Acknowledge valid messages.
+- Participate in arbitration.
+- Transmit Active Error Flags.
+- Automatically retransmit failed messages when enabled.
+
+##### What Happens When an Error Is Detected?
+
+Suppose an Engine ECU transmits a CAN message and the ABS ECU detects a bit error.
+
+The ABS ECU generates an Active Error Flag.
+
+An Active Error Flag consists of **six consecutive dominant bits**.
+
+```text
+Active Error Flag
+
+0 0 0 0 0 0
+```
+
+Recall that in CAN:
+
+- Dominant bit = Logic 0
+- Recessive bit = Logic 1
+
+Six consecutive dominant bits violate the normal bit-stuffing rule in the stuffed portion of a CAN frame.
+
+Other nodes detect the error and discard the corrupted message.
+
+<img src="/static/can-error-active.svg" style="width:100%;max-width:660px;height:auto" alt="ABS ECU detects an error and reports it. Engine ECU retransmits after the dashboard discards the frame.">
+
+##### Example
+
+Initially:
+
+```c
+TEC = 0;
+REC = 0;
+```
+
+Suppose a transmitter experiences five ordinary transmission errors without successful transmissions.
+
+```c
+TEC = 5 * 8;
+TEC = 40;
+```
+
+Since TEC is below 128, the node remains Error Active.
+
+---
+
+#### 5. Error Passive State
+
+A node enters the Error Passive state when either TEC or REC reaches 128, provided TEC has not reached the Bus-Off threshold.
+
+```c
+(TEC >= 128 || REC >= 128) && TEC < 256
+```
+
+An Error Passive node can still:
+
+- Transmit CAN messages.
+- Receive CAN messages.
+- Acknowledge valid messages.
+- Participate in arbitration.
+- Detect communication errors.
+
+However, it can only transmit a **Passive Error Flag** when reporting an error.
+
+##### Passive Error Flag
+
+A Passive Error Flag consists of six consecutive recessive bits.
+
+```text
+Passive Error Flag
+
+1 1 1 1 1 1
+```
+
+Since dominant bits override recessive bits on a CAN bus, an Error Passive receiver cannot independently corrupt another node's valid transmission by sending its Passive Error Flag.
+
+##### Active vs Passive Error Flag
+
+| Feature | Active Error Flag | Passive Error Flag |
+|---|---|---|
+| Bit sequence | `000000` | `111111` |
+| Electrical state | Dominant | Recessive |
+| Can override recessive bus bits | Yes | No |
+| Can independently disturb another valid transmission | Yes | No |
+| Generated by | Error Active node | Error Passive node |
+
+##### Suspend Transmission
+
+An Error Passive node that transmitted the previous message must wait an additional **8 recessive bit times** after the normal intermission before initiating another transmission. [CAN specification](https://www.circuitstate.com/wp-content/uploads/2023/01/CAN-Bus-Specifications-2.0-Bosch.pdf)
+
+<img src="/static/can-error-suspend.svg" style="width:100%;max-width:480px;height:auto" alt="Three intermission bits and eight suspension bits before the next transmission">
+
+This gives other nodes an opportunity to access the bus.
+
+##### Example
+
+Suppose:
+
+```c
+TEC = 120;
+REC = 0;
+```
+
+Another typical transmission error occurs.
+
+```c
+TEC = TEC + 8;
+TEC = 128;
+```
+
+The node enters Error Passive.
+
+##### Error Passive Recovery
+
+Suppose the communication problem is resolved.
+
+```c
+TEC = 128;
+REC = 20;
+```
+
+After one successful transmission:
+
+```c
+TEC = 127;
+REC = 20;
+```
+
+Both counters are below 128, so the node returns to Error Active.
+
+---
+
+#### 6. Bus-Off State
+
+Bus-Off is the most restrictive CAN error state.
+
+A CAN controller enters Bus-Off when its Transmit Error Counter reaches 256.
+
+```c
+TEC >= 256
+```
+
+In the Bus-Off state, the controller cannot:
+
+- Transmit CAN data frames.
+- Transmit error flags.
+- Acknowledge messages.
+- Participate in arbitration.
+- Influence normal bus communication through protocol transmissions.
+
+The controller can still monitor bus conditions required for recovery.
+
+##### Bus-Off Example
+
+<img src="/static/can-error-isolated.svg" style="width:100%;max-width:480px;height:auto" alt="The Bus-Off dashboard is isolated while the other ECUs communicate">
+
+Healthy ECUs can continue communicating while the faulty node is logically isolated, provided the physical bus remains operational.
+
+Bus-Off cannot resolve physical faults such as a transceiver permanently holding the bus dominant.
+
+##### Can REC Cause Bus-Off?
+
+**No. Only TEC can cause a node to enter Bus-Off.**
+
+For example:
+
+| TEC | REC | CAN State |
+|---:|---:|---|
+| 20 | 30 | Error Active |
+| 100 | 130 | Error Passive |
+| 150 | 50 | Error Passive |
+| 10 | 200 | Error Passive |
+| 255 | 100 | Error Passive |
+| 256 | 10 | Bus-Off |
+
+---
+
+#### 7. Practical Example — Error Active to Bus-Off
+
+Suppose a CAN controller continuously experiences transmission errors that increment TEC by 8.
+
+Assume there are no successful transmissions and no special error-counter exceptions.
+
+| Transmission Errors | TEC | State |
+|---:|---:|---|
+| 0 | 0 | Error Active |
+| 1 | 8 | Error Active |
+| 5 | 40 | Error Active |
+| 10 | 80 | Error Active |
+| 12 | 96 | Error Active — Warning threshold |
+| 15 | 120 | Error Active |
+| 16 | 128 | Error Passive |
+| 20 | 160 | Error Passive |
+| 25 | 200 | Error Passive |
+| 30 | 240 | Error Passive |
+| 31 | 248 | Error Passive |
+| 32 | 256 | Bus-Off |
+
+##### Calculation
+
+Number of qualifying transmission errors required to enter Error Passive:
+
+128 / 8 = 16
+
+Number required to enter Bus-Off:
+
+256 / 8 = 32
+
+<img src="/static/can-error-progression.svg" style="width:100%;max-width:480px;height:auto" alt="With TEC increasing by eight per error, the node reaches Error Passive at error 16 and Bus-Off at error 32">
+
+The error warning indication is commonly generated when either error counter reaches 96. It is an early warning indication, not a fourth CAN fault confinement state.
+
+---
+
+#### 8. What Are the Different Types of CAN Errors?
+
+CAN defines five main error detection mechanisms.
+
+| Error Type | Description |
+|---|---|
+| Bit Error | Transmitted bit differs from monitored bus bit, outside permitted exceptions |
+| Stuff Error | Bit-stuffing rule is violated |
+| CRC Error | Calculated CRC differs from received CRC |
+| Form Error | Fixed-format field contains an invalid bit |
+| ACK Error | Transmitter does not receive acknowledgement |
+
+##### A. Bit Error
+
+A transmitting node continuously monitors the CAN bus.
+
+Suppose it transmits a dominant bit but reads a recessive bit.
+
+```text
+Transmitted bit : 0
+Received bit    : 1
+```
+
+The controller detects a bit error.
+
+Certain exceptions exist during arbitration, acknowledgement and passive error signaling.
+
+##### B. Stuff Error
+
+CAN uses bit stuffing to maintain synchronization.
+
+After five consecutive identical bits in a dynamically stuffed frame region, the transmitter inserts a complementary bit.
+
+```text
+Original data : 00000000
+
+Stuffed data  : 000001000
+```
+
+If the receiver detects six consecutive identical bits in such a region, it reports a stuff error.
+
+##### C. CRC Error
+
+The transmitter calculates a CRC and includes it in the CAN frame.
+
+The receiver independently calculates the CRC and compares the result.
+
+If they differ, a CRC error is detected.
+
+##### D. Form Error
+
+Certain CAN frame fields have predefined bit values.
+
+Examples include:
+
+- CRC delimiter.
+- ACK delimiter.
+- End of Frame (EOF).
+
+An unexpected dominant bit in these fixed recessive fields can cause a form error, subject to protocol exceptions.
+
+##### E. ACK Error
+
+The transmitter sends a recessive bit during the ACK slot.
+
+A receiver that successfully validates the message drives the ACK slot dominant.
+
+<img src="/static/can-error-ack.svg" style="width:100%;max-width:480px;height:auto" alt="The receiver validates the frame and drives a dominant ACK bit">
+
+If no receiver acknowledges the message, the transmitter detects an ACK error.
+
+---
+
+#### 9. Can a Single CAN Node Enter Bus-Off Because No Other Node Is Connected?
+
+This is a frequently asked CAN interview question.
+
+**A normal CAN node transmitting alone will generally enter Error Passive but will not enter Bus-Off solely because of missing acknowledgements.**
+
+Suppose only one CAN node is connected to a correctly terminated bus.
+
+<img src="/static/can-error-single.svg" style="width:100%;max-width:480px;height:auto" alt="A lone transmitter reaches Error Passive and repeated missing acknowledgements alone stop increasing TEC">
+
+Initially, ACK errors increase TEC.
+
+After the node becomes Error Passive, a special CAN error-counter exception applies.
+
+If an Error Passive transmitter detects an ACK error and does not detect a dominant bit while sending its Passive Error Flag, TEC does not increase for that error.
+
+Therefore, missing ACKs alone do not normally cause Bus-Off.
+
+Other transmission errors can still cause the node to enter Bus-Off.
+
+---
+
+#### 10. How Does CAN Bus-Off Recovery Work?
+
+According to the Classical CAN fault confinement rules, a Bus-Off node is permitted to return to Error Active after monitoring:
+
+**128 occurrences of 11 consecutive recessive bits.**
+
+After successful recovery:
+
+```c
+TEC = 0;
+REC = 0;
+```
+
+The controller returns to Error Active.
+
+##### Why 11 Recessive Bits?
+
+A normally completed CAN frame includes the following recessive bits at its end.
+
+| Field | Recessive Bits |
+|---|---:|
+| ACK Delimiter | 1 |
+| End of Frame | 7 |
+| Intermission | 3 |
+| Total | **11** |
+
+These bits provide an opportunity for the controller to recognize a completed frame and bus idle condition.
+
+##### Recovery Calculation
+
+Total required recessive bit times:
+
+128 × 11 = 1408
+
+For a CAN bus operating at 500 Kbps:
+
+Bit Time = 1 / 500000 = 2 µs
+
+Recovery Time = 1408 × 2 µs
+
+**Recovery Time = 2.816 ms**
+
+##### Theoretical Minimum Recovery Time
+
+| CAN Bit Rate | Bit Time | Minimum Protocol Recovery Time |
+|---|---:|---:|
+| 125 Kbps | 8 µs | 11.264 ms |
+| 250 Kbps | 4 µs | 5.632 ms |
+| 500 Kbps | 2 µs | 2.816 ms |
+| 1 Mbps | 1 µs | 1.408 ms |
+
+These are theoretical minimum values for 128 occurrences under continuously recessive bus conditions.
+
+Actual recovery time depends on bus traffic, software delays and controller implementation. For example, [Bosch M_CAN](https://www.bosch-semiconductors.com/media/ip_modules/pdf_2/m_can/m_can_an004_v1-0_busoff_recovery_handling.pdf#page=7) documents a recovery sequence involving 129 bus-idle occurrences.
+
+**Important:** The 128 groups do not need to form one uninterrupted sequence of 1,408 recessive bits. Other bus traffic may occur between qualifying groups.
+
+---
+
+#### 11. Automatic vs Manual Bus-Off Recovery
+
+##### A. Automatic Bus-Off Recovery
+
+Some CAN controllers support automatic recovery.
+
+The hardware detects Bus-Off, monitors the bus and automatically resumes communication after completing the recovery procedure.
+
+<img src="/static/can-error-auto.svg" style="width:100%;max-width:480px;height:auto" alt="The controller monitors the bus until recovery conditions are met, resets the counters and resumes communication">
+
+For example, STM32 bxCAN supports Automatic Bus-Off Management (ABOM).
+
+```c
+hcan.Init.AutoBusOff = ENABLE;
+```
+
+##### B. Manual Bus-Off Recovery
+
+In manual recovery, software controls when the CAN controller is allowed to start recovery.
+
+Typical steps include:
+
+1. Detect the Bus-Off interrupt.
+2. Stop normal CAN transmission.
+3. Record diagnostic information.
+4. Wait for the configured recovery delay.
+5. Request controller recovery.
+6. Allow hardware to complete protocol synchronization.
+7. Confirm successful recovery.
+8. Resume communication.
+
+##### Comparison
+
+| Feature | Automatic Recovery | Manual Recovery |
+|---|---|---|
+| Controlled by | CAN hardware | Software and CAN hardware |
+| Software intervention | Minimal | Required |
+| Recovery timing | Hardware dependent | Application configurable |
+| Diagnostic control | Limited | Greater |
+| Retry management | Hardware dependent | Configurable |
+| Typical use | Simple embedded systems | Systems requiring managed recovery |
+
+---
+
+#### 12. Embedded C Example — CAN Error State Detection
+
+```c
+#include <stdint.h>
+
+typedef enum
+{
+    CAN_ERROR_ACTIVE,
+    CAN_ERROR_PASSIVE,
+    CAN_BUS_OFF
+} CAN_ErrorState;
+
+CAN_ErrorState Get_CAN_ErrorState(uint16_t tec,
+                                  uint16_t rec)
+{
+    if (tec >= 256U)
+    {
+        return CAN_BUS_OFF;
+    }
+    else if ((tec >= 128U) || (rec >= 128U))
+    {
+        return CAN_ERROR_PASSIVE;
+    }
+    else
+    {
+        return CAN_ERROR_ACTIVE;
+    }
+}
+```
+
+##### Example Usage
+
+```c
+CAN_ErrorState state;
+
+state = Get_CAN_ErrorState(150, 20);
+
+switch (state)
+{
+    case CAN_ERROR_ACTIVE:
+        printf("CAN Error Active\n");
+        break;
+
+    case CAN_ERROR_PASSIVE:
+        printf("CAN Error Passive\n");
+        break;
+
+    case CAN_BUS_OFF:
+        printf("CAN Bus-Off\n");
+        break;
+}
+```
+
+##### Output
+
+```text
+CAN Error Passive
+```
+
+This code illustrates the protocol-level thresholds.
+
+In real hardware, many CAN controllers expose an 8-bit TEC register that cannot directly represent 256. Therefore, software should check the controller's dedicated Bus-Off status flag.
+
+---
+
+#### 13. STM32 CAN Error Status Registers
+
+In STM32 bxCAN, error information is available through the **CAN_ESR (Error Status Register)**.
+
+| Bits | Field | Description |
+|---|---|---|
+| 0 | EWGF | Error Warning Flag |
+| 1 | EPVF | Error Passive Flag |
+| 2 | BOFF | Bus-Off Flag |
+| 6:4 | LEC | Last Error Code |
+| 23:16 | TEC | Transmit Error Counter |
+| 31:24 | REC | Receive Error Counter |
+
+##### Reading CAN Error Status
+
+```c
+uint32_t esr = CAN1->ESR;
+
+uint8_t tec = (esr >> 16) & 0xFFU;
+uint8_t rec = (esr >> 24) & 0xFFU;
+
+if (esr & CAN_ESR_BOFF)
+{
+    printf("CAN Bus-Off\n");
+}
+else if (esr & CAN_ESR_EPVF)
+{
+    printf("CAN Error Passive\n");
+}
+else
+{
+    printf("CAN Error Active\n");
+}
+
+printf("TEC = %u, REC = %u\n",
+       (unsigned)tec, (unsigned)rec);
+```
+
+##### Last Error Code (LEC)
+
+| LEC Value | Error |
+|---|---|
+| `000` | No Error |
+| `001` | Stuff Error |
+| `010` | Form Error |
+| `011` | Acknowledgement Error |
+| `100` | Bit Recessive Error |
+| `101` | Bit Dominant Error |
+| `110` | CRC Error |
+| `111` | Set by software |
+
+These register definitions apply to STM32 bxCAN. STM32 FDCAN uses a different register architecture.
+
+---
+
+#### 14. How Does AUTOSAR Handle CAN Bus-Off?
+
+In AUTOSAR Classic, Bus-Off recovery is primarily managed by the **CAN State Manager (CanSM)**.
+
+Other involved modules include:
+
+- CAN Driver (MCAL)
+- CAN Interface (CanIf)
+- CAN State Manager (CanSM)
+- Communication Manager (ComM)
+- Diagnostic Event Manager (DEM)
+
+##### Bus-Off Recovery Architecture
+
+<img src="/static/can-error-autosar.svg" style="width:100%;max-width:480px;height:auto" alt="The CAN driver reports Bus-Off through CanIf to CanSM, which coordinates reporting and controller recovery">
+
+##### AUTOSAR Recovery Levels
+
+CanSM supports configurable Bus-Off recovery timing.
+
+| Recovery Level | Description |
+|---|---|
+| Level 1 (L1) | Short recovery delay for initial Bus-Off occurrences |
+| Level 2 (L2) | Longer recovery delay after repeated Bus-Off occurrences |
+
+##### Common Configuration Parameters
+
+| Parameter | Purpose |
+|---|---|
+| `CanSMBorTimeL1` | Level 1 recovery delay |
+| `CanSMBorTimeL2` | Level 2 recovery delay |
+| `CanSMBorCounterL1ToL2` | Threshold for switching from L1 to L2 |
+| `CanSMBorTimeTxEnsured` | Time used to evaluate stable transmission after recovery |
+
+##### Example Configuration
+
+Assume:
+
+```c
+CanSMBorTimeL1        = 100 ms;
+CanSMBorTimeL2        = 1000 ms;
+CanSMBorCounterL1ToL2 = 3;
+```
+
+The initial recovery attempts use a shorter delay. Repeated failures cause CanSM to switch to a longer delay.
+
+This helps prevent repeated recovery attempts from continuously disturbing the network.
+
+---
+
+#### 15. How to Debug CAN Bus-Off in a Real Project?
+
+Suppose an ECU repeatedly enters Bus-Off after startup.
+
+##### Step 1. Check CAN Bit Timing
+
+Verify:
+
+- CAN peripheral clock.
+- Baud rate.
+- Prescaler.
+- Time Segment 1.
+- Time Segment 2.
+- Synchronization Jump Width (SJW).
+- Sample point.
+
+##### Step 2. Check Termination Resistance
+
+A conventional high-speed CAN bus requires a 120 Ω termination resistor at each physical end.
+
+<img src="/static/can-error-termination.svg" style="width:100%;max-width:480px;height:auto" alt="Each end of the CAN_H and CAN_L pair has a 120 ohm termination resistor">
+
+With the network powered off and both termination resistors connected, the expected resistance between CAN_H and CAN_L is approximately:
+
+R = (120 × 120) / (120 + 120)
+
+**R = 60 Ω**
+
+##### Step 3. Check CAN Transceiver
+
+Verify:
+
+- Transceiver supply voltage.
+- Standby and enable pins.
+- TXD and RXD signals.
+- CAN_H and CAN_L connections.
+- Ground reference.
+
+##### Step 4. Check Error Registers
+
+| Observation | Possible Cause |
+|---|---|
+| TEC continuously increasing | Transmission-related problem |
+| REC continuously increasing | Reception errors or disturbed bus |
+| Repeated ACK errors | No acknowledging node or incorrect configuration |
+| Repeated CRC errors | Noise, signal integrity or bit timing issue |
+| Repeated stuff errors | Bit timing or physical layer problem |
+| Repeated bit errors | Transceiver, wiring or electrical fault |
+
+##### Step 5. Check the CAN Bus Using an Oscilloscope
+
+Typical high-speed CAN voltage levels are:
+
+| Bus State | CAN_H | CAN_L | Differential Voltage |
+|---|---:|---:|---:|
+| Recessive | 2.5 V | 2.5 V | 0 V |
+| Dominant | 3.5 V | 1.5 V | 2 V |
+
+Actual voltage levels depend on the transceiver and operating conditions.
+
+##### Step 6. Debug Using Linux SocketCAN
+
+Display CAN controller statistics and error state:
+
+```bash
+ip -details -statistics link show can0
+```
+
+Example output:
+
+```text
+can state ERROR-PASSIVE
+berr-counter tx 150 rx 10
+bitrate 500000
+```
+
+Configure automatic Bus-Off restart after 100 ms:
+
+```bash
+ip link set can0 down
+
+ip link set can0 type can bitrate 500000 restart-ms 100
+
+ip link set can0 up
+```
+
+For manually managed recovery with automatic restart disabled:
+
+```bash
+ip link set can0 type can restart
+```
+
+[Linux SocketCAN](https://docs.kernel.org/networking/can.html) supports both automatic and manually requested Bus-Off recovery.
+
+---
+
+#### Short Interview Answer
+
+CAN uses two error counters, TEC and REC, to implement fault confinement and prevent faulty nodes from disturbing communication.
+
+| State | Condition | Behavior |
+|---|---|---|
+| Error Active | TEC and REC < 128 | Normal communication, active error flag |
+| Error Passive | TEC or REC ≥ 128, TEC < 256 | Restricted communication, passive error flag |
+| Bus-Off | TEC ≥ 256 | Node logically isolated from bus |
+
+A typical transmission error increases TEC by 8, while a typical reception error increases REC by 1.
+
+Error Active nodes transmit six dominant error bits, whereas Error Passive nodes transmit six recessive error bits.
+
+Bus-Off recovery requires monitoring at least 128 occurrences of 11 consecutive recessive bits, subject to controller-specific recovery requirements.
+
+In AUTOSAR, Bus-Off recovery is managed by CanSM using configurable recovery delays and diagnostic reporting.
