@@ -1300,8 +1300,11 @@ For example, an eligible real-time audio thread can preempt a normal compilation
 
 ### What are nice values? {M}
 
-Nice ranges from -20 to 19 and influences the CPU weight of normal fair-scheduled tasks; lower values receive greater weight.
+A **nice value** controls the relative CPU weight of a normal Linux task. It ranges from **−20 to +19**. A lower number gives the task more weight when tasks compete for CPU time. The default is usually 0.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" style="display:block;width:100%;height:auto" role="img" aria-label="Two busy tasks  ·  one CPU  ·  same group. A  ·  nice 0, B  ·  nice +5. Weight 1024, Weight 335. A, A, A, B"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">Two busy tasks  ·  one CPU  ·  same group</text><rect x="5" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="86">A  ·  nice 0</text><rect x="305" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="86">B  ·  nice +5</text><rect x="5" y="109" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="138">Weight 1024</text><rect x="305" y="109" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="138">Weight 335</text><rect x="5" y="161" width="140" height="44" rx="7" fill="#b4f1df"/><text x="75" y="190">A</text><rect x="155" y="161" width="140" height="44" rx="7" fill="#b4f1df"/><text x="225" y="190">A</text><rect x="305" y="161" width="140" height="44" rx="7" fill="#b4f1df"/><text x="375" y="190">A</text><rect x="455" y="161" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="525" y="190">B</text></g></svg></div>
+
+Over time A receives roughly `1024 ÷ (1024 + 335) ≈ 75%` of the CPU and B receives about 25%. The four blocks represent shares, not fixed time slices. If A sleeps, B can use the entire CPU.
 
 ### What is starvation? {M}
 
