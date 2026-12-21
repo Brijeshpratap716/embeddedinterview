@@ -129,42 +129,244 @@ Cortex-A may provide better average performance, while Cortex-R is designed to m
 **Remember — A for performance, M for efficiency, R for predictability.**
 
 ### What is AArch64 versus AArch32? {E}
-**Short answer:** AArch64 is the 64-bit execution state using A64 instructions. AArch32 is the 32-bit state using A32 or T32 instructions, where supported. AArch64 instructions are 32 bits wide.
 
-<figure style="max-width:680px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 164" width="100%" role="img" aria-label="Alternative execution states; support for AArch32 is implementation-dependent." font-family="system-ui,sans-serif" text-anchor="middle"><rect x="10" y="10" width="320" height="48" rx="8" fill="#e0f2fe" stroke="#0369a1"/><text x="170" y="39" fill="#0c4a6e" font-size="14" font-weight="600">AArch32: A32 / T32</text><rect x="350" y="10" width="320" height="48" rx="8" fill="#e0f2fe" stroke="#0369a1"/><text x="510" y="39" fill="#0c4a6e" font-size="14" font-weight="600">AArch64: A64</text><rect x="10" y="82" width="320" height="48" rx="8" fill="#e0f2fe" stroke="#0369a1"/><text x="170" y="111" fill="#0c4a6e" font-size="14" font-weight="600">R0–R15 (32-bit)</text><rect x="350" y="82" width="320" height="48" rx="8" fill="#e0f2fe" stroke="#0369a1"/><text x="510" y="111" fill="#0c4a6e" font-size="14" font-weight="600">X0–X30 (64-bit)</text></svg><figcaption>Alternative execution states; support for AArch32 is implementation-dependent.</figcaption></figure>
+AArch32 and AArch64 are two execution states introduced in ARMv8-A architecture.
 
-```asm
-ADD W0, W1, W2 // 32-bit operation in AArch64
-ADD X0, X1, X2 // 64-bit operation
-```
+- **AArch32** — 32-bit execution state, providing backward compatibility with ARMv7-A.
+- **AArch64** — 64-bit execution state with a new instruction set, more registers and larger addressing capability.
 
-**1. Register and instruction differences**
+#### 1. Comparison table
 
 | Feature | AArch32 | AArch64 |
 |---|---|---|
-| General registers | R0–R12 plus SP, LR, PC | X0–X30 plus SP |
-| Instruction sets | A32, T32 | A64 |
-| Integer register width | 32 bits | 64 bits |
+| Execution width | 32-bit | 64-bit |
+| Instruction set | A32 and T32 | A64 |
+| Instruction size | 16 or 32 bits | Fixed 32 bits |
+| Registers | R0–R15 | X0–X30 |
+| Register width | 32-bit | 64-bit |
+| Stack pointer | R13 | SP |
+| Link register | R14 | X30 |
+| Frame pointer | R11 or R7 by convention | X29 |
+| Program counter | R15 | Separate PC |
+| Status register | CPSR | PSTATE |
+| Function arguments (integer) | R0–R3 | X0–X7 |
+| Function return value (integer) | R0 | X0 or W0 |
+| Stack alignment at public interfaces | 8 bytes | 16 bytes |
+| System register access | MRC/MCR | MRS/MSR |
+| Exception return | SUBS, MOVS, RFE, ERET in Hyp | ERET |
+| Pointer size (typical Linux ABI) | 4 bytes | 8 bytes |
+| Linux architecture | arm | arm64 |
 
-**2. Example:** X1 = 0x1234567800000001. Reading W1 returns 1. Writing W1 = 2 makes X1 = 2, because a W-register write clears the upper half.
+#### 2. Register differences
 
-**3. Compatibility:** A 64-bit CPU need not implement AArch32 at every exception level. Running 32-bit applications also requires kernel and userspace support.
-
-**Interview takeaway:** Execution state determines the instruction set and register model; it does not by itself determine physical address width.
-
-#### Register and instruction examples
+##### AArch32
 
 ```asm
-// AArch64 (A64)
-ADD X0, X1, X2
-LDR W3, [X4]
-
-// AArch32 (example A32 syntax)
-ADD R0, R1, R2
-LDR R3, [R4]
+R0 - R3     // Function arguments
+R4 - R11    // Generally callee-saved
+R12         // Scratch register
+R13         // Stack Pointer (SP)
+R14         // Link Register (LR)
+R15         // Program Counter (PC)
+CPSR        // Current Program Status Register
 ```
 
-AArch64 provides 31 general-purpose X registers with 32-bit W views; AArch32 provides a different register and execution model, including R13/SP, R14/LR and R15/PC. A64 instructions are fixed 32-bit encodings even though many operands are 64 bits. Thumb instructions can use 16-bit or 32-bit encodings. An AArch64 kernel may support 32-bit userspace if the CPU and kernel configuration support AArch32 at EL0. Executable format, ABI, system-call convention and libraries must match the execution state. Do not equate 64-bit registers with a full 64-bit implemented virtual or physical address range.
+##### AArch64
+
+```asm
+X0 - X7     // Function arguments and results
+X8          // Indirect result location
+X9 - X15    // Temporary registers
+X16 - X17   // Intra-procedure scratch registers
+X18         // Platform-specific register
+X19 - X28   // Callee-saved registers
+X29         // Frame Pointer (FP)
+X30         // Link Register (LR)
+SP          // Stack Pointer
+PC          // Program Counter
+PSTATE      // Processor state
+```
+
+These register usages follow [Arm's standard procedure calling conventions](https://github.com/ARM-software/abi-aa).
+
+#### 3. Difference between X and W registers
+
+In AArch64, each general-purpose register can be accessed in two ways.
+
+- `X0` — Full 64-bit register.
+- `W0` — Lower 32 bits of X0.
+
+Suppose:
+
+```asm
+X0 = 0x12345678ABCDEF12
+W0 = 0xABCDEF12
+```
+
+If we execute:
+
+```asm
+MOV W0, #10
+```
+
+The result becomes:
+
+```asm
+X0 = 0x000000000000000A
+```
+
+**Writing to a W register automatically clears the upper 32 bits of the corresponding X register.**
+
+#### 4. Assembly code comparison
+
+Consider the following C function.
+
+```c
+int add(int a, int b)
+{
+    return a + b;
+}
+```
+
+##### AArch32
+
+```asm
+add:
+    ADD R0, R0, R1
+    BX  LR
+```
+
+##### AArch64
+
+```asm
+add:
+    ADD W0, W0, W1
+    RET
+```
+
+For a 64-bit addition in AArch64:
+
+```asm
+ADD X0, X0, X1
+```
+
+#### 5. Function call and stack handling
+
+##### AArch32
+
+```asm
+func:
+    PUSH {R11, LR}        // Save previous FP and return address
+    MOV  R11, SP          // Create current frame pointer
+
+    BL   another_func     // Call another function
+
+    POP  {R11, PC}        // Restore FP and return
+```
+
+##### AArch64
+
+```asm
+func:
+    STP X29, X30, [SP, #-16]!  // Save previous FP and LR
+    MOV X29, SP                // Set current frame pointer
+
+    BL  another_func           // Call another function
+
+    LDP X29, X30, [SP], #16    // Restore FP and LR
+    RET                        // Return using X30
+```
+
+Suppose initially:
+
+```asm
+SP  = 0x1010
+X29 = 0x1050
+X30 = 0x8004
+```
+
+After executing:
+
+```asm
+STP X29, X30, [SP, #-16]!
+MOV X29, SP
+```
+
+Stack contents become:
+
+| Memory address | Stored value | Meaning |
+|---|---|---|
+| 0x1008 | 0x8004 | Saved return address |
+| 0x1000 | 0x1050 | Previous frame pointer |
+
+Current registers:
+
+```asm
+SP  = 0x1000
+X29 = 0x1000
+X30 = 0x8004
+```
+
+**This is where X29 gets its value of 0x1000.** It comes from SP through the `MOV X29, SP` instruction.
+
+`BL` updates X30 automatically. The function's prologue sets up X29 when a frame pointer is used.
+
+#### 6. System register access
+
+##### AArch32
+
+```asm
+MRC p15, 0, r0, c1, c0, 0  // Read SCTLR
+MCR p15, 0, r0, c1, c0, 0  // Write SCTLR
+```
+
+##### AArch64
+
+```asm
+MRS X0, SCTLR_EL1          // Read SCTLR
+MSR SCTLR_EL1, X0          // Write SCTLR
+ISB
+```
+
+#### 7. Can AArch64 switch to AArch32?
+
+Yes, provided the processor supports both execution states at the required exception levels.
+
+For example:
+
+| Exception level | Software | Execution state |
+|---|---|---|
+| EL3 | TF-A BL31 | AArch64 |
+| EL2 | Hypervisor | AArch64 |
+| EL1 | Linux kernel | AArch64 |
+| EL0 | Legacy 32-bit application | AArch32 |
+
+Important registers controlling execution state include:
+
+- `SCR_EL3.RW` — Controls the execution state of the next lower exception level.
+- `HCR_EL2.RW` — Controls EL1 execution state when applicable.
+- `SPSR_ELx` — Specifies the return execution state and processor state.
+- `ERET` — Performs the exception return.
+
+An ordinary `BL` instruction cannot switch between AArch32 and AArch64.
+
+#### 8. Is AArch64 instruction size 64 bits?
+
+**No. This is a common interview trick question.**
+
+AArch64 uses fixed **32-bit instruction encoding**, even though its general-purpose registers are 64 bits wide.
+
+```asm
+ADD X0, X1, X2
+```
+
+- Instruction size — 32 bits.
+- Operand size — 64 bits.
+- Result size — 64 bits.
+
+#### Interview answer
+
+AArch32 is the 32-bit execution state supporting A32 and T32 instruction sets. AArch64 is the 64-bit execution state supporting the A64 instruction set, 31 general-purpose 64-bit registers, larger virtual address spaces and a simplified exception-handling model. Both execution states can coexist on supported ARMv8-A processors.
 
 ### Explain ARM Registers in brief. {E}
 
