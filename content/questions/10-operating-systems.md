@@ -1426,8 +1426,13 @@ A semaphore has no required owner, so the ISR can signal a task that was already
 
 ### What is a reader-writer lock? {M}
 
-It permits multiple simultaneous readers or one exclusive writer.
+A **reader-writer lock** has two modes. A read lock allows multiple readers to inspect the same data concurrently. A write lock gives one writer exclusive access until it releases the lock.
 
+Imagine two tasks reading a calibration table when a third task requests a write lock to update it.
+
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" style="display:block;width:100%;height:auto" role="img" aria-label="Time →, Both reading, One reading, Update. Reader A, Reading, Done, —. Reader B, Reading, Reading, Done. Writer, Waiting, Waiting, Writing"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="75" y="34">Time →</text><rect x="155" y="5" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="225" y="34">Both reading</text><rect x="305" y="5" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="375" y="34">One reading</text><rect x="455" y="5" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="525" y="34">Update</text><rect x="5" y="57" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="75" y="86">Reader A</text><rect x="155" y="57" width="140" height="44" rx="7" fill="#b4f1df"/><text x="225" y="86">Reading</text><rect x="305" y="57" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="375" y="86">Done</text><rect x="455" y="57" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="525" y="86">—</text><rect x="5" y="109" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="75" y="138">Reader B</text><rect x="155" y="109" width="140" height="44" rx="7" fill="#b4f1df"/><text x="225" y="138">Reading</text><rect x="305" y="109" width="140" height="44" rx="7" fill="#b4f1df"/><text x="375" y="138">Reading</text><rect x="455" y="109" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="525" y="138">Done</text><rect x="5" y="161" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="75" y="190">Writer</text><rect x="155" y="161" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="225" y="190">Waiting</text><rect x="305" y="161" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="375" y="190">Waiting</text><rect x="455" y="161" width="140" height="44" rx="7" fill="#b4f1df"/><text x="525" y="190">Writing</text></g></svg></div>
+
+The writer must wait for **both** readers to release their locks. This works well for long, frequent reads and occasional updates. If new readers can continually bypass a waiting writer, the writer may starve.
 
 ### What is compare-and-swap (CAS)? {M}
 
