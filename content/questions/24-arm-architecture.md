@@ -3305,3 +3305,67 @@ ARMv7-A is a 32-bit architecture that uses processor modes for privilege managem
 
 It also provides a more structured privilege model for operating systems, virtualization and secure execution while supporting backward compatibility through AArch32 where implemented.
 
+### What do SVC, HVC, SMC and ERET do in brief? {M}
+
+#### 1. SVC — Supervisor Call
+
+Used by user applications to request services from the OS kernel.
+
+**Transition:** EL0 → EL1
+
+Example — Linux `write()` system call.
+
+```asm
+MOV X8, #64    // Linux write syscall number
+SVC #0         // Trigger synchronous exception
+```
+
+CPU jumps to the EL1 exception vector, where the Linux kernel handles the system call.
+
+#### 2. HVC — Hypervisor Call
+
+Used by a guest OS to request services from the hypervisor.
+
+**Transition:** EL1 → EL2
+
+```asm
+HVC #0         // Call hypervisor
+```
+
+Example — A guest Linux kernel requests a virtual CPU management operation from KVM.
+
+#### 3. SMC — Secure Monitor Call
+
+Used to request services from secure firmware.
+
+**Typical transition:** EL1/EL2 → EL3
+
+```asm
+SMC #0         // Call secure monitor
+```
+
+Example — Linux requests an OP-TEE service.
+
+**Linux (EL1) → TF-A BL31 (EL3) → OP-TEE (S-EL1)**
+
+The [secure monitor](https://documentation-service.arm.com/static/63a065c41d698c4dc521cb1c) manages the world switch.
+
+#### 4. ERET — Exception Return
+
+Used to return from an exception and restore the saved processor state.
+
+```asm
+ERET
+```
+
+The CPU performs two main operations:
+
+```asm
+PC     = ELR_ELx     // Restore return address
+PSTATE = SPSR_ELx    // Restore processor state
+```
+
+Example — After completing a system call, Linux returns from EL1 to EL0.
+
+**Remember:** `SVC`, `HVC` and `SMC` generate synchronous exceptions, while `ERET` returns from an exception.
+
