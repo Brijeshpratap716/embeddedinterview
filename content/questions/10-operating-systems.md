@@ -1400,8 +1400,11 @@ Moving a worker from CPU A to CPU B on a NUMA system can slow it down if its dat
 
 ### What is NUMA first-touch allocation? {M}
 
-Under the default local allocation policy, a physical page is typically allocated near the CPU that first faults it in, subject to policy and availability.
+**First touch** means the location of a new physical page is usually decided when a thread first accesses it in a way that requires allocation. For fresh anonymous memory under Linux’s default local policy, the first write typically places the page near the CPU making that write.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" style="display:block;width:100%;height:auto" role="img" aria-label="One virtual buffer  ·  two page-aligned halves. Worker A on node 0, Worker B on node 1. Writes first half, Writes second half. Pages on node 0, Pages on node 1"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">One virtual buffer  ·  two page-aligned halves</text><rect x="5" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="86">Worker A on node 0</text><rect x="305" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="86">Worker B on node 1</text><rect x="5" y="109" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="138">Writes first half</text><rect x="305" y="109" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="138">Writes second half</text><rect x="5" y="161" width="290" height="44" rx="7" fill="#b4f1df"/><text x="150" y="190">Pages on node 0</text><rect x="305" y="161" width="290" height="44" rx="7" fill="#b4f1df"/><text x="450" y="190">Pages on node 1</text></g></svg></div>
+
+If one thread on node 0 initializes the entire buffer, worker B may later read remote memory. Letting each worker initialize its own pages can improve locality. A read alone may use a shared zero page. Explicit policies and available RAM can change placement.
 
 ### What is NUMA-aware scheduling? {M}
 
