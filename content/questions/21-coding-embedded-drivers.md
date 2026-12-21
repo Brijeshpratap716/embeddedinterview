@@ -260,69 +260,47 @@ bool take(uint8_t *out)
 **Trace.** After D arrives, physical memory holds D, B, C. Reading from index 1 yields B, C, D. This policy suits recent sensor history. Serialize both calls if shared because both can change `first` and `count`.
 
 ### Implement a blocking producer-consumer ring buffer (mutex + condition variable). {M}
-**Short answer:** Protect the buffer with a mutex and use two condition variables: producers wait on `not_full` while the buffer is full, consumers wait on `not_empty` while it is empty. After a put, signal `not_empty`; after a get, signal `not_full`. Always wait inside a `while` loop that re-checks the condition after waking.
+
+Protect the ring with one mutex. Producers sleep while it is full. Consumers sleep while it is empty. A condition wait releases the mutex as the thread sleeps and reacquires it before returning.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Queue full Producer waits → Consumer Removes item → Producer Rechecks space" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Queue full</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Producer waits</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Consumer</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Removes item</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Producer</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Rechecks space</text></g></svg></div>
 
 ```c
 #include <pthread.h>
-#include <stdint.h>
 
-#define BQ_SIZE 16u
-typedef struct {
-    uint8_t buf[BQ_SIZE];
-    unsigned head, tail, count;
-    pthread_mutex_t m;
-    pthread_cond_t not_empty, not_full;
-} bqueue_t;
+static int q[8];
+static unsigned rd, wr, used;
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t space = PTHREAD_COND_INITIALIZER;
+static pthread_cond_t items = PTHREAD_COND_INITIALIZER;
 
-#define BQUEUE_INIT { .m = PTHREAD_MUTEX_INITIALIZER, \
-                      .not_empty = PTHREAD_COND_INITIALIZER, .not_full = PTHREAD_COND_INITIALIZER }
-
-void bq_put(bqueue_t *q, uint8_t v)
+void put(int x)
 {
-    pthread_mutex_lock(&q->m);
-    while (q->count == BQ_SIZE) pthread_cond_wait(&q->not_full, &q->m);
-    q->buf[q->head] = v; q->head = (q->head + 1u) % BQ_SIZE; q->count++;
-    pthread_cond_signal(&q->not_empty);
-    pthread_mutex_unlock(&q->m);
+    pthread_mutex_lock(&lock);
+    while (used == 8)
+        pthread_cond_wait(&space, &lock);
+    q[wr] = x;
+    wr = (wr + 1) % 8;
+    ++used;
+    pthread_cond_signal(&items);
+    pthread_mutex_unlock(&lock);
 }
 
-uint8_t bq_get(bqueue_t *q)
+int get(void)
 {
-    pthread_mutex_lock(&q->m);
-    while (q->count == 0) pthread_cond_wait(&q->not_empty, &q->m);
-    uint8_t v = q->buf[q->tail]; q->tail = (q->tail + 1u) % BQ_SIZE; q->count--;
-    pthread_cond_signal(&q->not_full);
-    pthread_mutex_unlock(&q->m);
-    return v;
+    pthread_mutex_lock(&lock);
+    while (!used)
+        pthread_cond_wait(&items, &lock);
+    int x = q[rd];
+    rd = (rd + 1) % 8;
+    --used;
+    pthread_cond_signal(&space);
+    pthread_mutex_unlock(&lock);
+    return x;
 }
 ```
 
-**Points:** wait in a `while` loop (spurious wake-ups, several consumers); the mutex protects all queue state; signal the other condition after changing the count. Works with many producers and consumers. Never call this from an ISR (it blocks): in an RTOS the equivalent is a message queue (`xQueueSend` / `xQueueReceive`), with `FromISR` variants for interrupts.
-
-**Why a `while`, not an `if`**
-
-- **Spurious wake-ups:** `pthread_cond_wait` may return without a signal.
-- **Stolen wake-ups:** with several consumers, another consumer may take the item between the signal and this thread re-acquiring the mutex.
-
-**Why `pthread_cond_wait` takes the mutex:** it atomically releases the mutex and sleeps, then re-acquires the mutex before returning, so no signal can be lost between checking the condition and going to sleep.
-
-**Sequence of a put**
-
-1. `pthread_mutex_lock(&m)`
-2. `while (count == N) pthread_cond_wait(&not_full, &m);`
-3. Store the item, advance head, `count++`.
-4. `pthread_cond_signal(&not_empty);`
-5. `pthread_mutex_unlock(&m)`
-
-**Extensions interviewers ask:** timeouts (`pthread_cond_timedwait` with an absolute `CLOCK_MONOTONIC` deadline), shutdown (a `closing` flag plus `pthread_cond_broadcast` so blocked threads wake up and exit), and signal vs broadcast (signal wakes one waiter — enough when any waiter can make progress).
-
-**RTOS equivalent:** a FreeRTOS queue (`xQueueSend`/`xQueueReceive` with a block time) implements exactly this, including the waiting lists, and adds `FromISR` variants so interrupts can produce without blocking.
-
-#### Shutdown and wakeup behavior
-
-When a full queue receives one pop, count decreases and not_full is signaled; a waiting producer must reacquire the mutex and recheck count before writing. Use while rather than if because wakeups can be spurious or another producer may win the mutex.
-
-A production queue should include a closed flag under the same mutex, broadcast both condition variables on shutdown, and allow waiters to return an explicit closed status. Destroy the synchronization objects only after all waiters and producers have exited. The example assumes successful pthread calls and no cancellation; a cancellation-safe design needs cleanup handlers or an explicit cancellation policy.
+**Why use `while`?** Another consumer might take the last item before the awakened thread regains the mutex. Rechecking also handles spurious wakeups. This POSIX example assumes successful library calls and waits indefinitely. Use a timed wait if the caller has a deadline.
 
 ### Implement an ISR-safe queue (interrupt producer, task consumer) using a critical section. {M}
 **Short answer:** Let the ISR enqueue and the task dequeue, and protect any state that both sides modify. If the design keeps a shared `count`, the task must disable the relevant interrupt (a short critical section) while it updates the queue, because the ISR could fire in the middle of its read-modify-write. The ISR itself needs no lock on a single core, since the task cannot run while the ISR runs (unless a higher-priority ISR also uses the queue).
