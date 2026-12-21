@@ -1292,8 +1292,11 @@ If the page is still shared, the kernel copies it into a new frame, updates the 
 
 ### What are Linux scheduling classes? {M}
 
-Linux uses classes including deadline, real-time, fair and idle; higher-priority eligible classes take precedence.
+A **scheduling class** is a set of kernel rules for choosing the next runnable task. A scheduling policy such as `SCHED_RR` selects how a task is handled within that framework. On each CPU, the kernel considers higher classes first.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 262" style="display:block;width:100%;height:auto" role="img" aria-label="Selected classes  ·  highest first ↓. Deadline  ·  SCHED_DEADLINE. Real-time  ·  SCHED_FIFO and SCHED_RR. Fair  ·  ordinary SCHED_OTHER tasks. Idle  ·  per-CPU idle task"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">Selected classes  ·  highest first ↓</text><rect x="5" y="57" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="86">Deadline  ·  SCHED_DEADLINE</text><rect x="5" y="109" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="138">Real-time  ·  SCHED_FIFO and SCHED_RR</text><rect x="5" y="161" width="590" height="44" rx="7" fill="#b4f1df"/><text x="300" y="190">Fair  ·  ordinary SCHED_OTHER tasks</text><rect x="5" y="213" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="242">Idle  ·  per-CPU idle task</text></g></svg></div>
+
+For example, an eligible real-time audio thread can preempt a normal compilation job. When the audio thread blocks, the compiler can run again. **`SCHED_IDLE`** is a very low priority policy in the fair class. The CPU’s idle task runs when no other work is eligible.
 
 ### What are nice values? {M}
 
