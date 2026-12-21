@@ -2007,49 +2007,315 @@ Also, `volatile` controls compiler behaviour. It cannot configure MMU memory att
 Normal memory is used for RAM and supports performance optimizations such as caching, speculation and reordering. Device memory is used for memory-mapped peripherals where accesses can have hardware side effects. It prohibits speculative data accesses and caching, while gathering, reordering and early write acknowledgement are controlled through Device memory subtypes.
 
 ### How does DMA interact with CPU caches? {M}
-**Short answer:** A coherent device can participate in hardware coherency. Non-coherent DMA requires cache maintenance and ownership transitions; use Linux DMA mapping APIs to handle this.
 
-<div style="max-width:660px;margin:12px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 100" width="100%" role="img" aria-label="CPU cache: DMA mapping to RAM: DMA buffer to Device: DMA engine" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="10" y="12" width="196.66666666666666" height="68" rx="9" fill="#dbeafe" stroke="#2563eb"/><text x="108.33333333333333" y="36" font-size="13" font-weight="600" fill="#172554">CPU cache</text><text x="108.33333333333333" y="56" font-size="11" fill="#334155">DMA mapping</text><path d="M209.66666666666666 46 h18 m-6 -5 l6 5 -6 5" fill="none" stroke="#64748b" stroke-width="2"/><rect x="231.66666666666666" y="12" width="196.66666666666666" height="68" rx="9" fill="#dcfce7" stroke="#15803d"/><text x="330" y="36" font-size="13" font-weight="600" fill="#172554">RAM</text><text x="330" y="56" font-size="11" fill="#334155">DMA buffer</text><path d="M431.3333333333333 46 h18 m-6 -5 l6 5 -6 5" fill="none" stroke="#64748b" stroke-width="2"/><rect x="453.3333333333333" y="12" width="196.66666666666666" height="68" rx="9" fill="#dbeafe" stroke="#2563eb"/><text x="551.6666666666666" y="36" font-size="13" font-weight="600" fill="#172554">Device</text><text x="551.6666666666666" y="56" font-size="11" fill="#334155">DMA engine</text></svg></div>
+DMA cache coherency means ensuring that the CPU and DMA controller observe the correct and latest data when accessing a shared memory buffer.
+
+A coherency problem occurs when the CPU accesses data through its cache while a non-coherent DMA controller accesses memory independently.
+
+#### 1. Why does DMA cache coherency become an issue?
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU → L1 / L2 Data Cache</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">UART / SPI / Display ↔ DMA Controller</div></div><div style="font-weight:600;padding:3px">↕ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Main Memory - RAM</div></div></div>
+
+In a non-coherent system, DMA transactions do not automatically update or check CPU caches.
+
+There are two common problems:
+
+- DMA reads stale data from RAM.
+- CPU reads stale data from cache.
+
+#### 2. Case 1 — CPU to DMA (Transmit)
+
+Suppose the CPU prepares a transmit buffer using write-back cache.
 
 ```c
-dma_addr_t a = dma_map_single(dev, buf, len, DMA_TO_DEVICE);
-/* Check dma_mapping_error; unmap after DMA completes. */
+uint8_t buffer[64];
+
+buffer[0] = 100;
+
+start_dma_tx(buffer, 64);
 ```
 
-**1. CPU to device:** CPU writes a buffer. On a non-coherent system, dirty cache lines may hold newer bytes than RAM. Mapping or syncing for the device performs required maintenance.
+Initially, both cache and RAM contain 10.
 
-**2. Device to CPU:** DMA writes memory. The CPU may retain stale cached bytes, so syncing for CPU access or unmapping is necessary before reading.
+After the CPU writes 100:
 
-| Linux API | Use |
-|---|---|
-| dma_alloc_coherent | Coherent allocation |
-| dma_map_single | Streaming mapping |
-| dma_sync_single_for_cpu | Return ownership to CPU |
-| dma_sync_single_for_device | Return ownership to device |
-| dma_unmap_single | End streaming mapping |
+| Location | Value |
+|---|---:|
+| CPU cache | 100 |
+| RAM | 10 |
+| DMA reads | 10 |
+| Expected value | 100 |
 
-**3. Important:** Check dma_mapping_error, obey DMA direction and ownership, and use the returned DMA address, not a cast CPU pointer. Coherent allocation still needs ordering where appropriate.
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU writes 100</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Cache = 100, Dirty</div></div><div style="font-weight:600;padding:3px">↓ Write-back pending</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">RAM = 10</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">DMA reads 10</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Incorrect transmission</div></div></div>
 
-**Interview takeaway:** The DMA API abstracts cache maintenance and address mapping, including IOMMUs.
+##### Solution — Clean the cache before DMA
 
-#### Walk through both DMA directions
-
-CPU-to-device example: the CPU fills a transmit buffer with new data, but a non-coherent device might otherwise see old RAM contents because dirty cache lines have not been written back. The DMA mapping or sync-for-device operation establishes the required visibility before the driver hands ownership to hardware.
-
-Device-to-CPU example: hardware receives a packet into memory. Before the CPU reads it, the driver waits for completion and uses the DMA API to return ownership to the CPU. This handles stale cache lines and any platform-required maintenance.
+Cache cleaning writes modified cache lines back to the required point of coherency.
 
 ```c
-dma_addr_t dma = dma_map_single(dev, buf, len, DMA_FROM_DEVICE);
-if (dma_mapping_error(dev, dma))
+SCB_CleanDCache_by_Addr(
+    (uint32_t *)buffer, 64);
+
+__DSB();
+
+start_dma_tx(buffer, 64);
+```
+
+Assuming a properly aligned Cortex-M7 DMA buffer.
+
+| Location | Before clean | After clean |
+|---|---:|---:|
+| CPU cache | 100 | 100 |
+| RAM | 10 | 100 |
+| DMA reads | 10 | 100 |
+
+#### 3. Case 2 — DMA to CPU (Receive)
+
+Suppose DMA receives data from a peripheral and writes it into RAM.
+
+Initially, the CPU cache contains an older value of 10.
+
+```c
+start_dma_rx(buffer, 64);
+
+wait_for_dma_completion();
+
+uint8_t data = buffer[0];
+```
+
+| Location | Value |
+|---|---:|
+| CPU cache | 10 |
+| RAM after DMA | 100 |
+| CPU reads | 10 |
+| Expected value | 100 |
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Peripheral sends 100<br>↓<br>DMA Controller<br>↓<br>RAM = 100</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU<br>↓<br>Cache = 10<br>↓<br>CPU reads stale value 10</div></div></div>
+
+##### Solution — Invalidate the cache
+
+Cache invalidation removes the stale cached copy so that the CPU obtains updated data.
+
+For a dedicated, cache-line-aligned Cortex-M7 receive buffer:
+
+```c
+// Before DMA
+SCB_CleanInvalidateDCache_by_Addr(
+    (uint32_t *)buffer, 64);
+
+__DSB();
+
+start_dma_rx(buffer, 64);
+
+wait_for_dma_completion();
+
+// After DMA
+SCB_InvalidateDCache_by_Addr(
+    (uint32_t *)buffer, 64);
+
+__DSB();
+
+uint8_t data = buffer[0];
+```
+
+Now the CPU reads 100.
+
+##### Why invalidate before and after DMA?
+
+- **Before DMA:** Prevent dirty cache lines from later overwriting DMA-produced data.
+- **After DMA:** Remove stale cache lines that may have been loaded during the transfer, including through speculative accesses.
+
+The CPU must not access the buffer while DMA owns it.
+
+#### 4. Cache clean vs invalidate vs clean and invalidate
+
+| Operation | Action | Dirty data |
+|---|---|---|
+| Clean | Write modified data back and retain cached copy | Preserved |
+| Invalidate | Discard cached copy | May be lost |
+| Clean and invalidate | Write modified data back and discard cached copy | Preserved |
+
+##### Example
+
+Initially:
+
+```text
+Cache = 100 (Dirty)
+RAM   = 10
+```
+
+| Operation | Cache after operation | RAM |
+|---|---|---|
+| Clean | 100, clean | 100 |
+| Invalidate only | Invalid | 10, if dirty data discarded |
+| Clean and invalidate | Invalid | 100 |
+
+**Important:** Cleaning a stale dirty cache line after DMA reception can overwrite newly received data.
+
+#### 5. ARMv8-A cache maintenance instructions
+
+| Instruction | Purpose |
+|---|---|
+| `DC CVAC, X0` | Clean by virtual address to Point of Coherency |
+| `DC IVAC, X0` | Invalidate by virtual address to Point of Coherency |
+| `DC CIVAC, X0` | Clean and invalidate by virtual address |
+| `DSB SY` | Wait for maintenance operations to complete |
+
+##### Before DMA transmission
+
+```asm
+DC CVAC, X0
+DSB SY
+```
+
+##### After DMA reception
+
+```asm
+DC IVAC, X0
+DSB SY
+```
+
+These instructions operate on individual cache lines. For larger buffers, software must cover every relevant cache line.
+
+#### 6. Why is DMA buffer alignment important?
+
+Suppose the cache line size is 64 bytes.
+
+```c
+struct {
+    uint32_t flag;
+    uint8_t dma_buffer[32];
+} data;
+```
+
+Both `flag` and `dma_buffer` may occupy the same cache line.
+
+Invalidating the DMA buffer could accidentally discard a modified `flag` because cache maintenance operates on entire cache lines.
+
+##### Solution
+
+For a system with 64-byte cache lines:
+
+```c
+uint8_t dma_buffer[128]
+    __attribute__((aligned(64)));
+```
+
+Ensure both the starting address and allocated size prevent cache-line sharing with unrelated data.
+
+#### 7. Hardware-coherent vs Non-coherent DMA
+
+| Feature | Hardware-coherent DMA | Non-coherent DMA |
+|---|---|---|
+| Hardware maintains coherency | Yes | No |
+| Cache snooping or equivalent | Supported | Generally absent |
+| Explicit software cache maintenance | Generally unnecessary | Required for cacheable buffers |
+| Memory ordering barriers | Still required where applicable | Required where applicable |
+| Hardware complexity | Higher | Lower |
+
+ARM supports hardware coherency through suitable interconnects and interfaces such as ACE, ACE-Lite and CHI.
+
+#### 8. How Linux handles DMA cache coherency
+
+Linux provides DMA APIs so drivers do not have to implement architecture-specific cache maintenance manually.
+
+##### A. Coherent DMA allocation
+
+```c
+dma_addr_t dma_handle;
+
+void *buf = dma_alloc_coherent(dev,
+                              4096,
+                              &dma_handle,
+                              GFP_KERNEL);
+```
+
+- CPU uses `buf`.
+- Device uses `dma_handle`.
+- Explicit cache synchronization is generally unnecessary.
+- Memory ordering barriers may still be required.
+
+Commonly used for DMA descriptors and ring buffers.
+
+##### B. Streaming DMA mapping
+
+```c
+dma_addr_t addr;
+
+addr = dma_map_single(dev,
+                      buffer,
+                      size,
+                      DMA_TO_DEVICE);
+
+if (dma_mapping_error(dev, addr))
     return -EIO;
 
-/* Submit DMA and wait for completion or quiesce on error. */
+start_dma(addr, size);
 
-dma_unmap_single(dev, dma, len, DMA_FROM_DEVICE);
-/* Now CPU may consume the received data. */
+wait_for_dma_completion();
+
+dma_unmap_single(dev,
+                 addr,
+                 size,
+                 DMA_TO_DEVICE);
 ```
 
-For persistent streaming mappings, dma_sync_single_for_cpu and dma_sync_single_for_device bracket ownership changes instead of unmapping each time. Do not let independent objects share cache lines inappropriately with DMA buffers on a non-coherent target. For coherent descriptors, publish fields before the device ownership flag with an appropriate barrier; coherence does not itself guarantee ordering or safe simultaneous modification.
+For persistent streaming mappings, Linux provides [synchronization APIs](https://docs.kernel.org/core-api/dma-api-howto.html) to transfer buffer ownership.
+
+```c
+dma_sync_single_for_cpu(dev, addr,
+                        size, DMA_FROM_DEVICE);
+
+// CPU processes received data
+
+dma_sync_single_for_device(dev, addr,
+                           size, DMA_FROM_DEVICE);
+```
+
+##### DMA directions
+
+| Direction | Meaning |
+|---|---|
+| `DMA_TO_DEVICE` | CPU produces data, device reads |
+| `DMA_FROM_DEVICE` | Device produces data, CPU reads |
+| `DMA_BIDIRECTIONAL` | Both can produce data during their respective ownership periods |
+
+#### 9. Does volatile solve DMA cache coherency?
+
+**No.**
+
+```c
+volatile uint8_t buffer[64];
+```
+
+`volatile` controls compiler access optimizations.
+
+It does not:
+
+- Clean cache lines.
+- Invalidate cache lines.
+- Guarantee DMA coherency.
+- Guarantee hardware memory ordering.
+
+Similarly, `DMB` and `DSB` alone cannot clean dirty CPU cache lines.
+
+#### 10. Quick revision
+
+| DMA operation | Before DMA | After DMA |
+|---|---|---|
+| CPU → DMA (TX) | Clean | Generally nothing |
+| DMA → CPU (RX) | Clean and invalidate, or appropriately invalidate | Invalidate |
+| Bidirectional | Appropriate clean/invalidate | Invalidate before CPU consumes device-written data |
+
+This assumes non-coherent DMA, cacheable memory and dedicated cache-line-aligned buffers.
+
+#### Interview answer
+
+DMA cache coherency issues occur when the CPU and DMA controller have inconsistent views of shared memory. In a write-back cache system, the CPU may update its cache without updating RAM, causing DMA to read stale data. Similarly, DMA may update RAM while the CPU continues reading stale cached data.
+
+For non-coherent DMA, we clean the cache before transmission and appropriately invalidate the cache before and after reception. In Linux, we use the DMA mapping APIs to handle cache synchronization and buffer ownership.
+
+**Remember: CPU writes → Clean. DMA writes → Invalidate, with proper preparation before DMA.**
 
 ### What is ARM GIC? {M}
 
