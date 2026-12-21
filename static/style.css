@@ -350,8 +350,8 @@ html.dark .qa summary:hover .qt{color:var(--accent)}
 .home-actions a{display:inline-flex;justify-content:center;align-items:center;gap:10px;padding:12px 17px;border-radius:9px;font-size:14px;font-weight:700;transition:background .15s}
 .home-primary{background:#63e6b6;color:#092d23!important;border:1px solid #63e6b6}
 .home-primary:hover{background:#95f0ce;text-decoration:none}
-.home-secondary{background:#192d3b;border:1px solid #405965;color:#f4f8fc!important}
-.home-secondary:hover{background:#264350;text-decoration:none}
+.home-secondary{background:#f5a623;border:1px solid transparent;color:#111c2c!important}
+.home-hero .home-actions .home-secondary:hover{background:#ffc35c;filter:none;text-decoration:none}
 .home-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding-top:20px;border-top:1px solid #ffffff20}
 .home-metrics strong{display:block;font-size:26px;line-height:1.2;letter-spacing:-.04em;color:#f8fafc;font-variant-numeric:tabular-nums}
 .home-metrics span{font-size:11.5px;line-height:1.4;color:#aebfce;display:block;margin-top:5px}
