@@ -63,7 +63,13 @@
       var matches = f === "all" || q.dataset.d === f || (f === "todo" && !isDone(q.dataset.id));
       var show = matches && (!ranks.length || ranks.indexOf(q.dataset.priority) !== -1);
       q.classList.toggle("hidden", !show);
-      if (show) count++;
+      if (show) {
+        count++;
+        if (q.dataset.priority) {
+          var number = $("summary .num", q);
+          if (number) number.textContent = String(count).padStart(2, "0");
+        }
+      }
     });
     var status = $("#priorityCount");
     if (status) status.textContent = count ? count + " of " + rows.length + " questions" : "No matches. Select All to reset.";
