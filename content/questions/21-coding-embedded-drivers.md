@@ -30,86 +30,50 @@ void delay_us(uint16_t us)
 **Why subtract?** For `delay_us(5)`, unsigned subtraction gives `3 - 0xFFFFFFFE = 5` modulo 2³². Comparing against `start + 5` could return immediately. This loop occupies the CPU, and interrupts can extend the delay. Use a timer interrupt for longer waits.
 
 ### Write a UART transmit routine (polled and interrupt-driven). {M}
-**Short answer:** In the **polled** version, for each byte wait until the transmit data register is empty (`TXE`), then write the byte; at the end wait for transmission complete (`TC`) if the caller needs the line idle. In the **interrupt-driven** version, the caller copies data into a ring buffer and enables the TXE interrupt; the ISR moves one byte from the buffer to the data register each time TXE fires and disables the interrupt when the buffer is empty, so the CPU is free while bytes go out.
+
+Polling waits for space in the transmit register. Interrupt mode lets the CPU do other work between bytes. These are alternative paths for an initialized STM32F4 USART2 with its NVIC line enabled.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Start Enable TXEIE → TXE interrupt Write one byte → Last byte Disable TXEIE" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Start</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Enable TXEIE</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">TXE interrupt</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Write one byte</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Last byte</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Disable TXEIE</text></g></svg></div>
 
 ```c
 #include <stdint.h>
-#include <stddef.h>
 #include <stdbool.h>
 
-typedef struct { volatile uint32_t SR, DR, BRR, CR1; } uart_t;     /* simplified register map */
-#define UART_SR_TXE   (1u << 7)                  /* transmit data register empty */
-#define UART_SR_TC    (1u << 6)                  /* transmission complete */
-#define UART_CR1_TXEIE (1u << 7)                 /* TXE interrupt enable */
-
-/* polled, with a timeout so a broken UART cannot hang the system */
-int uart_write_polled(uart_t *u, const uint8_t *buf, size_t len, uint32_t timeout)
+bool put_byte(uint8_t b, unsigned polls)
 {
-    for (size_t i = 0; i < len; i++) {
-        uint32_t t = timeout;
-        while (!(u->SR & UART_SR_TXE)) {
-            if (t == 0) return -1;
-            --t;
+    while (polls--) {
+        if (USART2->SR & USART_SR_TXE) {
+            USART2->DR = b;
+            return true;
         }
-        u->DR = buf[i];
     }
-    return 0;
+    return false;
 }
 
-/* interrupt-driven: application fills a ring buffer, the ISR drains it */
-#define TXQ 256u
-static volatile uint8_t  txq[TXQ];
-static volatile uint16_t tx_head, tx_tail;      /* head written by app, tail by ISR */
-static uart_t *g_uart;
+static const uint8_t * volatile next;
+static volatile unsigned left;
 
-bool uart_putc(uint8_t c)
+bool send_async(const uint8_t *p, unsigned n)
 {
-    uint16_t next = (uint16_t)((tx_head + 1u) % TXQ);
-    if (next == tx_tail) return false;           /* full: caller decides to wait or drop */
-    txq[tx_head] = c;
-    tx_head = next;
-    g_uart->CR1 |= UART_CR1_TXEIE;               /* (re)enable TXE interrupt; in real code use an
-                                                    atomic set or a critical section for this RMW */
+    if (!p || !n || left) return false;
+    next = p;
+    left = n;
+    USART2->CR1 |= USART_CR1_TXEIE;
     return true;
 }
 
-void UART_IRQHandler(void)
+void USART2_IRQHandler(void)
 {
-    if ((g_uart->SR & UART_SR_TXE) && (g_uart->CR1 & UART_CR1_TXEIE)) {
-        if (tx_tail != tx_head) {
-            g_uart->DR = txq[tx_tail];
-            tx_tail = (uint16_t)((tx_tail + 1u) % TXQ);
-        } else {
-            g_uart->CR1 &= ~UART_CR1_TXEIE;      /* nothing left: stop TXE interrupts */
-        }
+    if ((USART2->CR1 & USART_CR1_TXEIE) &&
+        (USART2->SR & USART_SR_TXE)) {
+        USART2->DR = *next++;
+        if (--left == 0)
+            USART2->CR1 &= ~USART_CR1_TXEIE;
     }
 }
 ```
 
-**Points:** wait for `TXE` before writing `DR`; wait for `TC` before disabling the UART or turning an RS-485 driver around (the last byte is still shifting out when TXE is set); always use timeouts in polled code; in the interrupt version, disable the TXE interrupt when the buffer empties, otherwise it fires continuously. For large transfers, use DMA.
-
-**TXE vs TC (frequently asked)**
-
-| Flag | Meaning | Use |
-|---|---|---|
-| TXE (TX empty) | the data register can accept the next byte (previous byte moved to the shift register) | feed the next byte |
-| TC (transmission complete) | the shift register has finished sending the last bit, including the stop bit | before turning off an RS-485 driver, changing baud rate or entering low-power mode |
-
-**Interrupt flow**
-
-1. `uart_write()` puts bytes into the TX ring buffer (inside a short critical section if shared with the ISR) and sets `TXEIE`.
-2. The ISR fires as soon as TXE is set: writes the next byte; if the buffer is now empty, clears `TXEIE`.
-3. Optionally enable the `TC` interrupt to signal "all sent" (e.g. to release an RS-485 transmitter).
-
-**Timing math:** at 115200 baud (8N1), each byte takes 86.8 µs. Polled transmission of a 100-byte message blocks the CPU for 8.7 ms; interrupt-driven transmission costs only a short ISR per byte; DMA costs nothing per byte.
-
-**Design questions to discuss:** what happens when the TX buffer is full (block with timeout, drop, or return a partial count); thread safety when several tasks print (a mutex around `uart_write`, or a dedicated logging task); and the DMA approach for long or frequent transfers (configure source address and length, start, get a transfer-complete interrupt).
-
-#### TXE versus TC
-
-TXE means the transmit data register can accept another byte. TC means the final frame has completed transmission. For RS-485, keep the transceiver driver enabled until TC, not merely TXE; otherwise the last byte can be truncated. At 115200 baud with 8N1, a byte takes about 86.8 µs on the wire.
-
-The interrupt-driven example assumes one producer, a single-core target and correctly synchronized queue publication and interrupt-enable updates. Protect the producer/ISR handoff using a short appropriate critical section or a verified atomic protocol. TXE interrupt must be disabled when there is no work, then re-enabled reliably after enqueue. A loop-count timeout is not a calibrated wall-clock timeout.
+**Example.** `send_async((const uint8_t *)"OK", 2)` queues O and K for two interrupts. Assume one foreground caller, a stable buffer and only TXE interrupts. `TXE` means the register has space. Wait for `TC` before releasing an RS-485 bus because the final stop bit may still be on the wire.
 
 ### Write a UART receive interrupt handler with a ring buffer. {E}
 **Short answer:** In the RX interrupt, read the status register, read the received byte from the data register (which clears the RXNE flag), and store it in a ring buffer at the head index, dropping and counting it if the buffer is full. The application reads bytes from the tail index in the main loop or a task. With one producer (the ISR) and one consumer (the task), each index has a single writer, so no lock is needed on a single core.
