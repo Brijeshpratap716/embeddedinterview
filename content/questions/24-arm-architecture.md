@@ -370,221 +370,155 @@ AArch32 is the 32-bit execution state supporting A32 and T32 instruction sets. A
 
 ### Explain ARM Registers in brief. {E}
 
-ARM registers are small, high-speed storage locations inside the CPU used to hold data, memory addresses, instruction addresses, processor status and intermediate calculation results.
+In ARMv8-A (AArch64), general-purpose registers are used for data processing, while system registers are used to control and monitor processor behaviour.
 
-#### 1. ARM 32-bit registers
+#### 1. General-Purpose Registers (GPR)
 
-ARM Cortex-M and classic AArch32 processors have 16 visible core registers, R0–R15, each 32 bits wide.
+AArch64 provides **31 general-purpose registers (X0–X30)**, each 64 bits wide.
 
-| Register | Purpose |
-|---|---|
-| R0–R3 | Arguments, return values, temporary data |
-| R4–R11 | General-purpose / callee-saved registers |
-| R12 | Scratch register |
-| R13 (SP) | Stack Pointer |
-| R14 (LR) | Link Register |
-| R15 (PC) | Program Counter |
-| PSR | Processor status register |
-
-#### 2. General-purpose registers (R0–R12)
-
-Used for arithmetic operations, function arguments, temporary data and memory addresses.
-
-Consider the following C code:
-
-```c
-int a = 10;
-int b = 20;
-int c = a + b;
-```
-
-Illustrative ARM assembly:
-
-```asm
-MOV R0, #10
-MOV R1, #20
-ADD R2, R0, R1
-```
-
-After execution:
-
-| Register | Value |
-|---|---:|
-| R0 | 10 |
-| R1 | 20 |
-| R2 | 30 |
-
-ARM is a **load-store architecture**, meaning arithmetic instructions operate on registers rather than directly on memory.
-
-```asm
-LDR R0, [R1]    ; Load data from memory
-ADD R0, R0, #1  ; Increment data
-STR R0, [R1]    ; Store data back to memory
-```
-
-Here, R1 contains the memory address, while R0 contains the data.
-
-#### 3. Stack Pointer (R13 – SP)
-
-Holds the address of the current top of the stack.
-
-Used for local variables, saving registers, function calls and interrupt handling.
-
-```asm
-PUSH {R0, R1}
-POP  {R0, R1}
-```
-
-```text
-Address       Before PUSH       After PUSH
-0x20001004    Empty             Empty
-0x20001000    <-- SP            Empty
-0x20000FFC    Empty             R1 = 20
-0x20000FF8    Empty             R0 = 10  <-- SP
-
-Stack grows towards lower addresses.
-```
-
-For two 32-bit registers, `PUSH` decreases SP by 8 bytes, and `POP` increases SP by 8 bytes.
-
-Cortex-M provides two stack pointers:
-
-- **MSP:** Main Stack Pointer, used by default and in exception handlers.
-- **PSP:** Process Stack Pointer, commonly used for RTOS tasks.
-
-#### 4. Link Register (R14 – LR)
-
-Stores the return address when a function is called using the `BL` instruction.
-
-```asm
-BL my_function
-
-my_function:
-    MOV R0, #10
-    BX LR
-```
-
-- `BL`: Branch and Link, saves the return address in LR.
-- `BX LR`: Returns to the calling function.
-
-If a function calls another function, it generally needs to preserve its return address, often on the stack.
-
-#### 5. Program Counter (R15 – PC)
-
-Holds the current instruction-related address and controls program execution.
-
-```asm
-B my_function
-```
-
-The branch instruction changes the PC, causing the CPU to execute instructions at the target address.
-
-Due to architectural pipeline semantics, reading PC typically returns the current instruction address +8 in A32 state or +4 in Thumb state.
-
-#### 6. Program Status Register (PSR)
-
-Stores processor status and arithmetic condition flags.
-
-```text
- 31   30   29   28       27–0
-+----+----+----+----+-------------------+
-| N  | Z  | C  | V  | Other status bits |
-+----+----+----+----+-------------------+
-```
-
-- **N** – Negative
-- **Z** – Zero
-- **C** – Carry
-- **V** – Signed overflow
-
-Example:
-
-```asm
-MOV  R0, #10
-MOV  R1, #10
-CMP  R0, R1
-BEQ  equal
-```
-
-`CMP` internally performs subtraction without storing the result.
-
-Since 10 − 10 = 0, the CPU sets the Z flag to 1, and `BEQ` takes the branch.
-
-Classic AArch32 processors use CPSR and, in applicable exception modes, SPSR. Cortex-M uses xPSR, which combines APSR, IPSR and EPSR.
-
-#### 7. Cortex-M special registers
+According to the standard ARM calling convention:
 
 | Register | Purpose |
 |---|---|
-| MSP | Main stack pointer |
-| PSP | Process stack pointer |
-| PRIMASK | Masks configurable-priority exceptions |
-| BASEPRI | Masks interrupts based on priority threshold |
-| FAULTMASK | Masks all exceptions except NMI, during normal execution |
-| CONTROL | Controls thread privilege and stack selection |
-| APSR | Arithmetic status flags |
-| IPSR | Current exception number |
-| EPSR | Execution state information |
+| X0–X7 | Function arguments and return values |
+| X8 | Indirect result location |
+| X9–X15 | Temporary registers |
+| X16–X17 | Scratch registers |
+| X18 | Platform-specific register |
+| X19–X28 | Callee-saved registers |
+| X29 | Frame Pointer (FP) |
+| X30 | Link Register (LR), stores return address |
 
-Some special registers are not available on every Cortex-M processor.
+##### Example
 
 ```asm
-CPSID i          ; Set PRIMASK
-CPSIE i          ; Clear PRIMASK
-MRS R0, CONTROL  ; Read CONTROL register
-MSR CONTROL, R0  ; Write CONTROL register
+MOV X0, #10
+MOV X1, #20
+ADD X2, X0, X1    // X2 = 30
 ```
 
-#### 8. ARM 64-bit registers (AArch64)
+Each register has two accessible widths.
 
-AArch64 is commonly used in embedded Linux, Android and modern Cortex-A processors.
+- `X0` — 64-bit register.
+- `W0` — Lower 32 bits of X0.
+
+Writing to W0 clears the upper 32 bits of X0.
+
+#### 2. Special-purpose registers and processor state
 
 | Register | Purpose |
 |---|---|
-| X0–X30 | 31 general-purpose 64-bit registers |
-| W0–W30 | Lower 32-bit views of X registers |
-| X0–X7 | Function arguments |
-| X29 | Frame pointer (FP) |
-| X30 | Link register (LR) |
-| SP | Stack pointer |
-| PC | Program counter |
-| PSTATE | Processor state |
-| XZR/WZR | Zero register |
-| V0–V31 | 128-bit SIMD/Floating-point registers |
-| ELR_ELx | Exception return address |
-| SPSR_ELx | Saved processor state |
-| TTBR0_EL1 | Translation table base register |
-| SCTLR_EL1 | System control register |
+| SP | Holds the current stack pointer |
+| PC | Holds the current instruction address |
+| PSTATE | Represents the current processor state |
+| XZR | 64-bit zero register |
+| WZR | 32-bit zero register |
+| SP_EL0–SP_EL3 | Stack pointers associated with exception levels |
 
-Unlike AArch32, the AArch64 PC is not a general-purpose register.
+#### 3. System Registers
 
-**Writing to a W register automatically clears the upper 32 bits of its corresponding X register.**
+System registers control processor configuration, memory management, exception handling, security and virtualization.
 
-#### 9. What happens to registers during a Cortex-M interrupt?
+##### A. Processor control registers
 
-On normal exception entry, hardware automatically pushes the following basic stack frame:
+| Register | Purpose |
+|---|---|
+| `SCTLR_EL1` | Controls MMU, caches and alignment checks |
+| `CurrentEL` | Identifies current exception level |
+| `MIDR_EL1` | Identifies processor model and revision |
+| `MPIDR_EL1` | Identifies CPU affinity and cluster hierarchy |
 
-```text
-Higher memory address
-+------------------+
-| xPSR             |
-| PC               |
-| LR               |
-| R12              |
-| R3               |
-| R2               |
-| R1               |
-| R0               | <-- SP points to R0
-+------------------+
-Lower memory address
-32-byte basic stack frame
+##### B. Memory management registers
+
+| Register | Purpose |
+|---|---|
+| `TTBR0_EL1` | Lower virtual address range page table base, typically user space |
+| `TTBR1_EL1` | Upper virtual address range page table base, typically kernel space |
+| `TCR_EL1` | Controls address translation configuration and page granule |
+| `MAIR_EL1` | Defines memory attributes, such as Device and Normal memory |
+| `FAR_EL1` | Stores faulting virtual address for applicable exceptions |
+
+##### C. Exception handling registers
+
+| Register | Purpose |
+|---|---|
+| `VBAR_EL1` | Exception vector table base address |
+| `ELR_EL1` | Exception return address |
+| `SPSR_EL1` | Saved processor state |
+| `ESR_EL1` | Provides exception cause and syndrome |
+| `DAIF` | Interrupt and exception mask bits |
+
+##### D. Security and virtualization registers
+
+| Register | Purpose |
+|---|---|
+| `SCR_EL3` | Controls security state and exception routing |
+| `HCR_EL2` | Controls virtualization and guest execution |
+| `VTTBR_EL2` | Stage-2 translation table base address |
+| `VTCR_EL2` | Stage-2 address translation configuration |
+
+#### 4. How to access system registers?
+
+ARM provides [two important instructions](https://documentation-service.arm.com/static/656f49c7130be919349bb533#page=15).
+
+##### MRS — Read system register
+
+```asm
+MRS X0, SCTLR_EL1
 ```
 
-The CPU loads the ISR address into PC from the vector table and places an `EXC_RETURN` value in LR. On exception return, hardware restores the saved registers.
+Copies the contents of SCTLR_EL1 into X0.
 
-Additional stacking may occur for floating-point context and alignment.
+##### MSR — Write system register
 
-**Interview takeaway:** R0–R12 handle data and calculations, SP manages the stack, LR preserves return information, PC controls instruction execution, and PSR holds processor status and condition flags.
+```asm
+MSR SCTLR_EL1, X0
+ISB
+```
+
+Writes the contents of X0 into SCTLR_EL1 and synchronizes subsequent instruction execution.
+
+#### 5. Practical example — Check current exception level
+
+```asm
+MRS X0, CurrentEL
+LSR X0, X0, #2
+```
+
+CurrentEL stores the exception level in bits `[3:2]`.
+
+| CurrentEL value | After right shift | Exception level |
+|---|---:|---|
+| 0x0 | 0 | EL0 |
+| 0x4 | 1 | EL1 |
+| 0x8 | 2 | EL2 |
+| 0xC | 3 | EL3 |
+
+Directly reading `CurrentEL` is normally unavailable at EL0.
+
+#### 6. Practical example — Enable MMU
+
+Assuming translation tables and memory attributes are already configured:
+
+```asm
+MRS X0, SCTLR_EL1    // Read control register
+ORR X0, X0, #1       // Set bit 0
+MSR SCTLR_EL1, X0    // Enable MMU
+ISB                   // Synchronize instructions
+```
+
+Important SCTLR_EL1 bits:
+
+| Bit | Name | Purpose |
+|---|---|---|
+| 0 | M | MMU enable |
+| 1 | A | Alignment check enable |
+| 2 | C | Data cache enable |
+| 12 | I | Instruction cache enable |
+
+#### Interview answer
+
+General-purpose registers store data, addresses, function arguments and intermediate results. System registers control CPU behaviour, including MMU, cache, exception handling, security and virtualization. In AArch64, system registers are accessed using `MRS` and `MSR` instructions, subject to privilege-level restrictions.
 
 ### Do ARM64 registers contain data or addresses? {E}
 **Short answer:** Both. X0–X30 hold 64-bit values; instructions determine whether those bits represent data or an address. Writing Wn zeroes the upper 32 bits of Xn.
