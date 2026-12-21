@@ -223,54 +223,41 @@ bool pop(uint8_t *out)
 **Full or empty?** With `head = 7` and `tail = 0`, the next write would wrap to 0, so the seven usable slots are full. Equal indices mean empty. A second producer could choose the same slot, breaking this design.
 
 ### Implement a ring buffer that overwrites the oldest data when full. {M}
-**Short answer:** When the buffer is full, a new item is still written at the head position and the oldest item is discarded by advancing the tail (or by keeping only a head index and a count). The buffer therefore always holds the most recent N items, which is exactly what logging and 'last N samples' buffers need.
+
+Keep the index of the oldest sample and a count. When all three slots are occupied, the next write lands on the oldest slot. Advance `first` so the next read returns the oldest surviving sample.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Full A   B   C → Push D Replace A → Read order B   C   D" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Full</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">A   B   C</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Push D</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Replace A</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Read order</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">B   C   D</text></g></svg></div>
 
 ```c
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 
-#define LOG_SIZE 64u                                   /* power of two */
-typedef struct { int16_t buf[LOG_SIZE]; uint32_t head, count; } log_ring_t;
+static uint8_t samples[3];
+static unsigned first, count;
 
-void log_push(log_ring_t *r, int16_t v)
+bool append(uint8_t sample)
 {
-    r->buf[r->head] = v;
-    r->head = (r->head + 1u) & (LOG_SIZE - 1u);
-    if (r->count < LOG_SIZE) r->count++;              /* once full, the oldest entry is overwritten */
+    unsigned slot = (first + count) % 3;
+    samples[slot] = sample;
+    if (count == 3) {
+        first = (first + 1) % 3;
+        return true;  // Lost an old sample
+    }
+    ++count;
+    return false;
 }
 
-/* i = 0 is the oldest entry still stored */
-bool log_get(const log_ring_t *r, uint32_t i, int16_t *v)
+bool take(uint8_t *out)
 {
-    if (i >= r->count) return false;
-    uint32_t oldest = (r->head - r->count) & (LOG_SIZE - 1u);
-    *v = r->buf[(oldest + i) & (LOG_SIZE - 1u)];
+    if (!count) return false;
+    *out = samples[first];
+    first = (first + 1) % 3;
+    --count;
     return true;
 }
 ```
 
-**Points:** used for "last N samples" (oscilloscope pre-trigger buffers, moving averages) and crash logs ("last N events before the fault", often kept in a `.noinit` RAM section). The oldest index is derived from `head` and `count`. If a separate reader consumes concurrently, overwriting means the writer also moves the reader's tail, which needs a lock or a sequence counter.
-
-**Dry run (N = 3):** write 1, 2, 3 → [1 2 3] full; write 4 → overwrite the oldest → contents in order 2, 3, 4; write 5 → 3, 4, 5.
-
-**Reading out in chronological order:** the oldest element is at `(head - count) mod N`; iterate `count` elements from there.
-
-**Overwrite vs reject**
-
-| Policy | Use |
-|---|---|
-| Overwrite oldest | event logs, crash history, pre-trigger capture, telemetry where the latest data matters most |
-| Reject newest (return "full") | commands, protocol messages, anything that must not silently lose data |
-
-**Concurrency caveat:** in overwrite mode the producer also moves the tail, so the producer and consumer both write the tail — the lock-free SPSC guarantee no longer holds. Options: a short critical section around reads, a sequence number per entry so the reader can detect that it was overwritten, or have the reader copy the whole buffer snapshot while the writer is paused.
-
-**Crash-log trick:** place the buffer in a `.noinit` RAM section (not zeroed at reset) with a magic number, so after a watchdog reset the firmware can dump the last events that happened before the crash.
-
-#### Overwrite example
-
-Capacity 4; insert 10,20,30,40. The next insert 50 overwrites 10 and advances the write index. The logical sequence is now 20,30,40,50. The oldest physical index is (head-count) modulo capacity, not always index zero.
-
-This is appropriate for diagnostic history where recent records matter most, but not for a command stream that must preserve every message. Protect head, count and data access together if read concurrently. An overwrite-capable SPSC queue cannot simply let the producer update the consumer-owned tail without revisiting the concurrency protocol.
+**Trace.** After D arrives, physical memory holds D, B, C. Reading from index 1 yields B, C, D. This policy suits recent sensor history. Serialize both calls if shared because both can change `first` and `count`.
 
 ### Implement a blocking producer-consumer ring buffer (mutex + condition variable). {M}
 **Short answer:** Protect the buffer with a mutex and use two condition variables: producers wait on `not_full` while the buffer is full, consumers wait on `not_empty` while it is empty. After a put, signal `not_empty`; after a get, signal `not_full`. Always wait inside a `while` loop that re-checks the condition after waking.
