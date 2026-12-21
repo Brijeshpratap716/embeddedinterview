@@ -1592,48 +1592,326 @@ dma_unmap_single(dev, dma, len, DMA_FROM_DEVICE);
 For persistent streaming mappings, dma_sync_single_for_cpu and dma_sync_single_for_device bracket ownership changes instead of unmapping each time. Do not let independent objects share cache lines inappropriately with DMA buffers on a non-coherent target. For coherent descriptors, publish fields before the device ownership flag with an appropriate barrier; coherence does not itself guarantee ordering or safe simultaneous modification.
 
 ### What is ARM GIC? {M}
-**Short answer:** The Generic Interrupt Controller routes and prioritizes interrupts. GICv3 uses a distributor, redistributors and CPU interfaces; an interrupt handler acknowledges and completes interrupts.
 
-<div style="max-width:660px;margin:12px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 100" width="100%" role="img" aria-label="Peripheral: IRQ to GIC: Route / priority to CPU: Exception handler" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="10" y="12" width="196.66666666666666" height="68" rx="9" fill="#dbeafe" stroke="#2563eb"/><text x="108.33333333333333" y="36" font-size="13" font-weight="600" fill="#172554">Peripheral</text><text x="108.33333333333333" y="56" font-size="11" fill="#334155">IRQ</text><path d="M209.66666666666666 46 h18 m-6 -5 l6 5 -6 5" fill="none" stroke="#64748b" stroke-width="2"/><rect x="231.66666666666666" y="12" width="196.66666666666666" height="68" rx="9" fill="#dcfce7" stroke="#15803d"/><text x="330" y="36" font-size="13" font-weight="600" fill="#172554">GIC</text><text x="330" y="56" font-size="11" fill="#334155">Route / priority</text><path d="M431.3333333333333 46 h18 m-6 -5 l6 5 -6 5" fill="none" stroke="#64748b" stroke-width="2"/><rect x="453.3333333333333" y="12" width="196.66666666666666" height="68" rx="9" fill="#dbeafe" stroke="#2563eb"/><text x="551.6666666666666" y="36" font-size="13" font-weight="600" fill="#172554">CPU</text><text x="551.6666666666666" y="56" font-size="11" fill="#334155">Exception handler</text></svg></div>
+#### 1. What is GIC?
+
+**GIC (Generic Interrupt Controller)** is a hardware component in ARM-based systems that receives interrupts from peripherals and routes them to appropriate CPU cores based on priority, configuration and security state.
+
+Its responsibilities include:
+
+- Interrupt detection and distribution.
+- Interrupt prioritization.
+- Interrupt masking and enabling.
+- Multicore interrupt routing.
+- Secure and Non-secure interrupt management.
+
+#### 2. GICv3 Architecture
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">UART</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">GPIO</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">DMA</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">GIC Distributor</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Local Timer 0 → Redistributor 0</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Local Timer 1 → Redistributor 1</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Redistributor 2</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU Interface 0</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU Interface 1</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU Interface 2</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU 0</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU 1</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU 2</div></div></div>
+
+##### A. Distributor (GICD)
+
+Generally, one Distributor per GIC.
+
+- Receives shared peripheral interrupts.
+- Configures interrupt priority.
+- Enables or disables interrupts.
+- Selects the target CPU core.
+- Configures interrupt security groups.
+
+##### B. Redistributor (GICR)
+
+One Redistributor per CPU core.
+
+- Manages CPU-specific interrupts (SGI and PPI).
+- Manages LPIs when supported.
+- Handles interrupt delivery associated with CPU power states.
+- Forwards interrupts toward the corresponding CPU interface.
+
+##### C. CPU Interface (ICC)
+
+Each CPU has its own CPU interface.
+
+- Applies priority filtering.
+- Signals IRQ or FIQ to the CPU.
+- Provides the interrupt ID.
+- Handles interrupt acknowledgement and completion.
+
+In GICv3, the CPU interface is typically accessed using system registers.
+
+##### D. Interrupt Translation Service (ITS)
+
+An optional component that translates message-signalled interrupts into LPIs.
+
+Commonly used by PCIe devices supporting MSI/MSI-X.
+
+#### 3. Types of interrupts
+
+| Type | Full form | Standard interrupt ID | Example |
+|---|---|---|---|
+| SGI | Software Generated Interrupt | 0–15 | Interprocessor interrupt |
+| PPI | Private Peripheral Interrupt | 16–31 | CPU-local timer |
+| SPI | Shared Peripheral Interrupt | 32–1019 | UART, GPIO, DMA |
+| LPI | Locality-specific Peripheral Interrupt | 8192 onwards | PCIe MSI/MSI-X |
+
+[GICv3.1](https://documentation-service.arm.com/static/68077c770887e84c5ae973da) also supports additional extended PPI and SPI ranges.
+
+##### SGI — Software Generated Interrupt
+
+One CPU generates an interrupt for another CPU.
 
 ```asm
-MRS X0, ICC_IAR1_EL1 // acknowledge Group 1
-// handle valid interrupt
-MSR ICC_EOIR1_EL1, X0 // end priority
+MSR ICC_SGI1R_EL1, X0
 ```
 
-**1. Interrupt path:** A peripheral asserts an interrupt. The GIC decides its priority and target CPU. The CPU receives an IRQ exception if permitted.
+Example — CPU0 requests CPU1 to reschedule a task.
 
-**2. GICv3 components**
+##### PPI — Private Peripheral Interrupt
 
-| Component | Role |
+An interrupt associated with a specific CPU.
+
+Example — CPU0's local architectural timer generates an interrupt for CPU0.
+
+##### SPI — Shared Peripheral Interrupt
+
+A peripheral interrupt that can be routed to a configured CPU.
+
+Example — UART interrupt routed to CPU2.
+
+##### LPI — Locality-specific Peripheral Interrupt
+
+A message-signalled interrupt typically generated through memory writes.
+
+Example — PCIe NVMe completion interrupt.
+
+#### 4. Important GICv3 registers
+
+##### Distributor registers
+
+| Register | Purpose |
 |---|---|
-| Distributor | Configures shared peripheral interrupts |
-| Redistributor | Per-core interrupt configuration |
-| CPU interface | Acknowledge, prioritize and signal completion |
+| `GICD_CTLR` | Enable Distributor and interrupt groups |
+| `GICD_ISENABLERn` | Enable interrupts |
+| `GICD_ICENABLERn` | Disable interrupts |
+| `GICD_ISPENDRn` | Set or read pending state |
+| `GICD_ICPENDRn` | Clear pending state |
+| `GICD_IPRIORITYRn` | Configure interrupt priority |
+| `GICD_IROUTERn` | Select target CPU affinity for SPI |
+| `GICD_ICFGRn` | Configure edge or level triggering |
+| `GICD_IGROUPRn` | Configure interrupt group |
+| `GICD_IGRPMODRn` | Configure interrupt group modifier |
 
-**3. Interrupt classes:** SGIs support interprocessor signaling; PPIs are private to a CPU; SPIs are shared peripheral interrupts.
+##### Redistributor registers
 
-**4. Handler:** Acknowledge the interrupt, service its source, then signal end of interrupt. Depending on configuration, a separate deactivate operation is required. Linux normally handles these details via its IRQ subsystem.
+| Register | Purpose |
+|---|---|
+| `GICR_WAKER` | Manage Redistributor sleep/wake state |
+| `GICR_ISENABLER0` | Enable SGIs and PPIs |
+| `GICR_IPRIORITYRn` | Configure SGI/PPI priority |
+| `GICR_TYPER` | Identify CPU affinity and capabilities |
 
-**Interview takeaway:** The GIC routes and prioritizes interrupts; the device driver handles the interrupt source.
+##### CPU interface registers
 
-#### End-to-end interrupt flow in Linux
+| Register | Purpose |
+|---|---|
+| `ICC_SRE_EL1` | Enable system register interface |
+| `ICC_PMR_EL1` | Priority mask |
+| `ICC_IAR1_EL1` | Acknowledge interrupt and obtain INTID |
+| `ICC_EOIR1_EL1` | Signal end of interrupt / priority drop |
+| `ICC_DIR_EL1` | Explicitly deactivate interrupt |
+| `ICC_IGRPEN1_EL1` | Enable Group 1 interrupts |
+| `ICC_SGI1R_EL1` | Generate software interrupt |
 
-Assume an I2C-connected touch controller asserts a GPIO interrupt. The GPIO controller may route or cascade that interrupt through a parent interrupt controller; the GIC presents the relevant interrupt to the CPU.
+#### 5. How interrupt routing works — UART example
 
-```text
-Peripheral IRQ -> GPIO / interrupt routing -> GIC
-    -> CPU exception vector -> Linux IRQ subsystem
-    -> device driver's registered handler
-    -> acknowledge device and complete interrupt
+Suppose:
+
+- UART interrupt ID = 45.
+- Target CPU = CPU2.
+- Linux running at EL1.
+- A 64-bit user application running at EL0.
+
+##### Step 1 — Configure the Distributor
+
+Illustrative pseudocode, assuming CPU2 has affinity value 2.
+
+```c
+GICD_IROUTER[45] = 2;          // Route to CPU2
+
+GICD_IPRIORITYR[45] = 0x80;    // Set priority
+
+GICD_ISENABLER[1] = (1U << 13); // Enable INTID 45
 ```
 
-GICv3's distributor handles shared interrupt configuration, redistributors hold per-processor SGI/PPI configuration and related state, and CPU system-register interfaces handle acknowledgement and priority operations. For MSI-based devices, an ITS can translate device/event identifiers to LPIs when that facility is implemented.
+Why bit 13?
 
-A level-triggered device interrupt generally requires its source to be serviced or deasserted before it is allowed to retrigger. Otherwise, repeated interrupts may occur even after end-of-interrupt at the GIC. Read /proc/interrupts to examine interrupt counts and CPU distribution, and inspect the device's own status registers when diagnosing missing or repeated interrupts.
+```c
+Register_index = 45 / 32;  // 1
+Bit_position   = 45 % 32;  // 13
+```
 
-The raw assembly illustration assumes a valid acknowledged interrupt and a suitable GIC configuration; spurious INTIDs and split EOI/deactivate mode require their documented handling. Ordinary Linux device drivers use request_irq or request_threaded_irq instead of manipulating the GIC directly.
+##### Step 2 — UART receives data
+
+UART asserts its interrupt line.
+
+UART → GIC Distributor → Redistributor 2 → CPU Interface 2 → CPU2
+
+##### Step 3 — CPU receives IRQ
+
+Assuming the interrupt is enabled, unmasked and routed to EL1, the CPU:
+
+- Saves the return address in `ELR_EL1`.
+- Saves PSTATE in `SPSR_EL1`.
+- Jumps to the IRQ vector.
+
+```asm
+PC = VBAR_EL1 + 0x480
+```
+
+The offset is `0x480` because the IRQ occurred while executing at a lower EL in AArch64.
+
+##### Step 4 — Read interrupt ID
+
+```asm
+MRS X0, ICC_IAR1_EL1
+```
+
+Suppose:
+
+```asm
+X0 = 45
+```
+
+Linux now knows which hardware interrupt occurred.
+
+##### Step 5 — Execute device interrupt handler
+
+Simplified pseudocode:
+
+```c
+void irq_handler(void)
+{
+    uint32_t intid = read_IAR();
+
+    switch (intid)
+    {
+        case 45:
+            uart_isr();
+            break;
+
+        case 46:
+            gpio_isr();
+            break;
+    }
+
+    write_EOIR(intid);
+}
+```
+
+Actual Linux uses IRQ domains and registered interrupt handlers.
+
+The UART driver services the peripheral and clears the interrupt condition.
+
+##### Step 6 — Signal interrupt completion
+
+```asm
+MSR ICC_EOIR1_EL1, X0
+```
+
+Depending on the configured [EOI mode](https://documentation-service.arm.com/static/68077c770887e84c5ae973da):
+
+- **EOImode = 0** — Priority drop and deactivation.
+- **EOImode = 1** — Priority drop followed by separate deactivation using `ICC_DIR_EL1`.
+
+##### Step 7 — Return from interrupt
+
+```asm
+ERET
+```
+
+CPU restores the saved execution state and resumes execution.
+
+#### 6. Interrupt states in GIC
+
+| State | Meaning |
+|---|---|
+| Inactive | No interrupt pending or being serviced |
+| Pending | Interrupt waiting for acknowledgement |
+| Active | CPU has acknowledged the interrupt |
+| Active and Pending | Interrupt is active and another request is pending |
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Inactive</div></div><div style="font-weight:600;padding:3px">↓ Interrupt asserted</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Pending</div></div><div style="font-weight:600;padding:3px">↓ CPU acknowledges</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Active</div></div><div style="font-weight:600;padding:3px">↓ Deactivation</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Inactive</div></div></div>
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Active</div></div><div style="font-weight:600;padding:3px">↓ New request</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Active and Pending</div></div><div style="font-weight:600;padding:3px">↓ Deactivation</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Pending</div></div></div>
+
+#### 7. Interrupt priority and masking
+
+In GIC, **a lower numerical priority value indicates higher priority.**
+
+| Interrupt | Priority | Relative priority |
+|---|---|---|
+| Timer | 0x10 | Highest |
+| UART | 0x40 | Medium |
+| GPIO | 0x80 | Lowest |
+
+Suppose:
+
+```asm
+MOV X0, #0x60
+MSR ICC_PMR_EL1, X0
+```
+
+| Interrupt | Result |
+|---|---|
+| Timer (0x10) | Allowed |
+| UART (0x40) | Allowed |
+| GPIO (0x80) | Masked |
+
+Other interrupt enable and masking conditions must also permit delivery.
+
+#### 8. Secure and Non-secure interrupt routing
+
+GICv3 supports three interrupt groups when operating with two security states.
+
+| Interrupt group | Typical usage |
+|---|---|
+| Group 0 | Secure monitor interrupts |
+| Group 1 Secure | OP-TEE interrupts |
+| Group 1 Non-secure | Linux and Android interrupts |
+
+For example, in a TrustZone-based secure touch implementation:
+
+- Normal touch interrupts are handled by Linux.
+- Secure touch interrupts can be configured for Secure World handling.
+- GIC security configuration and firmware routing determine where the interrupt is delivered.
+
+`SCR_EL3` and `HCR_EL2` also influence exception routing between exception levels.
+
+#### 9. GICv2 vs GICv3 vs GICv4
+
+| Feature | GICv2 | GICv3 | GICv4 |
+|---|---|---|---|
+| CPU targeting | Up to 8 CPU interfaces | Affinity-based | Affinity-based |
+| Redistributor | No | Yes | Yes |
+| CPU interface | Memory-mapped | System registers | System registers |
+| SPI routing | `GICD_ITARGETSR` | `GICD_IROUTER` | `GICD_IROUTER` |
+| ITS and LPI | No | Supported | Supported |
+| Virtualization | Supported | Improved | Direct virtual LPI injection |
+
+#### 10. GIC vs Exception Vector Table
+
+| GIC | Exception Vector Table |
+|---|---|
+| Hardware interrupt controller | Executable code in memory |
+| Decides which CPU receives an interrupt | Determines where exception execution starts |
+| Manages priorities and masking | Provides exception entry points |
+| Provides hardware interrupt ID | Transfers control to handler code |
+
+#### Interview answer
+
+GIC is ARM's hardware interrupt controller responsible for interrupt distribution, prioritization and routing across multiple CPU cores. GICv3 consists of a Distributor, per-core Redistributors, CPU interfaces and an optional ITS.
+
+When a peripheral generates an interrupt, the GIC routes it to the configured CPU. The CPU enters the exception vector, reads the interrupt ID from `ICC_IAR1_EL1`, executes the corresponding handler, signals interrupt completion through `ICC_EOIR1_EL1` and returns using `ERET`.
 
 ### What is TrustZone? {M}
 
