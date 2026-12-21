@@ -537,3 +537,537 @@ The gateway ECU enables communication between different vehicle networks. Actual
 - **CAN FD** provides higher bandwidth and larger payloads than Classical CAN.
 - **FlexRay** provides deterministic, time-triggered communication with optional redundancy.
 - **Automotive Ethernet** provides high-bandwidth communication for cameras, ADAS, infotainment and modern vehicle computing architectures.
+
+### What is UDS (Unified Diagnostic Services)? Explain diagnostic sessions, DTCs and commonly used service IDs. {M}
+
+**UDS (Unified Diagnostic Services)** is an application-layer diagnostic communication protocol defined by **[ISO 14229](https://www.iso.org/standard/87962.html)** that allows an external diagnostic tester to communicate with automotive Electronic Control Units (ECUs).
+
+It is used for:
+
+- ECU fault detection and diagnosis.
+- Reading and clearing Diagnostic Trouble Codes (DTCs).
+- ECU firmware updates.
+- Reading sensor values.
+- ECU configuration and calibration.
+- Actuator testing.
+- Reading vehicle identification information.
+
+#### 1. UDS Architecture
+
+UDS follows a **client-server architecture**, where the diagnostic tester acts as a client and the ECU acts as a server.
+
+<img src="/static/uds-architecture.svg" style="width:100%;max-width:480px;height:auto" alt="Diagnostic tester communicates via the OBD-II connector and vehicle network with four ECUs">
+
+UDS can operate over different communication networks.
+
+| Protocol | Standard |
+|---|---|
+| UDS Application Layer | ISO 14229-1 |
+| UDS over CAN | ISO 14229-3 |
+| ISO-TP | ISO 15765-2 |
+| Diagnostics over IP (DoIP) | ISO 13400 |
+| UDS over FlexRay | ISO 14229-4 |
+
+##### UDS Protocol Stack over CAN
+
+<img src="/static/uds-stack.svg" style="width:100%;max-width:480px;height:auto" alt="UDS over ISO-TP, CAN controller, transceiver and differential bus">
+
+UDS defines **what diagnostic operation needs to be performed**, while ISO-TP handles segmentation and reassembly of diagnostic messages over CAN.
+
+---
+
+#### 2. What is a UDS Service ID (SID)?
+
+A Service Identifier (SID) is a one-byte value that identifies the diagnostic operation requested by the tester.
+
+##### Request format
+
+| Service ID | Sub-function (optional) | Data (optional) |
+|---|---|---|
+
+##### Positive response format
+
+| Response SID | Response Parameters | Data |
+|---|---|---|
+
+The positive response SID is generally calculated as:
+
+```c
+Positive_Response_SID = Request_SID + 0x40;
+```
+
+##### Example
+
+Suppose a diagnostic tester wants to read the Vehicle Identification Number (VIN).
+
+```text
+Request  : 22 F1 90
+Response : 62 F1 90 57 56 57 ...
+```
+
+| Byte | Meaning |
+|---|---|
+| `0x22` | ReadDataByIdentifier |
+| `0xF190` | VIN Data Identifier |
+| `0x62` | Positive response SID |
+| Remaining bytes | VIN data |
+
+Here, `0xF190` is called a **DID (Data Identifier)**.
+
+A DID is a 16-bit identifier used to identify a particular data item inside an ECU.
+
+All message examples below show UDS application-layer bytes without CAN headers or ISO-TP framing.
+
+---
+
+#### 3. What are Diagnostic Sessions?
+
+A diagnostic session determines which diagnostic services and functionalities are available inside an ECU at a particular time.
+
+UDS uses the **DiagnosticSessionControl service (`0x10`)** to switch between diagnostic sessions.
+
+##### Types of Diagnostic Sessions
+
+| Session | Sub-function | Request | Purpose |
+|---|---|---|---|
+| Default Session | `0x01` | `10 01` | Normal ECU operation |
+| Programming Session | `0x02` | `10 02` | Firmware programming |
+| Extended Diagnostic Session | `0x03` | `10 03` | Advanced diagnostics |
+| Safety System Diagnostic Session | `0x04` | `10 04` | Specialized safety-system diagnostics, where supported |
+
+##### A. Default Session (0x01)
+
+An ECU normally enters the default diagnostic session after power-on or reset.
+
+It generally supports basic diagnostic operations.
+
+- Reading ECU identification.
+- Reading DTCs.
+- Reading basic sensor information.
+- Switching diagnostic sessions.
+
+```text
+Request  : 10 01
+Response : 50 01 00 32 01 F4
+```
+
+##### B. Programming Session (0x02)
+
+The programming session is used for ECU firmware updates and reprogramming.
+
+Typical operations include:
+
+- Flash memory erasing.
+- Firmware downloading.
+- Firmware verification.
+- ECU reset.
+
+```text
+Request  : 10 02
+Response : 50 02 00 32 01 F4
+```
+
+Additional authorization and programming conditions may be required.
+
+##### C. Extended Diagnostic Session (0x03)
+
+The extended diagnostic session provides access to advanced diagnostic functionalities.
+
+Typical operations include:
+
+- Actuator testing.
+- ECU calibration.
+- Advanced sensor monitoring.
+- Routine execution.
+- ECU configuration.
+
+```text
+Request  : 10 03
+Response : 50 03 00 32 01 F4
+```
+
+##### Diagnostic Session Transition
+
+<img src="/static/uds-sessions.svg" style="width:100%;max-width:480px;height:auto" alt="Default to extended to programming sessions and return paths after timeout or reset">
+
+The exact session transitions and permitted services depend on the ECU manufacturer's configuration.
+
+##### Understanding the session response
+
+Consider the following positive response.
+
+```text
+50 03 00 32 01 F4
+```
+
+| Bytes | Meaning |
+|---|---|
+| `50` | Positive response to service `0x10` |
+| `03` | Extended diagnostic session |
+| `00 32` | P2Server_max = 50 ms |
+| `01 F4` | P2*Server_max = 500 × 10 ms = 5000 ms |
+
+- **P2:** Maximum normal server response time.
+- **P2\*:** Extended server response time after a Response Pending indication.
+- **S3:** Session inactivity timeout.
+
+These timing values are illustrative and ECU-dependent.
+
+---
+
+#### 4. What is Tester Present (0x3E)?
+
+When an ECU enters a non-default diagnostic session, it generally starts an S3 session timer.
+
+If the ECU does not receive diagnostic communication within the configured timeout, it returns to the default session.
+
+To prevent this, the tester periodically sends a **[TesterPresent](https://www.autosar.org/fileadmin/standards/R26-11/CP/AUTOSAR_CP_SWS_DiagnosticCommunicationManager.pdf#page=198)** request.
+
+```text
+Request  : 3E 00
+Response : 7E 00
+```
+
+##### Example
+
+Assume:
+
+- S3 timeout = 5 seconds.
+- TesterPresent interval = 2 seconds.
+
+<img src="/static/uds-present.svg" style="width:100%;max-width:480px;height:auto" alt="TesterPresent every two seconds maintains the session until five seconds of inactivity">
+
+The tester can also send `3E 80` to suppress the positive response and reduce communication traffic.
+
+---
+
+#### 5. What is a DTC (Diagnostic Trouble Code)?
+
+A Diagnostic Trouble Code is a code generated by an ECU when it detects a fault or abnormal condition in a vehicle system.
+
+##### Examples
+
+| DTC | Description |
+|---|---|
+| P0300 | Random or multiple cylinder misfire |
+| P0128 | Coolant temperature below thermostat regulating temperature |
+| P0171 | System too lean — Bank 1 |
+| P0420 | Catalyst system efficiency below threshold — Bank 1 |
+| U0100 | Lost communication with ECM/PCM |
+
+##### DTC Categories
+
+| Prefix | System |
+|---|---|
+| P | Powertrain |
+| B | Body |
+| C | Chassis |
+| U | Network communication |
+
+These prefixes represent commonly used SAE/OBD-style DTCs. UDS also supports manufacturer-specific DTC formats.
+
+##### How a DTC is generated
+
+<img src="/static/uds-fault.svg" style="width:100%;max-width:480px;height:auto" alt="A disconnected temperature sensor triggers monitoring, confirmation, DTC storage and retrieval">
+
+1. The ECU periodically monitors the temperature sensor.
+2. The sensor reading goes outside the valid range.
+3. Diagnostic software detects a possible fault.
+4. Debouncing logic determines whether the fault persists.
+5. The ECU updates the DTC status and stores fault information according to its configuration.
+6. A diagnostic tester reads the stored DTC.
+
+##### Illustrative embedded C code
+
+```c
+#define SENSOR_MIN     100
+#define SENSOR_MAX     4000
+#define FAULT_LIMIT    5
+
+static uint8_t fault_count = 0;
+
+void Monitor_TemperatureSensor(void)
+{
+    uint16_t adc = Read_ADC();
+
+    if (adc < SENSOR_MIN || adc > SENSOR_MAX)
+    {
+        if (fault_count < FAULT_LIMIT)
+        {
+            fault_count++;
+
+            if (fault_count == FAULT_LIMIT)
+            {
+                Store_DTC(0x123456);
+            }
+        }
+    }
+    else
+    {
+        fault_count = 0;
+    }
+}
+```
+
+Here, the ECU stores a fault after five consecutive invalid readings to avoid reporting temporary disturbances as persistent faults.
+
+In AUTOSAR, the Diagnostic Event Manager (DEM) typically handles event processing, debouncing, DTC status and fault storage.
+
+---
+
+#### 6. DTC Status Byte
+
+A common UDS DTC record contains:
+
+- 3 bytes of DTC information.
+- 1 byte of DTC status.
+
+Each bit of the [status byte](https://www.autosar.org/fileadmin/standards/R20-11/AP/AUTOSAR_SWS_Diagnostics.pdf#page=25) represents a particular fault condition.
+
+| Bit | Mask | Status | Meaning |
+|---|---|---|---|
+| 0 | `0x01` | testFailed | Latest test failed |
+| 1 | `0x02` | testFailedThisOperationCycle | Failed during current operation cycle |
+| 2 | `0x04` | pendingDTC | Fault is pending |
+| 3 | `0x08` | confirmedDTC | Fault is confirmed |
+| 4 | `0x10` | testNotCompletedSinceLastClear | Test has not completed since clearing |
+| 5 | `0x20` | testFailedSinceLastClear | Test failed since clearing |
+| 6 | `0x40` | testNotCompletedThisOperationCycle | Test has not completed during current cycle |
+| 7 | `0x80` | warningIndicatorRequested | Warning indicator requested |
+
+##### Example
+
+Suppose the DTC status byte is `0x2F`.
+
+```c
+0x2F = 0010 1111
+```
+
+| Bit | Status |
+|---|---|
+| Bit 0 | Test failed |
+| Bit 1 | Failed during current cycle |
+| Bit 2 | Pending DTC |
+| Bit 3 | Confirmed DTC |
+| Bit 5 | Failed since last clear |
+
+##### Checking DTC status in C
+
+```c
+#define DTC_TEST_FAILED  (1U << 0)
+#define DTC_PENDING      (1U << 2)
+#define DTC_CONFIRMED    (1U << 3)
+
+uint8_t status = 0x2F;
+
+if (status & DTC_CONFIRMED)
+{
+    printf("Confirmed DTC\n");
+}
+```
+
+---
+
+#### 7. Commonly Used UDS Service IDs
+
+| SID | Positive Response | Service Name | Purpose |
+|---|---|---|---|
+| `0x10` | `0x50` | DiagnosticSessionControl | Change diagnostic session |
+| `0x11` | `0x51` | ECUReset | Reset ECU |
+| `0x14` | `0x54` | ClearDiagnosticInformation | Clear DTCs |
+| `0x19` | `0x59` | ReadDTCInformation | Read DTCs |
+| `0x22` | `0x62` | ReadDataByIdentifier | Read ECU data |
+| `0x23` | `0x63` | ReadMemoryByAddress | Read permitted memory |
+| `0x27` | `0x67` | SecurityAccess | Authorize protected operations |
+| `0x28` | `0x68` | CommunicationControl | Control network communication |
+| `0x29` | `0x69` | Authentication | Authenticate diagnostic clients |
+| `0x2E` | `0x6E` | WriteDataByIdentifier | Write ECU data |
+| `0x2F` | `0x6F` | InputOutputControlByIdentifier | Control inputs and outputs |
+| `0x31` | `0x71` | RoutineControl | Execute ECU routines |
+| `0x34` | `0x74` | RequestDownload | Initiate data download to ECU |
+| `0x35` | `0x75` | RequestUpload | Initiate data upload from ECU |
+| `0x36` | `0x76` | TransferData | Transfer data blocks |
+| `0x37` | `0x77` | RequestTransferExit | Complete data transfer |
+| `0x3E` | `0x7E` | TesterPresent | Maintain diagnostic session |
+| `0x85` | `0xC5` | ControlDTCSetting | Enable or disable DTC setting |
+
+[Service availability](https://help.jifeline.net/hc/en-gb/articles/4402037815442-UDS-Protocol-Guide) depends on the ECU implementation, [active session](https://uds.readthedocs.io/en/latest/pages/knowledge_base/service.html) and authorization level.
+
+---
+
+#### 8. Common UDS Request and Response Examples
+
+##### A. Read ECU VIN — Service 0x22
+
+```text
+Request  : 22 F1 90
+Response : 62 F1 90 57 56 57 ...
+```
+
+Reads the vehicle's identification number.
+
+##### B. Read Confirmed DTCs — Service 0x19
+
+```text
+Request  : 19 02 08
+Response : 59 02 FF 12 34 56 2F
+```
+
+| Bytes | Meaning |
+|---|---|
+| `19` | ReadDTCInformation |
+| `02` | ReportDTCByStatusMask |
+| `08` | Confirmed DTC status mask |
+| `59` | Positive response |
+| `FF` | Supported DTC status bits in this example |
+| `12 34 56` | Three-byte DTC |
+| `2F` | DTC status byte |
+
+The response can contain [multiple DTC records](https://floatingecu.com/reference/uds-0x19-read-dtc-information).
+
+##### C. Clear DTCs — Service 0x14
+
+```text
+Request  : 14 FF FF FF
+Response : 54
+```
+
+`FF FF FF` represents the all-DTC group.
+
+Clearing a DTC does not repair the underlying fault. If the fault persists, the ECU may detect and store it again.
+
+##### D. ECU Reset — Service 0x11
+
+```text
+Request  : 11 01
+Response : 51 01
+```
+
+| Sub-function | Description |
+|---|---|
+| `0x01` | Hard Reset |
+| `0x02` | Key Off On Reset |
+| `0x03` | Soft Reset |
+
+---
+
+#### 9. What is a Negative Response Code (NRC)?
+
+When an ECU cannot successfully execute a diagnostic request, it may send a negative response explaining the reason.
+
+##### Negative response format
+
+| Byte 1 | Byte 2 | Byte 3 |
+|---|---|---|
+| `0x7F` | Requested SID | NRC |
+
+##### Example
+
+```text
+Request  : 22 F1 90
+Response : 7F 22 31
+```
+
+| Byte | Meaning |
+|---|---|
+| `0x7F` | Negative response |
+| `0x22` | Requested service |
+| `0x31` | Request out of range |
+
+##### Common Negative Response Codes
+
+| NRC | Meaning |
+|---|---|
+| `0x10` | General Reject |
+| `0x11` | Service Not Supported |
+| `0x12` | Sub-function Not Supported |
+| `0x13` | Incorrect Message Length or Invalid Format |
+| `0x21` | Busy Repeat Request |
+| `0x22` | Conditions Not Correct |
+| `0x24` | Request Sequence Error |
+| `0x31` | Request Out Of Range |
+| `0x33` | Security Access Denied |
+| `0x35` | Invalid Key |
+| `0x36` | Exceeded Number Of Attempts |
+| `0x37` | Required Time Delay Not Expired |
+| `0x78` | Response Pending |
+| `0x7E` | Sub-function Not Supported In Active Session |
+| `0x7F` | Service Not Supported In Active Session |
+
+##### Why is NRC 0x78 important?
+
+Suppose an ECU needs two seconds to complete a diagnostic routine, but its configured P2 response time is 50 ms.
+
+The ECU can send a Response Pending message before the timeout.
+
+<img src="/static/uds-pending.svg" style="width:100%;max-width:480px;height:auto" alt="ECU responds with NRC 0x78 before returning the final routine result">
+
+This informs the tester that the request is still being processed and that it should wait according to the extended response timing.
+
+---
+
+#### 10. How UDS Works in AUTOSAR
+
+In AUTOSAR Classic, diagnostic functionality is primarily handled by the **DCM and DEM modules**.
+
+<img src="/static/uds-autosar.svg" style="width:100%;max-width:480px;height:auto" alt="CAN driver, CanIf, CanTp and PduR route diagnostics to DCM, which connects to DEM and RTE">
+
+| Module | Responsibility |
+|---|---|
+| CAN Driver | Access CAN hardware |
+| CanIf | CAN hardware abstraction |
+| CanTp | ISO-TP segmentation and reassembly |
+| PduR | Route diagnostic messages |
+| DCM | Process UDS requests and generate responses |
+| DEM | Manage diagnostic events and DTCs |
+| NvM | Manage persistent fault storage |
+| RTE | Interface with application components |
+| SWC | Monitor application-specific faults |
+
+##### Difference between DCM and DEM
+
+| Feature | DCM | DEM |
+|---|---|---|
+| Full form | Diagnostic Communication Manager | Diagnostic Event Manager |
+| Main purpose | Diagnostic communication | Fault management |
+| Handles UDS requests | Yes | Through DCM |
+| Manages sessions | Yes | No |
+| Manages DTC status | No | Yes |
+| Fault debouncing | No | Yes, when configured |
+| Manages fault memory | No | Yes |
+
+For example, when a tester sends service `0x19`, DCM receives the request, retrieves the relevant DTC information from DEM and sends the response back to the tester.
+
+---
+
+#### 11. Difference between SID, DID, DTC and NRC
+
+| Term | Full Form | Size | Example |
+|---|---|---|---|
+| SID | Service Identifier | 1 byte | `0x22` |
+| DID | Data Identifier | 2 bytes | `0xF190` |
+| DTC | Diagnostic Trouble Code | Typically 3 bytes in UDS | `0x123456` |
+| NRC | Negative Response Code | 1 byte | `0x78` |
+
+#### Short interview answer
+
+UDS is an ISO 14229 application-layer protocol used for ECU diagnostics, fault management, configuration and firmware programming.
+
+It supports diagnostic sessions such as Default, Extended and Programming sessions. DTCs identify detected vehicle faults, while service IDs specify diagnostic operations.
+
+The most important service IDs to remember are:
+
+- `0x10` — Diagnostic Session Control
+- `0x11` — ECU Reset
+- `0x14` — Clear DTCs
+- `0x19` — Read DTCs
+- `0x22` — Read Data
+- `0x27` — Security Access
+- `0x2E` — Write Data
+- `0x31` — Routine Control
+- `0x34` — Request Download
+- `0x36` — Transfer Data
+- `0x37` — Transfer Exit
+- `0x3E` — Tester Present
+
+In AUTOSAR, DCM handles diagnostic communication, while DEM manages diagnostic events and fault information.
