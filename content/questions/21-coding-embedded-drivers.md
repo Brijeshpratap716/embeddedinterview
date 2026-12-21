@@ -443,71 +443,38 @@ void supervise(void)
 **Failure case.** If only the sensor completes, the mask is `01`. The supervisor latches the failure and withholds further reloads. The enabled watchdog eventually resets the MCU. Allow startup time and scheduling jitter when choosing the check interval and watchdog timeout. Each task must report after useful work.
 
 ### Implement a state machine for a traffic light. {E}
-**Short answer:** Model the light as a set of states (for example RED, RED_AMBER, GREEN, AMBER), each with an output pattern and a duration, stored in a constant table along with the next state. The main loop checks whether the current state's time has elapsed (using a timestamp, not a blocking delay); if so, it moves to the next state and sets the lamp outputs for that state.
+
+Represent each light as a state with a dwell time and a next state. Record when the lamp actually changes so a delayed main loop never shortens the following phase.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Red 5 seconds → Green 4 seconds → Yellow 1 s → Red" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Red</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">5 seconds</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Green</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">4 seconds</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Yellow</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">1 s → Red</text></g></svg></div>
 
 ```c
 #include <stdint.h>
 
-typedef enum { RED, RED_AMBER, GREEN, AMBER } light_t;
+typedef enum { RED, GREEN, YELLOW } Light;
+static const uint32_t duration[] = {5000, 4000, 1000};
+static const Light next[] = {GREEN, YELLOW, RED};
+static Light state;
+static uint32_t entered;
+void show(Light lamp);
 
-typedef struct { light_t next; uint32_t duration_ms; uint8_t lamps; } state_info_t;
-#define L_RED 4u
-#define L_AMB 2u
-#define L_GRN 1u
-
-static const state_info_t fsm[] = {
-    [RED]       = { RED_AMBER, 20000, L_RED },
-    [RED_AMBER] = { GREEN,      2000, L_RED | L_AMB },
-    [GREEN]     = { AMBER,     20000, L_GRN },
-    [AMBER]     = { RED,        3000, L_AMB },
-};
-
-void set_lamps(uint8_t mask);
-extern volatile uint32_t g_ms;
-
-void traffic_light_task(void)                     /* call often from the main loop */
+void light_init(uint32_t now)
 {
-    static light_t state = RED;
-    static uint32_t entered;
-    static int started;
-    if (!started) { started = 1; entered = g_ms; set_lamps(fsm[state].lamps); }
-    if ((uint32_t)(g_ms - entered) >= fsm[state].duration_ms) {
-        state = fsm[state].next;
-        entered = g_ms;
-        set_lamps(fsm[state].lamps);              /* entry action */
-    }
+    state = RED;
+    show(state);
+    entered = now;
+}
+
+void light_tick(uint32_t now)
+{
+    if ((uint32_t)(now - entered) < duration[state]) return;
+    state = next[state];
+    show(state);
+    entered = now;
 }
 ```
 
-**Points:** a `const` table describes states, durations and outputs (easy to check against the specification); timing uses timestamps, not blocking delays; outputs are set on state entry. Extensions interviewers ask for: a pedestrian button (an event that shortens GREEN), a fault state (flashing amber) entered on lamp failure, and a safe start-up state (all red).
-
-**State table (UK-style sequence)**
-
-| State | Red | Amber | Green | Duration | Next |
-|---|---|---|---|---|---|
-| RED | on | off | off | 30 s | RED_AMBER |
-| RED_AMBER | on | on | off | 2 s | GREEN |
-| GREEN | off | off | on | 25 s | AMBER |
-| AMBER | off | on | off | 3 s | RED |
-
-**Why table-driven:** the behaviour can be checked line by line against the specification, changing timings does not touch the logic, and adding a state is a new row.
-
-**Why timestamps instead of `delay()`:** a blocking delay of 30 s means the controller cannot react to a pedestrian button, a fault input or communication during that time. With `if ((now - entered_at) >= duration)` the loop keeps running.
-
-**Extensions interviewers ask for**
-
-- Pedestrian request: an event that shortens GREEN (but respects a minimum green time) and inserts a WALK phase.
-- Fault handling: lamp failure or conflict detection → FLASHING_AMBER state, entered from any state.
-- Safe start-up: begin in ALL_RED for a few seconds.
-- Two directions: states describe both roads, and the table guarantees they are never green together (a safety property you can check with an assertion in every state).
-
-**Event-driven form:** `next = transition[state][event]` handles both timeouts and inputs uniformly (see the next question).
-
-#### State and timing trace
-
-Starting at t=0 in RED, the example changes to RED_AMBER at about 20 s, GREEN at 22 s, AMBER at 42 s and RED again at 45 s, subject to polling latency. The table makes next state, output mask and duration explicit. On entry update the lamps once and retain the entry time. Use unsigned elapsed-time arithmetic across counter wrap.
-
-This is an educational one-signal sequence, not a safe road-intersection controller. Real traffic systems require interlocking conflicting movements, all-red clearance intervals, fault detection, safe outputs and compliance with the applicable engineering requirements.
+**Trace.** Call `light_init(0)` once and pass milliseconds to `light_tick()` in the main loop. If the first transition occurs at 5,200 ms, green stays on until at least 9,200 ms. The board function `show()` selects exactly one lamp. This is a single-signal teaching model.
 
 ### Implement a finite state machine for a device driver. {M}
 **Short answer:** Represent the driver as a per-device context with a current state, and convert everything that happens — API calls, interrupts, timeouts — into events. A transition function (a `switch` on the state, or a state × event table) decides, for each event, the action to perform and the next state. Events that are illegal in the current state are rejected, and errors move to a recovery state with limited retries.
