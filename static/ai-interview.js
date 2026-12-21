@@ -163,9 +163,6 @@
   showCompany();
   let topic = "";
   function updateDomain() {
-    const needsResume = domain.value === "resume";
-    $("resume").required = needsResume;
-    $("file-label").textContent = needsResume ? "Resume (required)" : "Resume (Recommended)";
     $("hint").textContent = domain.selectedOptions[0].dataset.hint;
   }
   domain.addEventListener("change", updateDomain);
@@ -213,7 +210,7 @@
   $("setup").addEventListener("submit",async e=>{
     e.preventDefault();if(busy||$("start").disabled)return;
     const account=accountToken();if(!account&&(!guestEnabled||Number($("duration").value)>10)){window.eiAccount?.open();return;}
-    const f=$("resume").files[0];if((!f && domain.value==="resume") || (f && (!f.size || f.size>2*1024*1024))){sayStatus("Choose a resume up to 2 MB.");return;}
+    const f=$("resume").files[0];if(f && (!f.size || f.size>2*1024*1024)){sayStatus("Choose a resume up to 2 MB.");return;}
     busy=true;$("start").disabled=true;
     const selected = domain.value;
     topic = [domain.selectedOptions[0].textContent,company.selectedOptions[0].textContent].join(" · ");
@@ -400,5 +397,5 @@
   $("download").addEventListener("click",()=>{const url=URL.createObjectURL(new Blob([topic+"\n\n"+report],{type:"text/plain"}));const a=document.createElement("a");a.href=url;a.download="embeddedinterview-report.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
   window.addEventListener("pagehide",()=>{stopSpeech();if(token)fetch(api+"/interview/discard",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:"{}",keepalive:true}).catch(()=>{});});
   if(!/^https:\/\//.test(api)){sayStatus("AI service is not connected yet.");return;}
-  fetch(api+"/health",{cache:"no-store"}).then(r=>r.ok?r.json():{}).then(j=>{if(j.ready&&j.free_interview_limit===2){serviceReady=true;guestEnabled=Array.isArray(j.guest_interviews)&&j.guest_interviews.includes(5)&&j.guest_interviews.includes(10);if(guestEnabled&&!accountToken()&&domain.value==="resume"){domain.value="mixed";updateDomain();}refreshQuota();sayStatus(guestEnabled?"Try a free 5- or 10-minute AI interview without signing in. Guest demos are subject to daily availability.":"Choose any two free 5- or 10-minute interviews each day. Longer sessions require a beta invite.");}else sayStatus("AI service is not ready. Please reload and try again.");}).catch(()=>sayStatus("AI service unavailable."));
+  fetch(api+"/health",{cache:"no-store"}).then(r=>r.ok?r.json():{}).then(j=>{if(j.ready&&j.free_interview_limit===2){serviceReady=true;guestEnabled=Array.isArray(j.guest_interviews)&&j.guest_interviews.includes(5)&&j.guest_interviews.includes(10);refreshQuota();sayStatus(guestEnabled?"Try a free 5- or 10-minute AI interview without signing in. Guest demos are subject to daily availability.":"Choose any two free 5- or 10-minute interviews each day. Longer sessions require a beta invite.");}else sayStatus("AI service is not ready. Please reload and try again.");}).catch(()=>sayStatus("AI service unavailable."));
 })();

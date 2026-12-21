@@ -40,6 +40,60 @@ class PublicInterviewTests(unittest.TestCase):
         return self.client.post("/interview/start", headers=headers or {},
             json=dict(duration=duration, domain=self.domain, consent=True, **extra))
 
+    def test_resume_is_optional_and_project_evidence_is_isolated(self):
+        import base64
+        import json
+        self.domain = "resume"
+        self.assertEqual(self.start(5).status_code, 200)
+        projects = [{"name": name, "area": "XR display", "facts": "Changed panel initialization"}
+                    for name in ("XR glasses", "XR headset", "MicroLED panel")]
+        def reply(prompt, data, maximum, schema=None):
+            if schema == main.plan.PROFILE:
+                return json.dumps({"level": "senior", "projects": projects})
+            slot = data.get("next_slot") or data["slot"]
+            self.assertEqual(data["experience"], "senior")
+            self.assertEqual(data["company"], "Qualcomm")
+            self.assertEqual("profile" in data, slot["kind"] == "resume")
+            if slot["kind"] != "resume":
+                self.assertNotIn("Changed panel initialization", str(data))
+            question = f"How would you test {slot['topic']}?"
+            return json.dumps({"question": question, "follow_up": False}) if schema else question
+        with patch.object(main, "ai", side_effect=reply):
+            start = self.start(10, self.auth, company="Qualcomm", filename="demo.txt",
+                               resume=base64.b64encode(b"XR glasses").decode())
+            token = start.json()["token"]
+            session = main.sessions[token]
+            self.assertIn(session["history"][0]["topic"], main.plan.COMPANIES["Qualcomm"]["topics"])
+            for _ in range(9):
+                result = self.client.post("/interview/answer", headers={"Authorization": "Bearer " + token},
+                                          json={"answer": "I would measure the latency."})
+                self.assertEqual(result.status_code, 200)
+            turns = session["history"]
+            self.assertEqual(sum(t["kind"] == "resume" for t in turns), 2)
+            self.assertTrue(any(t.get("snippet") for t in turns))
+
+    def test_balanced_schedule_including_probes(self):
+        from collections import Counter
+        for domain in ("mixed", "resume"):
+            for company in ("all", "NVIDIA", "Qualcomm", "Apple"):
+                for count in (0, 1, 8):
+                    order = main.plan.rotation(company, "senior", domain)
+                    order["projects"] = [{"area": f"system {i}"} for i in range(count)]
+                    history = []
+                    for n in range(40):
+                        slot = main.plan.next_slot(order, history)
+                        self.assertIsNotNone(slot)
+                        if n == 7 and history[-1]["kind"] != "resume":
+                            slot = dict(history[-1], probe=True, difficulty=slot["difficulty"])
+                        history.append(slot)
+                        used = Counter(t["project"] for t in history if "project" in t)
+                        self.assertLessEqual(sum(used.values()) * 2, len(history))
+                        self.assertLessEqual(max(used.values(), default=0), 2)
+                        self.assertLessEqual(max(Counter(t["family"] for t in history).values()), 2)
+                        if len(history) % 10 == 0:
+                            self.assertEqual(Counter(t["difficulty"] for t in history[-10:]),
+                                             {"medium": 5, "easy": 3, "hard": 2})
+
     def test_repeat_after_discard_and_new_login(self):
         with patch.object(main, "ai", new_callable=AsyncMock, side_effect=[
                 "What is volatile?", "Explain VOLATILE!", "How does DMA work?", "What is volatile?"]):

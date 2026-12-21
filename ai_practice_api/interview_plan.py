@@ -11,12 +11,6 @@ with Path(__file__).with_name("domain_topics.json").open(encoding="utf-8") as so
     DOMAIN_TOPICS = {key: tuple(topics) for key, topics in json.load(source).items()}
 
 BIG_TECH = frozenset(("Apple", "Google", "Microsoft", "Amazon", "Meta"))
-BIG_TECH_DIFFICULTIES = {
-    "auto": ("medium", "hard", "medium", "hard", "medium", "hard", "medium", "hard", "hard", "hard"),
-    "junior": ("medium", "medium", "hard", "medium", "hard", "medium", "hard", "medium", "hard", "hard"),
-    "mid": ("medium", "hard", "hard", "medium", "hard", "medium", "hard", "hard", "medium", "hard"),
-    "senior": ("hard", "hard", "medium", "hard", "hard", "hard", "medium", "hard", "hard", "hard"),
-}
 CODING_ROUND_DOMAINS = frozenset(("mixed", "embedded-c", "coding"))
 
 # Count primary theory questions only. Probes stay with their parent.
@@ -26,7 +20,7 @@ CORE = (
     "volatile in C and limits of atomicity and thread safety",
     "ARM exception levels EL0 through EL3",
     "interrupt entry, ISR and deferred work", "DMA ownership and cache coherency",
-    "mutex vs semaphore vs spinlock", "C memory layout: text, data, BSS, stack and heap",
+    "Linux ioctl dispatch and user pointer validation", "mutex vs semaphore vs spinlock", "C memory layout: text, data, BSS, stack and heap",
     "context switching and scheduling", "reset, Boot ROM, bootloader, kernel and application startup",
     "MMU, caches and memory barriers", "I2C addressing, ACK/NACK, arbitration and clock stretching",
     "SPI CPOL, CPHA and chip select", "UART framing, parity and baud rate",
@@ -66,12 +60,7 @@ SCENARIOS = (
     "diagnose a boot failure after an update", "isolate a concurrency failure",
     "investigate a power regression", "debug a corrupted buffer", "recover from a timeout",
 )
-DIFFICULTIES = {
-    "auto": ("easy", "medium", "easy", "hard", "easy", "medium", "easy", "hard", "medium", "easy"),
-    "junior": ("easy", "easy", "easy", "medium", "easy", "easy", "easy", "medium", "easy", "medium"),
-    "mid": ("easy", "medium", "medium", "medium", "easy", "medium", "medium", "hard", "medium", "medium"),
-    "senior": ("medium", "medium", "medium", "hard", "medium", "hard", "medium", "hard", "hard", "hard"),
-}
+EXPERIENCES = ("auto", "junior", "mid", "senior")
 TASKS = (
     "In C, implement int lowest_set_bit(uint32_t x). Return the zero-based index of its lowest set bit, or -1 for zero.",
     "In C, implement size_t remove_value(int *a, size_t n, int value). Remove every occurrence in place, preserve order, and return the new length. The array may be empty.",
@@ -104,9 +93,6 @@ def rotation(company="all", experience="auto", domain="mixed"):
         topics.sort(key=lambda t: company_topic_score(company, t), reverse=True)
         return {"common": topics, "scenario": [], "resume": [],
                 "experience": experience, "company": company, "domain": domain}
-    if domain == "resume":
-        return {"common": [], "scenario": [], "resume": rng.sample(PROJECTS, len(PROJECTS)),
-                "experience": experience, "company": company, "domain": domain}
     # Alternate high-priority fundamentals with broader coverage.
     core = rng.sample(CORE, len(CORE))
     other = [t for t in FUNDAMENTALS if t not in CORE]
@@ -116,9 +102,7 @@ def rotation(company="all", experience="auto", domain="mixed"):
     if company != "all":
         topics = COMPANIES[company]["topics"]
         target = rng.sample(topics, len(topics))
-        scenarios = [f"{target[i % len(target)]}: "
-                     + ("failure diagnosis" if i < len(target) else "performance and reliability trade-offs")
-                     for i in range(len(SCENARIOS))]
+        scenarios = target[1::2] + scenarios
         core = [t for t in core if t not in target]
         other = [t for t in other if t not in target]
     else:
@@ -128,7 +112,8 @@ def rotation(company="all", experience="auto", domain="mixed"):
         for pool in (core, other, core, other, core):
             if pool:
                 common.append(pool.pop(0))
-    return {"common": common, "scenario": scenarios, "resume": PROJECTS,
+    return {"common": common, "scenario": scenarios, "resume": rng.sample(PROJECTS, len(PROJECTS)),
+            "snippets": rng.sample([key for key, _ in SNIPPETS], len(SNIPPETS)),
             "experience": experience, "company": company, "domain": domain}
 
 
@@ -149,7 +134,7 @@ def coding_tasks(company):
 
 def theory_slot(order, index):
     cycle, offset = divmod(index, len(CYCLE))
-    company, domain = order.get("company", "all"), order.get("domain", "mixed")
+    domain = order.get("domain", "mixed")
     intro = order.get("intro") and index < 3
     variant = 0
     if domain in DOMAIN_TOPICS:
@@ -157,9 +142,6 @@ def theory_slot(order, index):
         topics = order["common"]
         variant, position = divmod(index, len(topics))
         topic = topics[position]
-    elif domain == "resume":
-        kind = "resume"
-        topic = order["resume"][index % len(order["resume"])]
     else:
         if cycle == 0 and order.get("intro"):
             offset = INTRO_OFFSETS[offset]
@@ -167,15 +149,119 @@ def theory_slot(order, index):
         position = cycle * CYCLE.count(kind) + CYCLE[:offset].count(kind)
         topics = order[kind]
         topic = topics[position % len(topics)]
-    levels = BIG_TECH_DIFFICULTIES if company in BIG_TECH else DIFFICULTIES
     return {"kind": kind, "topic": topic, "domain": domain, "variant": variant,
-            "locked": domain in DOMAIN_TOPICS or (company != "all" and kind != "resume"),
-            "difficulty": "easy" if intro else levels[order["experience"]][offset]}
+            "locked": domain in DOMAIN_TOPICS,
+            "difficulty": LEVELS[index % 10]}
+
+
+
+# Each turn, including a follow-up, consumes one difficulty slot.
+LEVELS = ("easy", "medium", "medium", "hard", "easy",
+          "medium", "medium", "easy", "hard", "medium")
+SNIPPETS = (
+    ("integer promotions", "Assume 32-bit int and 8-bit uint8_t.\nuint8_t x = 255;\nprintf(\"%d\", x + 1);\nWhat prints and why?"),
+    ("static storage", "int next(void) { static int n; return ++n; }\nint main(void) { int a = next(); int b = next(); }\nWhat values do a and b get, and why?"),
+    ("array decay", "On a target with 8-byte pointers and 4-byte int:\nsize_t count(int a[10]) { return sizeof a / sizeof a[0]; }\nWhat does this return and why?"),
+    ("timer rollover", "Both timestamps are uint32_t milliseconds.\nif (now >= start + 100u) timeout();\nWhat goes wrong near wraparound, and how would you fix it?"),
+    ("atomicity", "On a single core, both main and an ISR run this line on a shared volatile unsigned counter:\ncount++;\nShow an interleaving that loses an update."),
+    ("shift width", "Assume a 32-bit int.\nuint32_t mask = 1 << 31;\nWhat is wrong with this C expression and how would you fix it?"),
+    ("buffer bounds", "void clear(uint8_t *p, size_t n) {\n  for (size_t i = 0; i <= n; ++i) p[i] = 0;\n}\nWhat fails for a buffer of exactly n bytes?"),
+    ("pointer lifetime", "int *read_sample(void) { int v = 42; return &v; }\nWhy is dereferencing the result unsafe even if it appears to work?"),
+    ("macro precedence", "#define SQR(x) x*x\nint n = SQR(2 + 3);\nWhat value does n get and why?"),
+    ("register semantics", "STATUS is a volatile write-one-to-clear register.\nSTATUS |= 1u;\nWhy might this lose another pending event?"),
+)
+FAMILIES = (
+    ("dma", r"\bdma\b|direct memory access"),
+    ("interrupt", r"interrupt|\bisr\b|\birq\b"),
+    ("locking", r"mutex|spinlock|semaphore"),
+    ("arm exceptions", r"exception level|\bel[0-3]\b"),
+    ("storage", r"\bstatic\b|storage class"),
+    ("volatile", r"\bvolatile\b"),
+    ("ioctl", r"ioctl"),
+    ("xr", r"\b[xva]r\b|smart glasses|microled|headset"),
+    ("i2c", r"\bi2c\b"), ("spi", r"\bspi\b"), ("uart", r"uart"),
+)
+
+
+def family(topic):
+    text = topic.casefold()
+    return next((key for key, pattern in FAMILIES if re.search(pattern, text)),
+                " ".join(re.findall(r"\w+", text.split(": ")[0])))
+
+
+def project_list(items):
+    # Keep project evidence in memory only. Never use a resume title as a DB topic.
+    projects = []
+    for item in items[:16]:
+        name, facts = item["name"].strip()[:90], item["facts"].strip()[:500]
+        words = theme_words(name) - {"project", "development", "implementation"}
+        if not name or not facts or any(
+                family(name) == family(p["name"]) or
+                (words and len(words & theme_words(p["name"])) >= .75 * len(words | theme_words(p["name"])))
+                for p in projects):
+            continue
+        projects.append({"name": name, "facts": facts, "area": item["area"][:80] or name})
+    return projects
+
+
+def next_slot(order, history):
+    """Plan from delivered turns so even early exits respect the resume ceiling."""
+    n = len(history)
+    primary = sum(not t.get("probe") for t in history)
+    slot = theory_slot(order, primary)
+    slot["difficulty"] = LEVELS[n % 10]
+    counts = {}
+    for t in history:
+        key = t.get("family", family(t["topic"]))
+        counts[key] = counts.get(key, 0) + 1
+
+    def select(topics):
+        return next((t for limit in (0, 1) for t in topics if counts.get(family(t), 0) == limit), None)
+
+    domain = order["domain"]
+    if domain in DOMAIN_TOPICS:
+        topics = order["common"]
+        topic = select(topics[primary % len(topics):] + topics[:primary % len(topics)])
+        if topic is None:
+            return None
+        slot.update(topic=topic, family=family(topic), variant=counts.get(family(topic), 0))
+        return slot
+
+    intro = order.get("intro") and primary < 3
+    projects = order.get("projects", [])
+    used = [t["project"] for t in history if "project" in t]
+    wants_project = n % 2 == 1 if domain == "resume" else slot["kind"] == "resume"
+    if projects and not intro and wants_project and 2 * (len(used) + 1) <= n + 1:
+        for times in (0, 1):
+            for i, project in enumerate(projects):
+                area = family(project["area"])
+                if used.count(i) == times and counts.get(area, 0) < 2:
+                    slot.update(kind="resume", topic=order["resume"][len(used) % len(PROJECTS)],
+                                project=i, family=area, locked=False)
+                    return slot
+
+    if not intro and n % 10 == (4 if order.get("intro") else 2):
+        name = select(order["snippets"])
+        if name:
+            slot.update(kind="common", topic=name, family=family(name), snippet=True)
+            return slot
+    if domain == "mixed":
+        kind = "scenario" if slot["kind"] != "common" else "common"
+    else:
+        kind = "scenario" if not intro and n % 10 in (3, 6, 8) else "common"
+    pool = order[kind] + order["common"] + order["scenario"]
+    topic = order["common"][primary] if intro else select(pool)
+    if not topic:
+        return None
+    slot.update(kind=kind, topic=topic, family=family(topic))
+    return slot
 
 
 def question_for_slot(slot, probe=False, attempt=0):
     """Server-owned question text: an AI cannot substitute an unrelated topic."""
     topic = slot["topic"]
+    if slot.get("snippet") and not probe:
+        return dict(SNIPPETS)[topic]
     if topic == "static, const, extern and register in C":
         topic = "C storage classes, storage duration and linkage"
     if slot.get("domain") == "behavioral":
@@ -226,7 +312,7 @@ def question_for_slot(slot, probe=False, attempt=0):
 def coding_slot(company, index):
     difficulty = (("medium", "hard", "hard")[min(index, 2)] if company in BIG_TECH
                   else "hard" if index >= 2 else "medium" if index == 1 and company == "Qualcomm" else "easy")
-    return {"kind": "coding", "topic": "C programming", "difficulty": difficulty}
+    return {"kind": "coding", "topic": f"C coding task {index + 1}", "difficulty": difficulty}
 
 
 def record(properties):
@@ -235,6 +321,8 @@ def record(properties):
 
 STRING = {"type": "string"}
 LIST = {"type": "array", "items": STRING}
+PROFILE = record({"level": {"type": "string", "enum": ["junior", "mid", "senior", "auto"]},
+                  "projects": {"type": "array", "items": record({"name": STRING, "area": STRING, "facts": STRING})}})
 TURN = record({"follow_up": {"type": "boolean"}, "question": STRING})
 REPORT = record({"summary": STRING, "scores": record({key: {"type": ["integer", "null"], "minimum": 0, "maximum": 100}
                                                        for key in CATEGORIES}),

@@ -1,6 +1,6 @@
 {
   "Personalized practice": {
-    "resume": ["Resume & projects", "Discuss your own projects, design decisions, debugging work and results."],
+    "resume": ["Resume & projects", "Combine embedded interview questions with optional project discussion. At most two questions per topic or project."],
     "mixed": ["Mixed embedded interview", "Practice a mix of C, hardware, operating systems and debugging questions."]
   },
   "Programming & firmware": {

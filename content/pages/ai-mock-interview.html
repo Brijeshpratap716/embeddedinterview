@@ -16,14 +16,14 @@
 <select id="ai-iv-company" aria-describedby="ai-iv-company-hint"><option value="all" selected data-hint="Common embedded fundamentals and scenarios drawn from your resume or selected domain.">All companies</option>__COMPANY_OPTIONS__</select>
 <p id="ai-iv-company-hint" aria-live="polite"></p>
 </div>
-<label><span id="ai-iv-file-label">Resume (required)</span> · PDF, DOCX or TXT up to 2 MB<input id="ai-iv-resume" type="file" accept=".pdf,.docx,.txt" required></label>
+<label><span id="ai-iv-file-label">Resume (Recommended)</span> · PDF, DOCX or TXT up to 2 MB<input id="ai-iv-resume" type="file" accept=".pdf,.docx,.txt"></label>
 <label>Experience level<select id="ai-iv-experience">
 <option value="auto">Auto · adapt to my resume and answers</option>
 <option value="junior">Student or entry level</option>
 <option value="mid">Mid-level engineer</option>
 <option value="senior">Senior engineer or above</option>
 </select></label>
-<p class="ai-muted">A mixed round of 10 theory questions includes 5 fundamentals, 3 resume or project questions and 2 practical scenarios. Choosing a specific domain keeps every question and follow-up in that domain; company selection prioritizes relevant topics and big-tech practice is more challenging. First-time student or entry-level interviews in Mixed or Embedded C begin with three essential C fundamentals in random order. Short sessions may end earlier.</p>
+<p class="ai-muted">Resume &amp; projects uses up to half the questions for your projects. Without a resume, you’ll get embedded fundamentals, debugging scenarios and short code examples. Choose a company to focus on its technical themes. Each 10 theory questions target 3 easy, 5 medium and 2 hard questions at your level.</p>
 <label>Target role (optional)<input id="ai-iv-role" maxlength="120" placeholder="Senior Embedded Linux Engineer"></label>
 <label>Job description (optional)<textarea id="ai-iv-jd" maxlength="4000" rows="3"></textarea></label>
 <label>Duration<select id="ai-iv-duration"><option value="5">5 minutes — Free demo</option><option value="10" selected>10 minutes — Free demo</option><option value="15">15 minutes — Beta invite only</option><option value="30">30 minutes — Beta invite only</option><option value="60">60 minutes — Beta invite only</option></select></label>
@@ -61,7 +61,7 @@
         <span class="iv-tile-state" id="ai-iv-mic-state">Microphone off</span>
       </div>
     </div>
-    <div class="iv-question-box"><small>CURRENT QUESTION</small><p id="ai-iv-question" class="ai-question" aria-live="polite"></p><p hidden id="ai-iv-clarification" aria-live="polite"></p></div>
+    <div class="iv-question-box"><small>CURRENT QUESTION</small><p id="ai-iv-question" class="ai-question" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></p><p hidden id="ai-iv-clarification" aria-live="polite"></p></div>
     <div id="ai-iv-choice" class="iv-choice" hidden><h3>How would you like to spend the next 30 minutes?</h3><p>Continue theory or solve three C problems. Switching to coding submits any theory answer you have typed.</p><button type="button" class="btn" id="ai-iv-theory">Continue theory</button> <button type="button" class="btn" id="ai-iv-coding">Start coding round</button></div>
     <form id="ai-iv-answer-form" class="iv-composer"><label for="ai-iv-answer">Your answer <small>Speak or type, then submit.</small></label><textarea rows="3" maxlength="6000" required id="ai-iv-answer" placeholder="Your speech transcript or typed answer will appear here…"></textarea><div class="iv-composer-footer"><p id="ai-iv-live-status" role="status" aria-live="polite"></p><div class="iv-composer-actions"><button type="button" id="ai-iv-mic" class="iv-tool iv-speak-action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg><span>Speak answer</span></button><button type="submit" class="btn" id="ai-iv-next">Submit answer &amp; continue</button></div></div></form>
   </div>
