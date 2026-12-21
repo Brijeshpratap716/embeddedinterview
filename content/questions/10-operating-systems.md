@@ -1342,8 +1342,11 @@ A 4 KiB page contains 4096 bytes, so the lowest 12 bits select the byte within i
 
 ### What is a page and a page frame? {M}
 
-A page is a fixed-size virtual memory block; a page frame is a corresponding fixed-size physical memory block.
+A **page** is a block of virtual memory. A **page frame** is a block of physical RAM that can hold a page. For a 4 KiB mapping, both span 4096 bytes. A page table entry tells the MMU which frame backs a resident page.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 262" style="display:block;width:100%;height:auto" role="img" aria-label="Virtual pages  ·  consecutive. Page 0, Page 1, Page 2. ↓, ↓, ↓. Frame 8, Frame 21, Frame 3. RAM frames  ·  scattered"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">Virtual pages  ·  consecutive</text><rect x="5" y="57" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="100" y="86">Page 0</text><rect x="205" y="57" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="86">Page 1</text><rect x="405" y="57" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="500" y="86">Page 2</text><rect x="5" y="109" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="100" y="138">↓</text><rect x="205" y="109" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="138">↓</text><rect x="405" y="109" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="500" y="138">↓</text><rect x="5" y="161" width="190" height="44" rx="7" fill="#b4f1df"/><text x="100" y="190">Frame 8</text><rect x="205" y="161" width="190" height="44" rx="7" fill="#b4f1df"/><text x="300" y="190">Frame 21</text><rect x="405" y="161" width="190" height="44" rx="7" fill="#b4f1df"/><text x="500" y="190">Frame 3</text><rect x="5" y="213" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="242">RAM frames  ·  scattered</text></g></svg></div>
+
+A 12 KiB page-aligned array can occupy these three virtual pages. Accessing byte offset 4096 takes the CPU to the first byte of frame 21. The program sees a continuous array even though the frames are far apart in RAM.
 
 ### What is a page table entry (PTE)? {M}
 
