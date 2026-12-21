@@ -1071,3 +1071,662 @@ The most important service IDs to remember are:
 - `0x3E` — Tester Present
 
 In AUTOSAR, DCM handles diagnostic communication, while DEM manages diagnostic events and fault information.
+
+### How does an automotive ECU bootloader work? Explain firmware flashing over CAN using UDS. {M}
+
+An **automotive ECU bootloader** is a small firmware program that executes after an ECU is powered on or reset. It is responsible for initializing essential hardware, validating application firmware, performing firmware updates and transferring control to the main application.
+
+In automotive systems, firmware updates are commonly performed using **UDS (ISO 14229) over CAN through ISO-TP (ISO 15765-2)**.
+
+This process is also called **ECU flashing or ECU reprogramming**.
+
+#### 1. Why is a Bootloader Required?
+
+Suppose a vehicle manufacturer discovers a software bug in the engine control ECU after selling the vehicle.
+
+Without a suitable bootloader, updating the firmware may require physically accessing the ECU and connecting a hardware programmer such as JTAG or SWD.
+
+With a bootloader, firmware can be updated through the vehicle's diagnostic interface.
+
+##### Responsibilities of an ECU Bootloader
+
+- Initialize essential hardware.
+- Initialize CAN communication.
+- Receive diagnostic requests.
+- Validate firmware authenticity and integrity.
+- Erase and program flash memory.
+- Handle interrupted firmware updates.
+- Transfer control to the application.
+- Prevent unauthorized firmware installation.
+
+---
+
+#### 2. Automotive ECU Flash Memory Layout
+
+Consider an ARM Cortex-M based automotive microcontroller with 1 MB of flash memory.
+
+| Start Address | End Address | Size | Description |
+|---|---|---|---|
+| `0x08000000` | `0x0800FFFF` | 64 KB | Bootloader |
+| `0x08010000` | `0x080EFFFF` | 896 KB | Application firmware |
+| `0x080F0000` | `0x080FFFFF` | 64 KB | Metadata and configuration |
+
+<img src="/static/ecu-boot-layout.svg" style="width:100%;max-width:480px;height:auto" alt="Flash layout with a 64 KB bootloader, 896 KB application and 64 KB metadata region">
+
+The bootloader generally resides in a protected flash memory region so that updating the application does not accidentally erase the bootloader itself.
+
+The metadata region may contain:
+
+- Firmware version.
+- Application size.
+- Application validity flag.
+- Firmware hash.
+- Digital signature or signature metadata.
+- Programming status.
+- Boot attempt counter.
+
+The actual memory layout depends on the microcontroller and ECU manufacturer.
+
+---
+
+#### 3. How Does an ECU Bootloader Work After Reset?
+
+<img src="/static/ecu-boot-reset.svg" style="width:100%;max-width:480px;height:auto" alt="After reset, a programming request or invalid application starts programming. Only a verified image runs.">
+
+##### Step 1. Execute Bootloader
+
+After reset, the processor starts executing its configured boot sequence.
+
+On a typical Cortex-M microcontroller booting directly from flash, the processor reads the first two entries of the bootloader vector table.
+
+| Address | Content |
+|---|---|
+| `0x08000000` | Initial Main Stack Pointer (MSP) |
+| `0x08000004` | Bootloader Reset Handler address |
+
+The processor loads the stack pointer and starts executing the reset handler.
+
+Some automotive microcontrollers execute an internal Boot ROM before transferring control to the flash bootloader.
+
+##### Step 2. Initialize Hardware
+
+The bootloader initializes the minimum hardware required for firmware programming.
+
+```c
+void Bootloader_Init(void)
+{
+    Clock_Init();
+    GPIO_Init();
+    CAN_Init();
+    Watchdog_Init();
+    Flash_Init();
+}
+```
+
+##### Step 3. Check Programming Request
+
+The bootloader checks whether a firmware update has been requested.
+
+A programming request may be indicated through:
+
+- A retained RAM flag.
+- A non-volatile memory flag.
+- A diagnostic request.
+- An invalid application image.
+- A previous incomplete firmware update.
+
+##### Step 4. Validate Application Firmware
+
+The bootloader checks whether the existing application is valid.
+
+```c
+bool Is_Application_Valid(void)
+{
+    if (!Check_Image_Header())
+        return false;
+
+    if (!Check_Image_Bounds())
+        return false;
+
+    if (!Verify_Firmware_Signature())
+        return false;
+
+    if (!Check_Firmware_Version())
+        return false;
+
+    return true;
+}
+```
+
+##### Step 5. Jump to Application
+
+If the application is valid and no programming request exists, the bootloader transfers control to the application.
+
+Otherwise, it enters programming or recovery mode.
+
+##### Simplified Bootloader Code
+
+```c
+int main(void)
+{
+    Bootloader_Init();
+
+    if (Programming_Request_Present())
+    {
+        Enter_Programming_Mode();
+    }
+    else if (Is_Application_Valid())
+    {
+        Jump_To_Application();
+    }
+    else
+    {
+        Enter_Programming_Mode();
+    }
+
+    while (1)
+    {
+        UDS_MainFunction();
+        Watchdog_Refresh();
+    }
+}
+```
+
+This is illustrative pseudocode. Production bootloaders require additional state management, authorization, timeout handling and recovery mechanisms.
+
+---
+
+#### 4. How Does the Application Request Bootloader Mode?
+
+Suppose the ECU is currently running its normal application and a diagnostic tester requests a firmware update.
+
+<img src="/static/ecu-boot-request.svg" style="width:100%;max-width:660px;height:auto" alt="Application sets a retained flag before software reset so the bootloader can continue the programming session">
+
+The application can store a programming request flag in a retained RAM region that is preserved across the relevant software reset.
+
+##### Application-side example
+
+```c
+#define BOOT_REQUEST  0xA5A5A5A5U
+
+__attribute__((section(".noinit")))
+volatile uint32_t boot_flag;
+
+void Request_Bootloader(void)
+{
+    boot_flag = BOOT_REQUEST;
+
+    __DSB();
+
+    NVIC_SystemReset();
+}
+```
+
+##### Bootloader-side example
+
+```c
+if (boot_flag == BOOT_REQUEST)
+{
+    boot_flag = 0;
+
+    Enter_Programming_Mode();
+}
+```
+
+Both application and bootloader must agree on the memory location of `boot_flag`.
+
+The linker script and startup code must ensure that this memory region is preserved across the intended reset.
+
+The flag only requests programming mode. It does not authorize firmware installation.
+
+---
+
+#### 5. Firmware Flashing Architecture over CAN
+
+<img src="/static/ecu-boot-architecture.svg" style="width:100%;max-width:480px;height:auto" alt="Firmware passes from the tester over CAN through ISO-TP and UDS to the bootloader and flash driver">
+
+| Component | Responsibility |
+|---|---|
+| Diagnostic Tester | Sends firmware and diagnostic commands |
+| CAN Controller | Transmits and receives CAN frames |
+| ISO-TP | Segments and reassembles large messages |
+| UDS | Defines diagnostic services |
+| Bootloader | Controls firmware update sequence |
+| Flash Driver | Erases and programs flash memory |
+| Flash Memory | Stores application firmware |
+
+---
+
+#### 6. UDS Services Used for Firmware Flashing
+
+| Service ID | Positive Response | Service Name | Purpose |
+|---|---|---|---|
+| `0x10` | `0x50` | DiagnosticSessionControl | Enter programming session |
+| `0x27` | `0x67` | SecurityAccess | Authorize protected operations |
+| `0x29` | `0x69` | Authentication | Authenticate diagnostic client |
+| `0x31` | `0x71` | RoutineControl | Erase memory and verify firmware |
+| `0x34` | `0x74` | RequestDownload | Initiate firmware download |
+| `0x36` | `0x76` | TransferData | Transfer firmware blocks |
+| `0x37` | `0x77` | RequestTransferExit | Complete data transfer |
+| `0x11` | `0x51` | ECUReset | Restart ECU |
+| `0x3E` | `0x7E` | TesterPresent | Maintain diagnostic session |
+
+UDS standardizes [these services](https://uds.readthedocs.io/en/latest/pages/knowledge_base/service.html). The complete programming sequence, authorization methods and supported routines depend on the ECU manufacturer.
+
+---
+
+#### 7. Complete Firmware Flashing Sequence
+
+The following diagram shows a typical authorized ECU firmware update.
+
+<img src="/static/ecu-boot-sequence.svg" style="width:100%;max-width:660px;height:auto" alt="Authorized flashing sequence from programming session to erase, download, repeated block transfers, verification and reset">
+
+##### Step 1. Enter Programming Session — 0x10
+
+The diagnostic tester requests the ECU to enter programming mode.
+
+```text
+Request  : 10 02
+Response : 50 02 00 32 01 F4
+```
+
+The ECU may check programming conditions such as:
+
+- Vehicle is stationary.
+- Battery voltage is sufficient.
+- Engine is stopped.
+- ECU is in an appropriate operating state.
+- Required authorization conditions are satisfied.
+
+##### Step 2. Authorization — 0x27 or 0x29
+
+Before allowing firmware modification, the ECU verifies that the diagnostic tester is authorized.
+
+Depending on the implementation, the ECU may use:
+
+- SecurityAccess (`0x27`).
+- Authentication (`0x29`).
+- Certificate-based authentication.
+- Hardware Security Module (HSM).
+- Manufacturer-specific authorization mechanisms.
+
+This prevents unauthorized diagnostic clients from modifying ECU firmware.
+
+##### Step 3. Erase Flash Memory — 0x31
+
+The tester requests execution of a memory erase routine through RoutineControl.
+
+The bootloader:
+
+1. Validates the requested memory region.
+2. Checks programming authorization.
+3. Marks the application being updated as invalid.
+4. Unlocks the required flash region.
+5. Erases the selected flash sectors.
+6. Verifies erase completion.
+
+The bootloader must protect its own memory region and other reserved areas.
+
+Flash memory generally needs to be erased before previously programmed locations can be rewritten.
+
+##### Step 4. Request Download — 0x34
+
+The tester provides information about the incoming firmware image.
+
+| Parameter | Description |
+|---|---|
+| Data Format Identifier | Compression and encryption format |
+| Address and Length Format Identifier | Size of address and length fields |
+| Memory Address | Target application memory location |
+| Memory Size | Amount of data to download |
+
+The ECU validates the request and returns its supported maximum transfer block length.
+
+##### Step 5. Transfer Data — 0x36
+
+The firmware image is divided into multiple blocks and transferred to the ECU.
+
+Each TransferData request contains:
+
+| Service ID | Block Sequence Counter | Firmware Data |
+|---|---|---|
+| `0x36` | 1 byte | Variable length |
+
+The block sequence counter helps detect missing, repeated or incorrectly ordered transfer blocks.
+
+<img src="/static/ecu-boot-blocks.svg" style="width:100%;max-width:480px;height:auto" alt="The bootloader receives sequential firmware blocks and programs application flash">
+
+##### Example
+
+Suppose:
+
+- Firmware size = 512 KB.
+- Firmware payload per UDS block = 256 bytes.
+
+Total firmware blocks:
+
+(512 × 1024) / 256 = 2048
+
+The tester must transfer 2,048 firmware blocks.
+
+The ECU acknowledges each successfully accepted block using service response `0x76`.
+
+##### Step 6. Request Transfer Exit — 0x37
+
+After all firmware blocks have been transmitted, the tester requests transfer completion.
+
+```text
+Request  : 37
+Response : 77
+```
+
+The bootloader checks whether the expected amount of firmware has been received and finalizes any pending flash writes.
+
+##### Step 7. Verify Firmware — 0x31
+
+The bootloader verifies the downloaded firmware before allowing execution.
+
+Typical verification mechanisms include:
+
+| Mechanism | Purpose |
+|---|---|
+| CRC | Detect accidental data corruption |
+| SHA-256 | Calculate firmware digest |
+| Digital signature | Verify firmware authenticity and integrity |
+| Version check | Prevent unauthorized downgrade |
+| Compatibility check | Ensure firmware matches ECU hardware |
+| Dependency check | Verify compatibility with other software components |
+
+A CRC alone cannot establish firmware authenticity.
+
+##### Step 8. ECU Reset — 0x11
+
+After successful verification, the new firmware is marked valid.
+
+```text
+Request  : 11 01
+Response : 51 01
+```
+
+The ECU resets, executes the bootloader again, validates the application and transfers control to the newly installed firmware.
+
+---
+
+#### 8. How Can CAN Transfer a Large Firmware Image When It Supports Only 8 Bytes?
+
+This is one of the most important automotive embedded interview questions.
+
+Classical CAN supports a maximum payload of 8 bytes per frame, whereas firmware images may contain several megabytes.
+
+This problem is solved using **ISO-TP (ISO 15765-2)**.
+
+[ISO-TP](https://docs.kernel.org/networking/iso15765-2.html) divides a large diagnostic message into multiple CAN frames and reassembles them at the receiver.
+
+##### Types of ISO-TP Frames
+
+| Frame | Type | Purpose |
+|---|---|---|
+| Single Frame (SF) | `0x0` | Transfer small messages |
+| First Frame (FF) | `0x1` | Start a multi-frame message |
+| Consecutive Frame (CF) | `0x2` | Transfer remaining data |
+| Flow Control (FC) | `0x3` | Control transmission rate and block size |
+
+##### Example — Transferring a 20-byte diagnostic message
+
+Assume Classical CAN with normal addressing.
+
+<img src="/static/ecu-boot-isotp.svg" style="width:100%;max-width:480px;height:auto" alt="ISO-TP transfers 20 bytes in a first frame and two consecutive frames after flow control">
+
+##### CAN Frame Breakdown
+
+| Frame | ISO-TP Header | Data |
+|---|---|---|
+| First Frame | `10 14` | 6 bytes |
+| Flow Control | `30 00 00` | Control information |
+| Consecutive Frame 1 | `21` | 7 bytes |
+| Consecutive Frame 2 | `22` | 7 bytes |
+
+Total diagnostic data:
+
+6 + 7 + 7 = 20 bytes
+
+Here, `0x14` represents 20 bytes in decimal.
+
+##### Flow Control Parameters
+
+| Parameter | Meaning |
+|---|---|
+| FS | Flow Status |
+| BS | Block Size |
+| STmin | Minimum separation time between consecutive frames |
+
+ISO-TP ensures that the sender does not transmit data faster than the receiver can process it under the configured flow-control constraints.
+
+**Important interview point:** UDS block sequence counters and ISO-TP consecutive frame sequence numbers are different mechanisms operating at different protocol layers.
+
+---
+
+#### 9. Why Does the Flash Driver Execute from RAM?
+
+Many microcontrollers cannot execute instructions from a flash bank while that same bank is being erased or programmed.
+
+If the flash programming function itself resides in the busy flash bank, the processor may stall or experience a fault, depending on the microcontroller.
+
+A common solution is to execute flash programming routines from SRAM.
+
+<img src="/static/ecu-boot-ram.svg" style="width:100%;max-width:480px;height:auto" alt="Flash driver copied to SRAM before erase and programming">
+
+##### Example
+
+```c
+__attribute__((section(".ramfunc")))
+void Flash_Program_Function(void)
+{
+    /* MCU-specific flash programming */
+}
+```
+
+The linker script places the execution address of this function in SRAM while maintaining its initial load image in flash.
+
+During initialization, startup code copies the function from flash to SRAM.
+
+The developer must also ensure that required constants, called functions and interrupt handlers remain accessible during programming.
+
+Microcontrollers supporting read-while-write across independent flash banks may allow other implementation approaches.
+
+---
+
+#### 10. How Does the Bootloader Jump to the Application?
+
+Consider an ARM Cortex-M application starting at:
+
+```c
+#define APP_BASE  0x08010000U
+```
+
+The application's vector table contains:
+
+| Address | Content |
+|---|---|
+| `0x08010000` | Application initial MSP |
+| `0x08010004` | Application Reset Handler |
+| `0x08010008` | NMI Handler |
+| `0x0801000C` | HardFault Handler |
+
+Assume the first two entries contain:
+
+```text
+0x08010000 : 0x20020000
+0x08010004 : 0x08010501
+```
+
+The bootloader needs to:
+
+1. Validate the application vector table.
+2. Stop unnecessary peripherals.
+3. Disable and clear relevant interrupts.
+4. Stop SysTick.
+5. Configure the application vector table address.
+6. Load the application's stack pointer.
+7. Branch to the application's reset handler.
+
+##### Simplified Cortex-M example
+
+```c
+#define APP_BASE  0x08010000U
+
+void Jump_To_Application(void)
+{
+    uint32_t app_msp;
+    uint32_t app_reset;
+
+    app_msp   = *(volatile uint32_t *)APP_BASE;
+    app_reset = *(volatile uint32_t *)(APP_BASE + 4U);
+
+    if (!Validate_Application())
+        return;
+
+    __disable_irq();
+
+    SysTick->CTRL = 0;
+    SysTick->LOAD = 0;
+    SysTick->VAL  = 0;
+
+    DeInit_Peripherals();
+    Clear_Pending_Interrupts();
+
+    SCB->VTOR = APP_BASE;
+
+    __DSB();
+    __ISB();
+
+    Jump_With_New_Stack(app_msp, app_reset);
+}
+```
+
+The final stack switch and branch can be implemented using an assembly trampoline.
+
+```asm
+Jump_With_New_Stack:
+    MSR MSP, R0
+    BX  R1
+```
+
+Here, assuming the standard ARM calling convention:
+
+- `R0` contains the application's initial stack pointer.
+- `R1` contains the application's reset handler address.
+- `MSR MSP, R0` loads the new stack pointer.
+- `BX R1` transfers execution to the application.
+
+The application startup code must establish the expected processor and interrupt state.
+
+This example assumes a compatible Cortex-M processor with VTOR, execution in privileged Thread mode using MSP, and a correctly validated application image.
+
+##### Execution Flow
+
+<img src="/static/ecu-boot-jump.svg" style="width:100%;max-width:480px;height:auto" alt="Bootloader sets VTOR and MSP and branches to the application reset handler before main">
+
+---
+
+#### 11. What Happens if Power Fails During Firmware Flashing?
+
+Suppose a firmware update is 50% complete and the vehicle battery becomes disconnected.
+
+The application firmware may be incomplete and cannot safely execute.
+
+Two common recovery approaches are used.
+
+##### A. Single-Bank Bootloader
+
+<img src="/static/ecu-boot-single.svg" style="width:100%;max-width:480px;height:auto" alt="After power returns the protected bootloader detects the incomplete application and enters recovery">
+
+The bootloader remains intact and detects that the application is invalid.
+
+It enters recovery mode and waits for another firmware update.
+
+##### B. Dual-Bank / A-B Firmware Update
+
+Two application slots are maintained.
+
+| Memory Region | Contents |
+|---|---|
+| Bootloader | Protected bootloader |
+| Slot A | Currently running firmware |
+| Slot B | New firmware |
+| Metadata | Active slot and update status |
+
+<img src="/static/ecu-boot-dual.svg" style="width:100%;max-width:480px;height:auto" alt="Slot B must pass verification and a trial boot or the bootloader rolls back to slot A">
+
+The existing application remains available until the new firmware has been successfully downloaded and verified.
+
+If the new application fails its startup health checks, the bootloader can revert to the previous valid firmware.
+
+[MCUboot](https://docs.mcuboot.com/design) implements comparable image confirmation and revert mechanisms.
+
+##### Single-Bank vs Dual-Bank
+
+| Feature | Single-Bank | Dual-Bank / A-B |
+|---|---|---|
+| Flash requirement | Lower | Higher |
+| Implementation complexity | Lower | Higher |
+| Previous firmware retained | Generally no | Yes |
+| Rollback support | Limited | Supported by design |
+| Power failure recovery | Reprogramming may be required | Previous image can remain available |
+| OTA suitability | Limited | Better |
+
+---
+
+#### 12. Difference Between Primary and Secondary Bootloader
+
+| Feature | Primary Bootloader (PBL) | Secondary Bootloader (SBL) |
+|---|---|---|
+| Execution | Earlier boot stage | After primary bootloader |
+| Location | ROM or protected flash | Flash or RAM |
+| Hardware initialization | Minimal | More extensive |
+| Firmware verification | May verify SBL | May verify application |
+| Communication | Limited or platform-specific | CAN, Ethernet, UDS |
+| Firmware update | Basic or platform-specific | Full programming functionality |
+
+The exact terminology varies between semiconductor vendors and automotive manufacturers.
+
+---
+
+#### 13. Important Bootloader Design Considerations
+
+- Protect bootloader flash sectors.
+- Validate firmware authenticity and integrity.
+- Implement anti-rollback protection.
+- Handle unexpected power failures.
+- Manage watchdog servicing during flash operations.
+- Handle ISO-TP and UDS timeouts.
+- Validate memory addresses and image sizes.
+- Handle repeated and missing firmware blocks.
+- Maintain recoverable update metadata.
+- Verify battery voltage before programming.
+- Handle flash alignment and sector boundaries.
+
+---
+
+#### Short Interview Answer
+
+An automotive ECU bootloader is firmware that executes after reset, initializes essential hardware, validates application firmware and supports ECU reprogramming.
+
+Firmware flashing over CAN uses UDS diagnostic services and ISO-TP for transferring large firmware images.
+
+The typical flashing sequence is:
+
+| Step | UDS Service |
+|---|---|
+| Enter programming session | `0x10` |
+| Obtain authorization | `0x27` / `0x29` |
+| Erase flash memory | `0x31` |
+| Request download | `0x34` |
+| Transfer firmware | `0x36` |
+| Complete transfer | `0x37` |
+| Verify firmware | `0x31` |
+| Reset ECU | `0x11` |
+
+After successful verification, the bootloader transfers execution to the new application by configuring the vector table, loading the application stack pointer and branching to its reset handler on a Cortex-M system.
+
+If programming fails, the bootloader enters recovery mode or rolls back to a previously valid firmware image.

@@ -898,6 +898,7 @@
   "automotive": {
     "explain-autosar-architecture-what-are-the-responsibilities-of-swc-rte": 3,
     "what-is-the-difference-between-can-can-fd-lin-flexray-and-automotive-e": 3,
-    "what-is-uds-unified-diagnostic-services-explain-diagnostic-sessions-dt": 3
+    "what-is-uds-unified-diagnostic-services-explain-diagnostic-sessions-dt": 3,
+    "how-does-an-automotive-ecu-bootloader-work-explain-firmware-flashing-o": 3
   }
 }
