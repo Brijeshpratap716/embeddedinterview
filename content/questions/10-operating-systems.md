@@ -1408,8 +1408,11 @@ If one thread on node 0 initializes the entire buffer, worker B may later read r
 
 ### What is NUMA-aware scheduling? {M}
 
-The scheduler tries to keep tasks near their memory and may migrate tasks or pages to reduce remote accesses.
+**NUMA-aware scheduling** considers where a task’s frequently accessed pages reside when choosing a CPU. The goal is to reduce remote memory traffic while keeping CPUs productively occupied.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" style="display:block;width:100%;height:auto" role="img" aria-label="Before  ·  frequent remote reads. Worker on node 0, Buffer on node 1. ↓  Move worker if node 1 has spare CPU time  ↓. Node 1  ·  worker → local buffer"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">Before  ·  frequent remote reads</text><rect x="5" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="86">Worker on node 0</text><rect x="305" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="86">Buffer on node 1</text><rect x="5" y="109" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="138">↓  Move worker if node 1 has spare CPU time  ↓</text><rect x="5" y="161" width="590" height="44" rx="7" fill="#b4f1df"/><text x="300" y="190">Node 1  ·  worker → local buffer</text></g></svg></div>
+
+With automatic NUMA balancing enabled, Linux samples memory accesses using special page faults. It can move the task closer to its data or migrate pages toward the task. Moving a large buffer costs time, so a short-lived worker may gain little from migration.
 
 ### What is a binary semaphore? {M}
 
