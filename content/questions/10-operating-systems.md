@@ -324,28 +324,197 @@ A TLB miss can trigger a hardware table walk and refill without any page fault. 
 **Interview takeaway:** A page fault is an exception requiring fault handling, not necessarily a bug. Distinguish translation-cache misses, demand faults and invalid accesses.
 
 ### How do multi-level page tables work? Calculate the size of the page tables. {M}
-Multi-level page tables divide a virtual page number into indexes for several levels. Lower-level tables are allocated only for address ranges that need mappings.
 
-#### 1. Worked 48-bit example
+**Yes, exactly. Each intermediate-level page table entry contains the physical base address of the next-level page table**, along with some control bits.
 
-Assume 4 KiB pages and 8-byte descriptors, as in one common AArch64 configuration.
+The final-level entry contains the physical page base address and memory attributes.
 
-```text
-VA bits: [47:39] [38:30] [29:21] [20:12] [11:0]
-          L0      L1      L2      L3      offset
+#### 1. What does a level mean?
+
+Each level is simply a table stored in RAM, similar to an array in C.
+
+Assuming 4 KB pages and 8-byte entries:
+
+```c
+uint64_t L0[512];
+uint64_t L1[512];
+uint64_t L2[512];
+uint64_t L3[512];
 ```
 
-Each 9-bit index selects one of 512 entries. A full table contains 512 × 8 = 4096 bytes.
+Each table occupies 4 KB of memory.
 
-#### 2. Flat table size
+#### 2. How are these tables connected?
 
-A 48-bit address space with 4 KiB pages has 2^36 virtual pages. An eight-byte flat entry per page would need 2^39 bytes = 512 GiB.
+Consider your previous example.
 
-#### 3. Sparse mapping
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">TTBR0_EL1 = 0x10000000</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L0 Table at 0x10000000<br>L0[0] = <strong>0x20000000</strong><br>L0[1] = Other table</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L1 Table at 0x20000000<br>L1[0] = Other table<br>L1[1] = <strong>0x30000000</strong></div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L2 Table at 0x30000000<br>L2[0] = <strong>0x40000000</strong><br>L2[1] = Other table</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L3 Table at 0x40000000<br>L3[0] = Other page<br>L3[1] = <strong>0x80005000</strong></div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Physical page 0x80005000</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Add offset 0x234</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Final PA = 0x80005234</div></div></div>
 
-For a single isolated 4 KiB page using four levels, a new hierarchy may require one 4 KiB table per level (16 KiB), plus the mapped data page. Nearby pages reuse existing tables; large block mappings can reduce table usage.
+For simplicity, descriptor control bits are omitted.
 
-**Interview takeaway:** Multi-level tables save memory for sparse mappings at the cost of potentially more lookup steps. Actual levels, granules and supported address widths depend on the CPU and OS configuration.
+#### 3. What is actually stored in RAM?
+
+##### L0 table
+
+Base address = `0x10000000`
+
+| Index | Memory address | Stored address |
+|---|---|---|
+| **0** | **0x10000000** | **0x20000000** |
+| 1 | 0x10000008 | 0x21000000 |
+| 2 | 0x10000010 | 0x22000000 |
+| ... | ... | ... |
+
+The MMU reads index 0 and obtains the L1 table address.
+
+##### L1 table
+
+Base address = `0x20000000`
+
+| Index | Memory address | Stored address |
+|---|---|---|
+| 0 | 0x20000000 | 0x31000000 |
+| **1** | **0x20000008** | **0x30000000** |
+| 2 | 0x20000010 | 0x32000000 |
+
+The MMU reads index 1 and obtains the L2 table address.
+
+##### L2 table
+
+Base address = `0x30000000`
+
+| Index | Memory address | Stored address |
+|---|---|---|
+| **0** | **0x30000000** | **0x40000000** |
+| 1 | 0x30000008 | 0x41000000 |
+| 2 | 0x30000010 | 0x42000000 |
+
+##### L3 table
+
+Base address = `0x40000000`
+
+| Index | Memory address | Stored address |
+|---|---|---|
+| 0 | 0x40000000 | 0x80004000 |
+| **1** | **0x40000008** | **0x80005000** |
+| 2 | 0x40000010 | 0x80006000 |
+
+Now the MMU obtains the actual physical page base.
+
+```c
+PA = 0x80005000 + 0x234;
+PA = 0x80005234;
+```
+
+#### 4. How would this look in C?
+
+Simplified pseudocode representing the hardware page table walk:
+
+```c
+uint64_t va = 0x40001234;
+
+uint64_t l0_index = (va >> 39) & 0x1FF;
+uint64_t l1_index = (va >> 30) & 0x1FF;
+uint64_t l2_index = (va >> 21) & 0x1FF;
+uint64_t l3_index = (va >> 12) & 0x1FF;
+
+uint64_t offset = va & 0xFFF;
+
+// Get L0 table base from TTBR0_EL1
+uint64_t *L0 = (uint64_t *)0x10000000;
+
+// Read next-level table addresses
+uint64_t *L1 = (uint64_t *)L0[l0_index];
+uint64_t *L2 = (uint64_t *)L1[l1_index];
+uint64_t *L3 = (uint64_t *)L2[l2_index];
+
+// Get physical page base
+uint64_t page_base = L3[l3_index];
+
+// Calculate final physical address
+uint64_t pa = page_base + offset;
+```
+
+This illustrates the concept. Actual hardware also checks descriptor types, validity, permissions and extracts address bits.
+
+#### 5. Why do we need multiple levels? Why not a single table?
+
+**The main reason is to save memory.**
+
+Suppose we have:
+
+- Virtual address width = 48 bits.
+- Page size = 4 KB.
+- Page table entry size = 8 bytes.
+
+##### Single-level page table
+
+Total virtual address space:
+
+2<sup>48</sup> = 256 TiB
+
+Number of pages:
+
+2<sup>48</sup> / 2<sup>12</sup> = 2<sup>36</sup>
+
+Memory required for a single page table:
+
+2<sup>36</sup> × 8 = **512 GiB**
+
+Even if a process uses only 4 KB of memory, a fully allocated flat page table would require 512 GiB.
+
+##### Multilevel page table
+
+If a process maps only one 4 KB page:
+
+| Table | Memory required |
+|---|---:|
+| L0 | 4 KB |
+| L1 | 4 KB |
+| L2 | 4 KB |
+| L3 | 4 KB |
+| **Total** | **16 KB** |
+
+Unused branches do not require allocation.
+
+| Single-level | Multilevel |
+|---|---|
+| 512 GiB | 16 KB for one mapped page |
+| Entire table allocated | Tables allocated as needed |
+| Fewer lookup steps | Multiple lookup steps |
+| High memory consumption | Lower memory consumption for sparse mappings |
+
+#### 6. How much memory does each entry cover?
+
+| Level | Address coverage per entry |
+|---|---:|
+| L0 | 512 GB |
+| L1 | 1 GB |
+| L2 | 2 MB |
+| L3 | 4 KB |
+
+One L3 table can map:
+
+```c
+512 × 4 KB = 2 MB
+```
+
+One L2 table can cover:
+
+```c
+512 × 2 MB = 1 GB
+```
+
+**Important:** ARM also supports block mappings at L1 and L2. Therefore, the MMU can finish translation early for a 1 GB or 2 MB block without reaching L3.
+
+#### 7. Who creates these tables?
+
+- **Linux kernel or firmware** allocates and populates the page tables in RAM.
+- **TTBR** stores the initial page table base address.
+- **MMU hardware** walks these tables automatically.
+- **TLB** caches translations to avoid repeated table walks.
+
+**Remember:** Multilevel page tables work similarly to a tree of pointers in C. Intermediate entries point to other tables, and leaf entries point to actual physical memory pages or blocks.
 
 ### What is a TLB, and how do you calculate the effective memory access time? {M}
 A Translation Lookaside Buffer (TLB) caches address translations and associated attributes, avoiding repeated page-table walks.
