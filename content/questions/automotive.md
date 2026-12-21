@@ -1730,3 +1730,539 @@ The typical flashing sequence is:
 After successful verification, the bootloader transfers execution to the new application by configuring the vector table, loading the application stack pointer and branching to its reset handler on a Cortex-M system.
 
 If programming fails, the bootloader enters recovery mode or rolls back to a previously valid firmware image.
+
+### What is ISO 26262 Functional Safety? Explain ASIL A, B, C and D with practical examples. {M}
+
+**ISO 26262** is an international functional safety standard for electrical and electronic (E/E) systems used in road vehicles.
+
+Its primary objective is to prevent **unreasonable risks caused by malfunctioning automotive electrical and electronic systems** throughout their lifecycle.
+
+It covers hardware, software, system design, development, testing, production, operation and maintenance.
+
+#### 1. What is Functional Safety?
+
+Functional safety ensures that a system responds appropriately to faults and failures to prevent hazardous situations.
+
+Consider an electronic braking system.
+
+Suppose the vehicle is moving at 100 km/h and the brake ECU experiences a software failure.
+
+Without appropriate safety mechanisms, the vehicle may lose braking functionality, potentially resulting in an accident.
+
+With functional safety mechanisms, the system may detect the failure, activate a backup braking mechanism and notify the driver.
+
+<img src="/static/iso26262-brake.svg" style="width:100%;max-width:480px;height:auto" alt="Brake ECU failure with and without a backup mechanism">
+
+Functional safety addresses both:
+
+- **Systematic failures:** Software bugs, incorrect requirements, design errors and implementation defects.
+- **Random hardware failures:** Memory bit flips, processor faults, transistor failures and sensor hardware failures.
+
+---
+
+#### 2. What is ASIL?
+
+**ASIL (Automotive Safety Integrity Level)** is a risk classification system defined by ISO 26262.
+
+It determines the level of engineering rigor and safety measures required to address a hazardous event.
+
+ISO 26262 defines four Automotive Safety Integrity Levels.
+
+| ASIL Level | Safety Rigor | Illustrative Automotive Examples |
+|---|---|---|
+| QM | Normal quality management | Entertainment system, decorative lighting |
+| ASIL A | Lowest ASIL | Rear lighting, certain body control functions |
+| ASIL B | Moderate | Power window anti-pinch, instrument cluster |
+| ASIL C | High | Electronic stability control, certain suspension functions |
+| ASIL D | Highest | Brake-by-wire, steer-by-wire, unintended airbag deployment prevention |
+
+<img src="/static/iso26262-levels.svg" style="width:100%;max-width:480px;height:auto" alt="Increasing engineering rigor from quality management through ASIL A to ASIL D">
+
+**Important interview point:** An ASIL is assigned to a hazardous event and its corresponding [safety goal](https://poetaster.de/misc/118.pdf#page=2). An entire ECU or component does not automatically have a fixed ASIL.
+
+The same ECU can implement safety requirements with multiple ASIL levels.
+
+---
+
+#### 3. How is ASIL Determined?
+
+ASIL is determined through **HARA (Hazard Analysis and Risk Assessment)**.
+
+HARA evaluates three parameters:
+
+- **Severity (S)** — How serious could the injuries be?
+- **Exposure (E)** — How frequently does the relevant operating situation occur?
+- **Controllability (C)** — How easily can the people involved avoid harm?
+
+<img src="/static/iso26262-hara.svg" style="width:100%;max-width:480px;height:auto" alt="Severity, exposure and controllability determine the classification used for safety goals">
+
+##### A. Severity (S)
+
+Severity represents the extent of potential injuries to people.
+
+| Level | Description | Example |
+|---|---|---|
+| S0 | No injuries | Entertainment system stops working |
+| S1 | Light or moderate injuries | Minor hand injury |
+| S2 | Severe injuries or life-threatening injuries with probable survival | Serious collision injuries |
+| S3 | Life-threatening injuries with uncertain survival or fatal injuries | High-speed fatal collision |
+
+##### B. Exposure (E)
+
+Exposure represents the probability of being in an operational situation where the malfunction could lead to harm.
+
+| Level | Description |
+|---|---|
+| E0 | Incredibly unlikely |
+| E1 | Very low probability |
+| E2 | Low probability |
+| E3 | Medium probability |
+| E4 | High probability |
+
+For example:
+
+- Driving on a normal road may have high exposure.
+- Driving under an unusual combination of extreme weather and road conditions may have low exposure.
+
+**Exposure represents the frequency of the operating situation, not the probability of a hardware or software failure.**
+
+##### C. Controllability (C)
+
+Controllability represents the ability of the driver or other people involved to avoid harm after a malfunction occurs.
+
+| Level | Description |
+|---|---|
+| C0 | Generally controllable |
+| C1 | Simply controllable |
+| C2 | Normally controllable |
+| C3 | Difficult to control or uncontrollable |
+
+For example:
+
+- A malfunctioning window switch may be easily manageable.
+- Complete loss of steering at highway speed may be extremely difficult to control.
+
+---
+
+#### 4. ASIL Determination Matrix
+
+The following matrix shows how Severity, Exposure and Controllability determine the ASIL according to [ISO 26262-3](https://poetaster.de/misc/118.pdf#page=2).
+
+| Severity | Exposure | C1 | C2 | C3 |
+|---|---|---|---|---|
+| S1 | E1 | QM | QM | QM |
+| S1 | E2 | QM | QM | QM |
+| S1 | E3 | QM | QM | A |
+| S1 | E4 | QM | A | B |
+| S2 | E1 | QM | QM | QM |
+| S2 | E2 | QM | QM | A |
+| S2 | E3 | QM | A | B |
+| S2 | E4 | A | B | C |
+| S3 | E1 | QM | QM | A* |
+| S3 | E2 | QM | A | B |
+| S3 | E3 | A | B | C |
+| S3 | E4 | B | C | **D** |
+
+\* Special low-exposure considerations apply under the standard.
+
+A classification of S0, E0 or C0 does not require an ASIL assignment.
+
+**ASIL is determined using a lookup matrix, not by mathematically multiplying S × E × C.**
+
+---
+
+#### 5. ASIL A — Practical Example
+
+##### Rear Lighting Failure
+
+Suppose a vehicle's rear lighting control ECU fails to activate a rear lamp.
+
+The vehicle may become less visible to other road users.
+
+Assume the following risk assessment.
+
+| Parameter | Classification | Reason |
+|---|---|---|
+| Severity | S1 | Potential minor or moderate injuries |
+| Exposure | E4 | Frequently encountered driving situation |
+| Controllability | C2 | Normally manageable by road users |
+| **Result** | **ASIL A** | S1 + E4 + C2 |
+
+##### Possible Safety Mechanisms
+
+- Bulb failure detection.
+- Current monitoring.
+- Open-circuit detection.
+- Driver warning indication.
+- Watchdog timer.
+- Diagnostic fault logging.
+
+<img src="/static/iso26262-lamp.svg" style="width:100%;max-width:480px;height:auto" alt="Rear lighting current monitoring triggers a driver warning when a fault is detected">
+
+ASIL A requires the lowest level of safety rigor among the four ASIL classifications.
+
+---
+
+#### 6. ASIL B — Practical Example
+
+##### Power Window Anti-Pinch System
+
+Suppose a passenger's hand is trapped while an electric window is closing.
+
+The anti-pinch mechanism fails to detect the obstruction, and the motor continues operating.
+
+This could result in injury.
+
+| Parameter | Classification | Reason |
+|---|---|---|
+| Severity | S2 | Potential serious injury |
+| Exposure | E3 | Occasional relevant operating situation |
+| Controllability | C3 | Trapped passenger may be unable to react |
+| **Result** | **ASIL B** | S2 + E3 + C3 |
+
+##### Possible Safety Mechanisms
+
+- Motor current monitoring.
+- Motor speed monitoring.
+- Obstruction detection.
+- Automatic motor reversal.
+- Sensor plausibility checks.
+- Independent motor shutdown mechanism.
+
+<img src="/static/iso26262-window.svg" style="width:100%;max-width:480px;height:auto" alt="Window controller stops and reverses the motor when it detects an obstruction">
+
+##### Simplified Embedded C Example
+
+```c
+void Window_Control(void)
+{
+    uint32_t current = Read_Motor_Current();
+
+    if (Window_Is_Closing())
+    {
+        if (current > OBSTRUCTION_THRESHOLD)
+        {
+            Stop_Window_Motor();
+            Reverse_Window_Motor();
+            Report_Fault();
+        }
+    }
+}
+```
+
+This illustrates the basic protection logic. A production implementation also requires validated thresholds, timing constraints, sensor diagnostics and appropriate independent safety mechanisms.
+
+---
+
+#### 7. ASIL C — Practical Example
+
+##### Electronic Stability Control (ESC) Failure
+
+Electronic Stability Control helps maintain vehicle stability during cornering, sudden steering maneuvers and slippery road conditions.
+
+Suppose the ESC system incorrectly applies braking force to one wheel while driving through a difficult curve.
+
+The vehicle may lose stability.
+
+| Parameter | Classification | Reason |
+|---|---|---|
+| Severity | S3 | Potential fatal accident |
+| Exposure | E3 | Relevant driving conditions occur periodically |
+| Controllability | C3 | Driver may have difficulty recovering |
+| **Result** | **ASIL C** | S3 + E3 + C3 |
+
+##### Possible Safety Mechanisms
+
+- Redundant sensor measurements.
+- Wheel speed sensor plausibility checks.
+- Steering angle monitoring.
+- Yaw rate monitoring.
+- Independent watchdog.
+- Memory ECC.
+- Actuator command monitoring.
+- Controlled degradation.
+
+<img src="/static/iso26262-esc.svg" style="width:100%;max-width:480px;height:auto" alt="The ESC safety monitor checks the brake command and suppresses invalid commands">
+
+---
+
+#### 8. ASIL D — Practical Example
+
+##### Brake-by-Wire System Failure
+
+Consider a vehicle traveling at 100 km/h.
+
+The driver presses the brake pedal, but a malfunction in the electronic braking system prevents the required braking force from being generated.
+
+This could result in a fatal accident.
+
+| Parameter | Classification | Reason |
+|---|---|---|
+| Severity | S3 | Life-threatening or fatal injuries |
+| Exposure | E4 | Vehicle operation requiring braking is frequent |
+| Controllability | C3 | Driver may be unable to avoid a collision |
+| **Result** | **ASIL D** | S3 + E4 + C3 |
+
+ASIL D is the highest Automotive Safety Integrity Level.
+
+##### Possible Safety Mechanisms
+
+- Redundant brake pedal sensors.
+- Redundant processing channels.
+- Dual-core lockstep processors.
+- Independent power supplies.
+- External watchdog.
+- Flash and RAM ECC.
+- Hardware self-tests.
+- Independent safety monitoring.
+- Backup braking mechanism.
+- Fail-operational architecture where required.
+
+##### Example Architecture
+
+<img src="/static/iso26262-redundancy.svg" style="width:100%;max-width:480px;height:auto" alt="Independent pedal sensor and brake controller paths with a shared safety monitor">
+
+If the primary controller fails, the backup path can maintain the required braking functionality according to the safety concept.
+
+**Note:** All the ASIL examples above use illustrative HARA assumptions. Actual classifications require a vehicle-specific hazard analysis.
+
+---
+
+#### 9. How Can the Same System Have Different ASIL Levels?
+
+Consider a steering control malfunction under different driving conditions.
+
+| Driving Scenario | Severity | Exposure | Controllability | Result |
+|---|---|---|---|---|
+| Low-speed controlled maneuver with limited injury potential | S1 | E3 | C2 | QM |
+| Low-speed maneuver with increased injury potential | S2 | E3 | C2 | ASIL A |
+| Serious steering malfunction in less frequent conditions | S3 | E2 | C3 | ASIL B |
+| Steering malfunction during demanding driving | S3 | E3 | C3 | ASIL C |
+| Uncontrollable steering malfunction during frequent high-risk operation | S3 | E4 | C3 | ASIL D |
+
+These are hypothetical classifications demonstrating how the matrix works.
+
+If several hazardous events contribute to the same safety goal, the highest applicable ASIL is assigned to the combined safety goal.
+
+---
+
+#### 10. Common Functional Safety Mechanisms in Embedded Systems
+
+| Safety Mechanism | Purpose |
+|---|---|
+| Watchdog Timer | Detect software hangs and execution failures |
+| Dual-Core Lockstep | Detect processor execution discrepancies |
+| ECC Memory | Detect and correct certain memory errors |
+| CRC | Detect accidental data corruption |
+| MPU | Prevent unauthorized memory accesses between software regions |
+| Redundant Sensors | Detect inconsistent sensor measurements |
+| Voltage Monitoring | Detect overvoltage and undervoltage |
+| Clock Monitoring | Detect clock failures |
+| BIST | Perform built-in hardware self-tests |
+| Stack Monitoring | Detect stack overflow |
+| Program Flow Monitoring | Detect incorrect execution sequences |
+| End-to-End Protection | Detect communication errors |
+| Alive Counter | Detect missing or repeated messages |
+| Fault Injection | Verify the effectiveness of safety mechanisms |
+
+##### A. Dual-Core Lockstep
+
+Two processor cores execute the same instructions with the same inputs, sometimes with a small time offset.
+
+A hardware comparator checks their outputs.
+
+<img src="/static/iso26262-lockstep.svg" style="width:100%;max-width:480px;height:auto" alt="Hardware compares both CPU outputs and triggers a safety response on a mismatch">
+
+Lockstep helps detect random processor hardware faults. It cannot reliably detect identical software bugs executing on both cores.
+
+##### B. Error Correction Code (ECC)
+
+ECC protects memories against certain bit errors.
+
+For example, SECDED ECC provides:
+
+- Single-bit error correction.
+- Double-bit error detection.
+
+If a correctable memory error occurs, hardware can correct the data and report the event to the safety monitoring system.
+
+##### C. Watchdog Timer
+
+A watchdog detects certain software execution failures.
+
+```c
+while (1)
+{
+    Read_Sensors();
+    Execute_Control_Algorithm();
+    Update_Actuators();
+
+    if (All_Safety_Checks_Passed())
+    {
+        Watchdog_Refresh();
+    }
+}
+```
+
+If software hangs and fails to refresh the watchdog within the configured time, the watchdog triggers the configured safety response.
+
+---
+
+#### 11. Important ISO 26262 Hardware Safety Metrics
+
+ISO 26262 defines quantitative hardware safety targets for relevant safety goals.
+
+| Metric | ASIL B | ASIL C | ASIL D |
+|---|---:|---:|---:|
+| SPFM | ≥ 90% | ≥ 97% | ≥ 99% |
+| LFM | ≥ 60% | ≥ 80% | ≥ 90% |
+| PMHF | < 100 FIT | < 100 FIT | < 10 FIT |
+
+##### A. SPFM — Single Point Fault Metric
+
+Measures the effectiveness of the hardware architecture in preventing single-point and residual faults from violating safety goals.
+
+##### B. LFM — Latent Fault Metric
+
+Measures the effectiveness of detecting or controlling latent multiple-point faults.
+
+For example, a backup braking controller may have already failed without the system detecting it. When the primary controller subsequently fails, the backup is unavailable.
+
+##### C. PMHF — Probabilistic Metric for Random Hardware Failures
+
+Estimates the probability per hour of safety goal violations caused by random hardware failures.
+
+##### What is FIT?
+
+**FIT means Failures In Time.**
+
+1 FIT = 10<sup>−9</sup> failures/hour
+
+Therefore:
+
+10 FIT = 10<sup>−8</sup> failures/hour
+
+These metrics concern random hardware failures. They do not represent permitted software bug rates.
+
+---
+
+#### 12. What is FTTI (Fault Tolerant Time Interval)?
+
+FTTI is the minimum time between the occurrence of a fault and the possible occurrence of a hazardous event if no safety mechanism intervenes.
+
+##### Example
+
+Suppose a steering system fault can lead to a hazardous situation within 100 ms.
+
+| Operation | Time |
+|---|---:|
+| Fault detection | 20 ms |
+| Fault confirmation | 10 ms |
+| Safety reaction | 30 ms |
+| Total fault handling time | 60 ms |
+| Available FTTI | 100 ms |
+| Remaining margin | 40 ms |
+
+The safety mechanism must complete its required reaction within the available FTTI.
+
+<img src="/static/iso26262-ftti.svg" style="width:100%;max-width:480px;height:auto" alt="Fault handling completes in 60 ms with a 40 ms margin before a potential hazard">
+
+---
+
+#### 13. ISO 26262 Software Development Lifecycle
+
+ISO 26262 commonly follows a V-model development approach.
+
+<img src="/static/iso26262-lifecycle.svg" style="width:100%;max-width:526px;height:auto" alt="Requirements and architecture link to integration tests and safety validation, with implementation and unit testing at the bottom">
+
+##### Responsibilities of an Embedded Software Engineer
+
+- Follow MISRA C or appropriate coding guidelines.
+- Implement software safety requirements.
+- Perform static code analysis.
+- Maintain requirements traceability.
+- Perform unit and integration testing.
+- Analyze stack and memory usage.
+- Implement runtime safety monitoring.
+- Perform fault injection testing.
+- Analyze code coverage.
+- Participate in safety reviews.
+
+##### Software Structural Coverage Recommendations
+
+| Coverage Method | ASIL A | ASIL B | ASIL C | ASIL D |
+|---|---|---|---|---|
+| Statement Coverage | ++ | ++ | + | + |
+| Branch Coverage | + | ++ | ++ | ++ |
+| MC/DC | + | + | + | ++ |
+
+- `++` Highly recommended.
+- `+` Recommended.
+
+MC/DC stands for **Modified Condition/Decision Coverage**.
+
+It verifies that each individual condition can independently affect the outcome of a decision.
+
+---
+
+#### 14. Difference Between Fail-Safe and Fail-Operational
+
+| Feature | Fail-Safe | Fail-Operational |
+|---|---|---|
+| Objective | Transition to a safe state | Maintain required functionality after a fault |
+| Operation after failure | May stop or degrade | Continues required operation |
+| Redundancy | Depends on safety concept | Frequently required |
+| Example | Disable malfunctioning seat heater | Maintain steering through a backup controller |
+
+##### Fail-Safe Example
+
+If a seat heater temperature sensor fails, the system switches off the heater to prevent overheating.
+
+##### Fail-Operational Example
+
+If the primary steer-by-wire controller fails while the vehicle is moving, a backup controller maintains steering functionality until the vehicle can safely stop.
+
+---
+
+#### 15. Important ISO 26262 Terminologies
+
+| Term | Full Form | Purpose |
+|---|---|---|
+| ASIL | Automotive Safety Integrity Level | Classify required safety integrity |
+| HARA | Hazard Analysis and Risk Assessment | Identify and classify hazardous events |
+| SG | Safety Goal | Top-level safety requirement |
+| FSC | Functional Safety Concept | Define functional safety measures |
+| TSC | Technical Safety Concept | Define technical implementation |
+| FMEA | Failure Mode and Effects Analysis | Analyze failure modes and their effects |
+| FTA | Fault Tree Analysis | Analyze causes of hazardous events |
+| FMEDA | Failure Modes, Effects and Diagnostic Analysis | Evaluate hardware failure rates and diagnostic coverage |
+| FTTI | Fault Tolerant Time Interval | Define available fault reaction time |
+| SPFM | Single Point Fault Metric | Evaluate single-point fault protection |
+| LFM | Latent Fault Metric | Evaluate latent fault protection |
+| PMHF | Probabilistic Metric for Random Hardware Failures | Evaluate random hardware failure risk |
+| SEooC | Safety Element out of Context | Develop reusable safety elements under defined assumptions |
+| DFA | Dependent Failure Analysis | Identify failures affecting multiple safety elements |
+
+---
+
+#### Short Interview Answer
+
+ISO 26262 is an international functional safety standard for automotive electrical and electronic systems. It aims to prevent unreasonable risks caused by system malfunctions.
+
+ASIL defines the required level of safety integrity and is determined through HARA using three parameters:
+
+- **Severity:** How serious the injury could be.
+- **Exposure:** How frequently the operating situation occurs.
+- **Controllability:** How easily harm can be avoided.
+
+| Level | Example |
+|---|---|
+| QM | Entertainment system |
+| ASIL A | Rear lighting failure |
+| ASIL B | Power window anti-pinch failure |
+| ASIL C | Electronic stability control failure |
+| ASIL D | Brake-by-wire failure |
+
+ASIL D requires the highest engineering rigor. Common safety mechanisms include watchdog timers, redundant sensors, lockstep processors, ECC memory, fault monitoring and controlled recovery.
+
+The actual ASIL classification depends on the hazardous event and vehicle operating conditions.
