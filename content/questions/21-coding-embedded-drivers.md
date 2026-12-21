@@ -9,63 +9,25 @@ desc: UART TX/RX, SPI and I2C transfer functions, busy-wait delays, lock-free SP
 These are the "write the driver code" questions from embedded interviews. Register names follow STM32-style conventions (`SR`, `DR`, flag bits) but the patterns apply to any MCU: wait with a timeout, never block forever, keep ISRs short, and make shared data safe between interrupt and task context. Each answer is brief: working C plus what the interviewer checks.
 
 ### Implement a delay without using a library function. {E}
-**Short answer:** Use a free-running hardware counter and busy-wait until the required number of ticks has passed: on implementations with an available DWT cycle counter (`CYCCNT`), it gives cycle-count resolution for microsecond delays, and a 1 ms SysTick counter works for millisecond delays. Compare with unsigned subtraction `(now - start) < ticks`, which stays correct when the counter wraps around.
+
+Read a free-running timer twice. The difference tells you how many ticks elapsed, even across a wrap. Here TIM2 is already running at 1 MHz with a 32-bit reload value of `0xFFFFFFFF`.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Start 0xFFFFFFFE → After 2 µs 0x00000000 → After 5 µs 0x00000003" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Start</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">0xFFFFFFFE</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">After 2 µs</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">0x00000000</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">After 5 µs</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">0x00000003</text></g></svg></div>
 
 ```c
 #include <stdint.h>
+/* STM32F4 device header supplies TIM2. */
 
-/* Cortex-M3/M4/M7: cycle-accurate busy wait using the DWT cycle counter */
-#define DEMCR      (*(volatile uint32_t *)0xE000EDFCu)
-#define DWT_CTRL   (*(volatile uint32_t *)0xE0001000u)
-#define DWT_CYCCNT (*(volatile uint32_t *)0xE0001004u)
-
-extern uint32_t SystemCoreClock;                 /* Hz, set by the clock setup code */
-
-void dwt_init(void)
+void delay_us(uint16_t us)
 {
-    DEMCR |= (1u << 24);                         /* TRCENA: enable DWT */
-    DWT_CYCCNT = 0;
-    DWT_CTRL |= 1u;                              /* CYCCNTENA */
+    uint32_t start = TIM2->CNT;
+    while ((uint32_t)(TIM2->CNT - start) < us) {
+        /* Keep sampling the hardware counter. */
+    }
 }
-
-void delay_us(uint32_t us)
-{
-    uint32_t start = DWT_CYCCNT;
-    uint64_t ticks64 = ((uint64_t)us * SystemCoreClock + 999999u) / 1000000u;
-    /* Example API: reject unsupported delay lengths. */
-    if (ticks64 > UINT32_MAX / 2u) return;
-    uint32_t ticks = (uint32_t)ticks64;
-    while ((uint32_t)(DWT_CYCCNT - start) < ticks) { }   /* wrap-safe */
-}
-
-/* millisecond delay from a 1 ms SysTick counter */
-extern volatile uint32_t g_ms;
-void delay_ms(uint32_t ms) { uint32_t s = g_ms; while ((uint32_t)(g_ms - s) < ms) { } }
 ```
 
-**Points:** a plain `for (i = 0; i < N; i++);` loop is a bad delay: the optimiser can delete it, and its duration changes with clock speed, flash wait states and compiler flags (add `volatile` and calibrate if you must). Hardware counters give accurate timing; unsigned subtraction handles wrap-around. Busy delays waste CPU and power: use timers or an RTOS delay for anything long. (Cortex-M0/M0+ has no CYCCNT: use SysTick or a timer. On other cores check that CYCCNT exists, is enabled and runs in the intended power state.)
-
-**Why unsigned subtraction is wrap-safe:** with a 32-bit counter, if `start = 0xFFFFFFF0` and `now = 0x00000010` after wrapping, `now - start` = 0x20 (32 ticks) in unsigned arithmetic — exactly the elapsed time. Comparing `now < start + ticks` instead breaks at the wrap.
-
-**Numbers to know:** at 168 MHz, 1 µs = 168 cycles; `CYCCNT` wraps every 2³² / 168 MHz ≈ 25.6 s, so a single delay must be shorter than that.
-
-**Choosing a delay method**
-
-| Method | Resolution | CPU usage | Use |
-|---|---|---|---|
-| Calibrated `volatile` loop | rough | 100% | early boot before clocks/timers are set up |
-| DWT `CYCCNT` busy-wait | 1 cycle | 100% | short µs delays (sensor timing, bit-banging) |
-| SysTick ms counter busy-wait | 1 ms | 100% | simple bare-metal code |
-| Hardware timer + interrupt / one-pulse mode | sub-µs | ~0% | precise delays without blocking |
-| RTOS `vTaskDelay` | 1 tick | 0% (task blocked) | anything ≥ 1 tick in an RTOS |
-
-**Pitfalls:** interrupts lengthen busy-wait delays (the delay is a **minimum**, not exact); `SystemCoreClock` must match the real clock after any frequency change; the DWT counter does not run on Cortex-M0/M0+ and may need the debug unit enabled; and busy loops prevent sleep modes, wasting power.
-
-**Interview follow-up:** "How would you make a 10 µs delay accurate even with interrupts?" Briefly disable interrupts around it (if the system tolerates the latency) or use a hardware timer in one-pulse mode to generate the timing in hardware.
-
-#### Worked example: counter wrap
-
-At 80 MHz, a 10 µs delay corresponds to 800 cycles. If the initial 32-bit counter is 0xFFFFFFF0, after 800 cycles it is 0x00000310. Unsigned subtraction still gives 800 modulo 2^32. The counter must actually be running, the interval must be representable and the loop must observe it before a full wrap is missed. Clock changes, debug halt, sleep and interrupt preemption affect wall-clock accuracy. On unsupported DWT implementations, use a peripheral timer with a documented clock rate.
+**Why subtract?** For `delay_us(5)`, unsigned subtraction gives `3 - 0xFFFFFFFE = 5` modulo 2³². Comparing against `start + 5` could return immediately. This loop occupies the CPU, and interrupts can extend the delay. Use a timer interrupt for longer waits.
 
 ### Write a UART transmit routine (polled and interrupt-driven). {M}
 **Short answer:** In the **polled** version, for each byte wait until the transmit data register is empty (`TXE`), then write the byte; at the end wait for transmission complete (`TC`) if the caller needs the line idle. In the **interrupt-driven** version, the caller copies data into a ring buffer and enables the TXE interrupt; the ISR moves one byte from the buffer to the data register each time TXE fires and disables the interrupt when the buffer is empty, so the CPU is free while bytes go out.
