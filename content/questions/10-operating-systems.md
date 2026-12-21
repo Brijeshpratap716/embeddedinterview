@@ -1416,8 +1416,13 @@ With automatic NUMA balancing enabled, Linux samples memory accesses using speci
 
 ### What is a binary semaphore? {M}
 
-A semaphore used with a count of zero or one coordinates access or events; unlike a mutex it need not have an owner.
+A **binary semaphore** stores at most one available token. A task that takes it consumes the token. If the count is zero, a blocking take waits until another context gives the semaphore.
 
+For example, initialize a DMA completion semaphore to zero. The worker starts a transfer and waits. The interrupt handler uses the RTOS’s ISR-safe give operation.
+
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 158" style="display:block;width:100%;height:auto" role="img" aria-label="Worker waits  ·  count 0. DMA completes  →  ISR gives one token. Worker takes token  →  processes the buffer"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">Worker waits  ·  count 0</text><rect x="5" y="57" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="86">DMA completes  →  ISR gives one token</text><rect x="5" y="109" width="590" height="44" rx="7" fill="#b4f1df"/><text x="300" y="138">Worker takes token  →  processes the buffer</text></g></svg></div>
+
+A semaphore has no required owner, so the ISR can signal a task that was already waiting. If two events arrive before anyone takes the available token, a binary semaphore cannot preserve both. Use a counting semaphore or queue when every event matters.
 
 ### What is a reader-writer lock? {M}
 
