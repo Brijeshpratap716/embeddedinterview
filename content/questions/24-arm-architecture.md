@@ -1702,41 +1702,64 @@ A level-triggered device interrupt generally requires its source to be serviced 
 The raw assembly illustration assumes a valid acknowledged interrupt and a suitable GIC configuration; spurious INTIDs and split EOI/deactivate mode require their documented handling. Ordinary Linux device drivers use request_irq or request_threaded_irq instead of manipulating the GIC directly.
 
 ### What is TrustZone? {M}
-**Short answer:** TrustZone provides hardware-backed security state separation. A typical system has a normal world and a secure world, with controlled transitions and protected resources.
 
-<div style="max-width:660px;margin:12px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 100" width="100%" role="img" aria-label="Normal world: Linux / Android to Secure monitor: SMC to Secure world: Trusted OS" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="10" y="12" width="196.66666666666666" height="68" rx="9" fill="#dbeafe" stroke="#2563eb"/><text x="108.33333333333333" y="36" font-size="13" font-weight="600" fill="#172554">Normal world</text><text x="108.33333333333333" y="56" font-size="11" fill="#334155">Linux / Android</text><path d="M209.66666666666666 46 h18 m-6 -5 l6 5 -6 5" fill="none" stroke="#64748b" stroke-width="2"/><rect x="231.66666666666666" y="12" width="196.66666666666666" height="68" rx="9" fill="#dcfce7" stroke="#15803d"/><text x="330" y="36" font-size="13" font-weight="600" fill="#172554">Secure monitor</text><text x="330" y="56" font-size="11" fill="#334155">SMC</text><path d="M431.3333333333333 46 h18 m-6 -5 l6 5 -6 5" fill="none" stroke="#64748b" stroke-width="2"/><rect x="453.3333333333333" y="12" width="196.66666666666666" height="68" rx="9" fill="#dbeafe" stroke="#2563eb"/><text x="551.6666666666666" y="36" font-size="13" font-weight="600" fill="#172554">Secure world</text><text x="551.6666666666666" y="56" font-size="11" fill="#334155">Trusted OS</text></svg></div>
+ARM TrustZone divides the system into two hardware-isolated security states.
 
-```asm
-SMC #0 // monitor call, where permitted
-```
+##### 1. Secure State (Secure World)
 
-**1. Normal world:** Runs the ordinary OS and applications, with access limited to non-secure resources.
+Used to execute trusted software and protect sensitive resources.
 
-**2. Secure world:** Runs trusted firmware or a trusted OS and can protect keys or sensitive services through platform security controls.
+- Runs OP-TEE, trusted applications and security firmware.
+- Can access Secure and Non-secure memory, subject to permissions.
+- Handles encryption keys, biometric authentication and secure storage.
 
-**3. Transition:** An SMC may enter the secure monitor (depending on routing/configuration), which validates the request and coordinates world switching. Memory controllers and peripheral firewalls enforce resource separation.
+##### 2. Non-secure State (Normal World)
 
-| TrustZone | Virtualization |
+Used to execute general-purpose software.
+
+- Runs Linux, Android and user applications.
+- Cannot directly access Secure memory or Secure peripherals.
+- Requests secure services through the secure monitor.
+
+#### 3. Exception levels and security states
+
+| Exception level | Non-secure World | Secure World |
+|---|---|---|
+| EL0 | User applications | Trusted applications |
+| EL1 | Linux kernel | OP-TEE OS |
+| EL2 | KVM hypervisor | Secure hypervisor (optional) |
+| EL3 | — | Secure Monitor (TF-A BL31) |
+
+#### 4. Who decides Secure or Non-secure state?
+
+The Secure Monitor running at EL3 controls the security state of lower exception levels using the **SCR_EL3 (Secure Configuration Register)**.
+
+| SCR_EL3.NS bit | Security state |
 |---|---|
-| Security state separation | Guest isolation and resource control |
-| Secure monitor typically EL3 | Hypervisor typically EL2 |
+| 0 | Secure |
+| 1 | Non-secure |
 
-**Interview takeaway:** TrustZone is hardware-assisted isolation, not automatic security for every application; secure firmware and platform configuration matter.
+This applies to the traditional [two-state TrustZone model](https://documentation-service.arm.com/static/6720fa78d037e313ed5ab346).
 
-#### Example: trusted service from a normal-world application
+#### 5. How does world switching happen?
 
-```text
-Normal-world application
-    -> kernel TEE driver
-    -> SMC / platform call
-    -> secure monitor
-    -> trusted OS / trusted application
-    -> validated result returned to normal world
-```
+1. Linux (NS-EL1) executes `SMC`.
+2. CPU enters TF-A BL31 at EL3.
+3. BL31 saves the Non-secure context.
+4. BL31 clears `SCR_EL3.NS` and restores the Secure context.
+5. BL31 executes `ERET` to enter OP-TEE (S-EL1).
+6. After completing the operation, the reverse process occurs.
 
-For example, a normal-world client requests a cryptographic operation using a protected key. The trusted service performs the operation without exposing that key to the caller. Shared-memory arguments must be checked for valid address ranges, size, permissions and lifetime. The normal-world kernel may be untrusted by the secure service's threat model.
+#### 6. How is memory protected?
 
-TrustZone requires the SoC's memory and peripheral security controllers to enforce the intended resource attribution. The secure monitor, trusted OS, secure boot chain and trusted applications must also be correctly implemented. TrustZone does not itself encrypt all memory or prove the correctness of trusted code. On Cortex-M, TrustZone uses a different exception and gateway model from the Cortex-A SMC/EL3 architecture. Newer Arm systems can provide additional security states and isolation facilities, so consult the implemented architecture.
+Hardware components enforce security isolation.
+
+- **TZASC** — Protects memory regions.
+- **TZPC** — Controls peripheral accessibility.
+- **MMU** — Controls address translation and access permissions.
+- **AXI security attributes** — Identify Secure and Non-secure bus transactions.
+
+**Important interview point:** Exception levels define software privilege, whereas security states define resource isolation. Even a Non-secure EL2 hypervisor cannot directly access Secure EL1 memory.
 
 ### What is ARM virtualization at EL2? {H}
 **Short answer:** EL2 lets a hypervisor control guest execution and traps. Stage-1 translation maps guest VA to IPA; stage-2 maps IPA to host PA.
