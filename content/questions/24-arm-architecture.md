@@ -3557,3 +3557,202 @@ A **synchronous exception** is directly caused by instruction execution, such as
 
 An **asynchronous exception** occurs independently of the currently executing instruction, such as a timer interrupt, peripheral interrupt or asynchronous hardware error.
 
+### How does the AArch64 exception vector table work? {M}
+
+An **Exception Vector Table** is a predefined region of memory containing instructions that the CPU executes whenever an exception or interrupt occurs.
+
+It tells the CPU where to start executing the exception handler.
+
+#### 1. Where is the exception vector table stored?
+
+Each privileged exception level has its own **VBAR (Vector Base Address Register)**, which stores the base address of its exception vector table.
+
+| Register | Used by |
+|---|---|
+| `VBAR_EL1` | Linux kernel / OP-TEE OS |
+| `VBAR_EL2` | Hypervisor |
+| `VBAR_EL3` | Secure Monitor (TF-A BL31) |
+
+EL0 does not have its own exception vector table.
+
+#### 2. Structure of the exception vector table
+
+In AArch64:
+
+- Total entries — **16**
+- Each entry — **128 bytes**
+- Maximum instructions per entry — **32**
+- Total table size — **2048 bytes (2 KB)**
+- Base address alignment — **2 KB**
+
+The CPU selects an entry based on the [exception type, originating exception level, execution state and stack pointer selection](https://documentation-service.arm.com/static/63a065c41d698c4dc521cb1c#page=34).
+
+##### Complete exception vector table
+
+| Offset | Exception type | Exception origin |
+|---|---|---|
+| 0x000 | Synchronous | Current EL using SP_EL0 |
+| 0x080 | IRQ | Current EL using SP_EL0 |
+| 0x100 | FIQ | Current EL using SP_EL0 |
+| 0x180 | SError | Current EL using SP_EL0 |
+| 0x200 | Synchronous | Current EL using SP_ELx |
+| 0x280 | IRQ | Current EL using SP_ELx |
+| 0x300 | FIQ | Current EL using SP_ELx |
+| 0x380 | SError | Current EL using SP_ELx |
+| 0x400 | Synchronous | Lower EL using AArch64 |
+| 0x480 | IRQ | Lower EL using AArch64 |
+| 0x500 | FIQ | Lower EL using AArch64 |
+| 0x580 | SError | Lower EL using AArch64 |
+| 0x600 | Synchronous | Lower EL using AArch32 |
+| 0x680 | IRQ | Lower EL using AArch32 |
+| 0x700 | FIQ | Lower EL using AArch32 |
+| 0x780 | SError | Lower EL using AArch32 |
+
+#### 3. How does the CPU calculate the handler address?
+
+```c
+Vector_Address = VBAR_ELx + Exception_Offset;
+```
+
+Suppose:
+
+```asm
+VBAR_EL1 = 0x80000000
+```
+
+##### Example 1 — System call from user space
+
+A 64-bit application running at EL0 executes:
+
+```asm
+SVC #0
+```
+
+- Exception type — Synchronous.
+- Origin — Lower EL (AArch64).
+- Target — EL1.
+- Offset — `0x400`.
+
+```asm
+PC = 0x80000000 + 0x400
+PC = 0x80000400
+```
+
+CPU starts executing instructions at `0x80000400`.
+
+##### Example 2 — Timer interrupt during kernel execution
+
+Suppose Linux is executing at EL1 using SP_EL1 when a timer IRQ arrives, routed to EL1.
+
+- Exception type — IRQ.
+- Origin — Current EL using SP_EL1.
+- Offset — `0x280`.
+
+```asm
+PC = 0x80000000 + 0x280
+PC = 0x80000280
+```
+
+#### 4. How to configure the exception vector table?
+
+During kernel or firmware initialization:
+
+```asm
+LDR X0, =vectors       // Load vector table address
+MSR VBAR_EL1, X0       // Configure vector base address
+ISB                     // Synchronize execution
+```
+
+##### Example vector table implementation
+
+```asm
+.balign 2048
+vectors:
+
+    // Current EL using SP_EL0
+
+    .balign 128
+    B sync_sp0_handler       // 0x000
+
+    .balign 128
+    B irq_sp0_handler        // 0x080
+
+    .balign 128
+    B fiq_sp0_handler        // 0x100
+
+    .balign 128
+    B serror_sp0_handler     // 0x180
+
+    // Current EL using SP_EL1
+
+    .balign 128
+    B sync_handler           // 0x200
+
+    .balign 128
+    B irq_handler            // 0x280
+
+    .balign 128
+    B fiq_handler            // 0x300
+
+    .balign 128
+    B serror_handler         // 0x380
+
+    // Lower EL using AArch64
+
+    .balign 128
+    B el0_sync_handler       // 0x400
+
+    .balign 128
+    B el0_irq_handler        // 0x480
+
+    .balign 128
+    B el0_fiq_handler        // 0x500
+
+    .balign 128
+    B el0_serror_handler     // 0x580
+
+    // Lower EL using AArch32
+
+    .balign 128
+    B el0_sync32_handler     // 0x600
+
+    .balign 128
+    B el0_irq32_handler      // 0x680
+
+    .balign 128
+    B el0_fiq32_handler      // 0x700
+
+    .balign 128
+    B el0_serror32_handler   // 0x780
+
+    .balign 128
+```
+
+Here, `.balign 128` ensures each entry starts at the required 128-byte boundary.
+
+#### 5. What happens when an exception occurs?
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Normal program execution</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Exception occurs</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU saves return address in ELR_ELx</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU saves PSTATE in SPSR_ELx</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU calculates VBAR_ELx + offset</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Execute vector entry</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Software saves general-purpose registers</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Execute exception handler</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Restore general-purpose registers</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Execute ERET</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Resume execution</div></div></div>
+
+#### 6. How does the CPU differentiate UART and timer interrupts?
+
+Both can enter through the same IRQ vector.
+
+The interrupt handler reads the interrupt ID from the **GIC (Generic Interrupt Controller)**.
+
+```asm
+MRS X0, ICC_IAR1_EL1    // Read interrupt acknowledge register
+```
+
+Software then dispatches the corresponding device handler using the interrupt ID.
+
+#### 7. Where is it implemented in Linux?
+
+| File | Purpose |
+|---|---|
+| `arch/arm64/kernel/entry.S` | Exception vector table and assembly entry |
+| `arch/arm64/kernel/entry-common.c` | Exception dispatch and handling |
+| `drivers/irqchip/irq-gic-v3.c` | GICv3 interrupt handling |
+
+**Important interview point:** Unlike Cortex-M, whose vector table primarily contains handler addresses, the AArch64 exception vector table contains executable instructions, typically branches to exception handlers. Reset is also handled separately in AArch64.
+
