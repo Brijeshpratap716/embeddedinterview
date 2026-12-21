@@ -3326,3 +3326,140 @@ Example — After completing a system call, Linux returns from EL1 to EL0.
 
 **Remember:** `SVC`, `HVC` and `SMC` generate synchronous exceptions, while `ERET` returns from an exception.
 
+### How do the stack pointer and link register work during nested ARM function calls? {M}
+
+#### 1. Stack Pointer (SP)
+
+The Stack Pointer holds the memory address of the current top of the stack.
+
+The stack is used to store:
+
+- Local variables.
+- Function arguments that cannot fit into registers.
+- Saved registers.
+- Return addresses.
+
+In ARM, the stack typically grows from higher to lower memory addresses.
+
+```asm
+SUB SP, SP, #32    // Allocate 32 bytes
+ADD SP, SP, #32    // Release 32 bytes
+```
+
+| Operation | SP value |
+|---|---|
+| Initially | 0x1000 |
+| Allocate 32 bytes | 0x0FE0 |
+| Release 32 bytes | 0x1000 |
+
+#### 2. Link Register (LR)
+
+The Link Register stores the return address of a function call.
+
+- AArch32 — R14
+- AArch64 — X30
+
+When the CPU executes `BL` (Branch with Link), it automatically stores the [next instruction's address in LR](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst).
+
+```asm
+0x8000: BL  func
+0x8004: MOV X0, #10
+
+0x9000: func:
+        ADD X1, X1, #1
+        RET
+```
+
+After executing `BL func`:
+
+```asm
+X30 = 0x8004
+PC  = 0x9000
+```
+
+When `RET` executes:
+
+```asm
+PC = X30    // 0x8004
+```
+
+#### 3. What happens during nested function calls?
+
+Consider:
+
+```c
+void func2(void)
+{
+}
+
+void func1(void)
+{
+    func2();
+}
+
+int main(void)
+{
+    func1();
+    return 0;
+}
+```
+
+Every `BL` overwrites X30. Therefore, `func1()` must preserve its original return address before calling `func2()`.
+
+##### AArch64 assembly
+
+```asm
+func1:
+    STP X29, X30, [SP, #-16]!  // Save FP and LR
+    MOV X29, SP                // Set frame pointer
+
+    BL  func2                  // Overwrites X30
+
+    LDP X29, X30, [SP], #16    // Restore FP and LR
+    RET                        // Return to main
+
+func2:
+    RET                        // Return to func1
+```
+
+##### Register values during execution
+
+Assume `main()` calls `func1()` at `0x8000`, and `func1()` calls `func2()` at `0x9008`.
+
+| Execution step | SP | X30 (LR) |
+|---|---|---|
+| `main()` calls `func1()` | 0x1000 | 0x8004 |
+| `func1()` saves X29 and X30 | 0x0FF0 | 0x8004 |
+| `func1()` calls `func2()` | 0x0FF0 | 0x900C |
+| `func2()` returns | 0x0FF0 | 0x900C |
+| `func1()` restores X29 and X30 | 0x1000 | 0x8004 |
+| `func1()` returns to `main()` | 0x1000 | 0x8004 |
+
+#### 4. Stack pointers in ARMv8-A
+
+AArch64 provides separate stack pointers for different exception levels.
+
+| Register | Typical usage |
+|---|---|
+| `SP_EL0` | User application stack |
+| `SP_EL1` | Linux kernel stack |
+| `SP_EL2` | Hypervisor stack |
+| `SP_EL3` | Secure monitor stack |
+
+At EL1 and above, `SPSel` selects the active stack pointer.
+
+- `SPSel = 0` → Use SP_EL0.
+- `SPSel = 1` → Use SP_ELx corresponding to the current EL.
+
+#### 5. SP vs FP vs LR vs PC
+
+| Register | What it stores |
+|---|---|
+| **SP** | Current top-of-stack address |
+| **FP (X29)** | Current frame record address, when used |
+| **LR (X30)** | Function return address |
+| **PC** | Current instruction address |
+| **ELR_ELx** | Exception return address |
+
+**Important interview point:** `BL` automatically updates LR but does not automatically update SP or FP. Stack allocation and register preservation are performed explicitly by software.
+
