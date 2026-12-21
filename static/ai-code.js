@@ -60,6 +60,8 @@
       body:data ? JSON.stringify(data) : undefined});
     if (active !== token) throw Error("Account changed. Try again.");
     if (r.status === 401) { if (token && token === window.eiAccount.token()) window.eiAccount.expire(); signOut(); }
+    if (path === "/code/evaluate" && r.status >= 500)
+      throw Object.assign(Error("AI review unavailable."), {reviewUnavailable:true});
     const value = await r.json();
     if (!r.ok) throw Error(value.detail || "Request failed. Try again.");
     return value;
@@ -75,6 +77,18 @@
     }
   }
   function render(review, code, tests, title) {
+    const fallback = !review;
+    for (const el of output.querySelectorAll(".ai-quick-score, .ai-quick-feedback, details"))
+      el.hidden = fallback;
+    $("ai-corrected").querySelector("h3").textContent = fallback ? "Reference solution" : "Suggested code";
+    $("ai-corrected").querySelector(".ai-muted").textContent = fallback
+      ? "From the problem’s solution. Run tests to verify." : "AI suggestion — run tests to verify.";
+    if (fallback) {
+      $("ai-corrected-code").textContent = code;
+      $("ai-copy-corrected").textContent = "Copy code";
+      $("ai-corrected").hidden = output.hidden = false;
+      return;
+    }
     $("ai-reviewed-title").textContent = title;
     $("ai-snapshot").textContent = code;
     $("ai-code-test").textContent = tests;
@@ -158,9 +172,13 @@
   async function requestReview() {
     if (reviewRequested || (busy && ready)) return;
     const code = $("code").value, language = $("codeLang").value;
-    if (!code.trim()) return say("Write some code before requesting a review.");
     const title = panel.dataset.title, tests = observations().slice(0,4000);
     const reference = $("solsrc" + (language === "cpp" ? "-cpp" : "")).value;
+    const showReference = () => {
+      say("AI review unavailable. Showing the " + languageName(language) + " reference solution.");
+      render(null, reference);
+      output.scrollIntoView({block:"nearest"});
+    };
     reviewRequested = true;
     $("ai-code-open").disabled = true;
     try {
@@ -168,15 +186,21 @@
         say("Connecting to the review service…");
         await initializing;
       }
-      if (!ready) return say("Review service unavailable. Please try again.");
+      if (!ready) return reference.trim() ? showReference() : say("Review service unavailable. Please try again.");
       if (busy) return say("Please finish the current account action, then try again.");
       await perform(async () => {
         output.hidden = true;
         say("Reviewing your code…");
-        const result = await request("/code/evaluate", {
-          consent:true, problem:$("t-problem").textContent.trim().slice(0,12000),
-          title, code, language, reference:reference.slice(0,16000), test_observation:tests
-        });
+        let result;
+        try {
+          result = await request("/code/evaluate", {
+            consent:true, problem:$("t-problem").textContent.trim().slice(0,12000),
+            title, code, language, reference:reference.slice(0,16000), test_observation:tests
+          });
+        } catch (error) {
+          if (reference.trim() && (error.reviewUnavailable || error instanceof TypeError)) return showReference();
+          throw error;
+        }
         render(result,code,tests,title + " · " + languageName(language));
         say((result.cached ? "Saved review." : "Review complete.") +
           (matches({code,language}) ? "" : " The editor has changed since submission."));
