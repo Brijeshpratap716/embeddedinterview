@@ -184,70 +184,43 @@ bool reg_read(uint8_t addr, uint8_t reg, uint8_t *out)
 **Example.** `reg_read(0x50, 0x10, &v)` selects register `0x10` on slave `0x50`. The synchronous board routine must issue a repeated START between phases, NACK the last received byte and send STOP. It returns false on a slave NACK, arbitration loss or timeout. Check success before using `v`.
 
 ### Implement a lock-free single-producer single-consumer (SPSC) ring buffer. {H}
-**Short answer:** Use a power-of-two buffer with two free-running indices: only the producer writes `head`, only the consumer writes `tail`. The producer writes the data, then publishes the new head with a **release** store; the consumer reads head with an **acquire** load before reading the data, then publishes the new tail with a release store. Full is `head - tail == N`, empty is `head == tail`. No locks, no disabled interrupts, O(1) per operation.
+
+Give each index one writer. The producer publishes `head` after storing a byte. The consumer publishes `tail` after copying it out. A release store paired with an acquire load makes those operations visible in order.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Producer Write slot 3 → Publish head = 4 → Consumer Read slot 3" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Producer</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Write slot 3</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Publish</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">head = 4</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Consumer</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Read slot 3</text></g></svg></div>
 
 ```c
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
+_Static_assert(ATOMIC_INT_LOCK_FREE == 2, "Need lock-free indices");
 
-#define RING_SIZE 1024u                               /* power of two */
+static uint8_t data[8];
+static atomic_uint head, tail;
 
-typedef struct {
-    uint8_t buf[RING_SIZE];
-    _Atomic uint32_t head;                            /* written only by the producer */
-    _Atomic uint32_t tail;                            /* written only by the consumer */
-} ring_t;
-
-bool ring_push(ring_t *r, uint8_t v)                  /* producer: ISR, or thread A */
+bool push(uint8_t value)
 {
-    uint32_t h = atomic_load_explicit(&r->head, memory_order_relaxed);
-    uint32_t t = atomic_load_explicit(&r->tail, memory_order_acquire);
-    if (h - t == RING_SIZE) return false;             /* full (indexes run freely and wrap) */
-    r->buf[h & (RING_SIZE - 1u)] = v;
-    atomic_store_explicit(&r->head, h + 1u, memory_order_release);   /* publish after the data */
+    unsigned h = atomic_load_explicit(&head, memory_order_relaxed);
+    unsigned next = (h + 1) % 8;
+    if (next == atomic_load_explicit(&tail, memory_order_acquire))
+        return false;
+    data[h] = value;
+    atomic_store_explicit(&head, next, memory_order_release);
     return true;
 }
 
-bool ring_pop(ring_t *r, uint8_t *v)                  /* consumer: task, or thread B */
+bool pop(uint8_t *out)
 {
-    uint32_t t = atomic_load_explicit(&r->tail, memory_order_relaxed);
-    uint32_t h = atomic_load_explicit(&r->head, memory_order_acquire);
-    if (h == t) return false;                         /* empty */
-    *v = r->buf[t & (RING_SIZE - 1u)];
-    atomic_store_explicit(&r->tail, t + 1u, memory_order_release);   /* free the slot after reading */
+    unsigned t = atomic_load_explicit(&tail, memory_order_relaxed);
+    if (t == atomic_load_explicit(&head, memory_order_acquire))
+        return false;
+    *out = data[t];
+    atomic_store_explicit(&tail, (t + 1) % 8, memory_order_release);
     return true;
 }
 ```
 
-**Answers to the usual follow-ups**
-
-- **Is it thread-safe?** Yes for exactly **one** producer and **one** consumer, because each index has a single writer. Multiple producers or consumers need a lock or a CAS-based design.
-- **ISR writes, thread reads?** That is the classic use; on a single-core MCU the ISR and the task never run truly in parallel, but the compiler must still not reorder the data write after the index update, which the atomics (or `volatile` + a compiler barrier) guarantee.
-- **Where are barriers needed?** The producer must make the data visible **before** the new head (release); the consumer must read the head **before** the data (acquire). On Cortex-M7, Cortex-A and multi-core parts these compile to `DMB`s or `LDAR`/`STLR`.
-- **Head/tail overflow?** The indexes are free-running 32-bit counters; `h - t` is still correct after they wrap because of unsigned arithmetic, and using all `RING_SIZE` slots needs no "one slot empty" rule.
-- **Why a power-of-two size?** `& (SIZE - 1)` replaces a slow modulo, and wrap-around of the free-running counters stays consistent only if SIZE divides 2³².
-- **No atomics (Cortex-M0, old compiler)?** Make the indexes `volatile`, aligned 32-bit (atomic loads/stores on Arm), and put a compiler barrier between the data write and the index update.
-
-**Why it is safe without a lock**
-
-- **Single writer per variable:** no read-modify-write races on the indices.
-- **Ordering:** release/acquire guarantees that when the consumer sees the new `head`, the data written before it is also visible (important on Cortex-M7, Cortex-A and multi-core systems with out-of-order memory systems).
-- **Atomic index size:** 32-bit loads and stores are single instructions on 32-bit MCUs.
-
-**Free-running indices:** the indices only ever increase and wrap naturally at 2³²; `head - tail` (unsigned) is always the number of items, and `index & (N - 1)` picks the slot. This uses every slot (no "one empty slot" rule) and handles wrap-around for free, as long as N is a power of two.
-
-**Dry run (N = 4):** producer writes items at head 0, 1, 2, 3 → `head - tail = 4` → full. Consumer reads one → tail = 1 → producer may write again into slot `4 & 3 = 0`.
-
-**Where it is used:** UART RX ISR → task, audio DMA → processing task, inter-core mailboxes (with cache maintenance or uncached memory), Linux `kfifo`, and the virtio/virtqueue rings between guest and host.
-
-**Limits:** exactly one producer and one consumer. With several producers, use a lock, a CAS-based multi-producer queue, or one SPSC queue per producer.
-
-#### Why two release/acquire pairs are required
-
-Producer writes payload, then release-stores head. Consumer acquire-loads head before reading payload. Consumer release-stores tail only after reading; producer acquire-loads tail before reusing that slot. This protects both initial publication and subsequent slot reuse. With unsigned monotonic indices, occupancy is head−tail modulo 2^32 and the valid range is zero through capacity. Masking applies only to physical indexing, so every slot is usable.
-
-Initialize both atomic indices before starting either context. Confirm the atomic operations are lock-free on the target before ISR use, and never reset the indices concurrently. This is not an MPMC queue or a DMA cache-management scheme.
+**Full or empty?** With `head = 7` and `tail = 0`, the next write would wrap to 0, so the seven usable slots are full. Equal indices mean empty. A second producer could choose the same slot, breaking this design.
 
 ### Implement a ring buffer that overwrites the oldest data when full. {M}
 **Short answer:** When the buffer is full, a new item is still written at the head position and the oldest item is discarded by advancing the tail (or by keeping only a head index and a count). The buffer therefore always holds the most recent N items, which is exactly what logging and 'last N samples' buffers need.
