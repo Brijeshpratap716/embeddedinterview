@@ -706,41 +706,26 @@ The ADD does not access the addressed memory; it uses register operands. This de
 The three-instruction increment is not atomic. Two cores could load the same old value before either stores a result. For shared RAM use suitable atomics or a lock. For MMIO, an apparently simple load/add/store can be wrong if a register has read-to-clear or write-one-to-clear semantics. Use documented register operations and OS accessors.
 
 ### What are ARM exception levels EL0 to EL3? {M}
-**Short answer:** EL0 runs applications, EL1 normally runs the OS kernel, EL2 supports virtualization, and EL3 supports secure monitor functions. Availability depends on implementation.
 
-<figure style="max-width:680px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 308" width="100%" role="img" aria-label="Privilege hierarchy. An exception is routed to its configured target; it need not traverse every level." font-family="system-ui,sans-serif" text-anchor="middle"><rect x="10" y="10" width="660" height="48" rx="8" fill="#e0f2fe" stroke="#0369a1"/><text x="340" y="39" fill="#0c4a6e" font-size="14" font-weight="600">EL3 — secure monitor (if present)</text><rect x="10" y="82" width="660" height="48" rx="8" fill="#e0f2fe" stroke="#0369a1"/><text x="340" y="111" fill="#0c4a6e" font-size="14" font-weight="600">EL2 — hypervisor (if present)</text><rect x="10" y="154" width="660" height="48" rx="8" fill="#e0f2fe" stroke="#0369a1"/><text x="340" y="183" fill="#0c4a6e" font-size="14" font-weight="600">EL1 — OS kernel</text><rect x="10" y="226" width="660" height="48" rx="8" fill="#e0f2fe" stroke="#0369a1"/><text x="340" y="255" fill="#0c4a6e" font-size="14" font-weight="600">EL0 — application</text></svg><figcaption>Privilege hierarchy. An exception is routed to its configured target; it need not traverse every level.</figcaption></figure>
+In ARMv8-A, **Exception Levels (EL)** define the privilege level at which software executes.
 
-```asm
-MRS X0, CurrentEL // privileged code
-```
+| Level | Purpose | Example |
+|---|---|---|
+| **EL0** | Unprivileged application execution | User applications |
+| **EL1** | Operating system and hardware management | Linux kernel, OP-TEE (S-EL1) |
+| **EL2** | Virtualization and guest OS management | KVM, Xen |
+| **EL3** | Secure monitor and switching between Secure and Non-secure worlds | TF-A BL31 |
 
-**1. Privilege levels**
+##### How to switch between exception levels
 
-| Level | Typical software |
+| Instruction | Purpose |
 |---|---|
-| EL0 | Application |
-| EL1 | Linux kernel and drivers |
-| EL2 | Hypervisor |
-| EL3 | Secure monitor |
+| `SVC` | Supervisor call, typically EL0 → EL1 |
+| `HVC` | Hypervisor call, EL1 → EL2 |
+| `SMC` | Secure monitor call, typically EL1/EL2 → EL3 |
+| `ERET` | Return from an exception, potentially to a lower EL |
 
-**2. Transition example:** A userspace syscall executes SVC, normally entering EL1. The kernel validates arguments, performs work and returns with ERET. A guest may encounter traps routed to EL2.
-
-**3. Why isolation matters:** EL0 cannot freely program privileged system registers or access kernel-only mappings. An illegal operation can cause an exception.
-
-**Interview takeaway:** Exception levels provide privilege separation. Higher ELs are not stages that every instruction passes through; routing depends on configuration.
-
-#### Example: a Linux guest under an ARM hypervisor
-
-```text
-Guest application (EL0) -- SVC --> guest kernel (EL1)
-Guest kernel -- selected trap / stage-2 fault --> hypervisor (EL2)
-Hypervisor -- ERET --> guest execution
-Secure monitor (EL3), when present, handles defined secure transitions
-```
-
-The ordinary guest syscall need not exit to EL2. Hypervisor control registers determine which operations trap. The guest's stage-1 tables manage guest virtual addresses, while the hypervisor's stage-2 tables restrict access to host physical memory.
-
-A conventional non-VHE host kernel runs at EL1, but with VHE the host kernel can execute at EL2. Not every CPU implements every exception level or security extension. EL0 cannot directly modify privileged translation registers; entry through the configured exception mechanism is required. Exception level describes privilege within an execution context, whereas Secure/Non-secure state concerns security attribution.
+**Privilege order:** EL3 > EL2 > EL1 > EL0.
 
 ### How does a system call work on ARM64 Linux? {M}
 **Short answer:** Userspace puts the syscall number in X8 and arguments in X0–X5, then executes SVC. The kernel handles the synchronous exception and returns a result in X0.
