@@ -1474,8 +1474,11 @@ While B uses the only core to spin, A cannot run to release the lock. A blocking
 
 ### Which IPC mechanism is fastest? {M}
 
-Shared memory often minimizes copying for large data transfers, but synchronization and workload determine actual performance.
+**Shared memory** often provides high throughput for large transfers because both processes can access the same physical pages. For a camera frame, the producer can fill a shared buffer and send the consumer only the buffer index.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" style="display:block;width:100%;height:auto" role="img" aria-label="Typical pipe with read and write. Producer → kernel buffer → consumer. Shared memory. Producer writes → same pages ← consumer reads"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">Typical pipe with read and write</text><rect x="5" y="57" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="86">Producer → kernel buffer → consumer</text><rect x="5" y="109" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="138">Shared memory</text><rect x="5" y="161" width="590" height="44" rx="7" fill="#b4f1df"/><text x="300" y="190">Producer writes → same pages ← consumer reads</text></g></svg></div>
+
+The producer must signal when the frame is ready and wait before reusing that buffer. For a tiny command, a pipe or Unix domain socket may be simpler and just as fast. Compare **end-to-end latency and throughput** using realistic message sizes, including synchronization and wakeups.
 
 ### Explain mutex, semaphore and spinlock in very brief. {M}
 
