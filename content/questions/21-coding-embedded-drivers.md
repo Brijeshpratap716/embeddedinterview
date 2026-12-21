@@ -378,68 +378,36 @@ void poll_timer(Timer *t, uint32_t now)
 **Example.** `arm(&t, 100, 20, true, sample)` schedules a sample every 20 ms. Polling at 127 ms advances the baseline to 120, keeping the next deadline at 140. Missed periods produce one callback. A zero interval cancels the timer. Poll each initialized timer before elapsed time wraps.
 
 ### Implement a simple cooperative task scheduler. {M}
-**Short answer:** Store tasks in a table with a function pointer, a period and the next run time. The main loop repeatedly checks each task: if its time has come, it calls the function and adds the period to its next run time. Each task must do a little work and return quickly (no blocking), so the scheduler needs no stacks, no context switching and no locks between tasks.
+
+A cooperative scheduler checks which tasks are due and calls them in table order. Each task completes a small piece of work and returns voluntarily. A single blocking task delays every task behind it.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="At 10 ms Sample → At 20 ms Sample → At 30 ms Sample + LED" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">At 10 ms</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Sample</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">At 20 ms</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Sample</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">At 30 ms</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Sample + LED</text></g></svg></div>
 
 ```c
 #include <stdint.h>
 
-typedef struct {
+uint32_t millis(void);
+void sample(void);
+void update_led(void);
+
+static struct {
+    uint32_t period, last;
     void (*run)(void);
-    uint32_t period_ms;
-    uint32_t next_ms;
-} task_t;
+} jobs[] = {{10, 0, sample}, {30, 0, update_led}};
 
-static void task_led(void);
-static void task_sensor(void);
-static void task_comms(void);
-
-static task_t tasks[] = {
-    { task_led,     500, 0 },
-    { task_sensor,   10, 0 },
-    { task_comms,     1, 0 },
-};
-
-extern volatile uint32_t g_ms;
-
-void scheduler_run(void)
+void dispatch(void)
 {
-    for (;;) {
-        uint32_t now = g_ms;
-        for (unsigned i = 0; i < sizeof tasks / sizeof tasks[0]; i++) {
-            if ((int32_t)(now - tasks[i].next_ms) >= 0) {
-                tasks[i].next_ms += tasks[i].period_ms;    /* fixed rate */
-                tasks[i].run();                            /* must return quickly: no blocking */
-            }
-        }
-        /* __WFI();  sleep until the next tick interrupt */
+    for (unsigned i = 0; i < sizeof jobs / sizeof jobs[0]; ++i) {
+        uint32_t age = millis() - jobs[i].last;
+        uint32_t p = jobs[i].period;
+        if (age < p) continue;
+        jobs[i].last += (age / p) * p;
+        jobs[i].run();
     }
 }
 ```
 
-**Points:** each task is a function that does a small amount of work and returns (long jobs become state machines); tasks run in table order, so order sets priority on ties; the worst-case response time is the sum of the longest task runs, so measure task execution times; no task stacks or context switches, so it is tiny and easy to debug. Add an overrun check (`next_ms` falling behind `now`) to detect overload. When you need pre-emption or blocking APIs, move to an RTOS.
-
-**Dry run (1 ms tick):** tasks: `read_sensors` every 10 ms, `update_display` every 100 ms, `blink_led` every 500 ms. At t = 0 all run; at t = 10, 20 … only `read_sensors`; at t = 100 both `read_sensors` and `update_display` run; at t = 500 all three run.
-
-**Turning long jobs into state machines:** a task that would wait (e.g. for an ADC conversion) instead starts the conversion, records its state and returns; on the next call it checks whether the result is ready.
-
-**Worst-case response time:** a task can be delayed by every other task that runs before it in the same loop pass, so latency ≈ sum of the longest execution times. Measure execution times (DWT cycle counter or GPIO toggles) and keep each task short.
-
-**Cooperative vs pre-emptive (RTOS)**
-
-| | Cooperative loop | Pre-emptive RTOS |
-|---|---|---|
-| Code size / RAM | tiny, one stack | kernel + one stack per task |
-| Shared data | safe between tasks (no pre-emption); only ISRs need care | needs mutexes/queues |
-| Latency for urgent work | bounded by the longest task | bounded by kernel latency |
-| Blocking calls | not allowed | allowed |
-
-**Improvements:** priority order in the table, overrun detection (log when `now` is already past the next run time by more than one period), idle sleep (`__WFI()`) when no task is due, and a watchdog kick after a full pass.
-
-#### Cooperative timing analysis
-
-Consider three services with worst-case times 0.2 ms, 0.5 ms and 0.1 ms. A simultaneous release can require 0.8 ms before the pass completes, excluding interrupt and scheduler overhead. A long-running earlier service delays later ready services because this scheduler cannot preempt them. Initialize each next_ms from the current tick rather than assuming boot time zero; keep release intervals below the modular half range.
-
-Advancing the previous release time preserves phase but can cause repeated catch-up work after an overrun. Define a skip/coalesce policy and record missed deadlines. Use an RTOS or hardware timer for deadlines that this cooperative design cannot satisfy.
+**Example.** Call `dispatch()` repeatedly from the main loop with a millisecond counter starting at zero. At 30 ms both jobs are due, so sampling runs first. Late jobs run once and skip missed releases. Split slow sensor reads into start and check steps to keep the LED responsive.
 
 ### Write a watchdog service routine. {E}
 **Short answer:** Configure an independent watchdog timer early in start-up and refresh ('kick') it only when the whole system is healthy. A robust design has every critical task set its bit in a 'checked-in' word; a supervisor kicks the watchdog only when all bits are set, then clears them for the next period. If any task hangs, the watchdog is not refreshed and the MCU resets.
