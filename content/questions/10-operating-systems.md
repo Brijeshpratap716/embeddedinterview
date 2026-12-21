@@ -1466,8 +1466,11 @@ For a Linux kernel producer and consumer, use `smp_store_release()` to publish t
 
 ### Why can spinlocks be inefficient in user space? {M}
 
-A spinning thread wastes CPU cycles and may wait while the lock owner is descheduled. They can still be useful for very short critical sections.
+A **spinlock** makes a waiting thread repeatedly check whether the lock is free. Those checks consume CPU time. In user space, the scheduler can preempt the lock owner at any point, even in the middle of a tiny critical section.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 158" style="display:block;width:100%;height:auto" role="img" aria-label="One CPU core  ·  time →. A locks, B spins, A unlocks. A running, A preempted, A resumes"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">One CPU core  ·  time →</text><rect x="5" y="57" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="100" y="86">A locks</text><rect x="205" y="57" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="86">B spins</text><rect x="405" y="57" width="190" height="44" rx="7" fill="#b4f1df"/><text x="500" y="86">A unlocks</text><rect x="5" y="109" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="100" y="138">A running</text><rect x="205" y="109" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="138">A preempted</text><rect x="405" y="109" width="190" height="44" rx="7" fill="#e1ebfc"/><text x="500" y="138">A resumes</text></g></svg></div>
+
+While B uses the only core to spin, A cannot run to release the lock. A blocking mutex lets B sleep so the scheduler can run A. Spinning can still be worthwhile when the owner is running on another core and the expected wait is shorter than the cost of sleeping and waking.
 
 ### Which IPC mechanism is fastest? {M}
 
