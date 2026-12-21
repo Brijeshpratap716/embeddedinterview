@@ -118,74 +118,41 @@ bool read_byte(uint8_t *out)
 **Why 63 bytes?** One slot stays empty so equal indices always mean empty. The ISR reads `DR` even when full, discards the new byte and counts the event. Use lock-free, interrupt-safe atomics on this target. Keep logging and parsing outside the ISR.
 
 ### Write an SPI transfer function. {E}
-**Short answer:** SPI is full duplex: every byte you send clocks one byte back in. A transfer routine asserts chip select, then for each byte waits for TXE, writes the byte to the data register, waits for RXNE and reads the received byte; after the last byte it waits until the BSY flag clears before releasing chip select. To read from a device you send dummy bytes (often 0xFF or 0x00) and keep what comes back.
+
+In full-duplex SPI, every byte sent also clocks a byte in. For an STM32F4 master configured for 8-bit frames, start with an idle peripheral and an empty receive register.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TXE Write 0xFF → 8 clocks MOSI + MISO → RXNE Read DR" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">TXE</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Write 0xFF</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">8 clocks</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">MOSI + MISO</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">RXNE</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Read DR</text></g></svg></div>
 
 ```c
 #include <stdint.h>
-#include <stddef.h>
+#include <stdbool.h>
 
-typedef struct { volatile uint32_t CR1, CR2, SR, DR; } spi_t;
-#define SPI_SR_RXNE (1u << 0)
-#define SPI_SR_TXE  (1u << 1)
-#define SPI_SR_BSY  (1u << 7)
-
-void cs_low(void);
-void cs_high(void);
-
-/* full duplex: every byte sent clocks one byte in */
-int spi_transfer(spi_t *s, const uint8_t *tx, uint8_t *rx, size_t len, uint32_t timeout)
+bool spi_transfer(const uint8_t *tx, uint8_t *rx,
+                  unsigned count, unsigned budget)
 {
-    int rc = 0;
     cs_low();
-    for (size_t i = 0; i < len; i++) {
-        uint32_t t = timeout;
-        while (!(s->SR & SPI_SR_TXE))  if (t == 0 || --t == 0) { rc = -1; goto out; }
-        *(volatile uint8_t *)&s->DR = tx ? tx[i] : 0xFF;          /* dummy byte for read-only */
-        t = timeout;
-        while (!(s->SR & SPI_SR_RXNE)) if (t == 0 || --t == 0) { rc = -1; goto out; }
-        uint8_t b = *(volatile uint8_t *)&s->DR;                  /* always read to clear RXNE */
+    for (unsigned i = 0; i < count; ++i) {
+        while (!(SPI1->SR & SPI_SR_TXE))
+            if (!budget--) goto timeout;
+        SPI1->DR = tx ? tx[i] : 0xff;
+        while (!(SPI1->SR & SPI_SR_RXNE))
+            if (!budget--) goto timeout;
+        uint8_t b = SPI1->DR;
         if (rx) rx[i] = b;
     }
-    { uint32_t t = timeout; while (s->SR & SPI_SR_BSY) { if (t == 0 || --t == 0) { rc = -1; goto out; } } }   /* last bit fully out */
-out:
+    while (SPI1->SR & SPI_SR_BSY)
+        if (!budget--) goto timeout;
     cs_high();
-    return rc;
-}
+    return true;
 
-/* typical register read from an SPI sensor: send address with the read bit, then clock out data */
-int sensor_read_reg(spi_t *s, uint8_t reg, uint8_t *val)
-{
-    uint8_t tx[2] = { (uint8_t)(reg | 0x80u), 0xFF }, rx[2];
-    int rc = spi_transfer(s, tx, rx, 2, 10000);
-    *val = rx[1];                                                 /* rx[0] is clocked in during the address */
-    return rc;
+timeout:
+    cs_high();
+    spi_recover();
+    return false;
 }
 ```
 
-**Points:** SPI is full duplex, so you must read a byte for every byte written (or RXNE/overrun errors build up); send dummy bytes to read; wait for `BSY` to clear before releasing chip select; set the right mode (CPOL/CPHA), bit order and clock speed for the device; use byte access to `DR` on parts with a FIFO so the peripheral does not send 16 bits; use DMA for long transfers.
-
-**Typical register read from an SPI sensor**
-
-```
-CS low
-send  [reg | 0x80]  (read bit)  → receive garbage
-send  0x00 (dummy)              → receive register value
-CS high
-```
-
-**Why read for every write:** if you skip reading DR, the RX side overflows (OVR flag), and on some MCUs later reads return stale data or the peripheral stops.
-
-**Why wait for BSY before raising CS:** TXE only means the data register is free; the last byte may still be shifting out. Raising CS too early truncates the last byte.
-
-**Device settings to match:** SPI mode (CPOL/CPHA), bit order (usually MSB first), word size (8/16 bit), maximum clock rate, and CS setup/hold times from the device datasheet.
-
-**Shared bus with several devices:** each device has its own CS; reconfigure mode and speed per device; protect the bus with a mutex in an RTOS so two tasks do not interleave transactions.
-
-**Performance:** byte-by-byte polling has gaps between bytes (software overhead). For long transfers (displays, flash, SD cards), use DMA for both TX and RX channels and wait for the RX DMA complete (RX finishes last). On Linux, the equivalent is `spi_sync()` with `spi_transfer` structures or the `spidev` interface from user space.
-
-#### Full-duplex register read example
-
-For a sensor using bit 7 as a read-command flag, reading register 0x12 may transmit 0x92 followed by 0xFF. The first received byte may be undefined; the second may be the requested data. Check the sensor's exact opcode and dummy-cycle rules. Hold CS across both bytes, configure the correct CPOL/CPHA and wait for the documented end-of-transfer condition before deasserting CS. On timeout, stop or recover the controller according to its hardware rules; deasserting CS alone may not abort a running peripheral. Use a monotonic timer for production deadlines.
+**Example.** `spi_transfer(0, &value, 1, 1000)` sends a dummy byte to generate eight clocks. Even a write-only call must drain `DR` to prevent overrun. The budget counts unsuccessful polls. The board supplies chip select and recovery hooks to reset and reinitialize SPI after a timeout.
 
 ### Write I2C register read and write functions. {M}
 **Short answer:** A **register write** is: START, device address + W, register address, data byte(s), STOP. A **register read** is: START, address + W, register address, then a **repeated START**, address + R, read the data bytes (ACK each except the last, which gets a NACK), STOP. Every step needs a timeout and a check for NACK, and the driver must be able to recover a stuck bus.
