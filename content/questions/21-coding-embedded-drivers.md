@@ -557,60 +557,32 @@ uint32_t snapshot(void)
 **Example.** `set_flags(1u << 0)` followed by `clear_flags(1u << 2)` changes `0100` to `0001`. Relaxed ordering works for independent flags. If a flag announces a ready buffer, use a suitable release/acquire protocol. For peripheral registers, follow the device’s SET, CLEAR or write-one-to-clear rules.
 
 ### Parse a hardware status register into named fields. {E}
-**Short answer:** Read the register **once** into a local variable, then extract each field with mask-then-shift: `(val & FIELD_Msk) >> FIELD_Pos`. Define every field's position and mask once in macros (or use `FIELD_GET`/`GENMASK` style helpers), and fill a struct of named values that the rest of the code uses.
+
+Read the volatile register once, then decode the saved value. In this example, bit 0 means ready, bit 1 signals an error and bits 6–4 hold a three-bit FIFO level. All other bits are ignored.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bits 6–4 101 = level 5 → Bit 1 0 = no error → Bit 0 1 = ready" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Bits 6–4</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">101 = level 5</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Bit 1</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">0 = no error</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Bit 0</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">1 = ready</text></g></svg></div>
 
 ```c
 #include <stdint.h>
 #include <stdbool.h>
 
-/* example: bit 0 READY, bit 1 ERROR, bits 4..6 MODE, bits 8..15 FIFO level */
-#define ST_READY       (1u << 0)
-#define ST_ERROR       (1u << 1)
-#define ST_MODE_Pos    4u
-#define ST_MODE_Msk    (7u << ST_MODE_Pos)
-#define ST_FIFO_Pos    8u
-#define ST_FIFO_Msk    (0xFFu << ST_FIFO_Pos)
-#define FIELD_GET(reg, f) (((reg) & f##_Msk) >> f##_Pos)
+typedef struct {
+    bool ready, error;
+    unsigned level;
+} Status;
 
-typedef struct { bool ready, error; uint8_t mode, fifo_level; } status_t;
-
-status_t parse_status(uint32_t reg)          /* read the register ONCE, then decode the copy */
+Status read_status(volatile const uint32_t *reg)
 {
-    status_t s;
-    s.ready      = (reg & ST_READY) != 0;
-    s.error      = (reg & ST_ERROR) != 0;
-    s.mode       = (uint8_t)FIELD_GET(reg, ST_MODE);
-    s.fifo_level = (uint8_t)FIELD_GET(reg, ST_FIFO);
-    return s;
+    uint32_t raw = *reg;
+    return (Status){
+        .ready = (raw & (1u << 0)) != 0,
+        .error = (raw & (1u << 1)) != 0,
+        .level = (raw >> 4) & 0x7u
+    };
 }
-/* parse_status(0x00002353) -> ready 1, error 1, mode 5, fifo 0x23 */
 ```
 
-**Points:** read the register once into a local (re-reading may give inconsistent fields, and some status bits clear on read); decode with mask-then-shift; define each field once with `_Pos`/`_Msk` macros; check reserved bits are ignored. To clear write-1-to-clear flags afterwards, write only the bits you handled.
-
-**Example: an 8-bit status register**
-
-```
-bit:   7     6..4      3      2..0
-      BUSY   ERRCODE   RDY    FIFO_LEVEL
-```
-
-`val = 0xA5` = 1010 0101 → BUSY = 1, ERRCODE = 010 (2), RDY = 0, FIFO_LEVEL = 101 (5).
-
-**Why read once:** the register can change between reads (hardware updates it continuously), so reading it separately per field may combine values from different moments; some bits are **clear-on-read**, so a second read loses information.
-
-**Mask-then-shift vs shift-then-mask:** both work; mask-then-shift lets you reuse the same `_Msk` macro for setting and clearing the field in the register, which is the CMSIS convention (`USART_SR_RXNE_Msk`, `USART_CR1_M_Pos`).
-
-**Writing fields back (read-modify-write):**
-`reg = (reg & ~FIELD_Msk) | ((value << FIELD_Pos) & FIELD_Msk);` — the final mask stops an oversized value from corrupting neighbouring fields.
-
-**Why not C bit-fields for registers:** bit order and access width are implementation-defined, and the compiler may use byte accesses on a register that requires 32-bit accesses. Bit-fields are acceptable for the **decoded** struct, not for mapping the register itself.
-
-**Write-1-to-clear flags:** clear them by writing a 1 only to the bits you handled (`reg = HANDLED_BITS;`), never with a read-modify-write, which would clear other pending flags.
-
-#### Decode and update a register field
-
-For 0x2353, bit 0=1, bit 1=1, bits 6:4=101 (5), bits 15:8=0x23 (35). Read a volatile/MMIO register once into a local snapshot to avoid interpreting values from different hardware instants. To encode mode=3 in an ordinary writable register, clear ST_MODE_Msk then OR ((3U << ST_MODE_Pos) & ST_MODE_Msk). Do not use that read-modify-write pattern on a W1C or read-to-clear register without checking its semantics. C bit-field layout is implementation-dependent; explicit masks are a better hardware interface.
+**Decode `0x51`.** Shifting right by four moves `101` into the lowest three bits. The mask `0x7` keeps those bits, giving level 5. One read keeps every field from the same instant and avoids repeated reads of clear-on-read flags. Explicit masks avoid compiler-dependent C bit-field layouts.
 
 ### Implement a DMA descriptor ring (as used by Ethernet drivers). {H}
 **Short answer:** A descriptor ring is an array of descriptors shared between the CPU and a DMA engine (as in Ethernet MACs). Each descriptor holds a buffer address, a length, status bits and an **OWN** bit saying who may touch it. For receive, software gives empty buffers to the hardware (OWN = hardware); the hardware fills one, writes the length/status and clears OWN; software processes it, refills it and hands it back. Both sides walk the ring in order and wrap at the end.
