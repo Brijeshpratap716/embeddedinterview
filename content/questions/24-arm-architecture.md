@@ -1510,120 +1510,197 @@ In Linux device drivers, prefer `readl()`, `writel()` and other appropriate MMIO
 **Interview key point:** Volatile tells the compiler not to optimize away required memory accesses, but it does not tell the CPU how to order those accesses. For synchronization, use atomic operations, memory barriers, acquire-release semantics or locks as appropriate.
 
 ### Explain memory barrier in brief. {M}
-A **memory barrier** is a mechanism that enforces the required ordering or completion of memory operations on a CPU.
 
-ARM uses a weakly ordered memory model, meaning memory reads and writes may become visible to other CPU cores in a different order than specified in the program.
+ARM processors use out-of-order execution, speculative execution, caches and write buffers to improve performance. These optimizations can cause memory operations to be observed in a different order than expected.
 
-#### 1. Without memory barrier
+ARM provides three main barrier instructions to control this behaviour.
 
-Consider two CPU cores sharing `data` and `flag`, initially both zero.
-
-```c
-// CPU Core 0
-data = 100;
-flag = 1;
-
-// CPU Core 1
-if (flag == 1)
-    printf("%d", data);
-```
-
-Equivalent ARM instructions on Core 0:
-
-```asm
-STR R0, [R1]    // Store data = 100
-STR R2, [R3]    // Store flag = 1
-```
-
-Due to weak memory ordering, Core 1 may observe `flag = 1` before `data = 100` becomes visible.
-
-Therefore, Core 1 could read `data = 0`.
-
-#### 2. With memory barrier
-
-In Linux kernel code:
-
-```c
-// CPU Core 0
-WRITE_ONCE(data, 100);
-smp_wmb();
-WRITE_ONCE(flag, 1);
-
-// CPU Core 1
-if (READ_ONCE(flag) == 1) {
-    smp_rmb();
-    value = READ_ONCE(data);
-}
-```
-
-<div style="max-width:600px;margin:16px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 260" width="100%" role="img" aria-label="Producer writes data then write barrier then flag. Consumer reads flag then read barrier then data." font-family="system-ui,sans-serif" text-anchor="middle"><g fill="#dbeafe" stroke="#2563eb"><rect x="15" y="10" width="260" height="35" rx="6"/><rect x="325" y="10" width="260" height="35" rx="6"/></g><g fill="#172554" font-size="15" font-weight="600"><text x="145" y="33">CPU Core 0</text><text x="455" y="33">CPU Core 1</text></g><g fill="#dcfce7" stroke="#15803d"><rect x="15" y="60" width="260" height="40" rx="6"/><rect x="325" y="60" width="260" height="40" rx="6"/><rect x="15" y="190" width="260" height="40" rx="6"/><rect x="325" y="190" width="260" height="40" rx="6"/></g><g fill="#fef3c7" stroke="#a16207"><rect x="15" y="125" width="260" height="40" rx="6"/><rect x="325" y="125" width="260" height="40" rx="6"/></g><g fill="#172554" font-size="14"><text x="145" y="85">Write data = 100</text><text x="455" y="85">Read flag = 1</text><text x="145" y="150">Write barrier</text><text x="455" y="150">Read barrier</text><text x="145" y="215">Write flag = 1</text><text x="455" y="215">Read data = 100</text></g><g stroke="#64748b" stroke-width="2" fill="none"><path d="M145 100v25m-5-6 5 6 5-6 M145 165v25m-5-6 5 6 5-6 M455 100v25m-5-6 5 6 5-6 M455 165v25m-5-6 5 6 5-6"/></g></svg></div>
-
-Now, if Core 1 observes `flag = 1`, it is guaranteed to observe `data = 100`, assuming no other writes modify the shared variables.
-
-#### 3. Types of memory barriers in ARM
-
-| Barrier | Full form | Purpose |
+| Instruction | Full form | Purpose |
 |---|---|---|
-| `DMB` | Data Memory Barrier | Enforces memory access ordering. |
-| `DSB` | Data Synchronization Barrier | Waits for required preceding operations to complete. |
-| `ISB` | Instruction Synchronization Barrier | Synchronizes subsequent instruction execution with the updated execution context. |
+| `DMB` | Data Memory Barrier | Ensure memory access ordering |
+| `DSB` | Data Synchronization Barrier | Ensure ordering and completion |
+| `ISB` | Instruction Synchronization Barrier | Synchronize instruction execution |
 
-**DMB — Data Memory Barrier**
+#### 1. DMB — Data Memory Barrier
+
+DMB ensures that memory accesses before the barrier are observed before the relevant memory accesses after the barrier, within the specified scope.
+
+##### Example — Multicore data sharing
+
+Suppose CPU0 writes data and informs CPU1 that the data is ready.
+
+**CPU0 — Producer**
 
 ```asm
-STR R0, [R1]
-DMB ISH
-STR R2, [R3]
+STR W0, [X1]     // Write data
+DMB ISH          // Ensure memory ordering
+STR W2, [X3]     // Set ready flag
 ```
 
-Ensures the required ordering of memory accesses within the inner-shareable domain.
-
-**Used in:** Multicore synchronization, shared memory and spinlocks.
-
-**DSB — Data Synchronization Barrier**
+**CPU1 — Consumer**
 
 ```asm
-STR R0, [R1]
+wait:
+    LDR W2, [X3]    // Read ready flag
+    CBZ W2, wait
+
+    DMB ISH         // Ensure memory ordering
+    LDR W0, [X1]    // Read data
+```
+
+Without proper synchronization, CPU1 could observe the updated flag but read old data.
+
+DMB prevents this ordering problem when used correctly on both sides.
+
+**[DMB](https://support.arm.com/documentation/ddi0602/latest/Base-Instructions/DMB--Data-memory-barrier-) guarantees ordering, but does not generally wait for all previous memory operations to complete.**
+
+#### 2. DSB — Data Synchronization Barrier
+
+DSB ensures that preceding memory accesses covered by the barrier have completed before subsequent instructions can execute.
+
+It is [stronger than DMB with the same scope](https://support.arm.com/documentation/102336/0101/Data-Synchronization-Barrier?lang=en).
+
+##### Example — Cache cleaning before DMA
+
+```asm
+DC CVAC, X0      // Clean cache line
+DSB SY           // Wait for cache cleaning to complete
+STR W1, [X2]     // Start DMA
+```
+
+Without DSB, DMA could start before cache maintenance completes and read stale data.
+
+##### Common use cases
+
+- Cache maintenance.
+- TLB invalidation.
+- MMU configuration.
+- Power management.
+- Synchronization before certain hardware operations.
+
+#### 3. ISB — Instruction Synchronization Barrier
+
+ISB synchronizes the CPU instruction pipeline so that subsequent instructions are fetched and executed using the updated processor context.
+
+##### Example — Enable MMU
+
+Assuming page tables and required registers are already configured:
+
+```asm
+MRS X0, SCTLR_EL1
+ORR X0, X0, #1       // Set MMU enable bit
+MSR SCTLR_EL1, X0    // Update system register
+ISB                   // Apply new execution context
+```
+
+The CPU may have already fetched subsequent instructions using the previous configuration.
+
+[ISB](https://documentation-service.arm.com/static/6245c734b059dc5ff9a8bdab#page=765) ensures that subsequent instructions execute with the updated configuration.
+
+##### Common use cases
+
+- Enabling or disabling MMU.
+- Changing system registers.
+- Updating exception vector base address.
+- Instruction cache maintenance.
+- Self-modifying code.
+
+#### 4. Practical example — DMB vs DSB
+
+Consider these three instructions:
+
+```asm
+STR W0, [X1]     // Memory operation
+ADD X2, X3, X4   // Arithmetic operation
+STR W5, [X6]     // Memory operation
+```
+
+##### With DMB
+
+```asm
+STR W0, [X1]
+DMB SY
+ADD X2, X3, X4
+STR W5, [X6]
+```
+
+- Ensures ordering between the two stores.
+- Independent arithmetic can execute without waiting for the first store to complete.
+
+##### With DSB
+
+```asm
+STR W0, [X1]
 DSB SY
-WFI
+ADD X2, X3, X4
+STR W5, [X6]
 ```
 
-Ensures the preceding store completes before the CPU executes `WFI` (Wait For Interrupt).
+- Ensures memory ordering.
+- Subsequent instructions must wait for the required completion of the first store.
 
-**Used in:** Peripheral configuration, cache maintenance, power management and TLB maintenance.
+#### 5. What do SY, ISH, OSH and ST mean?
 
-**ISB — Instruction Synchronization Barrier**
+| Option | Meaning | Scope |
+|---|---|---|
+| `SY` | Full System | Entire system |
+| `ISH` | Inner Shareable | Inner shareability domain |
+| `OSH` | Outer Shareable | Outer shareability domain |
+| `NSH` | Non-shareable | Local processing element |
+| `ST` | Stores | Store-related ordering |
+| `LD` | Loads | Load-related ordering |
+| `ISHST` | Inner Shareable Stores | Store ordering within inner shareable domain |
+
+Examples:
 
 ```asm
-MSR SCTLR_EL1, X0
+DMB ISH       // Inner-shareable memory ordering
+DMB ISHST     // Inner-shareable store ordering
+DSB SY        // Full-system synchronization
+ISB           // Instruction synchronization
+```
+
+#### 6. Why are DSB and ISB used together during TLB invalidation?
+
+```asm
+DSB ISHST
+TLBI VMALLE1IS
+DSB ISH
 ISB
 ```
 
-Ensures subsequent instructions execute using the updated processor configuration.
-
-**Used in:** MMU configuration, system register updates and execution context changes.
-
-#### 4. Linux kernel memory barrier APIs
-
-| API | Purpose |
+| Instruction | Purpose |
 |---|---|
-| `smp_mb()` | Full SMP memory barrier |
-| `smp_rmb()` | Read memory barrier |
-| `smp_wmb()` | Write memory barrier |
-| `dma_rmb()` | DMA read ordering |
-| `dma_wmb()` | DMA write ordering |
-| `barrier()` | Compiler barrier only |
+| `DSB ISHST` | Ensure preceding page table writes are visible |
+| `TLBI VMALLE1IS` | Invalidate relevant TLB entries |
+| `DSB ISH` | Wait for TLB invalidation to complete |
+| `ISB` | Synchronize subsequent instruction execution |
 
-#### 5. Where are memory barriers used?
+#### 7. DMB vs DSB vs ISB
 
-- Multicore communication.
-- CPU and DMA shared memory.
-- Device drivers and MMIO registers.
-- Lock-free circular buffers.
-- Spinlocks and atomic operations.
-- MMU and cache configuration.
+| Feature | DMB | DSB | ISB |
+|---|---|---|---|
+| Memory ordering | Yes | Yes | No general guarantee |
+| Waits for required memory completion | No | Yes | No |
+| Synchronizes instruction pipeline | No | No | Yes |
+| Prevents subsequent independent instruction execution until completion | No | Yes | Context synchronization |
+| Multicore synchronization | Yes | Yes | Local CPU |
+| Cache maintenance completion | No | Yes | No |
+| System register context synchronization | No | No | Yes |
 
-**Interview key point:** DMB ensures ordering, DSB ensures completion, and ISB synchronizes instruction execution. A memory barrier does not automatically flush the cache, and the `volatile` keyword is not a replacement for a memory barrier.
+**Important:** DMB, DSB and ISB do not themselves clean or invalidate data caches.
+
+#### Interview answer
+
+- **DMB** ensures memory access ordering.
+- **DSB** ensures memory access ordering and completion before subsequent instructions execute.
+- **ISB** ensures subsequent instructions execute using the updated processor context.
+
+**Easy way to remember:**
+
+- **DMB = Ordering**
+- **DSB = Ordering + Completion**
+- **ISB = Instruction synchronization**
 
 ### What is acquire and release ordering? {M}
 **Short answer:** Release orders earlier accesses before publication; acquire orders later accesses after observing publication. Together they support safe producer-consumer communication.
