@@ -585,77 +585,58 @@ Status read_status(volatile const uint32_t *reg)
 **Decode `0x51`.** Shifting right by four moves `101` into the lowest three bits. The mask `0x7` keeps those bits, giving level 5. One read keeps every field from the same instant and avoids repeated reads of clear-on-read flags. Explicit masks avoid compiler-dependent C bit-field layouts.
 
 ### Implement a DMA descriptor ring (as used by Ethernet drivers). {H}
-**Short answer:** A descriptor ring is an array of descriptors shared between the CPU and a DMA engine (as in Ethernet MACs). Each descriptor holds a buffer address, a length, status bits and an **OWN** bit saying who may touch it. For receive, software gives empty buffers to the hardware (OWN = hardware); the hardware fills one, writes the length/status and clears OWN; software processes it, refills it and hands it back. Both sides walk the ring in order and wrap at the end.
+
+A TX descriptor tells Ethernet DMA where a packet lives and how many bytes to send. Publish the ownership bit last. Reclaim the packet only after DMA returns ownership. This simplified ring assumes coherent DMA memory and one CPU worker.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CPU fills Address + size → DMA owns OWN = 1 → CPU reclaims OWN = 0" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">CPU fills</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Address + size</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">DMA owns</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">OWN = 1</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">CPU reclaims</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">OWN = 0</text></g></svg></div>
 
 ```c
 #include <stdint.h>
-#include <stddef.h>
+#include <stdbool.h>
+#define OWN (1u << 31)
+#define N 8
 
-#define RX_DESC   8u
-#define BUF_SIZE  1536u
-#define OWN_DMA   (1u << 31)                      /* descriptor owned by the DMA engine */
-#define LEN_MASK  0x3FFFu
+typedef struct {
+    uint32_t addr, len;
+    volatile uint32_t status;
+} Desc;
 
-typedef struct { volatile uint32_t status; uint32_t buf_addr; uint32_t ctrl; uint32_t next; } dma_desc_t;
+static Desc ring[N];
+static void *cookie[N];
+static unsigned put, get, used;
+void dma_wmb(void), dma_rmb(void), kick_tx(void);
+void release_packet(void *p, uint32_t status);
 
-static dma_desc_t rx_ring[RX_DESC] __attribute__((aligned(32)));
-static uint8_t    rx_buf[RX_DESC][BUF_SIZE] __attribute__((aligned(32)));
-static unsigned   rx_idx;                         /* next descriptor software will look at */
-
-void rx_ring_init(void)
+bool submit(void *p, uint32_t dma_addr, uint32_t len)
 {
-    for (unsigned i = 0; i < RX_DESC; i++) {
-        rx_ring[i].buf_addr = (uint32_t)(uintptr_t)rx_buf[i];
-        rx_ring[i].ctrl     = BUF_SIZE;
-        rx_ring[i].next     = (uint32_t)(uintptr_t)&rx_ring[(i + 1) % RX_DESC];   /* chained ring */
-        rx_ring[i].status   = OWN_DMA;            /* give every buffer to the hardware */
-    }
-    rx_idx = 0;
-    /* write &rx_ring[0] to the DMA's descriptor base register, start RX */
+    if (used == N || !p || !len) return false;
+    Desc *d = &ring[put];
+    cookie[put] = p;
+    d->addr = dma_addr;
+    d->len = len;
+    dma_wmb();
+    d->status = OWN;
+    put = (put + 1) % N;
+    ++used;
+    dma_wmb();
+    kick_tx();
+    return true;
 }
 
-/* called from the RX interrupt or a polling loop */
-void rx_poll(void (*deliver)(const uint8_t *frame, size_t len))
+void reclaim(void)
 {
-    while (!(rx_ring[rx_idx].status & OWN_DMA)) {        /* software owns it: a frame arrived */
-        uint32_t st = rx_ring[rx_idx].status;
-        /* on cached cores: invalidate rx_buf[rx_idx] before reading it */
-        deliver(rx_buf[rx_idx], st & LEN_MASK);
-        rx_ring[rx_idx].status = OWN_DMA;                 /* hand the buffer back to the hardware */
-        rx_idx = (rx_idx + 1) % RX_DESC;
-        /* then write the DMA "poll demand" register in case it stopped on a full ring */
+    while (used) {
+        uint32_t s = ring[get].status;
+        if (s & OWN) break;
+        dma_rmb();
+        release_packet(cookie[get], s);
+        get = (get + 1) % N;
+        --used;
     }
 }
 ```
 
-**Points:** each descriptor has an **ownership bit**: hardware fills a buffer and clears OWN; software processes it and sets OWN again. Software must never touch a descriptor the hardware owns. Descriptors and buffers need the alignment the DMA requires, cache maintenance on cached cores (or a non-cacheable region), and memory barriers between writing buffer/length fields and setting OWN. This is the same producer/consumer idea as a ring buffer, with the hardware as one side; Linux NIC drivers, virtio virtqueues and USB controllers all use variants of it.
-
-**RX loop step by step**
-
-1. Init: allocate N aligned buffers, fill N descriptors with their addresses, set OWN = DMA, write the ring base address to the MAC, start reception.
-2. Interrupt (or poll): starting at `rx_index`, while the descriptor's OWN bit is clear: read the status and length, check errors, pass the frame up (or copy it), refill/reuse the buffer, set OWN = DMA, advance `rx_index` with wrap-around.
-3. If the DMA stopped because it ran out of descriptors ("buffer unavailable"), write the poll-demand register to restart it.
-
-**Memory ordering and caches (key interview points)**
-
-- Write buffer address and length **before** setting OWN, with a barrier (`__DMB()` or `dma_wmb()`) in between, so the device never sees OWN with stale fields.
-- On cores with data caches (Cortex-M7, Cortex-A): clean the cache before giving a TX buffer to the DMA, invalidate it before reading an RX buffer, or place descriptors/buffers in a non-cacheable MPU region. Buffers should be cache-line aligned so maintenance doesn't affect neighbours.
-
-**TX side:** fill a buffer, set length and flags (first/last segment), set OWN; the DMA sends it and clears OWN; the TX-complete handler reclaims descriptors whose OWN is clear and frees their buffers.
-
-**Why rings:** no allocation in the data path, the hardware can work ahead on several frames without CPU involvement, and flow control is natural (no free descriptor = back-pressure). The same design is used by virtio virtqueues, NVMe submission/completion queues and USB controllers.
-
-#### Descriptor ownership and cache synchronization
-
-```text
-CPU initializes buffer address and capacity
-  -> order descriptor writes -> publish OWN=DMA -> notify device
-DMA writes received packet and status -> releases ownership
-  -> CPU observes completion -> synchronize -> consume packet
-CPU returns buffer -> order writes -> publish OWN=DMA again
-```
-
-This is a conceptual descriptor format, not a vendor-specific Ethernet register layout. On Linux, allocate coherent descriptors and use DMA mapping for payloads, with appropriate dma_rmb/dma_wmb ordering around ownership. On non-coherent MCUs, follow cache-line clean/invalidate and memory-barrier requirements; avoid sharing a line between independently owned descriptors. Convert pointers to validated device-visible addresses using the platform mapping, not by blindly truncating uintptr_t to 32 bits. Validate received length, error flags and frame boundaries; the callback must not retain a pointer after returning the buffer to DMA unless a replacement buffer is installed.
+**Why keep `used`?** A completed descriptor can have `OWN = 0` while its packet still needs releasing. The count prevents premature reuse. The board supplies the descriptor layout, DMA mapping, barriers and doorbell. On non-coherent systems also synchronize buffers and descriptors for the device and CPU using the platform DMA API.
 
 ### Implement a packet queue for a network driver (TX path). {M}
 **Short answer:** Keep a fixed pool of packet buffers and a FIFO of packets waiting for transmission. `net_send()` (called by the protocol stack) copies or attaches the packet to a free buffer, appends it to the queue and, if the hardware is idle, starts the first transmission. The TX-complete interrupt frees the finished buffer and starts the next queued packet, so the link stays busy. When the pool or queue is full, `net_send()` returns an error so the stack slows down.
