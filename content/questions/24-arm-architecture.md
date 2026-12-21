@@ -4372,3 +4372,82 @@ This is similar to Intel's Extended Page Tables (EPT).
 
 Virtual-to-physical address translation is performed by the MMU using page tables. First, the MMU checks the TLB for an existing translation. On a TLB miss, hardware performs a page table walk using the base address stored in TTBR. Once the physical page base is obtained, the original page offset is combined with it to generate the final physical address.
 
+### What data structure is used for MMU page tables? {M}
+
+The MMU page table in ARMv8-A uses a **multilevel Radix Tree (also called a Radix Trie)** data structure.
+
+Each node of the tree is an **array of page table entries**, and each entry contains either:
+
+- Address of the next-level table.
+- Physical address of a memory page or block.
+- Invalid entry.
+
+#### 1. Data structure representation
+
+For 4 KB pages and 48-bit virtual addresses:
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L0 Table</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L1 Table</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L1 Table</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">↳ L2 Table</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L2 Table</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">↳ L3 Table</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L3 Table</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Physical Page</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Physical Page</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Physical Page</div></div></div>
+
+Each table can have up to **512 entries (children)**.
+
+#### 2. C implementation
+
+Conceptually, a page table can be represented as:
+
+```c
+typedef struct {
+    uint64_t entry[512];
+} page_table_t;
+```
+
+Each entry is 64 bits (8 bytes).
+
+```c
+sizeof(page_table_t) = 512 * 8 = 4096 bytes;
+```
+
+A simplified representation of the hierarchy:
+
+```c
+page_table_t *L0;
+page_table_t *L1;
+page_table_t *L2;
+page_table_t *L3;
+```
+
+Each intermediate table descriptor stores the next table's physical address along with control bits.
+
+#### 3. Why is it called a Radix Tree?
+
+Because different groups of virtual address bits directly determine the index at each level.
+
+| Virtual address bits | Tree level | Index range |
+|---|---|---|
+| `[47:39]` | L0 | 0–511 |
+| `[38:30]` | L1 | 0–511 |
+| `[29:21]` | L2 | 0–511 |
+| `[20:12]` | L3 | 0–511 |
+| `[11:0]` | Page offset | 0–4095 |
+
+No sequential searching or key comparison is required.
+
+#### 4. Time complexity
+
+| Operation | Complexity |
+|---|---|
+| Page table lookup | O(1) for fixed four-level architecture |
+| General radix tree lookup | O(tree depth) |
+| TLB lookup | Typically hardware associative lookup |
+
+#### 5. Linux page table data structures
+
+| Linux type | Full form | ARM64 four-level equivalent |
+|---|---|---|
+| `pgd_t` | Page Global Directory | L0 |
+| `p4d_t` | Page Fourth-level Directory | Folded |
+| `pud_t` | Page Upper Directory | L1 |
+| `pmd_t` | Page Middle Directory | L2 |
+| `pte_t` | Page Table Entry | L3 entry |
+
+**Interview answer:** ARM MMU page tables use a multilevel radix tree, where each node is an array of descriptors indexed using specific bits of the virtual address. Intermediate descriptors point to lower-level tables, while leaf descriptors map physical memory pages or blocks.
+
