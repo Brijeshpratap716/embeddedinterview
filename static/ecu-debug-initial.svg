@@ -1,0 +1,132 @@
+<svg width="666pt" height="440pt"
+ viewBox="0.00 0.00 666.42 439.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 426.96)">
+<title>Check for reset, CPU activity and Bus-Off to narrow down the source of the communication loss</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-426.96 653.46,-426.96 653.46,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#fecaca" stroke="#64748b" d="M272,-414C272,-414 96,-414 96,-414 90,-414 84,-408 84,-402 84,-402 84,-390 84,-390 84,-384 90,-378 96,-378 96,-378 272,-378 272,-378 278,-378 284,-384 284,-390 284,-390 284,-402 284,-402 284,-408 278,-414 272,-414"/>
+<text text-anchor="middle" x="184" y="-392.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">ECU Stops Communicating</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#fef3c7" stroke="#64748b" d="M252.5,-351C252.5,-351 115.5,-351 115.5,-351 109.5,-351 103.5,-345 103.5,-339 103.5,-339 103.5,-327 103.5,-327 103.5,-321 109.5,-315 115.5,-315 115.5,-315 252.5,-315 252.5,-315 258.5,-315 264.5,-321 264.5,-327 264.5,-327 264.5,-339 264.5,-339 264.5,-345 258.5,-351 252.5,-351"/>
+<text text-anchor="middle" x="184" y="-329.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">ECU Reset Detected?</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M184,-377.68C184,-371.71 184,-364.9 184,-358.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="186.52,-358.35 184,-351.15 181.48,-358.35 186.52,-358.35"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M162,-275C162,-275 38,-275 38,-275 32,-275 26,-269 26,-263 26,-263 26,-243 26,-243 26,-237 32,-231 38,-231 38,-231 162,-231 162,-231 168,-231 174,-237 174,-243 174,-243 174,-263 174,-263 174,-269 168,-275 162,-275"/>
+<text text-anchor="middle" x="100" y="-256.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Check Reset Cause</text>
+<text text-anchor="middle" x="100" y="-241.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Registers</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M165.36,-314.69C154.46,-304.57 140.49,-291.59 128.26,-280.24"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="129.77,-278.21 122.78,-275.15 126.34,-281.9 129.77,-278.21"/>
+<text text-anchor="middle" x="160" y="-291.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Yes</text>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#fef3c7" stroke="#64748b" d="M344,-271C344,-271 212,-271 212,-271 206,-271 200,-265 200,-259 200,-259 200,-247 200,-247 200,-241 206,-235 212,-235 212,-235 344,-235 344,-235 350,-235 356,-241 356,-247 356,-247 356,-259 356,-259 356,-265 350,-271 344,-271"/>
+<text text-anchor="middle" x="278" y="-249.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CPU Still Executing?</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n1&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M204.86,-314.69C218.61,-303.28 236.74,-288.23 251.51,-275.98"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="253.27,-277.8 257.2,-271.26 250.05,-273.92 253.27,-277.8"/>
+<text text-anchor="middle" x="245" y="-291.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">No</text>
+</g>
+
+<g id="node10" class="node">
+<title>n9</title>
+<path fill="#dbeafe" stroke="#64748b" d="M168,-191C168,-191 12,-191 12,-191 6,-191 0,-185 0,-179 0,-179 0,-159 0,-159 0,-153 6,-147 12,-147 12,-147 168,-147 168,-147 174,-147 180,-153 180,-159 180,-159 180,-179 180,-179 180,-185 174,-191 168,-191"/>
+<text text-anchor="middle" x="90" y="-172.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Check Power, Watchdog</text>
+<text text-anchor="middle" x="90" y="-157.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">and Faults</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n2&#45;&gt;n9</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M97.42,-230.88C96.21,-220.94 94.75,-208.93 93.44,-198.21"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="95.94,-197.89 92.57,-191.05 90.94,-198.5 95.94,-197.89"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M347,-191C347,-191 209,-191 209,-191 203,-191 197,-185 197,-179 197,-179 197,-159 197,-159 197,-153 203,-147 209,-147 209,-147 347,-147 347,-147 353,-147 359,-153 359,-159 359,-159 359,-179 359,-179 359,-185 353,-191 347,-191"/>
+<text text-anchor="middle" x="278" y="-172.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Check Software Hang</text>
+<text text-anchor="middle" x="278" y="-157.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">and RTOS</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n3&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M278,-234.61C278,-224.1 278,-210.45 278,-198.4"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="280.52,-198.35 278,-191.15 275.48,-198.35 280.52,-198.35"/>
+<text text-anchor="middle" x="287" y="-207.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">No</text>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M528,-191C528,-191 388,-191 388,-191 382,-191 376,-185 376,-179 376,-179 376,-159 376,-159 376,-153 382,-147 388,-147 388,-147 528,-147 528,-147 534,-147 540,-153 540,-159 540,-159 540,-179 540,-179 540,-185 534,-191 528,-191"/>
+<text text-anchor="middle" x="458" y="-172.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Check CAN Controller</text>
+<text text-anchor="middle" x="458" y="-157.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Status</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n3&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M315.73,-234.81C341.6,-223.03 376.27,-207.23 404.92,-194.18"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="406.17,-196.38 411.68,-191.1 404.08,-191.79 406.17,-196.38"/>
+<text text-anchor="middle" x="389" y="-207.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Yes</text>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#fef3c7" stroke="#64748b" d="M517,-120C517,-120 399,-120 399,-120 393,-120 387,-114 387,-108 387,-108 387,-96 387,-96 387,-90 393,-84 399,-84 399,-84 517,-84 517,-84 523,-84 529,-90 529,-96 529,-96 529,-108 529,-108 529,-114 523,-120 517,-120"/>
+<text text-anchor="middle" x="458" y="-98.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Bus&#45;Off Detected?</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>n5&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M458,-146.72C458,-140.68 458,-134.05 458,-127.82"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="460.52,-127.42 458,-120.22 455.48,-127.42 460.52,-127.42"/>
+</g>
+
+<g id="node8" class="node">
+<title>n7</title>
+<path fill="#dbeafe" stroke="#64748b" d="M445,-40C445,-40 273,-40 273,-40 267,-40 261,-34 261,-28 261,-28 261,-16 261,-16 261,-10 267,-4 273,-4 273,-4 445,-4 445,-4 451,-4 457,-10 457,-16 457,-16 457,-28 457,-28 457,-34 451,-40 445,-40"/>
+<text text-anchor="middle" x="359" y="-18.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Debug CAN Physical Layer</text>
+</g>
+
+<g id="edge8" class="edge">
+<title>n6&#45;&gt;n7</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M436.03,-83.69C421.55,-72.28 402.45,-57.23 386.9,-44.98"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="388.13,-42.74 380.91,-40.26 385.01,-46.7 388.13,-42.74"/>
+<text text-anchor="middle" x="428" y="-60.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Yes</text>
+</g>
+
+<g id="node9" class="node">
+<title>n8</title>
+<path fill="#dbeafe" stroke="#64748b" d="M628.5,-44C628.5,-44 485.5,-44 485.5,-44 479.5,-44 473.5,-38 473.5,-32 473.5,-32 473.5,-12 473.5,-12 473.5,-6 479.5,0 485.5,0 485.5,0 628.5,0 628.5,0 634.5,0 640.5,-6 640.5,-12 640.5,-12 640.5,-32 640.5,-32 640.5,-38 634.5,-44 628.5,-44"/>
+<text text-anchor="middle" x="557" y="-25.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Check CAN Driver and</text>
+<text text-anchor="middle" x="557" y="-10.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Communication Stack</text>
+</g>
+
+<g id="edge9" class="edge">
+<title>n6&#45;&gt;n8</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M479.97,-83.69C493.05,-73.39 509.88,-60.13 524.47,-48.63"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="526.06,-50.59 530.15,-44.15 522.94,-46.63 526.06,-50.59"/>
+<text text-anchor="middle" x="522" y="-60.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">No</text>
+</g>
+</g>
+</svg>

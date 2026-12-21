@@ -1,0 +1,115 @@
+<svg width="352pt" height="489pt"
+ viewBox="0.00 0.00 352.42 488.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 475.96)">
+<title>Trace transmission from the task through the queue and mailbox to the bus and back through the completion interrupt</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-475.96 339.46,-475.96 339.46,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#dbeafe" stroke="#64748b" d="M236.5,-463C236.5,-463 130.5,-463 130.5,-463 124.5,-463 118.5,-457 118.5,-451 118.5,-451 118.5,-439 118.5,-439 118.5,-433 124.5,-427 130.5,-427 130.5,-427 236.5,-427 236.5,-427 242.5,-427 248.5,-433 248.5,-439 248.5,-439 248.5,-451 248.5,-451 248.5,-457 242.5,-463 236.5,-463"/>
+<text text-anchor="middle" x="183.5" y="-441.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Application Task</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M256,-402C256,-402 111,-402 111,-402 105,-402 99,-396 99,-390 99,-390 99,-378 99,-378 99,-372 105,-366 111,-366 111,-366 256,-366 256,-366 262,-366 268,-372 268,-378 268,-378 268,-390 268,-390 268,-396 262,-402 256,-402"/>
+<text text-anchor="middle" x="183.5" y="-380.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Transmission API</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M183.5,-426.93C183.5,-421.48 183.5,-415.33 183.5,-409.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="186.02,-409.43 183.5,-402.23 180.98,-409.43 186.02,-409.43"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M245.5,-341C245.5,-341 121.5,-341 121.5,-341 115.5,-341 109.5,-335 109.5,-329 109.5,-329 109.5,-317 109.5,-317 109.5,-311 115.5,-305 121.5,-305 121.5,-305 245.5,-305 245.5,-305 251.5,-305 257.5,-311 257.5,-317 257.5,-317 257.5,-329 257.5,-329 257.5,-335 251.5,-341 245.5,-341"/>
+<text text-anchor="middle" x="183.5" y="-319.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Software TX Queue</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M183.5,-365.93C183.5,-360.48 183.5,-354.33 183.5,-348.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="186.02,-348.43 183.5,-341.23 180.98,-348.43 186.02,-348.43"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M219,-280C219,-280 148,-280 148,-280 142,-280 136,-274 136,-268 136,-268 136,-256 136,-256 136,-250 142,-244 148,-244 148,-244 219,-244 219,-244 225,-244 231,-250 231,-256 231,-256 231,-268 231,-268 231,-274 225,-280 219,-280"/>
+<text text-anchor="middle" x="183.5" y="-258.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Driver</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M183.5,-304.93C183.5,-299.48 183.5,-293.33 183.5,-287.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="186.02,-287.43 183.5,-280.23 180.98,-287.43 186.02,-287.43"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#fef3c7" stroke="#64748b" d="M199,-219C199,-219 62,-219 62,-219 56,-219 50,-213 50,-207 50,-207 50,-195 50,-195 50,-189 56,-183 62,-183 62,-183 199,-183 199,-183 205,-183 211,-189 211,-195 211,-195 211,-207 211,-207 211,-213 205,-219 199,-219"/>
+<text text-anchor="middle" x="130.5" y="-197.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Hardware TX Mailbox</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n3&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M168.17,-243.93C162.83,-237.99 156.76,-231.23 151.07,-224.89"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="152.67,-222.9 145.98,-219.23 148.92,-226.27 152.67,-222.9"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#fed7aa" stroke="#64748b" d="M178.5,-158C178.5,-158 82.5,-158 82.5,-158 76.5,-158 70.5,-152 70.5,-146 70.5,-146 70.5,-134 70.5,-134 70.5,-128 76.5,-122 82.5,-122 82.5,-122 178.5,-122 178.5,-122 184.5,-122 190.5,-128 190.5,-134 190.5,-134 190.5,-146 190.5,-146 190.5,-152 184.5,-158 178.5,-158"/>
+<text text-anchor="middle" x="130.5" y="-136.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Controller</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n4&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M130.5,-182.93C130.5,-177.48 130.5,-171.33 130.5,-165.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="133.02,-165.43 130.5,-158.23 127.98,-165.43 133.02,-165.43"/>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M119,-97C119,-97 12,-97 12,-97 6,-97 0,-91 0,-85 0,-85 0,-73 0,-73 0,-67 6,-61 12,-61 12,-61 119,-61 119,-61 125,-61 131,-67 131,-73 131,-73 131,-85 131,-85 131,-91 125,-97 119,-97"/>
+<text text-anchor="middle" x="65.5" y="-75.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Transceiver</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n5&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M111.7,-121.93C104.89,-115.75 97.09,-108.68 89.87,-102.12"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="91.51,-100.2 84.48,-97.23 88.12,-103.94 91.51,-100.2"/>
+</g>
+
+<g id="node9" class="node">
+<title>n8</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M314.5,-97C314.5,-97 160.5,-97 160.5,-97 154.5,-97 148.5,-91 148.5,-85 148.5,-85 148.5,-73 148.5,-73 148.5,-67 154.5,-61 160.5,-61 160.5,-61 314.5,-61 314.5,-61 320.5,-61 326.5,-67 326.5,-73 326.5,-73 326.5,-85 326.5,-85 326.5,-91 320.5,-97 314.5,-97"/>
+<text text-anchor="middle" x="237.5" y="-75.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">TX Completion Interrupt</text>
+</g>
+
+<g id="edge8" class="edge">
+<title>n5&#45;&gt;n8</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M161.45,-121.93C173.54,-115.27 187.51,-107.57 200.15,-100.6"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="201.53,-102.71 206.62,-97.03 199.1,-98.3 201.53,-102.71"/>
+</g>
+
+<g id="node8" class="node">
+<title>n7</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M94,-36C94,-36 37,-36 37,-36 31,-36 25,-30 25,-24 25,-24 25,-12 25,-12 25,-6 31,0 37,0 37,0 94,0 94,0 100,0 106,-6 106,-12 106,-12 106,-24 106,-24 106,-30 100,-36 94,-36"/>
+<text text-anchor="middle" x="65.5" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Bus</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>n6&#45;&gt;n7</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M65.5,-60.93C65.5,-55.48 65.5,-49.33 65.5,-43.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="68.02,-43.43 65.5,-36.23 62.98,-43.43 68.02,-43.43"/>
+</g>
+
+<g id="edge9" class="edge">
+<title>n8&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M238.35,-97.09C239.04,-124.18 237.7,-178.09 219.5,-219 216.45,-225.84 211.92,-232.42 207.09,-238.25"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="205.06,-236.74 202.21,-243.81 208.85,-240.06 205.06,-236.74"/>
+</g>
+</g>
+</svg>

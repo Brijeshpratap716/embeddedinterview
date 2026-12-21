@@ -1,0 +1,85 @@
+<svg width="257pt" height="428pt"
+ viewBox="0.00 0.00 256.92 427.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 414.96)">
+<title>High CAN load and heavy interrupt processing starve the watchdog task and reset the ECU</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-414.96 243.96,-414.96 243.96,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#dbeafe" stroke="#64748b" d="M179,-402C179,-402 52,-402 52,-402 46,-402 40,-396 40,-390 40,-390 40,-378 40,-378 40,-372 46,-366 52,-366 52,-366 179,-366 179,-366 185,-366 191,-372 191,-378 191,-378 191,-390 191,-390 191,-396 185,-402 179,-402"/>
+<text text-anchor="middle" x="115.5" y="-380.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">High CAN Bus Load</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M205,-341C205,-341 26,-341 26,-341 20,-341 14,-335 14,-329 14,-329 14,-317 14,-317 14,-311 20,-305 26,-305 26,-305 205,-305 205,-305 211,-305 217,-311 217,-317 217,-317 217,-329 217,-329 217,-335 211,-341 205,-341"/>
+<text text-anchor="middle" x="115.5" y="-319.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Frequent CAN RX Interrupts</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M115.5,-365.93C115.5,-360.48 115.5,-354.33 115.5,-348.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="118.02,-348.43 115.5,-341.23 112.98,-348.43 118.02,-348.43"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#fef3c7" stroke="#64748b" d="M207.5,-280C207.5,-280 23.5,-280 23.5,-280 17.5,-280 11.5,-274 11.5,-268 11.5,-268 11.5,-256 11.5,-256 11.5,-250 17.5,-244 23.5,-244 23.5,-244 207.5,-244 207.5,-244 213.5,-244 219.5,-250 219.5,-256 219.5,-256 219.5,-268 219.5,-268 219.5,-274 213.5,-280 207.5,-280"/>
+<text text-anchor="middle" x="115.5" y="-258.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Heavy Processing Inside ISR</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M115.5,-304.93C115.5,-299.48 115.5,-293.33 115.5,-287.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="118.02,-287.43 115.5,-280.23 112.98,-287.43 118.02,-287.43"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#fed7aa" stroke="#64748b" d="M164,-219C164,-219 67,-219 67,-219 61,-219 55,-213 55,-207 55,-207 55,-195 55,-195 55,-189 61,-183 67,-183 67,-183 164,-183 164,-183 170,-183 176,-189 176,-195 176,-195 176,-207 176,-207 176,-213 170,-219 164,-219"/>
+<text text-anchor="middle" x="115.5" y="-197.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CPU Starvation</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M115.5,-243.93C115.5,-238.48 115.5,-232.33 115.5,-226.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="118.02,-226.43 115.5,-219.23 112.98,-226.43 118.02,-226.43"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M219,-158C219,-158 12,-158 12,-158 6,-158 0,-152 0,-146 0,-146 0,-134 0,-134 0,-128 6,-122 12,-122 12,-122 219,-122 219,-122 225,-122 231,-128 231,-134 231,-134 231,-146 231,-146 231,-152 225,-158 219,-158"/>
+<text text-anchor="middle" x="115.5" y="-136.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Watchdog Task Misses Deadline</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n3&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M115.5,-182.93C115.5,-177.48 115.5,-171.33 115.5,-165.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="118.02,-165.43 115.5,-158.23 112.98,-165.43 118.02,-165.43"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#fecaca" stroke="#64748b" d="M176,-97C176,-97 55,-97 55,-97 49,-97 43,-91 43,-85 43,-85 43,-73 43,-73 43,-67 49,-61 55,-61 55,-61 176,-61 176,-61 182,-61 188,-67 188,-73 188,-73 188,-85 188,-85 188,-91 182,-97 176,-97"/>
+<text text-anchor="middle" x="115.5" y="-75.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Watchdog Timeout</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n4&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M115.5,-121.93C115.5,-116.48 115.5,-110.33 115.5,-104.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="118.02,-104.43 115.5,-97.23 112.98,-104.43 118.02,-104.43"/>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#fecaca" stroke="#64748b" d="M149.5,-36C149.5,-36 81.5,-36 81.5,-36 75.5,-36 69.5,-30 69.5,-24 69.5,-24 69.5,-12 69.5,-12 69.5,-6 75.5,0 81.5,0 81.5,0 149.5,0 149.5,0 155.5,0 161.5,-6 161.5,-12 161.5,-12 161.5,-24 161.5,-24 161.5,-30 155.5,-36 149.5,-36"/>
+<text text-anchor="middle" x="115.5" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">ECU Reset</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n5&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M115.5,-60.93C115.5,-55.48 115.5,-49.33 115.5,-43.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="118.02,-43.43 115.5,-36.23 112.98,-43.43 118.02,-43.43"/>
+</g>
+</g>
+</svg>

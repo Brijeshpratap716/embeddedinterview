@@ -1,0 +1,65 @@
+<svg width="498pt" height="277pt"
+ viewBox="0.00 0.00 497.93 276.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 263.96)">
+<title>Either counter reaching 128 triggers Error Passive. TEC reaching 256 leads to Bus-Off.</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-263.96 484.97,-263.96 484.97,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M215.51,-251C215.51,-251 140.51,-251 140.51,-251 134.51,-251 128.51,-245 128.51,-239 128.51,-239 128.51,-227 128.51,-227 128.51,-221 134.51,-215 140.51,-215 140.51,-215 215.51,-215 215.51,-215 221.51,-215 227.51,-221 227.51,-227 227.51,-227 227.51,-239 227.51,-239 227.51,-245 221.51,-251 215.51,-251"/>
+<text text-anchor="middle" x="178.01" y="-229.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Error Active</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#fef3c7" stroke="#64748b" d="M221.01,-175C221.01,-175 135.01,-175 135.01,-175 129.01,-175 123.01,-169 123.01,-163 123.01,-163 123.01,-151 123.01,-151 123.01,-145 129.01,-139 135.01,-139 135.01,-139 221.01,-139 221.01,-139 227.01,-139 233.01,-145 233.01,-151 233.01,-151 233.01,-163 233.01,-163 233.01,-169 227.01,-175 221.01,-175"/>
+<text text-anchor="middle" x="178.01" y="-153.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Error Passive</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M128.48,-230.41C82.49,-227.77 18.8,-220.74 3.01,-202 -1,-197.24 -1,-192.76 3.01,-188 17.36,-170.98 71.24,-163.61 115.46,-160.43"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="115.74,-162.94 122.75,-159.93 115.4,-157.91 115.74,-162.94"/>
+<text text-anchor="middle" x="80.01" y="-191.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">TEC or REC reaches 128</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n0</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M178.01,-175.07C178.01,-184.67 178.01,-196.83 178.01,-207.44"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="175.49,-207.64 178.01,-214.84 180.53,-207.64 175.49,-207.64"/>
+<text text-anchor="middle" x="252.51" y="-191.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Both counters below 128</text>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#fecaca" stroke="#64748b" d="M270.51,-99C270.51,-99 221.51,-99 221.51,-99 215.51,-99 209.51,-93 209.51,-87 209.51,-87 209.51,-75 209.51,-75 209.51,-69 215.51,-63 221.51,-63 221.51,-63 270.51,-63 270.51,-63 276.51,-63 282.51,-69 282.51,-75 282.51,-75 282.51,-87 282.51,-87 282.51,-93 276.51,-99 270.51,-99"/>
+<text text-anchor="middle" x="246.01" y="-77.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Bus&#45;Off</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M191.18,-138.84C197.79,-130.52 206.06,-120.51 214.01,-112 216.42,-109.42 219,-106.8 221.62,-104.22"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="223.55,-105.86 226.99,-99.05 220.06,-102.23 223.55,-105.86"/>
+<text text-anchor="middle" x="267.01" y="-115.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">TEC reaches 256</text>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#dbeafe" stroke="#64748b" d="M365.51,-36C365.51,-36 252.51,-36 252.51,-36 246.51,-36 240.51,-30 240.51,-24 240.51,-24 240.51,-12 240.51,-12 240.51,-6 246.51,0 252.51,0 252.51,0 365.51,0 365.51,0 371.51,0 377.51,-6 377.51,-12 377.51,-12 377.51,-24 377.51,-24 377.51,-30 371.51,-36 365.51,-36"/>
+<text text-anchor="middle" x="309.01" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Bus&#45;Off Recovery</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M263.89,-62.68C270.73,-56.06 278.64,-48.41 285.9,-41.38"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="287.88,-42.97 291.3,-36.15 284.37,-39.35 287.88,-42.97"/>
+</g>
+
+<g id="edge5" class="edge">
+<title>n3&#45;&gt;n0</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M318.06,-36.2C335.31,-71.62 367.8,-153.46 328.01,-202 316.21,-216.39 272.37,-224.02 235.11,-227.97"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="234.67,-225.48 227.75,-228.71 235.17,-230.5 234.67,-225.48"/>
+<text text-anchor="middle" x="408.51" y="-115.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">Recovery Successful</text>
+</g>
+</g>
+</svg>

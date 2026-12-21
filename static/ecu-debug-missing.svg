@@ -1,0 +1,85 @@
+<svg width="245pt" height="428pt"
+ viewBox="0.00 0.00 244.92 427.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 414.96)">
+<title>Missing termination causes reflections, repeated errors and eventually Bus-Off</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-414.96 231.96,-414.96 231.96,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#fecaca" stroke="#64748b" d="M203.5,-402C203.5,-402 15.5,-402 15.5,-402 9.5,-402 3.5,-396 3.5,-390 3.5,-390 3.5,-378 3.5,-378 3.5,-372 9.5,-366 15.5,-366 15.5,-366 203.5,-366 203.5,-366 209.5,-366 215.5,-372 215.5,-378 215.5,-378 215.5,-390 215.5,-390 215.5,-396 209.5,-402 203.5,-402"/>
+<text text-anchor="middle" x="109.5" y="-380.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Missing Termination Resistor</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M167.5,-341C167.5,-341 51.5,-341 51.5,-341 45.5,-341 39.5,-335 39.5,-329 39.5,-329 39.5,-317 39.5,-317 39.5,-311 45.5,-305 51.5,-305 51.5,-305 167.5,-305 167.5,-305 173.5,-305 179.5,-311 179.5,-317 179.5,-317 179.5,-329 179.5,-329 179.5,-335 173.5,-341 167.5,-341"/>
+<text text-anchor="middle" x="109.5" y="-319.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Signal Reflections</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M109.5,-365.93C109.5,-360.48 109.5,-354.33 109.5,-348.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="112.02,-348.43 109.5,-341.23 106.98,-348.43 112.02,-348.43"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M207,-280C207,-280 12,-280 12,-280 6,-280 0,-274 0,-268 0,-268 0,-256 0,-256 0,-250 6,-244 12,-244 12,-244 207,-244 207,-244 213,-244 219,-250 219,-256 219,-256 219,-268 219,-268 219,-274 213,-280 207,-280"/>
+<text text-anchor="middle" x="109.5" y="-258.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Repeated Transmission Errors</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M109.5,-304.93C109.5,-299.48 109.5,-293.33 109.5,-287.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="112.02,-287.43 109.5,-280.23 106.98,-287.43 112.02,-287.43"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#fef3c7" stroke="#64748b" d="M155.5,-219C155.5,-219 63.5,-219 63.5,-219 57.5,-219 51.5,-213 51.5,-207 51.5,-207 51.5,-195 51.5,-195 51.5,-189 57.5,-183 63.5,-183 63.5,-183 155.5,-183 155.5,-183 161.5,-183 167.5,-189 167.5,-195 167.5,-195 167.5,-207 167.5,-207 167.5,-213 161.5,-219 155.5,-219"/>
+<text text-anchor="middle" x="109.5" y="-197.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">TEC Increases</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M109.5,-243.93C109.5,-238.48 109.5,-232.33 109.5,-226.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="112.02,-226.43 109.5,-219.23 106.98,-226.43 112.02,-226.43"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#fed7aa" stroke="#64748b" d="M152.5,-158C152.5,-158 66.5,-158 66.5,-158 60.5,-158 54.5,-152 54.5,-146 54.5,-146 54.5,-134 54.5,-134 54.5,-128 60.5,-122 66.5,-122 66.5,-122 152.5,-122 152.5,-122 158.5,-122 164.5,-128 164.5,-134 164.5,-134 164.5,-146 164.5,-146 164.5,-152 158.5,-158 152.5,-158"/>
+<text text-anchor="middle" x="109.5" y="-136.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Error Passive</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n3&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M109.5,-182.93C109.5,-177.48 109.5,-171.33 109.5,-165.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="112.02,-165.43 109.5,-158.23 106.98,-165.43 112.02,-165.43"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#fecaca" stroke="#64748b" d="M134,-97C134,-97 85,-97 85,-97 79,-97 73,-91 73,-85 73,-85 73,-73 73,-73 73,-67 79,-61 85,-61 85,-61 134,-61 134,-61 140,-61 146,-67 146,-73 146,-73 146,-85 146,-85 146,-91 140,-97 134,-97"/>
+<text text-anchor="middle" x="109.5" y="-75.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Bus&#45;Off</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n4&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M109.5,-121.93C109.5,-116.48 109.5,-110.33 109.5,-104.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="112.02,-104.43 109.5,-97.23 106.98,-104.43 112.02,-104.43"/>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M197.5,-36C197.5,-36 21.5,-36 21.5,-36 15.5,-36 9.5,-30 9.5,-24 9.5,-24 9.5,-12 9.5,-12 9.5,-6 15.5,0 21.5,0 21.5,0 197.5,0 197.5,0 203.5,0 209.5,-6 209.5,-12 209.5,-12 209.5,-24 209.5,-24 209.5,-30 203.5,-36 197.5,-36"/>
+<text text-anchor="middle" x="109.5" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Communication Stops</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n5&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M109.5,-60.93C109.5,-55.48 109.5,-49.33 109.5,-43.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="112.02,-43.43 109.5,-36.23 106.98,-43.43 112.02,-43.43"/>
+</g>
+</g>
+</svg>

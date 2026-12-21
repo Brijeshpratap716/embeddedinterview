@@ -1,0 +1,86 @@
+<svg width="230pt" height="453pt"
+ viewBox="0.00 0.00 229.92 452.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 439.96)">
+<title>An ADC wait loop prevents watchdog refresh and causes a reset</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-439.96 216.96,-439.96 216.96,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M167.5,-427C167.5,-427 36.5,-427 36.5,-427 30.5,-427 24.5,-421 24.5,-415 24.5,-415 24.5,-403 24.5,-403 24.5,-397 30.5,-391 36.5,-391 36.5,-391 167.5,-391 167.5,-391 173.5,-391 179.5,-397 179.5,-403 179.5,-403 179.5,-415 179.5,-415 179.5,-421 173.5,-427 167.5,-427"/>
+<text text-anchor="middle" x="102" y="-405.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Application Running</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M172,-364C172,-364 32,-364 32,-364 26,-364 20,-358 20,-352 20,-352 20,-340 20,-340 20,-334 26,-328 32,-328 32,-328 172,-328 172,-328 178,-328 184,-334 184,-340 184,-340 184,-352 184,-352 184,-358 178,-364 172,-364"/>
+<text text-anchor="middle" x="102" y="-342.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Start ADC Conversion</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M102,-390.68C102,-384.71 102,-377.9 102,-371.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="104.52,-371.35 102,-364.15 99.48,-371.35 104.52,-371.35"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M192,-301C192,-301 12,-301 12,-301 6,-301 0,-295 0,-289 0,-289 0,-277 0,-277 0,-271 6,-265 12,-265 12,-265 192,-265 192,-265 198,-265 204,-271 204,-277 204,-277 204,-289 204,-289 204,-295 198,-301 192,-301"/>
+<text text-anchor="middle" x="102" y="-279.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">ADC Conversion Complete?</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M102,-327.68C102,-321.71 102,-314.9 102,-308.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="104.52,-308.35 102,-301.15 99.48,-308.35 104.52,-308.35"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#fef3c7" stroke="#64748b" d="M153,-225C153,-225 51,-225 51,-225 45,-225 39,-219 39,-213 39,-213 39,-201 39,-201 39,-195 45,-189 51,-189 51,-189 153,-189 153,-189 159,-189 165,-195 165,-201 165,-201 165,-213 165,-213 165,-219 159,-225 153,-225"/>
+<text text-anchor="middle" x="102" y="-203.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Wait Indefinitely</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M102,-264.84C102,-255.22 102,-243.06 102,-232.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="104.52,-232.27 102,-225.07 99.48,-232.27 104.52,-232.27"/>
+<text text-anchor="middle" x="111" y="-241.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">No</text>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#fed7aa" stroke="#64748b" d="M182,-162C182,-162 22,-162 22,-162 16,-162 10,-156 10,-150 10,-150 10,-138 10,-138 10,-132 16,-126 22,-126 22,-126 182,-126 182,-126 188,-126 194,-132 194,-138 194,-138 194,-150 194,-150 194,-156 188,-162 182,-162"/>
+<text text-anchor="middle" x="102" y="-140.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Watchdog Not Refreshed</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n3&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M102,-188.68C102,-182.71 102,-175.9 102,-169.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="104.52,-169.35 102,-162.15 99.48,-169.35 104.52,-169.35"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#fecaca" stroke="#64748b" d="M162.5,-99C162.5,-99 41.5,-99 41.5,-99 35.5,-99 29.5,-93 29.5,-87 29.5,-87 29.5,-75 29.5,-75 29.5,-69 35.5,-63 41.5,-63 41.5,-63 162.5,-63 162.5,-63 168.5,-63 174.5,-69 174.5,-75 174.5,-75 174.5,-87 174.5,-87 174.5,-93 168.5,-99 162.5,-99"/>
+<text text-anchor="middle" x="102" y="-77.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Watchdog Timeout</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n4&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M102,-125.68C102,-119.71 102,-112.9 102,-106.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="104.52,-106.35 102,-99.15 99.48,-106.35 104.52,-106.35"/>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#fecaca" stroke="#64748b" d="M137.5,-36C137.5,-36 66.5,-36 66.5,-36 60.5,-36 54.5,-30 54.5,-24 54.5,-24 54.5,-12 54.5,-12 54.5,-6 60.5,0 66.5,0 66.5,0 137.5,0 137.5,0 143.5,0 149.5,-6 149.5,-12 149.5,-12 149.5,-24 149.5,-24 149.5,-30 143.5,-36 137.5,-36"/>
+<text text-anchor="middle" x="102" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">MCU Reset</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n5&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M102,-62.68C102,-56.71 102,-49.9 102,-43.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="104.52,-43.35 102,-36.15 99.48,-43.35 104.52,-43.35"/>
+</g>
+</g>
+</svg>

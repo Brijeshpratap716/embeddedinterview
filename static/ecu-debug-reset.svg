@@ -1,0 +1,110 @@
+<svg width="547pt" height="221pt"
+ viewBox="0.00 0.00 546.92 220.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 207.96)">
+<title>Use the reset cause to choose which hardware signals and software paths to examine</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-207.96 533.96,-207.96 533.96,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#dbeafe" stroke="#64748b" d="M128,-119C128,-119 12,-119 12,-119 6,-119 0,-113 0,-107 0,-107 0,-87 0,-87 0,-81 6,-75 12,-75 12,-75 128,-75 128,-75 134,-75 140,-81 140,-87 140,-87 140,-107 140,-107 140,-113 134,-119 128,-119"/>
+<text text-anchor="middle" x="70" y="-100.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Read Reset Cause</text>
+<text text-anchor="middle" x="70" y="-85.8" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Register</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#fef3c7" stroke="#64748b" d="M281,-195C281,-195 177,-195 177,-195 171,-195 165,-189 165,-183 165,-183 165,-171 165,-171 165,-165 171,-159 177,-159 177,-159 281,-159 281,-159 287,-159 293,-165 293,-171 293,-171 293,-183 293,-183 293,-189 287,-195 281,-195"/>
+<text text-anchor="middle" x="229" y="-173.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Watchdog Reset</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M107.01,-119.15C124.27,-129.39 145.4,-141.38 165,-151 168.45,-152.69 172.04,-154.38 175.68,-156.03"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="174.66,-158.33 182.26,-158.95 176.71,-153.72 174.66,-158.33"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#fecaca" stroke="#64748b" d="M280.5,-142C280.5,-142 177.5,-142 177.5,-142 171.5,-142 165.5,-136 165.5,-130 165.5,-130 165.5,-118 165.5,-118 165.5,-112 171.5,-106 177.5,-106 177.5,-106 280.5,-106 280.5,-106 286.5,-106 292.5,-112 292.5,-118 292.5,-118 292.5,-130 292.5,-130 292.5,-136 286.5,-142 280.5,-142"/>
+<text text-anchor="middle" x="229" y="-120.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Brownout Reset</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n0&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M140.32,-108.92C146.21,-109.93 152.17,-110.96 158.07,-111.97"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="157.97,-114.51 165.49,-113.25 158.82,-109.55 157.97,-114.51"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#fed7aa" stroke="#64748b" d="M277.5,-89C277.5,-89 180.5,-89 180.5,-89 174.5,-89 168.5,-83 168.5,-77 168.5,-77 168.5,-65 168.5,-65 168.5,-59 174.5,-53 180.5,-53 180.5,-53 277.5,-53 277.5,-53 283.5,-53 289.5,-59 289.5,-65 289.5,-65 289.5,-77 289.5,-77 289.5,-83 283.5,-89 277.5,-89"/>
+<text text-anchor="middle" x="229" y="-67.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Software Reset</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n0&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M140.32,-85.52C147.2,-84.38 154.17,-83.23 161.02,-82.09"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="161.71,-84.53 168.4,-80.87 160.89,-79.56 161.71,-84.53"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#fecaca" stroke="#64748b" d="M275,-36C275,-36 183,-36 183,-36 177,-36 171,-30 171,-24 171,-24 171,-12 171,-12 171,-6 177,0 183,0 183,0 275,0 275,0 281,0 287,-6 287,-12 287,-12 287,-24 287,-24 287,-30 281,-36 275,-36"/>
+<text text-anchor="middle" x="229" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">External Reset</text>
+</g>
+
+<g id="edge7" class="edge">
+<title>n0&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M108.96,-74.87C125.9,-65.28 146.24,-54.18 165,-45 169.07,-43.01 173.32,-41.01 177.61,-39.06"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="178.83,-41.27 184.36,-36.03 176.76,-36.68 178.83,-41.27"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M490,-195C490,-195 349,-195 349,-195 343,-195 337,-189 337,-183 337,-183 337,-171 337,-171 337,-165 343,-159 349,-159 349,-159 490,-159 490,-159 496,-159 502,-165 502,-171 502,-171 502,-183 502,-183 502,-189 496,-195 490,-195"/>
+<text text-anchor="middle" x="419.5" y="-173.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Check Task Execution</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M293.03,-177C304.75,-177 317.2,-177 329.52,-177"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="329.56,-179.52 336.76,-177 329.56,-174.48 329.56,-179.52"/>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M486,-142C486,-142 353,-142 353,-142 347,-142 341,-136 341,-130 341,-130 341,-118 341,-118 341,-112 347,-106 353,-106 353,-106 486,-106 486,-106 492,-106 498,-112 498,-118 498,-118 498,-130 498,-130 498,-136 492,-142 486,-142"/>
+<text text-anchor="middle" x="419.5" y="-120.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Check Power Supply</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n2&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M292.51,-124C305.53,-124 319.46,-124 333.15,-124"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="333.52,-126.52 340.72,-124 333.52,-121.48 333.52,-126.52"/>
+</g>
+
+<g id="node8" class="node">
+<title>n7</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M487.5,-89C487.5,-89 351.5,-89 351.5,-89 345.5,-89 339.5,-83 339.5,-77 339.5,-77 339.5,-65 339.5,-65 339.5,-59 345.5,-53 351.5,-53 351.5,-53 487.5,-53 487.5,-53 493.5,-53 499.5,-59 499.5,-65 499.5,-65 499.5,-77 499.5,-77 499.5,-83 493.5,-89 487.5,-89"/>
+<text text-anchor="middle" x="419.5" y="-67.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Trace Reset API Calls</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n3&#45;&gt;n7</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M289.64,-71C303.05,-71 317.55,-71 331.81,-71"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="332.04,-73.52 339.24,-71 332.04,-68.48 332.04,-73.52"/>
+</g>
+
+<g id="node9" class="node">
+<title>n8</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M509,-36C509,-36 330,-36 330,-36 324,-36 318,-30 318,-24 318,-24 318,-12 318,-12 318,-6 324,0 330,0 330,0 509,0 509,0 515,0 521,-6 521,-12 521,-12 521,-24 521,-24 521,-30 515,-36 509,-36"/>
+<text text-anchor="middle" x="419.5" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Check PMIC and RESET Pin</text>
+</g>
+
+<g id="edge8" class="edge">
+<title>n4&#45;&gt;n8</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M287.07,-18C294.53,-18 302.37,-18 310.35,-18"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="310.5,-20.52 317.7,-18 310.5,-15.48 310.5,-20.52"/>
+</g>
+</g>
+</svg>

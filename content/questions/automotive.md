@@ -5197,3 +5197,1331 @@ The ECU can wake up through ignition, CAN, LIN, GPIO, RTC or other supported har
 In AUTOSAR Classic, EcuM manages ECU lifecycle and wake-up handling, BswM performs mode arbitration, ComM manages communication requests, and CanNm coordinates CAN network sleep and wake-up.
 
 A low-power CAN transceiver can detect network wake-up activity even when the main microcontroller is sleeping or powered off.
+
+### How would you debug an ECU that randomly resets or stops communicating on the CAN bus? Explain your step-by-step debugging approach. {M}
+
+Debugging an automotive ECU that randomly resets or stops communicating requires a systematic approach to isolate whether the problem originates from hardware, power supply, embedded software, RTOS, watchdog, CAN controller, transceiver or network management.
+
+The first step is to determine whether the **entire ECU is resetting, the CPU is hanging, or only CAN communication is failing.**
+
+---
+
+#### 1. Understand and Reproduce the Problem
+
+Before starting debugging, I would collect information about the failure.
+
+- Does the ECU reset or only stop transmitting CAN messages?
+- Does the failure occur after a fixed time or randomly?
+- Does it happen during ignition ON or OFF?
+- Does it happen during engine cranking?
+- Does it occur under high CPU or CAN bus load?
+- Does it happen at high or low temperatures?
+- Does the ECU recover automatically?
+- Does the issue disappear when a debugger is connected?
+- Does it occur only in the release build?
+- Does it happen after a firmware update?
+
+##### Initial Debugging Flow
+
+<img src="/static/ecu-debug-initial.svg" style="width:100%;max-width:780px;height:auto" alt="Check for reset, CPU activity and Bus-Off to narrow down the source of the communication loss">
+
+---
+
+#### 2. Determine Whether the ECU is Resetting or Hanging
+
+The absence of CAN messages does not necessarily mean that the MCU has reset.
+
+I would monitor multiple independent indicators.
+
+| Observation | Possible Cause |
+|---|---|
+| Bootloader executes again | MCU reset or restart |
+| Reset counter increases | MCU reset |
+| GPIO heartbeat stops | Software hang, reset or power failure |
+| GPIO heartbeat continues but CAN stops | CAN communication or task-level failure |
+| MCU supply drops | Power supply issue |
+| RESET pin becomes active | External reset or propagated internal reset |
+| CAN Bus-Off flag is set | CAN transmission failure |
+| Only one CAN message disappears | Application or specific message scheduling issue |
+| All ECUs stop communicating | Shared network or physical-layer problem |
+
+##### GPIO Heartbeat Technique
+
+I would configure a spare GPIO pin and toggle it periodically from the application.
+
+```c
+void Application_Heartbeat(void)
+{
+    HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_5);
+}
+```
+
+```c
+int main(void)
+{
+    System_Init();
+    CAN_Init();
+
+    while (1)
+    {
+        Read_Sensors();
+
+        Execute_Control_Algorithm();
+
+        Process_CAN_Messages();
+
+        Application_Heartbeat();
+
+        Delay_ms(100);
+    }
+}
+```
+
+Using an oscilloscope or logic analyzer, I can monitor the GPIO along with CAN communication and the reset signal.
+
+##### Recommended Oscilloscope Connections
+
+| Channel | Signal |
+|---|---|
+| CH1 | MCU supply voltage |
+| CH2 | MCU RESET pin |
+| CH3 | Application heartbeat GPIO |
+| CH4 | CAN TXD or CAN differential signal |
+
+The heartbeat should preferably come from meaningful application execution. A timer interrupt may continue running even when an application task is deadlocked.
+
+---
+
+#### 3. Check MCU Reset Cause Registers
+
+Most microcontrollers provide hardware registers that indicate the reason for the previous reset.
+
+For example, STM32F4 provides reset status flags in the `RCC_CSR` register.
+
+##### STM32 Reset Flags
+
+| Flag | Reset Reason |
+|---|---|
+| `IWDGRSTF` | Independent watchdog reset |
+| `WWDGRSTF` | Window watchdog reset |
+| `SFTRSTF` | Software reset |
+| `PORRSTF` | Power-on reset |
+| `BORRSTF` | Brownout reset |
+| `PINRSTF` | External reset pin |
+| `LPWRRSTF` | Low-power reset |
+
+##### Example Code
+
+```c
+void Check_Reset_Cause(void)
+{
+    uint32_t reset_status = RCC->CSR;
+
+    if (reset_status & RCC_CSR_IWDGRSTF)
+    {
+        Log_Error("Independent Watchdog Reset");
+    }
+
+    if (reset_status & RCC_CSR_WWDGRSTF)
+    {
+        Log_Error("Window Watchdog Reset");
+    }
+
+    if (reset_status & RCC_CSR_BORRSTF)
+    {
+        Log_Error("Brownout Reset");
+    }
+
+    if (reset_status & RCC_CSR_SFTRSTF)
+    {
+        Log_Error("Software Reset");
+    }
+
+    if (reset_status & RCC_CSR_PINRSTF)
+    {
+        Log_Error("Reset Pin Flag");
+    }
+
+    if (reset_status & RCC_CSR_PORRSTF)
+    {
+        Log_Error("Power-On Reset");
+    }
+
+    /* Clear reset flags */
+    RCC->CSR |= RCC_CSR_RMVF;
+}
+```
+
+Reset flags should be captured as early as possible during startup, preferably before the bootloader or initialization code clears them.
+
+Multiple reset flags may be set simultaneously. Their exact interpretation depends on the microcontroller.
+
+##### Debugging Based on Reset Cause
+
+<img src="/static/ecu-debug-reset.svg" style="width:100%;max-width:738px;height:auto" alt="Use the reset cause to choose which hardware signals and software paths to examine">
+
+---
+
+#### 4. Check Power Supply and Brownout Conditions
+
+Power supply instability is one of the common causes of intermittent automotive ECU resets.
+
+Automotive electrical systems experience disturbances caused by:
+
+- Engine cranking.
+- Battery voltage fluctuations.
+- Motor switching.
+- Relay switching.
+- Alternator disturbances.
+- Load dump.
+- Ground bounce.
+- Electromagnetic interference (EMI).
+- Voltage regulator overheating.
+
+##### ECU Power Supply Architecture
+
+<img src="/static/ecu-debug-supply.svg" style="width:100%;max-width:548px;height:auto" alt="Follow battery power through protection and regulation to the MCU and transceiver">
+
+##### What I Would Measure
+
+- Battery input voltage.
+- PMIC input and output voltage.
+- MCU VDD and core voltage.
+- CAN transceiver supply.
+- RESET pin.
+- Power-good signal.
+- Ground potential difference.
+
+##### Example — Brownout Reset
+
+Suppose:
+
+- MCU operating voltage = 3.3 V.
+- Configured brownout threshold = 2.7 V.
+- Voltage temporarily drops to 2.5 V.
+
+<img src="/static/ecu-debug-brownout.svg" style="width:100%;max-width:262px;height:auto" alt="A motor starts and supply drops to 2.5 V, causing a brownout reset before voltage recovers">
+
+A multimeter may fail to capture a voltage drop lasting only a few microseconds.
+
+Therefore, I would use an oscilloscope with:
+
+- Falling-edge voltage trigger.
+- Single-shot acquisition.
+- Pre-trigger capture.
+- Sufficient sampling rate.
+- Appropriate differential or isolated probes where required.
+
+This allows me to examine what happened immediately before the reset.
+
+---
+
+#### 5. Check Watchdog Timeout
+
+If the reset cause indicates a watchdog reset, I would investigate why software failed to refresh the watchdog.
+
+##### Possible Causes
+
+- Infinite loop.
+- Task deadlock.
+- Priority inversion.
+- Stack overflow.
+- Long-running ISR.
+- Interrupts disabled for too long.
+- Flash erase or programming operation.
+- Incorrect watchdog timeout.
+- Windowed watchdog refreshed too early.
+- AUTOSAR watchdog supervision failure.
+
+##### Example — Infinite Loop
+
+```c
+void Read_ADC(void)
+{
+    while (!(ADC1->SR & ADC_SR_EOC))
+    {
+        /* Waiting indefinitely */
+    }
+}
+```
+
+If ADC conversion never completes, the CPU remains inside the loop.
+
+<img src="/static/ecu-debug-watchdog.svg" style="width:100%;max-width:311px;height:auto" alt="An ADC wait loop prevents watchdog refresh and causes a reset">
+
+##### Improved Implementation
+
+```c
+bool Read_ADC(void)
+{
+    uint32_t start = Get_System_Time_ms();
+
+    while (!(ADC1->SR & ADC_SR_EOC))
+    {
+        if ((Get_System_Time_ms() - start) >= 10U)
+        {
+            Report_ADC_Fault();
+            return false;
+        }
+    }
+
+    return true;
+}
+```
+
+The timeout prevents an indefinite wait, provided the time source continues operating.
+
+The application must also handle the ADC failure appropriately.
+
+**Important interview point:** Increasing the watchdog timeout or disabling the watchdog may hide the actual software problem. I would identify which execution path prevented the watchdog from being serviced.
+
+---
+
+#### 6. Check HardFault, BusFault and Memory Corruption
+
+Random resets may occur because of processor exceptions caused by invalid software execution.
+
+Common causes include:
+
+- NULL pointer dereference.
+- Invalid memory access.
+- Stack overflow.
+- Buffer overflow.
+- Corrupted function pointer.
+- Access to an uninitialized peripheral.
+- Invalid instruction execution.
+- DMA writing outside its allocated buffer.
+- Incorrect interrupt vector address.
+
+##### ARM Cortex-M Fault Registers
+
+| Register | Description |
+|---|---|
+| `SCB->CFSR` | Configurable Fault Status Register |
+| `SCB->HFSR` | HardFault Status Register |
+| `SCB->MMFAR` | Memory Management Fault Address Register |
+| `SCB->BFAR` | Bus Fault Address Register |
+| `SCB->SHCSR` | System Handler Control and State Register |
+| `MSP` | Main Stack Pointer |
+| `PSP` | Process Stack Pointer |
+| `LR` | Link Register |
+| `PC` | Program Counter |
+| `xPSR` | Program Status Register |
+
+##### What Happens During a Cortex-M HardFault?
+
+For a basic exception stack frame, the processor automatically saves the following registers.
+
+| Stack Offset | Register |
+|---|---|
+| `SP + 0x00` | R0 |
+| `SP + 0x04` | R1 |
+| `SP + 0x08` | R2 |
+| `SP + 0x0C` | R3 |
+| `SP + 0x10` | R12 |
+| `SP + 0x14` | LR |
+| `SP + 0x18` | PC |
+| `SP + 0x1C` | xPSR |
+
+The stacked PC helps identify the instruction associated with the fault.
+
+##### HardFault Handler Example
+
+```c
+__attribute__((naked))
+void HardFault_Handler(void)
+{
+    __asm volatile
+    (
+        "tst lr, #4        \n"
+        "ite eq            \n"
+        "mrseq r0, msp     \n"
+        "mrsne r0, psp     \n"
+        "mov r1, lr        \n"
+        "b HardFault_Debug \n"
+    );
+}
+```
+
+```c
+void HardFault_Debug(uint32_t *stack,
+                     uint32_t exc_return)
+{
+    volatile uint32_t r0   = stack[0];
+    volatile uint32_t r1   = stack[1];
+    volatile uint32_t r2   = stack[2];
+    volatile uint32_t r3   = stack[3];
+    volatile uint32_t r12  = stack[4];
+    volatile uint32_t lr   = stack[5];
+    volatile uint32_t pc   = stack[6];
+    volatile uint32_t xpsr = stack[7];
+
+    volatile uint32_t cfsr = SCB->CFSR;
+    volatile uint32_t hfsr = SCB->HFSR;
+    volatile uint32_t bfar = SCB->BFAR;
+    volatile uint32_t mmfar = SCB->MMFAR;
+
+    while (1)
+    {
+        /* Inspect registers using debugger */
+    }
+}
+```
+
+This is a simplified Cortex-M3/M4-style debugging example assuming a valid basic stack frame. Production fault handlers must consider stack corruption, floating-point context, fault address validity and the required safety response.
+
+##### Finding the Faulting Source Code
+
+Suppose the captured PC is:
+
+```text
+PC = 0x080145A8
+```
+
+Using the matching firmware ELF file:
+
+```bash
+arm-none-eabi-addr2line -e firmware.elf -f -C 0x080145A8
+```
+
+Example output:
+
+```text
+Process_CAN_Message
+can_driver.c:245
+```
+
+I would inspect the corresponding source code, assembly instructions, pointer values and calling context.
+
+For imprecise bus faults, the stacked PC may not directly identify the instruction that originally caused the failure.
+
+---
+
+#### 7. Check RTOS Tasks, Deadlocks and Stack Overflow
+
+If the ECU uses FreeRTOS, AUTOSAR OS or another RTOS, I would inspect the execution state of critical tasks.
+
+##### Example Task Configuration
+
+| Task | Priority | Period |
+|---|---:|---:|
+| Motor Control | 5 | 5 ms |
+| Sensor Processing | 4 | 10 ms |
+| CAN Communication | 3 | 20 ms |
+| Diagnostics | 2 | 100 ms |
+| Logging | 1 | 500 ms |
+
+Suppose the Motor Control Task enters an infinite loop.
+
+The CAN Communication Task may never receive CPU time.
+
+Consequently, CAN transmission stops even though the MCU is still executing instructions.
+
+##### A. Check Stack Usage
+
+In FreeRTOS:
+
+```c
+UBaseType_t remaining_stack;
+
+remaining_stack = uxTaskGetStackHighWaterMark(
+                      CAN_Task_Handle);
+```
+
+The stack high-water mark indicates the minimum unused stack space observed since task creation, expressed in stack units, typically words in FreeRTOS.
+
+A very low value may indicate insufficient stack allocation.
+
+##### B. Enable Stack Overflow Detection
+
+```c
+#define configCHECK_FOR_STACK_OVERFLOW 2
+```
+
+```c
+void vApplicationStackOverflowHook(
+    TaskHandle_t task,
+    char *task_name)
+{
+    Record_Stack_Fault(task_name);
+
+    Enter_Safe_State();
+}
+```
+
+Production implementations should use fault-recording mechanisms that remain safe when stack integrity is compromised.
+
+##### C. Check Deadlock
+
+Consider two tasks acquiring two mutexes in different orders.
+
+<img src="/static/ecu-debug-deadlock.svg" style="width:100%;max-width:369px;height:auto" alt="Task A holds mutex 1 and waits for mutex 2 while task B holds mutex 2 and waits for mutex 1">
+
+Neither task can continue execution.
+
+If one of these tasks is responsible for CAN communication, the ECU may stop transmitting messages.
+
+##### Additional RTOS Checks
+
+- Task execution time.
+- CPU utilization.
+- Task starvation.
+- Mutex ownership.
+- Semaphore availability.
+- Queue overflow.
+- Interrupt nesting.
+- Scheduler suspension.
+- Critical section duration.
+- Heap exhaustion.
+
+---
+
+#### 8. Check CAN Controller Error States
+
+If the CPU is running normally but CAN communication has stopped, I would inspect the CAN controller's error status registers.
+
+The CAN controller maintains two error counters.
+
+- **TEC:** Transmit Error Counter.
+- **REC:** Receive Error Counter.
+
+##### CAN Error States
+
+| State | Condition | Behavior |
+|---|---|---|
+| Error Active | TEC < 128 and REC < 128 | Normal communication |
+| Error Passive | TEC or REC ≥ 128, TEC < 256 | Restricted error signaling |
+| Bus-Off | TEC ≥ 256 | Normal bus participation disabled |
+
+<img src="/static/ecu-debug-states.svg" style="width:100%;max-width:672px;height:auto" alt="Either counter reaching 128 triggers Error Passive. TEC reaching 256 leads to Bus-Off.">
+
+##### STM32 bxCAN Example
+
+```c
+void CAN_Debug_Status(void)
+{
+    uint32_t esr = CAN1->ESR;
+
+    uint8_t tec = (esr >> 16) & 0xFFU;
+    uint8_t rec = (esr >> 24) & 0xFFU;
+    uint8_t lec = (esr >> 4) & 0x07U;
+
+    printf("TEC = %u\n", (unsigned)tec);
+    printf("REC = %u\n", (unsigned)rec);
+    printf("LEC = %u\n", (unsigned)lec);
+
+    if (esr & CAN_ESR_BOFF)
+    {
+        printf("CAN Bus-Off\n");
+    }
+    else if (esr & CAN_ESR_EPVF)
+    {
+        printf("CAN Error Passive\n");
+    }
+    else
+    {
+        printf("CAN Error Active\n");
+    }
+}
+```
+
+The dedicated Bus-Off flag is important because the visible TEC register may not represent the protocol-level value of 256.
+
+##### Last Error Code Analysis
+
+| LEC | Error | Possible Cause |
+|---|---|---|
+| `000` | No Error | No currently recorded error |
+| `001` | Stuff Error | Incorrect bit timing or noise |
+| `010` | Form Error | Invalid frame format or signal disturbance |
+| `011` | ACK Error | No acknowledging receiver |
+| `100` | Bit Recessive Error | Unexpected dominant bus level |
+| `101` | Bit Dominant Error | Expected dominant level missing |
+| `110` | CRC Error | Frame corruption or signal integrity problem |
+| `111` | Software-set value | Register monitoring mechanism |
+
+For STM32 FDCAN or Bosch M_CAN-based controllers, I would inspect registers such as:
+
+- `PSR` — Protocol Status Register.
+- `ECR` — Error Counter Register.
+- `IR` — Interrupt Register.
+- `CCCR` — Core Control Register.
+
+---
+
+#### 9. Check CAN Physical Layer
+
+If TEC or REC is continuously increasing, I would investigate the physical CAN network.
+
+##### A. Check Termination Resistance
+
+A conventional high-speed CAN network requires a 120 Ω termination resistor at each physical end.
+
+<img src="/static/ecu-debug-termination.svg" style="width:100%;max-width:780px;height:auto" alt="The CAN bus has a 120 ohm terminator at each physical end">
+
+With the network powered down and isolated appropriately, measure the resistance between CAN_H and CAN_L.
+
+R = (120 × 120) / (120 + 120)
+
+**R = 60 Ω**
+
+##### Resistance Interpretation
+
+| Measured Resistance | Possible Condition |
+|---|---|
+| Approximately 60 Ω | Two 120 Ω terminators |
+| Approximately 120 Ω | One terminator missing or disconnected |
+| Approximately 40 Ω | Three 120 Ω terminators |
+| Near 0 Ω | Possible CAN_H to CAN_L short |
+| Very high resistance | Open circuit or missing termination |
+
+These interpretations assume a [conventional passive termination arrangement](https://www.ni.com/en/support/documentation/supplemental/09/can-physical-layer-and-termination-guide.html).
+
+##### B. Check CAN Voltage Levels
+
+Typical high-speed CAN voltage levels are:
+
+| CAN State | CAN_H | CAN_L | Differential Voltage |
+|---|---:|---:|---:|
+| Recessive | 2.5 V | 2.5 V | 0 V |
+| Dominant | 3.5 V | 1.5 V | 2 V |
+
+Actual voltage levels depend on the transceiver, supply and operating conditions.
+
+##### C. Check CAN Signal Integrity
+
+Using an oscilloscope, I would check:
+
+- Signal ringing.
+- Overshoot and undershoot.
+- Slow rise and fall times.
+- Electrical noise.
+- Ground potential differences.
+- Reflections caused by incorrect termination.
+- Excessive stub length.
+- CAN_H or CAN_L short circuits.
+- Bus stuck in the dominant state.
+
+---
+
+#### 10. Check CAN Transceiver TXD and RXD Signals
+
+The CAN controller and CAN transceiver are separate hardware components.
+
+<img src="/static/ecu-debug-transceiver.svg" style="width:100%;max-width:279px;height:auto" alt="MCU application, driver and CAN controller connect via TXD and RXD to the CAN transceiver and bus">
+
+I would monitor [TXD, RXD, CAN_H and CAN_L simultaneously](https://www.ti.com/lit/an/slyt529/slyt529.pdf#page=4) to determine where communication is failing.
+
+| Observation | Possible Problem |
+|---|---|
+| TXD toggles but CAN_H/CAN_L do not change | Transceiver disabled, unpowered or faulty |
+| CAN_H/CAN_L show activity but RXD remains constant | Transceiver configuration or hardware issue |
+| RXD toggles but MCU receives no frames | CAN controller, filter, timing or interrupt issue |
+| TXD remains idle despite requested transmission | Driver, controller mode or pending transmission issue |
+| TXD permanently dominant | MCU pin configuration or controller fault |
+| CAN bus permanently dominant while TXD is recessive | Wiring fault or another faulty transceiver |
+
+##### Check Transceiver Control Pins
+
+- `EN` — Enable pin.
+- `STB` — Standby pin.
+- `INH` — Inhibit output.
+- `VCC` — Transceiver supply.
+- `VIO` — Digital interface supply.
+- `WAKE` — Wake-up input.
+
+A transceiver accidentally entering standby mode can stop CAN communication even when application software continues running.
+
+---
+
+#### 11. Check CAN Bit Timing Configuration
+
+Incorrect CAN bit timing can result in intermittent communication failures, especially under temperature variation or oscillator drift.
+
+##### CAN Bit Timing Parameters
+
+- CAN peripheral clock frequency.
+- Baud rate prescaler.
+- Synchronization Segment.
+- Time Segment 1.
+- Time Segment 2.
+- Synchronization Jump Width (SJW).
+- Sample point.
+
+##### CAN Baud Rate Formula
+
+BaudRate = f<sub>CAN</sub> / (Prescaler × (1 + TSEG1 + TSEG2))
+
+Suppose:
+
+- CAN clock = 42 MHz.
+- Prescaler = 6.
+- TSEG1 = 11.
+- TSEG2 = 2.
+
+BaudRate = 42,000,000 / (6 × (1 + 11 + 2))
+
+**BaudRate = 500 Kbps**
+
+##### Sample Point Calculation
+
+SamplePoint = (1 + TSEG1) / (1 + TSEG1 + TSEG2) × 100
+
+= (12 / 14) × 100
+
+**SamplePoint = 85.71%**
+
+I would verify the actual CAN peripheral clock rather than relying solely on the configured clock value.
+
+For CAN FD, I would independently verify nominal-phase and data-phase bit timing.
+
+---
+
+#### 12. Check CAN Driver, Interrupts and Message Buffers
+
+If the physical layer is working correctly, the next step is to investigate the CAN software driver.
+
+##### CAN Transmission Flow
+
+<img src="/static/ecu-debug-transmit.svg" style="width:100%;max-width:475px;height:auto" alt="Trace transmission from the task through the queue and mailbox to the bus and back through the completion interrupt">
+
+I would instrument each stage to determine where the message stops progressing.
+
+##### Important Checks
+
+- Is the application calling the transmission API?
+- Is the CAN transmit function returning success?
+- Are all transmit mailboxes occupied?
+- Is the software transmit queue full?
+- Is the CAN controller in initialization mode?
+- Is automatic retransmission enabled?
+- Is the transmission completion interrupt executing?
+- Is the reception FIFO overflowing?
+- Are acceptance filters configured correctly?
+- Are interrupt priorities configured correctly?
+- Are interrupts accidentally disabled?
+
+##### Example — TX Mailbox Exhaustion
+
+```c
+if (HAL_CAN_GetTxMailboxesFreeLevel(&hcan1) == 0U)
+{
+    Record_Error(CAN_TX_MAILBOX_FULL);
+}
+```
+
+Suppose the application continues requesting transmission, but messages cannot complete because of communication errors.
+
+All hardware mailboxes may remain occupied.
+
+Subsequent transmission requests fail, making it appear that CAN communication has stopped.
+
+##### Add Diagnostic Counters
+
+```c
+typedef struct
+{
+    uint32_t tx_requests;
+    uint32_t tx_accepted;
+    uint32_t tx_completed;
+    uint32_t tx_failed;
+    uint32_t rx_received;
+    uint32_t rx_overflow;
+    uint32_t bus_off_count;
+    uint32_t error_interrupts;
+
+} CAN_DebugStats;
+```
+
+Example captured statistics:
+
+| Counter | Value |
+|---|---:|
+| TX requests | 10,000 |
+| TX accepted | 9,503 |
+| TX completed | 9,500 |
+| TX failed | 497 |
+| Pending transmissions | 3 |
+| RX received | 15,000 |
+| Bus-Off count | 1 |
+
+These statistics help distinguish transmission failures from application scheduling problems.
+
+Shared counters accessed from interrupts and tasks require appropriate synchronization.
+
+---
+
+#### 13. Check Interrupt Handling and Interrupt Storms
+
+An incorrectly implemented interrupt handler can keep the processor continuously servicing interrupts.
+
+##### Example
+
+```c
+void Peripheral_IRQHandler(void)
+{
+    Process_Event();
+
+    /* Interrupt source not cleared */
+}
+```
+
+If the interrupt source remains asserted, the processor may repeatedly enter the ISR.
+
+Consequently:
+
+- Application tasks stop executing.
+- CAN tasks miss deadlines.
+- Lower-priority interrupts are delayed.
+- Watchdog servicing fails.
+- ECU resets.
+
+<img src="/static/ecu-debug-storm.svg" style="width:100%;max-width:378px;height:auto" alt="An uncleared interrupt repeatedly invokes the ISR, starving tasks and causing watchdog reset">
+
+##### Debugging Method
+
+I would check:
+
+- NVIC pending interrupts.
+- Active interrupt status.
+- Peripheral interrupt flags.
+- Interrupt execution frequency.
+- Interrupt execution duration.
+- Interrupt priority configuration.
+- `PRIMASK`, `BASEPRI` and `FAULTMASK` on supported Cortex-M cores.
+
+A GPIO toggle at ISR entry and exit can help measure execution duration and frequency.
+
+---
+
+#### 14. Check AUTOSAR Communication Stack
+
+If the ECU uses AUTOSAR Classic, I would identify whether the problem occurs inside the application, communication stack, CAN driver or network management.
+
+##### AUTOSAR CAN Transmission Architecture
+
+<img src="/static/ecu-debug-autosar.svg" style="width:100%;max-width:246px;height:auto" alt="AUTOSAR transmission path through RTE, COM, PduR, CanIf, MCAL and CAN hardware">
+
+##### Module-Level Debugging
+
+| AUTOSAR Module | What to Check |
+|---|---|
+| SWC | Is the application runnable executing? |
+| RTE | Is application data being transferred? |
+| COM | Are transmission modes and I-PDU groups enabled? |
+| PduR | Is the correct PDU routing path enabled? |
+| CanIf | Is the PDU mode online? |
+| CAN Driver | Is the controller started and accepting messages? |
+| CanSM | Is Bus-Off recovery active? |
+| ComM | Is full communication requested? |
+| CanNm | Has the network entered sleep? |
+| CanTrcv | Is the transceiver in normal mode? |
+| EcuM | Is the ECU preparing for sleep or shutdown? |
+| BswM | Has a mode transition disabled communication? |
+| WdgM | Has software supervision failed? |
+| DEM | Are diagnostic events being recorded? |
+
+##### Important Function Breakpoints
+
+Depending on the AUTOSAR implementation, I would trace functions such as:
+
+```c
+Com_SendSignal();
+
+PduR_ComTransmit();
+
+CanIf_Transmit();
+
+Can_Write();
+
+CanIf_TxConfirmation();
+
+CanIf_RxIndication();
+
+CanIf_ControllerBusOff();
+
+CanSM_ControllerBusOff();
+```
+
+These are representative API names.
+
+##### Example
+
+Suppose:
+
+- `Com_SendSignal()` executes successfully.
+- `CanIf_Transmit()` executes.
+- `Can_Write()` returns `CAN_BUSY`.
+- `CanIf_TxConfirmation()` never occurs.
+
+I would investigate the hardware transmission objects, pending messages, CAN controller status and interrupt handling.
+
+[CanSM](https://www.autosar.org/fileadmin/standards/R26-11/CP/AUTOSAR_CP_SWS_CANStateManager.pdf#page=59) also provides configurable Bus-Off recovery handling that should be inspected before concluding that the CAN driver has failed.
+
+---
+
+#### 15. Check ECU Power Management and Sleep Mode
+
+An ECU may stop communicating because it has unintentionally entered a low-power state.
+
+##### Possible Causes
+
+- Ignition signal incorrectly detected as OFF.
+- Incorrect network management timeout.
+- Missing CAN NM messages.
+- Application communication request released unexpectedly.
+- Transceiver switched to standby.
+- MCU entered deep sleep.
+- PMIC disabled a required supply.
+- Wake-up event validation failed.
+
+##### Example
+
+<img src="/static/ecu-debug-power.svg" style="width:100%;max-width:367px;height:auto" alt="A temporary ignition signal drop leads to unintended network sleep and transceiver standby">
+
+I would correlate the failure timestamp with:
+
+- KL15 ignition voltage.
+- KL30 battery voltage.
+- PMIC status.
+- MCU power state.
+- CAN transceiver operating mode.
+- AUTOSAR communication state.
+
+---
+
+#### 16. Use CANoe, CANalyzer or SocketCAN for Debugging
+
+##### A. Vector CANoe / CANalyzer
+
+I would capture a CAN trace and inspect:
+
+- Last transmitted CAN frame.
+- Message cycle times.
+- Missing periodic messages.
+- Error frames.
+- Bus load.
+- Network management messages.
+- Diagnostic communication.
+- Message counters.
+- Unexpected ECU startup messages.
+
+##### Example CAN Trace
+
+Suppose CAN ID `0x100` is transmitted every 10 ms.
+
+| Timestamp | CAN ID | Description |
+|---|---|---|
+| 1.000 s | `0x100` | Normal transmission |
+| 1.010 s | `0x100` | Normal transmission |
+| 1.020 s | `0x100` | Normal transmission |
+| 1.030 s | Error | Communication error |
+| 1.031 s | Error | Communication error |
+| 1.032 s | Error | Communication error |
+| 1.040 s | — | Expected message missing |
+| 1.500 s | `0x700` | Example ECU startup message |
+| 1.600 s | `0x100` | Communication resumed |
+
+This trace suggests a possible ECU restart following communication errors. I would confirm it using reset registers and boot counters.
+
+##### B. Linux SocketCAN
+
+Display CAN controller status and statistics:
+
+```bash
+ip -details -statistics link show can0
+```
+
+Example output:
+
+```text
+can state ERROR-PASSIVE
+berr-counter tx 160 rx 5
+bitrate 500000
+```
+
+Capture all CAN messages:
+
+```bash
+candump -t a can0
+```
+
+Capture normal frames and reported CAN errors:
+
+```bash
+candump -t a -e -d 'can0,0:0,#FFFFFFFF'
+```
+
+Capture a particular standard CAN identifier:
+
+```bash
+candump -t a can0,100:7FF
+```
+
+[Linux SocketCAN](https://www.kernel.org/doc/html/latest/networking/can.html) supports CAN error reporting, controller statistics and Bus-Off recovery management. [Error visibility](https://dyn.manpages.debian.org/trixie/can-utils/candump.1.en.html) depends on the adapter and driver configuration.
+
+**Important:** The TEC and REC displayed by SocketCAN belong to the local CAN controller. They do not directly reveal the error counters of a remote ECU.
+
+---
+
+#### 17. Implement Persistent Crash Logging
+
+Random failures may occur after several hours or days, making them difficult to reproduce with a debugger connected.
+
+I would implement persistent crash logging to capture the ECU's last known state.
+
+##### Crash Log Structure
+
+```c
+typedef struct
+{
+    uint32_t magic;
+    uint32_t reset_count;
+    uint32_t reset_reason;
+
+    uint32_t last_task_id;
+    uint32_t last_checkpoint;
+
+    uint32_t fault_pc;
+    uint32_t fault_lr;
+
+    uint32_t cfsr;
+    uint32_t hfsr;
+
+    uint32_t can_esr;
+    uint32_t can_tec;
+    uint32_t can_rec;
+
+    uint32_t timestamp;
+    uint32_t crc;
+
+} ECU_CrashLog;
+```
+
+##### Store in Retained RAM
+
+```c
+__attribute__((section(".noinit")))
+volatile ECU_CrashLog crash_log;
+```
+
+A `.noinit` section can preserve debugging information across supported warm resets when configured correctly in the linker script and startup code.
+
+It does not inherently preserve data across complete power loss.
+
+##### Add Software Checkpoints
+
+```c
+#define CP_SENSOR_START   0x01
+#define CP_SENSOR_END     0x02
+#define CP_CAN_START      0x03
+#define CP_CAN_END        0x04
+#define CP_CONTROL_START  0x05
+#define CP_CONTROL_END    0x06
+```
+
+```c
+void Application_Task(void)
+{
+    crash_log.last_checkpoint = CP_SENSOR_START;
+
+    Read_Sensors();
+
+    crash_log.last_checkpoint = CP_SENSOR_END;
+
+    crash_log.last_checkpoint = CP_CAN_START;
+
+    CAN_Process();
+
+    crash_log.last_checkpoint = CP_CAN_END;
+
+    crash_log.last_checkpoint = CP_CONTROL_START;
+
+    Execute_Control_Algorithm();
+
+    crash_log.last_checkpoint = CP_CONTROL_END;
+}
+```
+
+Suppose the ECU resets and the following information is recovered.
+
+```text
+Reset Reason    : Watchdog
+Last Checkpoint : 0x03
+CAN TEC         : 0
+CAN REC         : 0
+```
+
+This indicates that the last recorded execution point was the beginning of `CAN_Process()`.
+
+I would investigate that function and any interrupts or tasks that could have interrupted its execution.
+
+##### Alternative Storage Options
+
+- Backup SRAM.
+- Retention RAM.
+- RTC backup registers.
+- EEPROM.
+- FRAM.
+- Dedicated non-volatile crash storage.
+- AUTOSAR DEM event memory.
+
+Crash logging should minimize execution overhead and avoid unsafe flash operations during fault handling.
+
+---
+
+#### 18. Debug Using Lauterbach TRACE32
+
+For intermittent failures, hardware trace is particularly useful because conventional breakpoints may change software timing.
+
+Using TRACE32, depending on the MCU's debug and trace capabilities, I would investigate:
+
+- CPU register contents.
+- Program counter.
+- Call stack.
+- Task execution history.
+- Interrupt execution.
+- Memory corruption.
+- Peripheral registers.
+- Watchdog servicing sequence.
+- Execution before a processor exception.
+
+##### Important Debugging Techniques
+
+| Technique | Purpose |
+|---|---|
+| Instruction trace | Identify execution before failure |
+| Data watchpoint | Detect unexpected memory writes |
+| Conditional breakpoint | Stop execution when a specific condition occurs |
+| Reset catch | Inspect MCU state during startup |
+| Exception catch | Detect processor faults |
+| RTOS awareness | Inspect tasks, mutexes and scheduling |
+| Timing analysis | Identify execution deadline violations |
+| Non-intrusive trace | Investigate timing-sensitive failures |
+
+##### Example — Memory Corruption
+
+Suppose the following variable unexpectedly changes.
+
+```c
+uint32_t can_state = CAN_RUNNING;
+```
+
+During the failure:
+
+```c
+can_state = CAN_STOPPED;
+```
+
+I would configure a hardware write watchpoint on `can_state`.
+
+When a supported CPU write modifies this location, the debugger can identify the responsible instruction and calling context.
+
+DMA-originated writes may require separate bus tracing or DMA instrumentation.
+
+---
+
+#### 19. Practical Debugging Scenario — ECU Randomly Resets Under High CAN Load
+
+##### Problem Statement
+
+An automotive ECU operates normally for several hours but randomly resets when CAN traffic increases.
+
+##### Observations
+
+| Parameter | Observation |
+|---|---|
+| MCU supply | Stable |
+| RESET cause | Independent watchdog |
+| CAN TEC | 0 |
+| CAN REC | 0 |
+| CAN bus load | 95% |
+| CPU utilization | 99% |
+| CAN RX interrupt frequency | Very high |
+| Watchdog task | Missing execution deadlines |
+
+##### Root Cause Investigation
+
+The CAN receive interrupt handler performs excessive processing.
+
+```c
+void CAN_RX_IRQHandler(void)
+{
+    Read_CAN_Message();
+
+    Decode_CAN_Message();
+
+    Process_Application_Data();
+
+    Update_Diagnostics();
+
+    Send_Response();
+}
+```
+
+Under high CAN traffic, the processor spends most of its time executing the CAN interrupt handler.
+
+The watchdog supervisor task does not receive sufficient CPU time.
+
+<img src="/static/ecu-debug-load.svg" style="width:100%;max-width:347px;height:auto" alt="High CAN load and heavy interrupt processing starve the watchdog task and reset the ECU">
+
+##### Improved Implementation
+
+Keep the ISR short and defer processing to an RTOS task.
+
+```c
+void CAN_RX_IRQHandler(void)
+{
+    CAN_Message msg;
+
+    BaseType_t task_woken = pdFALSE;
+
+    Read_CAN_Message(&msg);
+
+    if (xQueueSendFromISR(can_queue,
+                          &msg,
+                          &task_woken) != pdPASS)
+    {
+        Record_CAN_Queue_Overflow();
+    }
+
+    portYIELD_FROM_ISR(task_woken);
+}
+```
+
+##### CAN Processing Task
+
+```c
+void CAN_Processing_Task(void *arg)
+{
+    CAN_Message msg;
+
+    while (1)
+    {
+        if (xQueueReceive(can_queue,
+                          &msg,
+                          portMAX_DELAY) == pdPASS)
+        {
+            Decode_CAN_Message(&msg);
+
+            Process_Application_Data(&msg);
+
+            Update_Diagnostics();
+        }
+    }
+}
+```
+
+Additional improvements include:
+
+- Configure hardware acceptance filters.
+- Reduce unnecessary interrupt generation.
+- Optimize CAN message processing.
+- Configure appropriate task priorities.
+- Monitor queue utilization.
+- Define an overload-handling strategy.
+- Verify worst-case execution time.
+- Ensure critical tasks remain schedulable.
+
+The actual ISR must also follow the controller's interrupt-clearing requirements and FreeRTOS interrupt-priority restrictions.
+
+---
+
+#### 20. Practical Debugging Scenario — ECU Stops Communicating but Does Not Reset
+
+##### Problem Statement
+
+An ECU stops transmitting CAN messages after approximately 30 minutes. Restarting the ECU restores communication temporarily.
+
+##### Observations
+
+| Parameter | Observation |
+|---|---|
+| Reset counter | Unchanged |
+| Application heartbeat | Running |
+| CPU utilization | Normal |
+| CAN Bus-Off flag | Set |
+| CAN error history | Repeated bit errors |
+| Termination resistance | 120 Ω |
+| Oscilloscope | Signal reflections visible |
+
+##### Root Cause
+
+One of the two CAN termination resistors is missing or disconnected.
+
+Signal reflections cause communication errors under certain traffic and electrical conditions.
+
+Repeated transmission errors increase TEC until the controller enters Bus-Off.
+
+<img src="/static/ecu-debug-missing.svg" style="width:100%;max-width:331px;height:auto" alt="Missing termination causes reflections, repeated errors and eventually Bus-Off">
+
+##### Solution
+
+- Restore the correct termination.
+- Verify approximately 60 Ω across the powered-down network.
+- Verify signal integrity using an oscilloscope.
+- Confirm bit timing configuration.
+- Verify Bus-Off recovery.
+- Repeat testing under high network load and temperature variation.
+
+Both practical scenarios are illustrative examples of root cause analysis.
+
+---
+
+#### 21. Tools Used for ECU Debugging
+
+| Tool | Purpose |
+|---|---|
+| Lauterbach TRACE32 | MCU debugging and execution trace |
+| J-Link | Register, memory and firmware debugging |
+| ST-Link | STM32 debugging |
+| Oscilloscope | Voltage drops, reset signals and CAN waveforms |
+| Logic Analyzer | Digital signal and timing analysis |
+| Vector CANoe | ECU simulation, diagnostics and network analysis |
+| Vector CANalyzer | CAN traffic monitoring and analysis |
+| PCAN-View | CAN communication monitoring |
+| SocketCAN | Linux CAN debugging |
+| Multimeter | Resistance and supply measurements |
+| Programmable Power Supply | Controlled voltage variation |
+| Thermal Chamber | Temperature-dependent failure analysis |
+| RTOS Trace Tools | Task scheduling and execution analysis |
+
+---
+
+#### 22. How Would You Verify the Fix?
+
+After identifying and correcting the root cause, I would perform regression and stress testing on an appropriate bench or HIL setup.
+
+- High CAN bus load testing.
+- Long-duration endurance testing.
+- Repeated ignition ON/OFF cycles.
+- Cold and warm reset testing.
+- Sleep and wake-up testing.
+- Temperature variation testing.
+- Supply voltage variation within the test specification.
+- Communication interruption and recovery testing.
+- Watchdog supervision testing.
+- Memory usage and stack monitoring.
+- Bus-Off recovery testing.
+- Fault injection testing under controlled conditions.
+
+The objective is to reproduce the original failure conditions and demonstrate that the correction resolves the problem without introducing new failures.
+
+---
+
+#### Short Interview Answer
+
+If an automotive ECU randomly resets or stops communicating over CAN, I would follow this debugging approach:
+
+1. **Identify the failure** — Determine whether the ECU is resetting, hanging or experiencing only a CAN communication failure.
+2. **Check reset registers** — Identify watchdog, brownout, software or external reset.
+3. **Verify power supply** — Monitor MCU voltage, PMIC outputs and RESET pin using an oscilloscope.
+4. **Check software execution** — Investigate HardFault, stack overflow, deadlock, memory corruption and interrupt storms.
+5. **Check CAN error registers** — Analyze TEC, REC, LEC and Bus-Off status.
+6. **Verify the physical layer** — Check termination resistance, CAN_H, CAN_L, TXD, RXD and bit timing.
+7. **Check the communication stack** — Inspect transmit queues, interrupts, CAN drivers and AUTOSAR modules.
+8. **Check power management** — Verify ignition status, network management and transceiver sleep mode.
+9. **Capture failure evidence** — Use TRACE32, CANoe, persistent crash logs and software checkpoints.
+10. **Verify the fix** — Perform stress, regression and endurance testing.
+
+My primary objective would be to correlate **reset history, software execution, CAN traffic and electrical signals using a common timestamp** to identify the actual root cause of the failure.

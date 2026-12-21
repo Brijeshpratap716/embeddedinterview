@@ -1,0 +1,85 @@
+<svg width="194pt" height="428pt"
+ viewBox="0.00 0.00 193.92 427.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 414.96)">
+<title>A motor starts and supply drops to 2.5 V, causing a brownout reset before voltage recovers</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-414.96 180.96,-414.96 180.96,12.96 -12.96,12.96"/>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M156,-402C156,-402 12,-402 12,-402 6,-402 0,-396 0,-390 0,-390 0,-378 0,-378 0,-372 6,-366 12,-366 12,-366 156,-366 156,-366 162,-366 168,-372 168,-378 168,-378 168,-390 168,-390 168,-396 162,-402 156,-402"/>
+<text text-anchor="middle" x="84" y="-380.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Normal Supply — 3.3V</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M123.5,-341C123.5,-341 44.5,-341 44.5,-341 38.5,-341 32.5,-335 32.5,-329 32.5,-329 32.5,-317 32.5,-317 32.5,-311 38.5,-305 44.5,-305 44.5,-305 123.5,-305 123.5,-305 129.5,-305 135.5,-311 135.5,-317 135.5,-317 135.5,-329 135.5,-329 135.5,-335 129.5,-341 123.5,-341"/>
+<text text-anchor="middle" x="84" y="-319.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Motor Starts</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M84,-365.93C84,-360.48 84,-354.33 84,-348.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="86.52,-348.43 84,-341.23 81.48,-348.43 86.52,-348.43"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#fecaca" stroke="#64748b" d="M153.5,-280C153.5,-280 14.5,-280 14.5,-280 8.5,-280 2.5,-274 2.5,-268 2.5,-268 2.5,-256 2.5,-256 2.5,-250 8.5,-244 14.5,-244 14.5,-244 153.5,-244 153.5,-244 159.5,-244 165.5,-250 165.5,-256 165.5,-256 165.5,-268 165.5,-268 165.5,-274 159.5,-280 153.5,-280"/>
+<text text-anchor="middle" x="84" y="-258.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Voltage Drops — 2.5V</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M84,-304.93C84,-299.48 84,-293.33 84,-287.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="86.52,-287.43 84,-280.23 81.48,-287.43 86.52,-287.43"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#fed7aa" stroke="#64748b" d="M145.5,-219C145.5,-219 22.5,-219 22.5,-219 16.5,-219 10.5,-213 10.5,-207 10.5,-207 10.5,-195 10.5,-195 10.5,-189 16.5,-183 22.5,-183 22.5,-183 145.5,-183 145.5,-183 151.5,-183 157.5,-189 157.5,-195 157.5,-195 157.5,-207 157.5,-207 157.5,-213 151.5,-219 145.5,-219"/>
+<text text-anchor="middle" x="84" y="-197.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Brownout Detected</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M84,-243.93C84,-238.48 84,-232.33 84,-226.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="86.52,-226.43 84,-219.23 81.48,-226.43 86.52,-226.43"/>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#fecaca" stroke="#64748b" d="M119.5,-158C119.5,-158 48.5,-158 48.5,-158 42.5,-158 36.5,-152 36.5,-146 36.5,-146 36.5,-134 36.5,-134 36.5,-128 42.5,-122 48.5,-122 48.5,-122 119.5,-122 119.5,-122 125.5,-122 131.5,-128 131.5,-134 131.5,-134 131.5,-146 131.5,-146 131.5,-152 125.5,-158 119.5,-158"/>
+<text text-anchor="middle" x="84" y="-136.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">MCU Reset</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n3&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M84,-182.93C84,-177.48 84,-171.33 84,-165.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="86.52,-165.43 84,-158.23 81.48,-165.43 86.52,-165.43"/>
+</g>
+
+<g id="node6" class="node">
+<title>n5</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M139.5,-97C139.5,-97 28.5,-97 28.5,-97 22.5,-97 16.5,-91 16.5,-85 16.5,-85 16.5,-73 16.5,-73 16.5,-67 22.5,-61 28.5,-61 28.5,-61 139.5,-61 139.5,-61 145.5,-61 151.5,-67 151.5,-73 151.5,-73 151.5,-85 151.5,-85 151.5,-91 145.5,-97 139.5,-97"/>
+<text text-anchor="middle" x="84" y="-75.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Voltage Recovers</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n4&#45;&gt;n5</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M84,-121.93C84,-116.48 84,-110.33 84,-104.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="86.52,-104.43 84,-97.23 81.48,-104.43 86.52,-104.43"/>
+</g>
+
+<g id="node7" class="node">
+<title>n6</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M126.5,-36C126.5,-36 41.5,-36 41.5,-36 35.5,-36 29.5,-30 29.5,-24 29.5,-24 29.5,-12 29.5,-12 29.5,-6 35.5,0 41.5,0 41.5,0 126.5,0 126.5,0 132.5,0 138.5,-6 138.5,-12 138.5,-12 138.5,-24 138.5,-24 138.5,-30 132.5,-36 126.5,-36"/>
+<text text-anchor="middle" x="84" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">ECU Restarts</text>
+</g>
+
+<g id="edge6" class="edge">
+<title>n5&#45;&gt;n6</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M84,-60.93C84,-55.48 84,-49.33 84,-43.45"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="86.52,-43.43 84,-36.23 81.48,-43.43 86.52,-43.43"/>
+</g>
+</g>
+</svg>

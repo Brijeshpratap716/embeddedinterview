@@ -1,0 +1,76 @@
+<svg width="207pt" height="390pt"
+ viewBox="0.00 0.00 206.92 389.92" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(12.96 376.96)">
+<title>MCU application, driver and CAN controller connect via TXD and RXD to the CAN transceiver and bus</title>
+<polygon fill="white" stroke="transparent" points="-12.96,12.96 -12.96,-376.96 193.96,-376.96 193.96,12.96 -12.96,12.96"/>
+<g id="clust1" class="cluster">
+<title>cluster_MCU</title>
+<polygon fill="white" stroke="#94a3b8" points="8,-147 8,-356 152,-356 152,-147 8,-147"/>
+<text text-anchor="middle" x="80" y="-340.8" font-family="Liberation Sans" font-size="14.00">Microcontroller</text>
+</g>
+
+<g id="node1" class="node">
+<title>n0</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M116,-321C116,-321 44,-321 44,-321 38,-321 32,-315 32,-309 32,-309 32,-297 32,-297 32,-291 38,-285 44,-285 44,-285 116,-285 116,-285 122,-285 128,-291 128,-297 128,-297 128,-309 128,-309 128,-315 122,-321 116,-321"/>
+<text text-anchor="middle" x="80" y="-299.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">Application</text>
+</g>
+
+<g id="node2" class="node">
+<title>n1</title>
+<path fill="#f1f5f9" stroke="#64748b" d="M115.5,-258C115.5,-258 44.5,-258 44.5,-258 38.5,-258 32.5,-252 32.5,-246 32.5,-246 32.5,-234 32.5,-234 32.5,-228 38.5,-222 44.5,-222 44.5,-222 115.5,-222 115.5,-222 121.5,-222 127.5,-228 127.5,-234 127.5,-234 127.5,-246 127.5,-246 127.5,-252 121.5,-258 115.5,-258"/>
+<text text-anchor="middle" x="80" y="-236.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Driver</text>
+</g>
+
+<g id="edge1" class="edge">
+<title>n0&#45;&gt;n1</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M80,-284.68C80,-278.71 80,-271.9 80,-265.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="82.52,-265.35 80,-258.15 77.48,-265.35 82.52,-265.35"/>
+</g>
+
+<g id="node3" class="node">
+<title>n2</title>
+<path fill="#dbeafe" stroke="#64748b" d="M128,-195C128,-195 32,-195 32,-195 26,-195 20,-189 20,-183 20,-183 20,-171 20,-171 20,-165 26,-159 32,-159 32,-159 128,-159 128,-159 134,-159 140,-165 140,-171 140,-171 140,-183 140,-183 140,-189 134,-195 128,-195"/>
+<text text-anchor="middle" x="80" y="-173.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Controller</text>
+</g>
+
+<g id="edge2" class="edge">
+<title>n1&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M80,-221.68C80,-215.71 80,-208.9 80,-202.46"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="82.52,-202.35 80,-195.15 77.48,-202.35 82.52,-202.35"/>
+</g>
+
+<g id="node4" class="node">
+<title>n3</title>
+<path fill="#fef3c7" stroke="#64748b" d="M133.5,-112C133.5,-112 26.5,-112 26.5,-112 20.5,-112 14.5,-106 14.5,-100 14.5,-100 14.5,-88 14.5,-88 14.5,-82 20.5,-76 26.5,-76 26.5,-76 133.5,-76 133.5,-76 139.5,-76 145.5,-82 145.5,-88 145.5,-88 145.5,-100 145.5,-100 145.5,-106 139.5,-112 133.5,-112"/>
+<text text-anchor="middle" x="80" y="-90.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Transceiver</text>
+</g>
+
+<g id="edge3" class="edge">
+<title>n2&#45;&gt;n3</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M66.04,-158.97C61.98,-153.01 58.09,-146.05 56,-139 54.23,-133.03 53.94,-130.87 56,-125 56.79,-122.73 57.84,-120.51 59.05,-118.37"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="61.26,-119.6 63.09,-112.19 57.04,-116.84 61.26,-119.6"/>
+<text text-anchor="middle" x="70" y="-128.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">TXD</text>
+</g>
+
+<g id="edge4" class="edge">
+<title>n3&#45;&gt;n2</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M82.68,-112.09C83.23,-116.3 83.72,-120.81 84,-125 84.57,-133.55 84.14,-142.9 83.39,-151.23"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="80.86,-151.12 82.62,-158.54 85.88,-151.64 80.86,-151.12"/>
+<text text-anchor="middle" x="98.5" y="-128.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">RXD</text>
+</g>
+
+<g id="node5" class="node">
+<title>n4</title>
+<path fill="#bbf7d0" stroke="#64748b" d="M108.5,-36C108.5,-36 51.5,-36 51.5,-36 45.5,-36 39.5,-30 39.5,-24 39.5,-24 39.5,-12 39.5,-12 39.5,-6 45.5,0 51.5,0 51.5,0 108.5,0 108.5,0 114.5,0 120.5,-6 120.5,-12 120.5,-12 120.5,-24 120.5,-24 120.5,-30 114.5,-36 108.5,-36"/>
+<text text-anchor="middle" x="80" y="-14.3" font-family="Liberation Sans Bold" font-size="14.00" fill="#152940">CAN Bus</text>
+</g>
+
+<g id="edge5" class="edge">
+<title>n3&#45;&gt;n4</title>
+<path fill="none" stroke="#334155" stroke-width="1.45" d="M80,-68.44C80,-60.48 80,-51.66 80,-43.69"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="77.48,-68.64 80,-75.84 82.52,-68.64 77.48,-68.64"/>
+<polygon fill="#334155" stroke="#334155" stroke-width="1.45" points="82.52,-43.27 80,-36.07 77.48,-43.27 82.52,-43.27"/>
+<text text-anchor="middle" x="130.5" y="-52.6" font-family="Liberation Sans" font-size="13.00" fill="#334155">CAN_H / CAN_L</text>
+</g>
+</g>
+</svg>
