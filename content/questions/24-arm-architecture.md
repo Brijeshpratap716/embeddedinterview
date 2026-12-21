@@ -1720,37 +1720,214 @@ The exclusive monitor tracks the relevant reservation granule; interference, con
 For pure counter increments, LDXR/STXR can provide relaxed atomicity; LDAXR/STLXR add ordering. LSE instructions such as LDADD and ordering variants can avoid an explicit software retry loop when supported. In C or Linux, prefer compiler atomic or kernel atomic APIs to handwritten inline assembly unless the low-level implementation itself is the subject. A retry loop is not a bounded-time guarantee under contention.
 
 ### What is the difference between normal and device memory? {M}
-**Short answer:** Normal memory is suitable for RAM and may be cacheable. Device memory has stricter access attributes suitable for MMIO registers. Linux drivers use ioremap and appropriate I/O accessors.
 
-<div style="max-width:660px;margin:12px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 100" width="100%" role="img" aria-label="Normal: RAM / cache to Device: MMIO / peripheral" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="10" y="12" width="307.5" height="68" rx="9" fill="#dbeafe" stroke="#2563eb"/><text x="163.75" y="36" font-size="13" font-weight="600" fill="#172554">Normal</text><text x="163.75" y="56" font-size="11" fill="#334155">RAM / cache</text><path d="M320.5 46 h18 m-6 -5 l6 5 -6 5" fill="none" stroke="#64748b" stroke-width="2"/><rect x="342.5" y="12" width="307.5" height="68" rx="9" fill="#dcfce7" stroke="#15803d"/><text x="496.25" y="36" font-size="13" font-weight="600" fill="#172554">Device</text><text x="496.25" y="56" font-size="11" fill="#334155">MMIO / peripheral</text></svg></div>
+ARMv8-A defines two main memory types based on how the CPU is allowed to access a memory region.
+
+- **Normal Memory** — Used for RAM, program code, stack, heap and data buffers.
+- **Device Memory** — Used for memory-mapped peripheral registers such as UART, GPIO, SPI and I2C.
+
+#### 1. Normal Memory
+
+Normal memory allows the CPU to perform optimizations to improve performance.
+
+- Caching.
+- Speculative reads.
+- Memory access reordering.
+- Combining multiple memory accesses.
+- Prefetching.
+- Unaligned access, subject to instruction and configuration.
+
+##### Example
 
 ```c
-void __iomem *base = ioremap(phys, size);
-/* After checking base: */
-writel(1, base);
+int a = 10;
+int b = 20;
+int c = a + b;
 ```
 
-**1. Normal memory:** Used for program code, heap and buffers. Depending on attributes, it can be cached, speculatively accessed and reordered.
+The CPU may cache these values, prefetch surrounding memory or reorder independent accesses while preserving architectural correctness.
 
-**2. Device memory:** Used for registers whose reads or writes can have side effects. Device attributes restrict gathering, reordering and early acknowledgement to varying degrees.
+Normal memory can be configured as:
 
-| Normal | Device |
-|---|---|
-| RAM | Peripheral MMIO |
-| Often cacheable | Not ordinary cacheable RAM |
-| Speculation allowed as appropriate | Restricted access behavior |
+- Write-back cacheable.
+- Write-through cacheable.
+- Non-cacheable.
 
-**3. Linux driver:** Use ioremap or managed resource mapping, then readl/writel. Check mapping errors and release unmanaged mappings. Do not treat MMIO as an ordinary pointer or assume volatile supplies hardware ordering.
+#### 2. Device Memory
 
-**Interview takeaway:** Memory attributes tell the CPU how accesses may behave; driver accessors enforce the appropriate semantics.
+Device memory is used for hardware registers where reading or writing an address can cause hardware side effects.
 
-#### Device-memory attribute subtypes
+##### Example
 
-AArch64 defines Device-nGnRnE, Device-nGnRE, Device-nGRE and Device-GRE. The letters describe permitted Gathering, Reordering and Early write acknowledgement. The n prefix disables that behavior. For example, nGnRnE provides the strictest of these device attributes, while nGnRE permits early write acknowledgement. Device memory is not ordinary cacheable RAM.
+```c
+#define UART_DR (*(volatile uint32_t *)0x40000000)
 
-Consider a UART receive-data register. Each read may consume a byte from its FIFO. Speculatively reading it or merging two reads would change device behavior. A correctly mapped device register and appropriate accessor preserve the required access semantics.
+UART_DR = 'A';
+UART_DR = 'B';
+```
 
-Normal non-cacheable memory is not identical to Device memory: its permitted speculation and access behavior differ. Linux chooses mapping attributes through ioremap, resource helpers and platform configuration. A posted device write can require a documented readback to ensure it has reached the relevant device before a subsequent action. Do not use memcpy on an arbitrary MMIO register range; use suitable I/O accessors and the device's documented widths.
+Each write is intended to transmit a character.
+
+If the CPU combines these writes into a single transaction, one character could be lost.
+
+Therefore, peripheral registers are typically mapped using Device memory with gathering and reordering disabled.
+
+Device memory characteristics include:
+
+- Non-cacheable.
+- No speculative data accesses.
+- No unaligned accesses.
+- Controlled access reordering.
+- Controlled write acknowledgement.
+
+#### 3. Comparison table
+
+| Feature | Normal Memory | Device Memory |
+|---|---|---|
+| Purpose | RAM and application data | Peripheral registers |
+| Cacheable | Configurable | No |
+| Speculative data access | Allowed | Not allowed |
+| Prefetching | Allowed | Not allowed for speculative data reads |
+| Access reordering | Allowed within architectural rules | Depends on subtype |
+| Access combining | Allowed | Depends on subtype |
+| Unaligned access | Generally supported | Not supported |
+| Hardware side effects | Generally absent | Possible |
+| Examples | DDR, SRAM, stack, heap | UART, GPIO, GIC, SPI |
+| Primary objective | Performance | Correct hardware interaction |
+
+#### 4. Types of Device Memory
+
+ARMv8-A defines four Device memory subtypes.
+
+| Memory type | Gathering | Reordering | Early write acknowledgement |
+|---|---|---|---|
+| **Device-nGnRnE** | No | No | No |
+| **Device-nGnRE** | No | No | Yes |
+| **Device-nGRE** | No | Yes | Yes |
+| **Device-GRE** | Yes | Yes | Yes |
+
+##### A. Gathering (G)
+
+Allows multiple memory accesses to be combined into fewer transactions.
+
+```c
+REG = 10;
+REG = 20;
+```
+
+- **G** — Combining accesses is permitted.
+- **nG** — Accesses must remain separate.
+
+##### B. Reordering (R)
+
+Allows the memory system to change the order of accesses within applicable architectural constraints.
+
+```c
+REG_DATA = 100;
+REG_START = 1;
+```
+
+- **R** — Reordering is permitted.
+- **nR** — The required ordering is preserved for accesses to the same peripheral.
+
+##### C. Early Write Acknowledgement (E)
+
+Determines whether an intermediate component can acknowledge a write before it reaches the destination peripheral.
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Write Buffer</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Interconnect</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Peripheral</div></div></div>
+
+- **E** — An intermediate component can acknowledge the write.
+- **nE** — Write acknowledgement must come from the endpoint.
+
+[These attributes](https://support.arm.com/documentation/102376/0200/Device-memory/Sub-types-of-Device) control how memory transactions are handled by the processor and interconnect.
+
+#### 5. Why should UART registers not be mapped as Normal Memory?
+
+Consider a UART receive FIFO register.
+
+```c
+uint32_t data = UART_RX_REG;
+```
+
+Reading this register removes one character from the FIFO.
+
+If mapped as Normal Memory:
+
+- Speculative reads could consume characters unexpectedly.
+- Cached reads could return stale data.
+- Combined accesses could change peripheral behaviour.
+
+Device memory prevents speculative data reads and provides the required transaction controls.
+
+#### 6. How does ARM configure memory types?
+
+ARMv8-A uses the **MAIR_EL1 (Memory Attribute Indirection Register)** together with page table descriptors.
+
+MAIR_EL1 contains eight memory attribute entries, each 8 bits wide.
+
+Example configuration:
+
+| MAIR index | Attribute value | Memory type |
+|---|---|---|
+| 0 | `0x00` | Device-nGnRnE |
+| 1 | `0x04` | Device-nGnRE |
+| 2 | `0x44` | Normal Non-cacheable |
+| 3 | `0xFF` | Normal Write-Back, Read/Write Allocate |
+
+The page table descriptor contains a three-bit field called `AttrIndx`, which selects one of these entries.
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU Virtual Address</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">MMU Page Table Lookup</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Page Table Descriptor</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">AttrIndx</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">MAIR_EL1</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Index 1 → Device-nGnRE</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Index 3 → Normal Write-Back</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Peripheral Registers</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">DDR Memory</div></div></div>
+
+Example assembly:
+
+```asm
+LDR X0, =0xFF440400
+MSR MAIR_EL1, X0
+ISB
+```
+
+This configures the four attribute entries shown above.
+
+#### 7. How is Device Memory accessed in Linux?
+
+Linux drivers typically use `ioremap()` to map peripheral registers into the kernel virtual address space.
+
+```c
+void __iomem *base;
+
+base = ioremap(0x40000000, 0x1000);
+
+if (!base)
+    return -ENOMEM;
+
+writel(0x01, base + 0x04);
+
+uint32_t status = readl(base + 0x08);
+
+iounmap(base);
+```
+
+On ARM64, standard `ioremap()` typically uses Device-nGnRE attributes.
+
+#### 8. Normal Non-cacheable vs Device Memory
+
+This is an important interview question.
+
+| Feature | Normal Non-cacheable | Device Memory |
+|---|---|---|
+| Caching | Disabled | Disabled |
+| Speculative reads | Allowed | Prohibited |
+| Unaligned access | Generally allowed | Prohibited |
+| Access combining | Allowed | Subtype-dependent |
+| Typical usage | Non-cacheable RAM buffers | Hardware registers |
+
+**Disabling caching alone is insufficient for peripheral registers because speculative accesses can still occur with Normal Non-cacheable memory.**
+
+Also, `volatile` controls compiler behaviour. It cannot configure MMU memory attributes or prevent CPU-level speculative accesses by itself.
+
+#### Interview answer
+
+Normal memory is used for RAM and supports performance optimizations such as caching, speculation and reordering. Device memory is used for memory-mapped peripherals where accesses can have hardware side effects. It prohibits speculative data accesses and caching, while gathering, reordering and early write acknowledgement are controlled through Device memory subtypes.
 
 ### How does DMA interact with CPU caches? {M}
 **Short answer:** A coherent device can participate in hardware coherency. Non-coherent DMA requires cache maintenance and ownership transitions; use Linux DMA mapping APIs to handle this.
