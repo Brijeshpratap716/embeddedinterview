@@ -765,36 +765,242 @@ Each level uses a nine-bit index (512 entries). TTBR0_EL1 or TTBR1_EL1 selects t
 Attributes control read/write privilege, executable permission, cacheability and shareability. An invalid descriptor can cause a translation fault; a valid mapping with insufficient permission can cause a permission fault. TLB entries cache the result, so the hardware need not repeat the complete walk for each load. The granule and address width determine the actual table layout; 4 KiB and four levels are examples, not universal ARM64 requirements.
 
 ### What is a TLB and what happens on a TLB miss? {M}
-**Short answer:** The TLB caches address translations. On a miss, hardware normally walks translation tables; a valid translation can refill the TLB. Invalid mappings or permission violations can cause a fault.
 
-<div style="max-width:660px;margin:12px 0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 100" width="100%" role="img" aria-label="Virtual address: TLB lookup to Miss: Table walk to Physical address: Access" font-family="system-ui,sans-serif" text-anchor="middle"><rect x="10" y="12" width="196.66666666666666" height="68" rx="9" fill="#dbeafe" stroke="#2563eb"/><text x="108.33333333333333" y="36" font-size="13" font-weight="600" fill="#172554">Virtual address</text><text x="108.33333333333333" y="56" font-size="11" fill="#334155">TLB lookup</text><path d="M209.66666666666666 46 h18 m-6 -5 l6 5 -6 5" fill="none" stroke="#64748b" stroke-width="2"/><rect x="231.66666666666666" y="12" width="196.66666666666666" height="68" rx="9" fill="#dcfce7" stroke="#15803d"/><text x="330" y="36" font-size="13" font-weight="600" fill="#172554">Miss</text><text x="330" y="56" font-size="11" fill="#334155">Table walk</text><path d="M431.3333333333333 46 h18 m-6 -5 l6 5 -6 5" fill="none" stroke="#64748b" stroke-width="2"/><rect x="453.3333333333333" y="12" width="196.66666666666666" height="68" rx="9" fill="#dbeafe" stroke="#2563eb"/><text x="551.6666666666666" y="36" font-size="13" font-weight="600" fill="#172554">Physical address</text><text x="551.6666666666666" y="56" font-size="11" fill="#334155">Access</text></svg></div>
+#### 1. What is TLB?
+
+**TLB (Translation Lookaside Buffer)** is a small, high-speed hardware cache inside the MMU that stores recently used virtual-to-physical address translations.
+
+Its purpose is to avoid repeated page table walks.
+
+Without a TLB, accessing memory using a four-level page table could require:
+
+- Four memory accesses for page table traversal.
+- One memory access for actual data.
+
+With a TLB hit, the MMU can directly obtain the physical page address without walking the page tables.
+
+#### 2. What does a TLB store?
+
+A simplified TLB entry looks like this:
+
+| Virtual page | Physical page | ASID | Permission |
+|---|---|---|---|
+| 0x40001000 | 0x80005000 | 1 | RW |
+| 0x50002000 | 0x90006000 | 1 | RO |
+| 0x40001000 | 0x70003000 | 2 | RW |
+
+A TLB entry typically contains:
+
+- Virtual page number.
+- Physical page number.
+- ASID (Address Space Identifier).
+- Access permissions.
+- Memory attributes.
+- Page size.
+- VMID when virtualization applies.
+
+#### 3. How does TLB work?
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU generates virtual address</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Check TLB</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Hit → Get physical page address</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Miss → Hardware page table walk<br>Valid mapping? → No → Translation fault<br>Yes → Update TLB → Get physical page address</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Check permissions</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Allowed → Access memory</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Denied → Permission fault</div></div></div>
+
+##### First memory access — TLB miss
 
 ```asm
-LDR X0, [X1] // translation performed if needed
+LDR X0, [X1]
 ```
 
-**1. TLB hit:** The CPU finds a cached translation and permissions, avoiding a page-table walk.
+Suppose:
 
-**2. TLB miss:** The hardware walks translation tables in memory. If a valid entry is found, it can cache the translation and proceed. A TLB miss alone is not a page fault.
+```c
+X1 = 0x40001234;
+```
 
-**3. Page fault:** A missing or forbidden mapping can trigger a synchronous exception. Linux handles legitimate demand paging or rejects illegal access.
+The MMU performs a page table walk and obtains:
 
-| TLB | CPU data cache |
+```c
+VA = 0x40001234;
+PA = 0x80005234;
+```
+
+It caches the page translation in the TLB.
+
+##### Second memory access — TLB hit
+
+```c
+VA = 0x40001238;
+```
+
+This address belongs to the same 4 KB page.
+
+The MMU uses the cached translation:
+
+```c
+Physical page = 0x80005000;
+Offset        = 0x238;
+
+PA = 0x80005238;
+```
+
+No page table walk is required.
+
+#### 4. What data structure does TLB use?
+
+TLBs typically use **fully associative or set-associative hardware caches**, depending on the processor implementation.
+
+Unlike multilevel page tables, the TLB does not require tree traversal.
+
+| Feature | TLB | Page table |
+|---|---|---|
+| Location | CPU/MMU hardware | Main memory |
+| Structure | Associative cache | Multilevel radix tree |
+| Speed | Very fast | Relatively slower |
+| Capacity | Limited | Much larger |
+| Management | Primarily hardware | OS or firmware |
+| Purpose | Cache translations | Maintain mappings |
+
+#### 5. What is TLB invalidation?
+
+**TLB invalidation is the process of removing cached address translations so that the CPU no longer uses outdated mappings or permissions.**
+
+##### Why is it required?
+
+Suppose initially:
+
+| Virtual address | Physical address |
 |---|---|
-| Stores address translations | Stores memory contents |
-| Avoids table walks | Avoids slower data accesses |
+| 0x40001000 | 0x80005000 |
 
-**4. Context switches:** Address Space Identifiers (ASIDs) help distinguish translations belonging to different processes. Kernel mapping changes may require TLB invalidation.
+Both the page table and TLB contain this mapping.
 
-**Interview takeaway:** TLB miss means translation is not cached; page fault means the access cannot proceed with the current translation state.
+Now the OS wants to change the mapping:
 
-#### A TLB miss with a valid mapping versus a page fault
+```c
+Old PA = 0x80005000;
+New PA = 0x90006000;
+```
 
-Consider two successive accesses to VA 0x40001234 with a 4 KiB page. On the first access the TLB may lack a matching translation. Hardware walks the tables, finds the physical page base 0x80000000, checks attributes and proceeds to PA 0x80000234. The second access can reuse the translation. A page-table walk can itself hit CPU caches or dedicated walk caches rather than reading DRAM for every descriptor.
+If the page table changes without proper TLB maintenance, the following inconsistency can occur.
 
-If the terminal descriptor is invalid, the CPU reports a translation fault; Linux checks whether the address belongs to a valid VMA and can install a mapping. If the address is outside a permitted region, a userspace access may instead result in SIGSEGV. Permission faults can also implement legitimate copy-on-write.
+| Component | VA | PA |
+|---|---|---|
+| Page table | 0x40001000 | 0x90006000 |
+| TLB | 0x40001000 | 0x80005000 |
 
-For a TLB with 64 entries, 4 KiB pages cover 256 KiB of distinct base-page mappings; larger mappings can increase reach. This simplified calculation ignores multiple TLB levels and replacement behavior.
+The CPU may continue accessing the old physical page.
+
+This is called a **stale TLB entry**.
+
+After invalidation, the next access obtains the updated translation through a page table walk.
+
+#### 6. When is TLB invalidation required?
+
+- Unmapping virtual memory.
+- Changing a physical page mapping.
+- Changing page access permissions.
+- Changing relevant memory attributes.
+- Reusing an ASID.
+- Modifying virtualization stage-2 mappings.
+
+#### 7. How to invalidate TLB in ARMv8-A?
+
+ARM provides the `TLBI` (TLB Invalidate) instruction.
+
+##### Invalidate all EL1/EL0 translations for the current VMID
+
+```asm
+DSB ISHST
+TLBI VMALLE1IS
+DSB ISH
+ISB
+```
+
+##### Invalidate a specific virtual address
+
+Assuming a 4 KB page and a low virtual address:
+
+```asm
+LDR X0, =0x40001000
+
+LSR X0, X0, #12    // Remove page offset
+
+DSB ISHST
+TLBI VAAE1IS, X0   // Invalidate VA across ASIDs
+DSB ISH
+ISB
+```
+
+##### Why are barriers required?
+
+| Instruction | Purpose |
+|---|---|
+| `DSB ISHST` | Ensure preceding page table writes are visible before invalidation |
+| `TLBI` | Invalidate cached translations |
+| `DSB ISH` | Wait for invalidation completion |
+| `ISB` | Synchronize subsequent instruction execution on the current CPU |
+
+Arm requires appropriate synchronization around [TLB maintenance operations](https://documentation-service.arm.com/static/670e4dc89fbc7343d3e4cee1#page=29).
+
+**Important:** When replacing certain valid mappings, such as changing the physical output address, ARM generally requires a **Break-Before-Make (BBM)** sequence.
+
+1. Mark the old page table entry invalid.
+2. Execute the required barriers and TLB invalidation.
+3. Install the new valid page table entry.
+4. Synchronize the new mapping before use.
+
+#### 8. Different TLBI instructions
+
+| Instruction | Purpose |
+|---|---|
+| `TLBI VMALLE1` | Invalidate EL1/EL0 translations locally for current VMID |
+| `TLBI VMALLE1IS` | Same operation across the Inner Shareable domain |
+| `TLBI VAE1IS, X0` | Invalidate by virtual address and ASID |
+| `TLBI VAAE1IS, X0` | Invalidate by virtual address across all ASIDs |
+| `TLBI ASIDE1IS, X0` | Invalidate non-global translations for an ASID |
+| `TLBI ALLE2IS` | Invalidate EL2 translations |
+| `TLBI ALLE3IS` | Invalidate EL3 translations |
+| `TLBI VMALLS12E1IS` | Invalidate stage-1 and stage-2 translations for current VMID |
+
+`IS` means **Inner Shareable**.
+
+#### 9. What is ASID? Why is it required?
+
+ASID stands for **Address Space Identifier**.
+
+It allows translations belonging to different processes to coexist in the TLB.
+
+| Process | ASID | VA | PA |
+|---|---:|---|---|
+| Process A | 1 | 0x4000 | 0x8000 |
+| Process B | 2 | 0x4000 | 0x9000 |
+
+When the CPU switches from Process A to Process B, the MMU uses the appropriate ASID to distinguish their non-global translations.
+
+**Therefore, a complete TLB flush is not required during every process context switch.**
+
+#### 10. What is TLB shootdown?
+
+In a multicore system, multiple CPU cores may cache the same translation.
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU0 changes page mapping</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Broadcast TLB invalidation</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU0 TLB</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU1 TLB</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU2 TLB</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU3 TLB</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Old translation invalidated</div></div></div>
+
+Removing stale translations from other CPU cores is called **TLB shootdown**.
+
+ARM supports hardware-broadcast TLB invalidation using instructions such as `TLBI VAAE1IS`.
+
+#### 11. TLB vs Data Cache
+
+| Feature | TLB | Data Cache |
+|---|---|---|
+| Stores | Address translations | Actual memory data |
+| Purpose | Faster address translation | Faster data access |
+| Miss handling | Page table walk | Fetch from lower cache or memory |
+| Maintenance | `TLBI` | `DC` instructions |
+
+**Invalidating the TLB does not automatically invalidate the data cache.**
+
+#### Interview answer
+
+A TLB is a hardware cache inside the MMU that stores recently used virtual-to-physical address translations to avoid repeated page table walks. TLB invalidation removes stale translations when mappings or permissions change. ARM provides `TLBI` instructions along with `DSB` and `ISB` barriers to ensure correct synchronization across processors.
 
 ### How does a memory access travel from CPU to DRAM? {M}
 When a user-space process accesses memory, the CPU generates a **virtual address**, which is translated into a **physical address** by the MMU. The CPU then checks the cache hierarchy before accessing DRAM.
