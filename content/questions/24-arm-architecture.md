@@ -4034,3 +4034,157 @@ Software then dispatches the corresponding device handler using the interrupt ID
 
 **Important interview point:** Unlike Cortex-M, whose vector table primarily contains handler addresses, the AArch64 exception vector table contains executable instructions, typically branches to exception handlers. Reset is also handled separately in AArch64.
 
+### How do SMC, HVC, SVC and ERET work in ARMv8-A? {M}
+
+`SMC`, `HVC` and `SVC` generate synchronous exceptions to request services from privileged software. `ERET` returns from an exception.
+
+| Instruction | Full form | Typical transition | Purpose |
+|---|---|---|---|
+| SVC | Supervisor Call | EL0 → EL1 | Request OS services |
+| HVC | Hypervisor Call | EL1 → EL2 | Request hypervisor services |
+| SMC | Secure Monitor Call | EL1/EL2 → EL3 | Request secure firmware services |
+| ERET | Exception Return | Same or lower EL | Restore execution context |
+
+These transitions depend on processor configuration and [exception routing](https://documentation-service.arm.com/static/63a065c41d698c4dc521cb1c).
+
+#### 1. SVC — Supervisor Call
+
+Used by user-space applications to request kernel services.
+
+**Example:** `read()`, `write()`, `open()`.
+
+```asm
+MOV X0, #1         // stdout
+LDR X1, =message   // Buffer address
+MOV X2, #5         // Number of bytes
+MOV X8, #64        // Linux write syscall number
+SVC #0             // Enter kernel
+```
+
+##### What happens internally?
+
+1. CPU saves the next instruction address in `ELR_EL1`.
+2. Saves PSTATE in `SPSR_EL1`.
+3. Records exception information in `ESR_EL1`.
+4. Jumps to `VBAR_EL1 + 0x400` for an AArch64 EL0 call taken to EL1.
+5. Linux executes the system call handler.
+6. `ERET` returns to user space.
+
+#### 2. HVC — Hypervisor Call
+
+Used by a guest operating system to request services from a hypervisor such as KVM or Xen.
+
+**Example:** Starting another virtual CPU using the PSCI HVC interface.
+
+```asm
+LDR X0, =0xC4000003   // PSCI CPU_ON (64-bit)
+MOV X1, #1             // Target CPU affinity
+LDR X2, =entry_point   // Entry address
+MOV X3, #0             // Context ID
+HVC #0                 // Enter hypervisor
+```
+
+##### What happens internally?
+
+1. Guest Linux executes `HVC` at EL1.
+2. CPU saves return address in `ELR_EL2`.
+3. Saves PSTATE in `SPSR_EL2`.
+4. Jumps to `VBAR_EL2 + 0x400`.
+5. Hypervisor processes the request.
+6. `ERET` returns to guest Linux.
+
+#### 3. SMC — Secure Monitor Call
+
+Used to communicate with secure firmware running at EL3.
+
+**Examples:**
+
+- OP-TEE communication.
+- PSCI CPU power management.
+- Secure authentication.
+- Secure storage operations.
+
+```asm
+LDR X0, =0x84000000   // PSCI_VERSION
+SMC #0                 // Call secure monitor
+```
+
+##### What happens internally?
+
+Assuming the SMC is routed directly to EL3:
+
+1. Linux executes `SMC` at EL1.
+2. CPU saves return address in `ELR_EL3`.
+3. Saves PSTATE in `SPSR_EL3`.
+4. Jumps to `VBAR_EL3 + 0x400`.
+5. TF-A BL31 identifies the requested service using X0.
+6. BL31 handles the request or switches to OP-TEE.
+7. Execution eventually returns to Linux using `ERET`.
+
+##### OP-TEE communication flow
+
+<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">User Application EL0</div></div><div style="font-weight:600;padding:3px">↓ SVC</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Linux Kernel NS-EL1</div></div><div style="font-weight:600;padding:3px">↓ SMC</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">TF-A BL31 EL3</div></div><div style="font-weight:600;padding:3px">↓ ERET</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">OP-TEE OS S-EL1</div></div><div style="font-weight:600;padding:3px">↓ SMC</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">TF-A BL31 EL3</div></div><div style="font-weight:600;padding:3px">↓ ERET</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Linux Kernel NS-EL1</div></div><div style="font-weight:600;padding:3px">↓ ERET</div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">User Application EL0</div></div></div>
+
+**Important:** `SMC` does not directly jump to OP-TEE. In this architecture, TF-A manages the Secure and Non-secure world switch.
+
+#### 4. ERET — Exception Return
+
+Used to restore processor state and resume execution after handling an exception.
+
+```asm
+ERET
+```
+
+Conceptually, the CPU performs:
+
+```asm
+PC     = ELR_ELx      // Restore execution address
+PSTATE = SPSR_ELx     // Restore processor state
+```
+
+##### Example — Switching from EL3 to EL2 during boot
+
+```asm
+LDR X0, =uboot_entry
+MSR ELR_EL3, X0       // U-Boot entry address
+
+MOV X0, #0x3C9
+MSR SPSR_EL3, X0      // EL2h, mask DAIF
+
+ERET                   // Start executing at EL2
+```
+
+This assumes `SCR_EL3` and other required registers are already configured for Non-secure AArch64 EL2.
+
+Here, `ERET` is used to transfer execution from TF-A to U-Boot.
+
+#### 5. What does `#0` mean in SMC, HVC and SVC?
+
+```asm
+SVC #0
+HVC #0
+SMC #0
+```
+
+`#0` is a 16-bit immediate value encoded inside the instruction and recorded in the exception syndrome register.
+
+The actual service number is commonly passed through registers.
+
+| Instruction | Service identifier | Arguments |
+|---|---|---|
+| Linux SVC | X8 | X0–X5 |
+| SMCCC HVC | X0 | X1 onwards |
+| SMCCC SMC | X0 | X1 onwards |
+
+#### 6. RET vs ERET
+
+| Feature | RET | ERET |
+|---|---|---|
+| Purpose | Function return | Exception return |
+| Return address | X30 by default | ELR_ELx |
+| Restores PSTATE | No | Yes |
+| Can change exception level | No | Yes |
+| Typical usage | Function completion | Exception handling, boot and world switching |
+
+**Interview answer:** SVC requests kernel services, HVC requests hypervisor services, SMC requests secure monitor services, and ERET restores the processor state and execution address using SPSR_ELx and ELR_ELx.
+
