@@ -76,63 +76,46 @@ void USART2_IRQHandler(void)
 **Example.** `send_async((const uint8_t *)"OK", 2)` queues O and K for two interrupts. Assume one foreground caller, a stable buffer and only TXE interrupts. `TXE` means the register has space. Wait for `TC` before releasing an RS-485 bus because the final stop bit may still be on the wire.
 
 ### Write a UART receive interrupt handler with a ring buffer. {E}
-**Short answer:** In the RX interrupt, read the status register, read the received byte from the data register (which clears the RXNE flag), and store it in a ring buffer at the head index, dropping and counting it if the buffer is full. The application reads bytes from the tail index in the main loop or a task. With one producer (the ISR) and one consumer (the task), each index has a single writer, so no lock is needed on a single core.
+
+Let the interrupt handler collect bytes and the foreground code parse them. On STM32F4, enable USART2 receive interrupts and its NVIC line. Read status before data so the read sequence also clears receive errors.
+
+<div style="margin:1em 0"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="USART2 RXNE = 1 → ISR Store at head → Main loop Read at tail" viewBox="0 0 450 86" width="100%" style="max-width:650px;display:block;margin:auto;font-family:system-ui,sans-serif"><g transform="translate(0 5)"><rect width="137" height="74" rx="10" fill="#163552"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">USART2</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">RXNE = 1</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(156 5)"><rect width="137" height="74" rx="10" fill="#125574"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">ISR</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Store at head</text><path d="M139 37h13m-6 -6 6 6 -6 6" fill="none" stroke="#6597ae" stroke-width="3"/></g><g transform="translate(312 5)"><rect width="137" height="74" rx="10" fill="#09665d"/><text x="68.5" y="29" text-anchor="middle" font-size="16" font-weight="bold" fill="white">Main loop</text><text x="68.5" y="54" text-anchor="middle" font-size="15" fill="#e1f6ff">Read at tail</text></g></svg></div>
 
 ```c
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdbool.h>
 
-#define UART_SR_RXNE (1u << 5)
-#define UART_SR_ORE  (1u << 3)                   /* overrun error */
-#define RXQ 128u                                 /* power of two */
+static uint8_t rx[64];
+static atomic_uint head, tail, drops;
 
-static volatile uint8_t  rxq[RXQ];
-static volatile uint16_t rx_head;                /* written only by the ISR */
-static volatile uint16_t rx_tail;                /* written only by the reader */
-static volatile uint32_t rx_dropped, rx_overruns;
-
-void UART_RX_IRQHandler(uart_t *u)               /* called from the vector with the instance */
+void USART2_IRQHandler(void)
 {
-    uint32_t sr = u->SR;
-    if (sr & (UART_SR_RXNE | UART_SR_ORE)) {
-        uint8_t b = (uint8_t)u->DR;              /* reading DR clears RXNE (and ORE after SR read) */
-        if (sr & UART_SR_ORE) rx_overruns++;
-        uint16_t next = (uint16_t)((rx_head + 1u) & (RXQ - 1u));
-        if (next != rx_tail) { rxq[rx_head] = b; rx_head = next; }
-        else rx_dropped++;                       /* buffer full */
+    unsigned s = USART2->SR;
+    unsigned errors = USART_SR_ORE | USART_SR_PE |
+                      USART_SR_FE | USART_SR_NE;
+    if (!(s & (USART_SR_RXNE | errors))) return;
+    uint8_t b = USART2->DR;
+    unsigned h = head, next = (h + 1) % 64;
+    if ((s & errors) || next == tail) {
+        ++drops;
+        return;
     }
+    rx[h] = b;
+    head = next;
 }
 
-bool uart_getc(uint8_t *c)                       /* called from the main loop or a task */
+bool read_byte(uint8_t *out)
 {
-    if (rx_tail == rx_head) return false;
-    *c = rxq[rx_tail];
-    rx_tail = (uint16_t)((rx_tail + 1u) & (RXQ - 1u));
+    unsigned t = tail;
+    if (t == head) return false;
+    *out = rx[t];
+    tail = (t + 1) % 64;
     return true;
 }
 ```
 
-**Points:** read `DR` in every path that clears the interrupt; check and count errors (overrun, framing, noise) instead of ignoring them; single producer (ISR) and single consumer means each index has one writer, so no lock is needed on a single core; count dropped bytes so you can size the buffer. On a Cortex-M7 or multi-core system, add barriers (see the lock-free SPSC question).
-
-**ISR steps**
-
-1. Read the status register once.
-2. If an error flag is set (overrun ORE, framing FE, noise NE, parity PE): count it and clear it as the reference manual describes (often by reading SR then DR) — an uncleared overrun flag can block further reception on some MCUs.
-3. If RXNE: read DR, compute `next = (head + 1) % N`; if `next != tail`, store the byte and publish `head = next`; otherwise increment a `dropped` counter.
-
-**Buffer sizing:** bytes arriving during the longest time the consumer can be delayed, plus margin. At 115200 baud ≈ 11,520 bytes/s; if the task may be blocked for 20 ms, you need at least ~230 bytes → choose 256 or 512.
-
-**Detecting message boundaries:** for line-based protocols, the consumer looks for `'\n'`; for binary protocols, use a length field or framing (SLIP, COBS) plus a CRC; for "end of burst", use the UART **IDLE line** interrupt.
-
-**Faster alternative — DMA circular reception:** the DMA writes into a circular buffer by itself; firmware learns the head position from the DMA counter on the half-transfer, transfer-complete and IDLE interrupts. This removes the per-byte interrupt entirely, which matters above about 1 Mbaud.
-
-**Common bugs:** forgetting `volatile`/atomic on the indices, processing data inside the ISR (keep it minimal), and signed/unsigned mix-ups in the index arithmetic.
-
-#### RX overflow and error handling
-
-With a ring of 128 slots and one reserved slot, usable capacity is 127 bytes. If the ISR receives another byte when full, it must still service/acknowledge the hardware as specified, increment a drop counter and apply the chosen overflow policy. Hardware overrun and software queue overflow are different failures.
-
-The example models an older STM32-style SR/DR interface; newer UARTs may use ISR, RDR and ICR registers instead. On a status containing ORE without RXNE, do not enqueue a value unless the device documents valid data. The raw vector handler normally has a void(void) signature and calls an instance-specific helper. Use the atomic SPSC implementation or the platform's ISR synchronization rules rather than assuming volatile is universally sufficient.
+**Why 63 bytes?** One slot stays empty so equal indices always mean empty. The ISR reads `DR` even when full, discards the new byte and counts the event. Use lock-free, interrupt-safe atomics on this target. Keep logging and parsing outside the ISR.
 
 ### Write an SPI transfer function. {E}
 **Short answer:** SPI is full duplex: every byte you send clocks one byte back in. A transfer routine asserts chip select, then for each byte waits for TXE, writes the byte to the data register, waits for RXNE and reads the received byte; after the last byte it waits until the BSY flag clears before releasing chip select. To read from a device you send dummy bytes (often 0xFF or 0x00) and keep what comes back.
