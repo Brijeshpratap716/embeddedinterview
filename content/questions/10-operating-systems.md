@@ -1384,8 +1384,11 @@ For example, the first write to a fresh anonymous mapping may simply require a z
 
 ### What is NUMA? {M}
 
-Non-uniform memory access means memory latency and bandwidth depend on the CPU and memory node involved.
+**NUMA (Non-Uniform Memory Access)** is a hardware design in which memory access time depends on the CPU running the code and the location of the memory. Each node typically groups CPUs with nearby RAM. CPUs can also access RAM attached to other nodes.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" style="display:block;width:100%;height:auto" role="img" aria-label="Node 0, Node 1. CPU 0 → local RAM, CPU 1 → local RAM. CPU 0  →  interconnect  →  Node 1 RAM. Remote access adds a hop"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="34">Node 0</text><rect x="305" y="5" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="34">Node 1</text><rect x="5" y="57" width="290" height="44" rx="7" fill="#b4f1df"/><text x="150" y="86">CPU 0 → local RAM</text><rect x="305" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="86">CPU 1 → local RAM</text><rect x="5" y="109" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="138">CPU 0  →  interconnect  →  Node 1 RAM</text><rect x="5" y="161" width="590" height="44" rx="7" fill="#b4f1df"/><text x="300" y="190">Remote access adds a hop</text></g></svg></div>
+
+For example, a thread on node 0 may repeatedly scan a buffer allocated on node 1. Remote reads can increase latency and consume interconnect bandwidth. Keeping the worker and its frequently used pages on the same node can improve performance.
 
 ### What is NUMA versus UMA? {M}
 
