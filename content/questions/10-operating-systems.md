@@ -1276,8 +1276,11 @@ Here the parent waits for the child to finish before reading `x`. Sharing memory
 
 ### What do wait() and exit() do? {M}
 
-exit terminates a process and makes its status available; wait collects a child's termination status and reaps it.
+`exit(7)` ends the calling process normally with status 7. The C library runs registered exit handlers and flushes standard I/O streams. Linux releases most process resources but normally keeps a small record so the parent can collect the result.
 
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 158" style="display:block;width:100%;height:auto" role="img" aria-label="Child calls exit(7)  →  execution stops. Zombie  ·  PID and termination status retained. Parent calls wait(&amp;status)  →  child reaped"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">Child calls exit(7)  →  execution stops</text><rect x="5" y="57" width="590" height="44" rx="7" fill="#b4f1df"/><text x="300" y="86">Zombie  ·  PID and termination status retained</text><rect x="5" y="109" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="138">Parent calls wait(&amp;status)  →  child reaped</text></g></svg></div>
+
+`wait(&status)` blocks if there are children but none has terminated yet. On success it returns the reaped child’s PID. The parent checks `WIFEXITED(status)` before using `WEXITSTATUS(status)` to recover **7**. The raw `status` also encodes how the child terminated.
 
 ### What is copy-on-write? {M}
 
