@@ -2926,3 +2926,195 @@ X0 = 0x123456789ABCDEF0
 #### Interview answer
 
 AArch64 is a 64-bit execution state because it supports 64-bit general-purpose registers and operations. Its instructions are fixed at 32 bits because they encode the operation, register identifiers and control information. The actual 64-bit operands reside inside registers.
+### What is the difference between ARMv7 and ARMv8? {M}
+
+ARMv7 and ARMv8 are different generations of ARM architecture. The biggest change in **ARMv8-A** is the introduction of 64-bit execution, a new instruction set and an exception-level-based privilege model.
+
+#### 1. Comparison table
+
+| Feature | ARMv7-A | ARMv8-A (AArch64) |
+|---|---|---|
+| Architecture | 32-bit | 64-bit |
+| Instruction set | ARM (A32), Thumb (T32) | A64 |
+| General-purpose registers | R0–R12, plus SP, LR, PC | X0–X30 |
+| Register width | 32-bit | 64-bit |
+| Virtual address space | 4 GB | Typically up to 256 TB per 48-bit region |
+| Physical addressing | 32-bit, 40-bit with LPAE | Implementation-dependent, up to 52-bit with extensions |
+| Privilege model | Processor modes | Exception levels |
+| Status register | CPSR | PSTATE |
+| System register access | MRC/MCR | MRS/MSR |
+| Exception return | SUBS, MOVS, RFE, etc. | ERET |
+| Virtualization | Optional extension | EL2, when implemented |
+| TrustZone | Monitor mode | EL3 secure monitor |
+| Linux architecture | arm | arm64 |
+| Examples | Cortex-A7, A9, A15 | Cortex-A53, A72, A76 |
+
+[ARMv8-A](https://support.arm.com/documentation/100961/1107-00/Armv8-A-Foundation-Platform-Introduction/Armv8-64-bit-architecture-overview?lang=en) also supports AArch32 execution where implemented for backward compatibility.
+
+#### 2. Processor modes vs exception levels
+
+##### ARMv7-A — Processor modes
+
+| Mode | Purpose |
+|---|---|
+| USR | User applications |
+| SVC | Operating system kernel |
+| IRQ | Interrupt handling |
+| FIQ | Fast interrupt handling |
+| ABT | Memory access fault |
+| UND | Undefined instruction |
+| SYS | Privileged execution |
+| MON | Secure monitor |
+| HYP | Hypervisor |
+
+MON and HYP require their respective extensions.
+
+##### ARMv8-A — Exception levels
+
+| Exception level | Purpose | Example |
+|---|---|---|
+| EL0 | User applications | Android applications |
+| EL1 | OS kernel | Linux |
+| EL2 | Hypervisor | KVM |
+| EL3 | Secure monitor | TF-A BL31 |
+
+OP-TEE typically executes at **Secure EL1 (S-EL1)**.
+
+ARMv8-A handles IRQ, FIQ and other exceptions through exception vector entries instead of switching into dedicated IRQ or FIQ processor modes in AArch64.
+
+#### 3. Register differences
+
+##### ARMv7-A
+
+```asm
+R0 - R12    // General-purpose registers
+R13         // Stack Pointer (SP)
+R14         // Link Register (LR)
+R15         // Program Counter (PC)
+CPSR        // Current Program Status Register
+```
+
+##### ARMv8-A
+
+```asm
+X0 - X30    // 64-bit general-purpose registers
+W0 - W30    // Lower 32 bits of X registers
+X29         // Frame Pointer by convention
+X30         // Link Register
+SP          // Stack Pointer
+PC          // Program Counter
+PSTATE      // Processor state
+```
+
+In AArch64, PC is no longer a general-purpose register.
+
+#### 4. Assembly instruction differences
+
+##### Addition
+
+**ARMv7-A**
+
+```asm
+ADD R0, R1, R2
+```
+
+**ARMv8-A**
+
+```asm
+ADD X0, X1, X2    // 64-bit addition
+ADD W0, W1, W2    // 32-bit addition
+```
+
+##### Reading the System Control Register
+
+**ARMv7-A**
+
+```asm
+MRC p15, 0, r0, c1, c0, 0
+```
+
+**ARMv8-A**
+
+```asm
+MRS X0, SCTLR_EL1
+```
+
+##### Writing the System Control Register
+
+**ARMv7-A**
+
+```asm
+MCR p15, 0, r0, c1, c0, 0
+```
+
+**ARMv8-A**
+
+```asm
+MSR SCTLR_EL1, X0
+ISB
+```
+
+#### 5. Exception handling differences
+
+| Register purpose | ARMv7-A | ARMv8-A |
+|---|---|---|
+| Vector base address | VBAR | VBAR_ELx |
+| Saved processor status | SPSR | SPSR_ELx |
+| Exception return address | Banked LR or ELR_hyp | ELR_ELx |
+| Exception syndrome | DFSR, IFSR, HSR | ESR_ELx |
+| Fault address | DFAR, IFAR | FAR_ELx |
+| System control | SCTLR | SCTLR_ELx |
+
+##### ARMv7-A IRQ return
+
+```asm
+SUBS PC, LR, #4
+```
+
+##### ARMv8-A exception return
+
+```asm
+ERET
+```
+
+`ERET` restores the processor state from `SPSR_ELx` and the execution address from `ELR_ELx`.
+
+#### 6. TrustZone differences
+
+| Feature | ARMv7-A | ARMv8-A |
+|---|---|---|
+| Normal world | Non-secure modes | NS-EL0, NS-EL1, NS-EL2 |
+| Secure world | Secure modes | S-EL0, S-EL1, EL3 and optional S-EL2 |
+| Secure monitor | Monitor mode | EL3 |
+| Secure configuration | SCR | SCR_EL3 |
+| Secure monitor call | SMC | SMC |
+
+**Typical ARMv8-A OP-TEE communication flow**
+
+Linux Application (NS-EL0) ↓  
+Linux Kernel (NS-EL1) ↓ SMC  
+TF-A BL31 (EL3) ↓  
+OP-TEE OS (S-EL1) ↓  
+Trusted Application (S-EL0)
+
+#### 7. Is ARMv8 always 64-bit?
+
+**No.**
+
+| Architecture | CPU width | Example |
+|---|---|---|
+| ARMv7-A | 32-bit | Cortex-A9 |
+| ARMv8-A | 32/64-bit depending on implementation | Cortex-A53 |
+| ARMv7-M | 32-bit | Cortex-M3 |
+| ARMv8-M | 32-bit | Cortex-M33 |
+| ARMv7-R | 32-bit | Cortex-R5 |
+| ARMv8-R | 32/64-bit depending on implementation | Cortex-R52, R82 |
+
+[ARMv8-M](https://www.arm.com/architecture/cpu/m-profile) remains a 32-bit architecture.
+
+#### Interview answer
+
+ARMv7-A is a 32-bit architecture that uses processor modes for privilege management. ARMv8-A introduces AArch64 execution, 31 general-purpose 64-bit registers, a larger address space, the A64 instruction set and four exception levels from EL0 to EL3.
+
+It also provides a more structured privilege model for operating systems, virtualization and secure execution while supporting backward compatibility through AArch32 where implemented.
+
