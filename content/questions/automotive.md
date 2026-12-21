@@ -3066,3 +3066,1042 @@ Error Active nodes transmit six dominant error bits, whereas Error Passive nodes
 Bus-Off recovery requires monitoring at least 128 occurrences of 11 consecutive recessive bits, subject to controller-specific recovery requirements.
 
 In AUTOSAR, Bus-Off recovery is managed by CanSM using configurable recovery delays and diagnostic reporting.
+
+### How does an automotive watchdog work? Explain internal, external and windowed watchdogs. {M}
+
+A **Watchdog Timer (WDT)** is a hardware or software-based monitoring mechanism used to detect abnormal software execution and trigger a recovery action when an embedded system fails to operate correctly.
+
+In automotive systems, watchdogs are important functional safety mechanisms used to detect:
+
+- Software hangs.
+- Infinite loops.
+- Task deadlocks.
+- CPU execution failures.
+- Incorrect program flow.
+- Missed execution deadlines.
+- Certain clock failures.
+- Unexpected software execution timing.
+
+Depending on the system design, a watchdog failure can trigger an MCU reset, interrupt, controlled shutdown or transition to a safe state.
+
+---
+
+#### 1. Why is a Watchdog Required in Automotive Systems?
+
+Consider an automotive Engine Control Unit (ECU).
+
+The ECU continuously performs the following operations:
+
+- Read sensor values.
+- Calculate fuel injection timing.
+- Control ignition.
+- Monitor engine temperature.
+- Communicate over CAN.
+- Execute diagnostic routines.
+
+Suppose the software becomes stuck in an infinite loop while reading a sensor.
+
+```c
+while (!(ADC->STATUS & ADC_COMPLETE))
+{
+    /* Wait for ADC conversion */
+}
+```
+
+If the ADC conversion never completes, the CPU may remain inside this loop indefinitely.
+
+Consequently:
+
+- Sensor processing stops.
+- Control algorithms stop executing.
+- CAN messages may stop transmitting.
+- Actuator commands may remain outdated.
+
+A watchdog can detect the missing software progress and initiate the configured recovery action.
+
+<img src="/static/ecu-watchdog-hang.svg" style="width:100%;max-width:500px;height:auto" alt="A software hang stops refreshes and triggers a timeout followed by a safety response and recovery">
+
+---
+
+#### 2. How Does a Watchdog Timer Work?
+
+A watchdog typically contains a hardware counter driven by a clock source.
+
+Software must periodically reload the counter before it expires.
+
+This operation is commonly called:
+
+- Feeding the watchdog.
+- Kicking the watchdog.
+- Refreshing the watchdog.
+- Servicing the watchdog.
+
+##### Watchdog Architecture
+
+<img src="/static/ecu-watchdog-counter.svg" style="width:100%;max-width:500px;height:auto" alt="Clock and prescaler drive the watchdog counter. Software reloads it before timeout.">
+
+##### Normal Operation
+
+Assume:
+
+- Watchdog timeout = 100 ms.
+- Software refresh interval = 40 ms.
+
+| Time | Remaining Counter Time | Action |
+|---|---:|---|
+| 0 ms | 100 ms | Watchdog initialized |
+| 40 ms | 60 ms | Refresh to 100 ms |
+| 80 ms | 60 ms | Refresh to 100 ms |
+| 120 ms | 60 ms | Refresh to 100 ms |
+| 160 ms | 60 ms | Refresh to 100 ms |
+
+The watchdog never expires because software refreshes it periodically.
+
+##### Software Failure
+
+Suppose software hangs immediately after the refresh at 80 ms.
+
+| Time | Remaining Counter Time | Action |
+|---|---:|---|
+| 80 ms | 100 ms | Last successful refresh |
+| 100 ms | 80 ms | Software stuck |
+| 120 ms | 60 ms | No refresh |
+| 140 ms | 40 ms | No refresh |
+| 160 ms | 20 ms | No refresh |
+| 180 ms | 0 ms | Watchdog timeout and reset |
+
+##### Simplified Embedded C Example
+
+```c
+int main(void)
+{
+    System_Init();
+    Watchdog_Init();
+
+    while (1)
+    {
+        Read_Sensors();
+        Process_Data();
+        Execute_Control_Algorithm();
+        Update_Actuators();
+
+        Watchdog_Refresh();
+    }
+}
+```
+
+If any function gets stuck indefinitely, execution never reaches `Watchdog_Refresh()`, and the watchdog eventually expires.
+
+---
+
+#### 3. Types of Automotive Watchdogs
+
+Common watchdog mechanisms include:
+
+1. Internal Watchdog.
+2. External Watchdog.
+3. Windowed Watchdog.
+4. Question-and-Answer Watchdog.
+5. Software Watchdog.
+
+| Feature | Internal Watchdog | External Watchdog | Windowed Watchdog |
+|---|---|---|---|
+| Location | Inside MCU | Separate IC or PMIC | Internal or external |
+| Clock source | MCU peripheral or independent oscillator | Typically independent oscillator | Implementation-dependent |
+| Detect software hang | Yes | Yes | Yes |
+| Detect early refresh | Conventional version cannot | Depends on device | Yes |
+| Detect late refresh | Yes | Yes | Yes |
+| Hardware independence | Limited | Greater | Implementation-dependent |
+| Cost | Low | Higher | Depends on implementation |
+| Complexity | Low | Medium | Medium to high |
+
+**Important interview point:** Internal and external describe the watchdog's physical location. Windowed describes its timing behavior. Both internal and external watchdogs can support windowed operation.
+
+---
+
+#### 4. Internal Watchdog
+
+An internal watchdog is a hardware peripheral integrated inside the microcontroller.
+
+It monitors software execution and generates a reset or another configured response if the application fails to refresh it within the configured timeout.
+
+##### Architecture
+
+<img src="/static/ecu-watchdog-internal.svg" style="width:100%;max-width:500px;height:auto" alt="An independent oscillator clocks the internal watchdog. Timeout resets the CPU through the reset controller.">
+
+##### Advantages
+
+- No additional external hardware.
+- Low implementation cost.
+- Simple configuration.
+- Low communication overhead.
+- Can operate independently of the CPU clock when supported.
+
+##### Disadvantages
+
+- Shares some hardware resources with the MCU.
+- May be affected by common hardware failures.
+- May not detect complete MCU power failure.
+- A conventional watchdog cannot detect excessively frequent refreshes.
+
+---
+
+#### 5. Internal Watchdog Example — STM32 IWDG
+
+STM32 microcontrollers commonly provide two watchdog peripherals.
+
+| Watchdog | Full Form |
+|---|---|
+| IWDG | Independent Watchdog |
+| WWDG | Window Watchdog |
+
+The STM32 Independent Watchdog typically operates using the Low-Speed Internal (LSI) oscillator.
+
+Because its clock is independent of the main system clock, it can continue operating during certain system clock failures.
+
+##### IWDG Architecture
+
+<img src="/static/ecu-watchdog-iwdg.svg" style="width:100%;max-width:500px;height:auto" alt="The prescaled LSI clocks a 12-bit down counter. The CPU writes a refresh key before reset.">
+
+##### Watchdog Timeout Calculation
+
+For a typical STM32 IWDG:
+
+T<sub>timeout</sub> = ((RLR + 1) × Prescaler) / f<sub>LSI</sub>
+
+Suppose:
+
+- LSI frequency = 32 kHz.
+- Prescaler = 32.
+- Reload value = 999.
+
+T<sub>timeout</sub> = ((999 + 1) × 32) / 32000
+
+**T<sub>timeout</sub> = 1 second**
+
+The actual timeout depends on oscillator tolerance and the specific STM32 device.
+
+##### STM32 IWDG Registers
+
+| Register | Purpose |
+|---|---|
+| `IWDG_KR` | Key register |
+| `IWDG_PR` | Prescaler register |
+| `IWDG_RLR` | Reload register |
+| `IWDG_SR` | Status register |
+
+##### Important IWDG Keys
+
+| Key | Purpose |
+|---|---|
+| `0xCCCC` | Start watchdog |
+| `0x5555` | Enable write access |
+| `0xAAAA` | Reload watchdog counter |
+
+##### Register-Level Implementation
+
+The following illustrates a typical STM32F4-style IWDG implementation.
+
+```c
+void IWDG_Init(void)
+{
+    /* Start Independent Watchdog */
+    IWDG->KR = 0xCCCC;
+
+    /* Enable register write access */
+    IWDG->KR = 0x5555;
+
+    /* Prescaler = 32 */
+    IWDG->PR = 3;
+
+    /* Approximately 1 second timeout */
+    IWDG->RLR = 999;
+
+    /* Wait for register updates */
+    while (IWDG->SR != 0U)
+    {
+    }
+
+    /* Reload watchdog counter */
+    IWDG->KR = 0xAAAA;
+}
+```
+
+##### Refresh Function
+
+```c
+void IWDG_Refresh(void)
+{
+    IWDG->KR = 0xAAAA;
+}
+```
+
+##### Application Code
+
+```c
+int main(void)
+{
+    System_Init();
+    IWDG_Init();
+
+    while (1)
+    {
+        Read_Sensors();
+        Process_Data();
+        Update_Actuators();
+
+        IWDG_Refresh();
+
+        Delay_ms(200);
+    }
+}
+```
+
+The watchdog is configured for approximately one second and refreshed during each application loop.
+
+If execution stops for longer than the watchdog timeout, the MCU resets.
+
+---
+
+#### 6. External Watchdog
+
+An external watchdog is a separate hardware device located outside the microcontroller.
+
+It may be implemented using:
+
+- Dedicated watchdog IC.
+- Power Management IC (PMIC).
+- System Basis Chip (SBC).
+- Independent safety microcontroller.
+
+An external watchdog typically has its own oscillator and monitoring circuitry.
+
+##### Architecture
+
+<img src="/static/ecu-watchdog-external.svg" style="width:100%;max-width:500px;height:auto" alt="MCU heartbeat goes to WDI. The independent watchdog drives WDO to the MCU reset pin on timeout.">
+
+##### Important External Watchdog Pins
+
+| Pin | Description |
+|---|---|
+| WDI | Watchdog Input |
+| WDO | Watchdog Output |
+| RESET | Reset output, where provided |
+| EN | Watchdog enable |
+| VCC | Supply voltage |
+| GND | Ground |
+
+##### How Does It Work?
+
+1. The MCU initializes the external watchdog.
+2. The MCU periodically generates the required heartbeat signal.
+3. The external watchdog monitors the heartbeat.
+4. If the heartbeat stops, the watchdog detects a timeout.
+5. The watchdog asserts its configured fault or reset output.
+6. The MCU resets or the system enters a defined safe state.
+
+##### GPIO-Based External Watchdog Example
+
+```c
+void External_Watchdog_Refresh(void)
+{
+    HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_5);
+}
+```
+
+```c
+int main(void)
+{
+    System_Init();
+    GPIO_Init();
+
+    while (1)
+    {
+        Read_Sensors();
+        Execute_Control_Algorithm();
+
+        if (System_Health_OK())
+        {
+            External_Watchdog_Refresh();
+        }
+
+        Delay_ms(50);
+    }
+}
+```
+
+This example assumes the external watchdog accepts the generated GPIO transitions. Actual devices may require specific edges, pulse widths or communication sequences.
+
+##### Advantages
+
+- Operates independently of the main CPU.
+- Can detect complete CPU execution failure.
+- Can detect certain MCU clock failures.
+- Can control external reset or safety circuitry.
+- Provides greater hardware independence.
+- Can support advanced functional safety architectures.
+
+##### Disadvantages
+
+- Additional hardware cost.
+- Additional PCB space.
+- More complex integration.
+- Requires careful power and reset sequencing.
+
+##### Examples of External Automotive Watchdogs
+
+- Texas Instruments TPS3430-Q1.
+- Texas Instruments TPS6593-Q1.
+- Infineon TLF35584.
+- NXP FS26.
+
+---
+
+#### 7. Why is an External Watchdog Required if the MCU Already Has an Internal Watchdog?
+
+Suppose the internal watchdog and CPU are affected by the same hardware failure.
+
+For example:
+
+- MCU power supply failure.
+- Internal silicon failure.
+- Reset controller failure.
+- Common clock failure.
+- Internal watchdog peripheral malfunction.
+
+The internal watchdog may be unable to recover the system.
+
+An independently designed external watchdog can detect the missing heartbeat and initiate an external safety response.
+
+<img src="/static/ecu-watchdog-failure.svg" style="width:100%;max-width:500px;height:auto" alt="An external watchdog can detect a missing heartbeat even if the internal watchdog also fails">
+
+This is one reason external watchdogs are frequently used in automotive safety-critical systems.
+
+The actual independence depends on the power supply, clock, reset and hardware architecture.
+
+---
+
+#### 8. What is a Windowed Watchdog?
+
+A Windowed Watchdog (WWDG) requires software to refresh the watchdog within a predefined time window.
+
+It detects both:
+
+- **Early refresh:** Software refreshes the watchdog too soon.
+- **Late refresh:** Software refreshes the watchdog too late.
+
+A conventional watchdog generally detects only late or missing refreshes.
+
+##### Why is a Windowed Watchdog Required?
+
+Consider the following software bug.
+
+```c
+while (1)
+{
+    Watchdog_Refresh();
+}
+```
+
+The CPU is stuck in an infinite loop, but it continuously refreshes the watchdog.
+
+A conventional watchdog may never expire.
+
+A windowed watchdog can detect this condition because the refresh occurs before the permitted window opens.
+
+---
+
+#### 9. How Does a Windowed Watchdog Work?
+
+Assume:
+
+- Minimum refresh time = 40 ms.
+- Maximum refresh time = 100 ms.
+
+<img src="/static/ecu-watchdog-window.svg" style="width:100%;max-width:500px;height:auto" alt="Closed window from 0 to 40 ms and open window from 40 to 100 ms">
+
+| Refresh Time | Result |
+|---|---|
+| 10 ms | Early refresh fault |
+| 20 ms | Early refresh fault |
+| 35 ms | Early refresh fault |
+| 50 ms | Valid refresh |
+| 70 ms | Valid refresh |
+| 90 ms | Valid refresh |
+| 110 ms | Timeout already occurred |
+| No refresh | Timeout |
+
+The exact boundary conditions depend on the watchdog hardware.
+
+##### Case 1. Normal Execution
+
+<img src="/static/ecu-watchdog-normal.svg" style="width:100%;max-width:500px;height:auto" alt="Refresh at 60 ms is accepted and starts a new cycle">
+
+##### Case 2. Early Refresh
+
+<img src="/static/ecu-watchdog-early.svg" style="width:100%;max-width:500px;height:auto" alt="A refresh at 20 ms triggers an early refresh fault">
+
+##### Case 3. Late Refresh
+
+<img src="/static/ecu-watchdog-late.svg" style="width:100%;max-width:500px;height:auto" alt="A software hang prevents refresh and the watchdog times out after 100 ms">
+
+External windowed watchdogs such as the [TPS3430-Q1](https://www.ti.com/lit/ds/symlink/tps3430-q1.pdf#page=22) support monitoring for both early and late watchdog input transitions.
+
+---
+
+#### 10. Difference Between STM32 IWDG and WWDG
+
+Consider a typical STM32F4 microcontroller.
+
+| Feature | IWDG | WWDG |
+|---|---|---|
+| Full form | Independent Watchdog | Window Watchdog |
+| Clock source | LSI oscillator | APB1 peripheral clock |
+| Counter size | 12-bit | 7-bit |
+| Clock independence | Yes, from main system clock | No |
+| Early refresh detection | No, on typical STM32F4 | Yes |
+| Late refresh detection | Yes | Yes |
+| Early wakeup interrupt | No, on typical STM32F4 | Yes |
+| Timeout range | Generally longer | Generally shorter |
+| Main purpose | Detect hangs and certain clock failures | Detect abnormal execution timing |
+| Refresh mechanism | Key register | Counter reload |
+
+##### STM32 WWDG Registers
+
+| Register | Purpose |
+|---|---|
+| `WWDG_CR` | Control register |
+| `WWDG_CFR` | Configuration register |
+| `WWDG_SR` | Status register |
+
+The STM32F4 WWDG uses a decrementing counter.
+
+Suppose:
+
+```c
+Counter = 0x7F;  // 127
+Window  = 0x50;  // 80
+```
+
+The watchdog must be refreshed after the counter reaches the allowed window and before it falls below `0x40`.
+
+| Counter Value | Status |
+|---|---|
+| `0x7F` | Initial counter |
+| `0x70` | Too early |
+| `0x60` | Too early |
+| `0x4F` | Valid refresh |
+| `0x45` | Valid refresh |
+| `0x40` | Last counter value before timeout |
+| `0x3F` | Reset condition |
+
+##### Window Watchdog Timeout Calculation
+
+For STM32F4 WWDG:
+
+f<sub>WWDG</sub> = PCLK1 / (4096 × Prescaler)
+
+Assume:
+
+- PCLK1 = 42 MHz.
+- Prescaler = 8.
+- Counter = `0x7F`.
+- Window = `0x50`.
+
+Counter tick time:
+
+T<sub>tick</sub> = (4096 × 8) / 42000000
+
+T<sub>tick</sub> ≈ 0.7802 ms
+
+Maximum timeout:
+
+T<sub>max</sub> = (127 − 63) × 0.7802
+
+**T<sub>max</sub> ≈ 49.93 ms**
+
+The counter reaches the configured window threshold after approximately:
+
+(127 − 80) × 0.7802
+
+**36.67 ms**
+
+A refresh around 42 ms would fall comfortably within this illustrative window, assuming the configured clock and timing constraints are satisfied.
+
+---
+
+#### 11. What is a Question-and-Answer Watchdog?
+
+A Question-and-Answer Watchdog is an advanced watchdog mechanism that requires the MCU to perform a valid challenge-response sequence within a specified time.
+
+It is also known as a **Functional Watchdog** in some automotive PMIC architectures.
+
+A simple GPIO-based watchdog only checks whether a signal transition occurs.
+
+A Question-and-Answer Watchdog checks whether the processor can execute the required computation and communication sequence correctly.
+
+##### Architecture
+
+<img src="/static/ecu-watchdog-challenge.svg" style="width:100%;max-width:500px;height:auto" alt="The microcontroller reads a question and the safety PMIC checks the answer sequence and timing">
+
+##### Fault Conditions
+
+The watchdog may detect:
+
+- Incorrect response.
+- Missing response.
+- Incorrect response sequence.
+- Early response.
+- Late response.
+- Communication failure.
+
+Depending on the [PMIC configuration](https://www.ti.com/lit/ds/symlink/tps6593-q1.pdf#page=90), these failures can increment an internal watchdog failure counter and eventually trigger a safety response.
+
+##### Comparison
+
+| Feature | Conventional Watchdog | Windowed Watchdog | Question-and-Answer Watchdog |
+|---|---|---|---|
+| Missing refresh detection | Yes | Yes | Yes |
+| Early refresh detection | No | Yes | When windowed |
+| Response correctness check | No | Limited to expected refresh pattern | Yes |
+| Computation monitoring | No | No | Partial |
+| Implementation complexity | Low | Medium | High |
+
+---
+
+#### 12. How Does a Watchdog Work in an RTOS?
+
+In an RTOS-based ECU, multiple tasks execute independently.
+
+Consider the following tasks.
+
+| Task | Execution Period |
+|---|---:|
+| Sensor Task | 10 ms |
+| Motor Control Task | 5 ms |
+| CAN Communication Task | 20 ms |
+| Diagnostic Task | 50 ms |
+| Watchdog Supervisor Task | 100 ms |
+
+##### Incorrect Implementation
+
+```c
+void Watchdog_Task(void *arg)
+{
+    while (1)
+    {
+        Watchdog_Refresh();
+
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+}
+```
+
+##### What is the Problem?
+
+Suppose the Motor Control Task enters a deadlock.
+
+The scheduler may continue executing the Watchdog Task.
+
+The watchdog continues receiving refreshes even though the motor control functionality has failed.
+
+Therefore, the watchdog cannot detect this particular failure.
+
+##### Better Implementation — Task Health Monitoring
+
+Each critical task reports its successful execution to a central watchdog supervisor.
+
+<img src="/static/ecu-watchdog-tasks.svg" style="width:100%;max-width:500px;height:auto" alt="The supervisor refreshes the watchdog only when all four critical tasks report healthy execution">
+
+##### FreeRTOS Example Using Event Groups
+
+```c
+#define SENSOR_OK   (1U << 0)
+#define MOTOR_OK    (1U << 1)
+#define CAN_OK      (1U << 2)
+#define DIAG_OK     (1U << 3)
+
+#define ALL_TASKS_OK \
+    (SENSOR_OK | MOTOR_OK | CAN_OK | DIAG_OK)
+
+EventGroupHandle_t health_group;
+```
+
+##### Sensor Task
+
+```c
+void Sensor_Task(void *arg)
+{
+    while (1)
+    {
+        if (Read_Sensors() == SUCCESS)
+        {
+            xEventGroupSetBits(health_group,
+                               SENSOR_OK);
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+```
+
+##### Motor Control Task
+
+```c
+void Motor_Task(void *arg)
+{
+    while (1)
+    {
+        if (Execute_Motor_Control() == SUCCESS)
+        {
+            xEventGroupSetBits(health_group,
+                               MOTOR_OK);
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+}
+```
+
+The CAN and Diagnostic tasks similarly report their health.
+
+##### Watchdog Supervisor Task
+
+```c
+void Watchdog_Task(void *arg)
+{
+    while (1)
+    {
+        vTaskDelay(pdMS_TO_TICKS(100));
+
+        EventBits_t status =
+            xEventGroupClearBits(health_group,
+                                 ALL_TASKS_OK);
+
+        if ((status & ALL_TASKS_OK) == ALL_TASKS_OK)
+        {
+            Watchdog_Refresh();
+        }
+        else
+        {
+            Report_System_Fault();
+
+            Enter_Safe_State();
+        }
+    }
+}
+```
+
+Here, `xEventGroupClearBits()` returns the event bits that existed before clearing them.
+
+The supervisor refreshes the watchdog only when all required tasks have reported successful execution during the monitoring interval.
+
+This is a simplified liveness-monitoring example. It does not guarantee that every task met its individual deadline. Production systems may require execution counters, deadline monitoring and program-flow supervision.
+
+---
+
+#### 13. How Does AUTOSAR Handle Watchdogs?
+
+AUTOSAR Classic provides a standardized watchdog architecture consisting of three primary modules.
+
+| Module | Full Form | Responsibility |
+|---|---|---|
+| WdgM | Watchdog Manager | Supervise software execution |
+| WdgIf | Watchdog Interface | Provide hardware-independent watchdog access |
+| Wdg | Watchdog Driver | Control watchdog hardware |
+
+##### AUTOSAR Watchdog Architecture
+
+<img src="/static/ecu-watchdog-autosar.svg" style="width:100%;max-width:500px;height:auto" alt="Software components report through RTE to WdgM. WdgIf connects the manager to the internal and external drivers.">
+
+##### A. Watchdog Manager (WdgM)
+
+The Watchdog Manager monitors the execution of configured software entities.
+
+It determines whether software execution is healthy and updates the watchdog trigger conditions accordingly.
+
+##### B. Watchdog Interface (WdgIf)
+
+Provides a standardized interface between the Watchdog Manager and watchdog drivers.
+
+It supports configurations involving multiple watchdog devices.
+
+Example APIs:
+
+```c
+WdgIf_SetMode();
+WdgIf_SetTriggerCondition();
+```
+
+##### C. Watchdog Driver (Wdg)
+
+The watchdog driver interacts with the underlying hardware.
+
+Example APIs:
+
+```c
+Wdg_Init();
+Wdg_SetMode();
+Wdg_SetTriggerCondition();
+```
+
+The driver manages hardware-specific triggering according to the configured trigger condition.
+
+---
+
+#### 14. Types of Supervision in AUTOSAR Watchdog Manager
+
+[AUTOSAR WdgM](https://www.autosar.org/fileadmin/standards/R24-11/CP/AUTOSAR_CP_SWS_WatchdogManager.pdf#page=26) supports three main supervision mechanisms.
+
+- Alive Supervision.
+- Deadline Supervision.
+- Logical Supervision.
+
+##### A. Alive Supervision
+
+Alive supervision checks whether a supervised software entity reaches a checkpoint the expected number of times within a configured monitoring interval.
+
+Suppose a task executes every 10 ms.
+
+The monitoring interval is 100 ms.
+
+Expected number of executions:
+
+100 / 10 = 10
+
+Assume the permitted execution count is between 9 and 11.
+
+| Actual Executions | Result |
+|---:|---|
+| 0 | Failure |
+| 5 | Failure |
+| 9 | Valid |
+| 10 | Valid |
+| 11 | Valid |
+| 15 | Failure |
+
+Alive supervision can detect:
+
+- Missing task execution.
+- Excessive task execution.
+- Certain infinite loops.
+- Task starvation.
+
+##### B. Deadline Supervision
+
+Deadline supervision checks whether the elapsed time between two configured checkpoints is within the permitted limits.
+
+```c
+void Motor_Control_Task(void)
+{
+    WdgM_CheckpointReached(1, 1);
+
+    Read_Motor_Sensors();
+    Calculate_Motor_Output();
+    Update_PWM();
+
+    WdgM_CheckpointReached(1, 2);
+}
+```
+
+Assume:
+
+- Minimum execution time = 1 ms.
+- Maximum execution time = 5 ms.
+
+| Execution Time | Result |
+|---|---|
+| 0.5 ms | Too early |
+| 2 ms | Valid |
+| 4 ms | Valid |
+| 8 ms | Deadline violation |
+
+<img src="/static/ecu-watchdog-deadline.svg" style="width:100%;max-width:500px;height:auto" alt="Deadline supervision measures the time from checkpoint 1 to checkpoint 2">
+
+Deadline supervision helps detect excessive execution time and unexpectedly short execution.
+
+##### C. Logical Supervision
+
+Logical supervision checks whether software executes checkpoints in the expected order.
+
+Suppose the expected program flow is:
+
+<img src="/static/ecu-watchdog-expected.svg" style="width:100%;max-width:500px;height:auto" alt="Expected sequence from sensor read to validation, calculation and actuator update">
+
+Due to a software fault, execution skips the data validation function.
+
+<img src="/static/ecu-watchdog-skipped.svg" style="width:100%;max-width:500px;height:auto" alt="Unexpected transition from CP1 directly to CP3 skips validation at CP2">
+
+The Watchdog Manager detects that CP1 transitioned directly to CP3 instead of following the configured sequence.
+
+##### Comparison of AUTOSAR Supervision Methods
+
+| Supervision | What It Checks | Example Failure |
+|---|---|---|
+| Alive | Execution frequency | Task stops executing |
+| Deadline | Time between checkpoints | Task takes too long |
+| Logical | Execution sequence | Function skipped |
+
+---
+
+#### 15. How to Select Watchdog Timeout in Automotive Systems?
+
+Watchdog timeout selection depends on:
+
+- Worst-Case Execution Time (WCET).
+- Task scheduling delays.
+- Interrupt latency.
+- RTOS scheduling jitter.
+- Oscillator tolerance.
+- Hardware initialization time.
+- Fault Tolerant Time Interval (FTTI).
+- Required safety reaction time.
+
+##### Example
+
+Suppose an ECU has the following timing requirements.
+
+| Parameter | Time |
+|---|---:|
+| Maximum normal refresh interval | 30 ms |
+| Configured watchdog timeout | 50 ms |
+| Safety reaction time after timeout | 20 ms |
+| FTTI | 100 ms |
+
+Ignoring additional tolerances for this example:
+
+Total Fault Handling Time = 50 + 20
+
+= 70 ms
+
+Available safety margin:
+
+100 − 70 = 30 ms
+
+The watchdog can complete the assumed fault detection and reaction within the available FTTI.
+
+In a production system, the worst-case analysis must also account for delayed fault recognition, clock tolerances and any additional refreshes that can occur after the fault.
+
+---
+
+#### 16. How to Identify Whether an MCU Reset Was Caused by a Watchdog?
+
+Most microcontrollers provide reset cause status registers.
+
+For example, STM32F4 provides reset flags in the `RCC_CSR` register.
+
+| Flag | Description |
+|---|---|
+| `IWDGRSTF` | Independent watchdog reset |
+| `WWDGRSTF` | Window watchdog reset |
+| `SFTRSTF` | Software reset |
+| `PORRSTF` | Power-on reset |
+| `PINRSTF` | External pin reset |
+| `BORRSTF` | Brownout reset |
+
+##### Example Code
+
+```c
+void Check_Reset_Cause(void)
+{
+    uint32_t reset_flags = RCC->CSR;
+
+    if (reset_flags & RCC_CSR_IWDGRSTF)
+    {
+        Log_Error("Independent Watchdog Reset");
+    }
+
+    if (reset_flags & RCC_CSR_WWDGRSTF)
+    {
+        Log_Error("Window Watchdog Reset");
+    }
+
+    /* Clear reset flags */
+    RCC->CSR |= RCC_CSR_RMVF;
+}
+```
+
+The reset cause should be captured early during startup before initialization code clears the flags.
+
+This information is useful for:
+
+- Root cause analysis.
+- Diagnostic Trouble Code generation.
+- Detecting repeated reset loops.
+- Field failure investigation.
+- Functional safety monitoring.
+
+---
+
+#### 17. Common Watchdog Implementation Mistakes
+
+##### A. Refreshing the watchdog inside a timer interrupt
+
+```c
+void TIM_IRQHandler(void)
+{
+    Watchdog_Refresh();
+}
+```
+
+Even if the main application hangs, the timer interrupt may continue refreshing the watchdog.
+
+##### B. Refreshing without checking system health
+
+```c
+while (1)
+{
+    Watchdog_Refresh();
+}
+```
+
+This may hide software execution failures.
+
+##### C. Configuring an extremely short timeout
+
+Normal execution delays may cause unnecessary watchdog resets.
+
+##### D. Configuring an extremely long timeout
+
+The system may fail to detect a hazardous malfunction within the required safety interval.
+
+##### E. Performing repeated resets without recovery handling
+
+If the same software fault occurs after every restart, the ECU may enter a continuous reset loop.
+
+A production system should implement appropriate fault logging, reset counters, degraded operation and safe-state handling.
+
+---
+
+#### 18. Role of Watchdogs in ISO 26262 Functional Safety
+
+Watchdogs contribute to the detection of faults that could violate automotive safety goals.
+
+| Fault | Possible Detection Mechanism |
+|---|---|
+| CPU hang | Internal or external watchdog |
+| Main clock failure | Independently clocked watchdog |
+| Infinite loop | Watchdog with suitable supervision |
+| Early execution | Windowed watchdog |
+| Task deadlock | Alive supervision |
+| Incorrect execution sequence | Logical supervision |
+| Excessive execution time | Deadline supervision |
+| Incorrect watchdog response | Question-and-answer watchdog |
+| MCU hardware failure | Independent external watchdog |
+
+A watchdog alone does not guarantee ASIL compliance. Its diagnostic coverage, independence, fault reaction time and integration into the overall safety architecture must be evaluated.
+
+---
+
+#### Short Interview Answer
+
+An automotive watchdog is a monitoring mechanism that detects abnormal software execution and triggers a reset or safety response when the ECU fails to service it correctly.
+
+- **Internal Watchdog:** Integrated inside the MCU and generally used to detect software hangs and execution failures.
+- **External Watchdog:** A separate hardware IC or PMIC that provides greater independence from MCU failures.
+- **Windowed Watchdog:** Detects both early and late watchdog refreshes.
+- **Question-and-Answer Watchdog:** Verifies the correctness and timing of a challenge-response sequence.
+
+In AUTOSAR, the Watchdog Manager (WdgM) supports Alive, Deadline and Logical supervision to monitor software execution.
+
+The watchdog timeout and recovery mechanism must be designed to satisfy the system's Fault Tolerant Time Interval (FTTI).
