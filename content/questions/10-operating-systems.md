@@ -1266,8 +1266,13 @@ The bottom row tracks the sensor thread. When the sample arrives, that thread be
 
 ### What is the difference between fork() and clone()? {M}
 
-fork creates a child with a logically separate address space using copy-on-write. clone allows selective sharing of memory, files and other resources.
+`fork()` creates a child process with its own virtual address space. Linux normally uses **copy-on-write** for private writable pages. Parent and child initially share physical pages, and a write can trigger a private copy.
 
+Linux `clone()` lets the caller choose which resources to share. `CLONE_VM` shares the address space and `CLONE_FILES` shares the file descriptor table.
+
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 210" style="display:block;width:100%;height:auto" role="img" aria-label="Private variable x starts at 5. fork(), clone with CLONE_VM. Child writes x = 9, Child writes x = 9. Parent reads 5, Parent reads 9"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">Private variable x starts at 5</text><rect x="5" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="86">fork()</text><rect x="305" y="57" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="86">clone with CLONE_VM</text><rect x="5" y="109" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="150" y="138">Child writes x = 9</text><rect x="305" y="109" width="290" height="44" rx="7" fill="#e1ebfc"/><text x="450" y="138">Child writes x = 9</text><rect x="5" y="161" width="290" height="44" rx="7" fill="#b4f1df"/><text x="150" y="190">Parent reads 5</text><rect x="305" y="161" width="290" height="44" rx="7" fill="#b4f1df"/><text x="450" y="190">Parent reads 9</text></g></svg></div>
+
+Here the parent waits for the child to finish before reading `x`. Sharing memory alone does not put both tasks in the same thread group. That requires `CLONE_THREAD` and its prerequisite flags.
 
 ### What do wait() and exit() do? {M}
 
