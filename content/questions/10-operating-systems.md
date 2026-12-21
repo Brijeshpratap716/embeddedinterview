@@ -1308,8 +1308,13 @@ Over time A receives roughly `1024 ÷ (1024 + 335) ≈ 75%` of the CPU and B rec
 
 ### What is starvation? {M}
 
-A task is repeatedly denied a needed resource or CPU time because other tasks keep winning access.
+**Starvation** occurs when a task waits indefinitely for CPU time or another resource because other tasks repeatedly get it first. The system can look busy and healthy while that task makes no progress.
 
+Suppose a single-core scheduler always picks the highest-priority ready task. A low-priority logger is ready, but high-priority work never runs out.
+
+<div style="max-width:600px;margin:1em auto"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 158" style="display:block;width:100%;height:auto" role="img" aria-label="CPU dispatches  →. High A, High B, High A, High B. Logger waits, Waits, Waits, Waits"><g font-family="sans-serif" font-size="18" font-weight="600" text-anchor="middle" fill="#122947"><rect x="5" y="5" width="590" height="44" rx="7" fill="#e1ebfc"/><text x="300" y="34">CPU dispatches  →</text><rect x="5" y="57" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="75" y="86">High A</text><rect x="155" y="57" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="225" y="86">High B</text><rect x="305" y="57" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="375" y="86">High A</text><rect x="455" y="57" width="140" height="44" rx="7" fill="#e1ebfc"/><text x="525" y="86">High B</text><rect x="5" y="109" width="140" height="44" rx="7" fill="#b4f1df"/><text x="75" y="138">Logger waits</text><rect x="155" y="109" width="140" height="44" rx="7" fill="#b4f1df"/><text x="225" y="138">Waits</text><rect x="305" y="109" width="140" height="44" rx="7" fill="#b4f1df"/><text x="375" y="138">Waits</text><rect x="455" y="109" width="140" height="44" rx="7" fill="#b4f1df"/><text x="525" y="138">Waits</text></g></svg></div>
+
+If the high-priority tasks block, the logger gets a chance to run. A scheduler can also use **aging**, gradually raising a waiting task’s priority, or reserve a time budget for background work.
 
 ### What is priority inversion? {M}
 
