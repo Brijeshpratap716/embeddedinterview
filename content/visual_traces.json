@@ -19213,5 +19213,173 @@
         }
       ]
     }
+  ],
+  "frequent-transactions": [
+    {
+      "note": "Read the amounts.",
+      "lanes": [
+        {
+          "kind": "a",
+          "label": "Input",
+          "values": [
+            "4",
+            "5",
+            "6",
+            "5",
+            "4",
+            "3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Count each amount in the original input.",
+      "lanes": [
+        {
+          "kind": "a",
+          "label": "Frequency",
+          "values": [
+            "2",
+            "2",
+            "*1",
+            "2",
+            "2",
+            "*1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Put the two singletons first in numeric order.",
+      "lanes": [
+        {
+          "kind": "a",
+          "label": "Sorted",
+          "values": [
+            "+3",
+            "+6",
+            "4",
+            "4",
+            "5",
+            "5"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Break the frequency tie by placing 4 before 5.",
+      "lanes": [
+        {
+          "kind": "a",
+          "label": "Result",
+          "values": [
+            "3",
+            "6",
+            "+4",
+            "+4",
+            "+5",
+            "+5"
+          ]
+        }
+      ]
+    }
+  ],
+  "shift-array": [
+    {
+      "note": "Save the first value, 1.",
+      "lanes": [
+        {
+          "kind": "a",
+          "label": "Input",
+          "values": [
+            "*1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Copy indices 1 through 4 one slot left.",
+      "lanes": [
+        {
+          "kind": "a",
+          "label": "Shift",
+          "values": [
+            "2",
+            "3",
+            "4",
+            "5",
+            "_"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Write 1 at the end and print.",
+      "lanes": [
+        {
+          "kind": "a",
+          "label": "Row 1",
+          "values": [
+            "2",
+            "3",
+            "4",
+            "5",
+            "+1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Move 2 to the end.",
+      "lanes": [
+        {
+          "kind": "a",
+          "label": "Row 2",
+          "values": [
+            "3",
+            "4",
+            "5",
+            "1",
+            "+2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Move 3 to the end.",
+      "lanes": [
+        {
+          "kind": "a",
+          "label": "Row 3",
+          "values": [
+            "4",
+            "5",
+            "1",
+            "2",
+            "+3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Move 4 to the end.",
+      "lanes": [
+        {
+          "kind": "a",
+          "label": "Row 4",
+          "values": [
+            "5",
+            "1",
+            "2",
+            "3",
+            "+4"
+          ]
+        }
+      ]
+    }
   ]
 }

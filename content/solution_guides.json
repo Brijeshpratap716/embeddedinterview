@@ -3383,5 +3383,32 @@
       "Eighth shift: bit 7 set, so (crc << 1) ^ 0x07 = 0x07."
     ],
     "complexity": "O(8n) time bitwise (O(n) with a 256-byte table), O(1) space"
+  },
+  "frequent-transactions": {
+    "steps": [
+      "Count occurrences using each amount as an index.",
+      "Sort by count, breaking ties by numeric value.",
+      "Clear the counts used by this input and return all n elements."
+    ],
+    "example": "[4, 5, 6, 5, 4, 3] becomes [3, 6, 4, 4, 5, 5].",
+    "dryrun": [
+      "3 and 6 occur once. Put 3 before 6.",
+      "4 and 5 occur twice. Both copies of 4 precede both copies of 5."
+    ],
+    "complexity": "Counting and cleanup take O(n). Sorting typically takes O(n log n) with qsort. The table uses O(U) space for U possible amounts, plus the library sort workspace."
+  },
+  "shift-array": {
+    "steps": [
+      "Acquire the semaphore before reading the first element.",
+      "Save that element, shift indices 1 through n−1 left and put the saved value last.",
+      "Print the row before releasing the semaphore."
+    ],
+    "example": "For [1, 2, 3, 4, 5] and k = 4, the fourth row is [5, 1, 2, 3, 4].",
+    "dryrun": [
+      "Save 1. Copy 2, 3, 4 and 5 one slot left.",
+      "Write 1 in the last slot and print 2 3 4 5 1.",
+      "The next three threads move 2, then 3, then 4 to the end."
+    ],
+    "complexity": "O(nk) time to rotate and print k rows. Each worker uses O(1) local data. The harness keeps k thread handles."
   }
 }

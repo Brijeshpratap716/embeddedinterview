@@ -19318,3 +19318,303 @@ A CRC is the remainder of polynomial division over GF(2), where subtraction is X
 **Time complexity:** O(8n) bitwise; O(n) with the lookup table.
 
 **Space complexity:** O(1) (or 256 bytes for the table).
+
+@@@ frequent-transactions
+title: Frequent Transactions
+difficulty: M
+category: Arrays, Sorting & Searching
+priority: 3
+order: 238
+## Problem
+You are given an array `transactions` of length `n`, where each element represents a transaction amount. Reorder the array according to the following rules:
+
+- Sort the elements in increasing order of their frequency.
+- If two amounts have the same frequency, sort them in increasing order of their value.
+
+Return the reordered list of transaction amounts following these rules.
+
+**Example**
+
+Suppose `n = 6` and `transactions = [4, 5, 6, 5, 4, 3]`.
+
+Output: `[3, 6, 4, 4, 5, 5]`.
+
+**Frequency Map**
+
+- Transactions with values 3 and 6 occur once.
+- Transactions with values 4 and 5 occur twice.
+
+**Sorting the transactions as per the rule**
+
+1. Values with frequency 1 sorted in ascending order: `[3, 6]`.
+2. Values with frequency 2 sorted in ascending order: `[4, 4, 5, 5]`.
+
+**Constraints**
+
+- `1 ≤ n ≤ 2 × 10⁵`
+- `1 ≤ transactions[i] ≤ 10⁶`
+
+**Sample Case 0**
+
+Input: `[3, 1, 2, 2, 4]`
+
+Output: `[1, 3, 4, 2, 2]`
+
+**Sample Case 1**
+
+Input: `[8, 5, 5, 5, 5, 1, 1, 1, 4, 4]`
+
+Output: `[8, 4, 4, 1, 1, 1, 5, 5, 5, 5]`
+
+**Editor instructions**
+
+Set `*result_count` to the number of elements returned. You may reorder the input in place or return a separate array.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int *sortTransactions(int transactions_count, int *transactions, int *result_count)
+{
+    // Write your code here
+    *result_count = 0;
+    return transactions;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+static int matches(int *input, int n, const int *expected)
+{
+    int len = 0;
+    int *out = sortTransactions(n, input, &len);
+    return out && len == n && !memcmp(out, expected, n * sizeof(int));
+}
+int main(void)
+{
+    int a[] = {4,5,6,5,4,3}, x[] = {3,6,4,4,5,5};
+    int b[] = {3,1,2,2,4}, y[] = {1,3,4,2,2};
+    int c[] = {8,5,5,5,5,1,1,1,4,4}, z[] = {8,4,4,1,1,1,5,5,5,5};
+    int d[] = {1000000,1,1000000,1}, w[] = {1,1,1000000,1000000};
+    int e[] = {7};
+    CHECK(matches(a,6,x));
+    CHECK(matches(b,5,y));
+    CHECK(matches(c,10,z));
+    CHECK(matches(d,4,w));
+    CHECK(matches(e,1,e));
+    puts(fails ? "Some tests failed" : "All tests passed");
+    return fails != 0;
+}
+```
+## Hint
+Count each amount once before sorting. Compare counts first, then amounts.
+## Solution
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int freq[1000001];
+
+static int compare(const void *p, const void *q)
+{
+    int x = *(const int *)p, y = *(const int *)q;
+    return freq[x] == freq[y] ? x - y : freq[x] - freq[y];
+}
+
+int *sortTransactions(int transactions_count, int *transactions, int *result_count)
+{
+    int n = transactions_count;
+    for (int i = 0; i < n; ++i)
+        ++freq[transactions[i]];
+    qsort(transactions, n, sizeof *transactions, compare);
+    for (int i = 0; i < n; ++i)
+        freq[transactions[i]] = 0;
+    *result_count = n;
+    return transactions;
+}
+```
+## Explanation
+The largest amount is one million, so a direct lookup table fits in about 4 MB with 32-bit integers. The comparator reads two counts in constant time. Reset only the entries used after each call. Concurrent calls would need separate tables or synchronization.
+
+@@@ shift-array
+title: C: Shift Array
+difficulty: M
+category: Concurrency & RTOS
+priority: 3
+order: 239
+## Problem
+Rotate an array to the left `k` times using a pthread and semaphore.
+
+**Function Description**
+
+Complete the function `rotate_by_one` in the editor below.
+
+The supplied `main` starts `k` threads with the same `struct Array`. Its fields are `n` (array length) and `arr` (the integers). Each thread rotates the array one position to the left and calls `print`. Print one space-separated line after **each** rotation. Return `NULL` from the thread.
+
+**Constraints**
+
+- `1 ≤ n ≤ 100`
+- `1 ≤ k ≤ 13`
+- `1 ≤ arr[i] ≤ 10³`
+
+**Input Format for Custom Testing**
+
+The first line contains two space-separated integers `n` and `k`. The second line contains `n` space-separated integers that represent `arr[n]`.
+
+**Sample Case 0**
+
+Sample Input
+
+```
+5 1
+1 2 3 4 5
+```
+
+Sample Output
+
+```
+2 3 4 5 1
+```
+
+**Sample Case 1**
+
+Sample Input
+
+```
+5 4
+1 2 3 4 5
+```
+
+Sample Output
+
+```
+2 3 4 5 1
+3 4 5 1 2
+4 5 1 2 3
+5 1 2 3 4
+```
+
+The editor runs these cases automatically. The harness initializes `mutex` to 1 and joins all threads.
+## Starter code
+```c
+#include <stdio.h>
+#include <pthread.h>
+#include <semaphore.h>
+#include <unistd.h>
+#include <string.h>
+#include <errno.h>
+
+sem_t mutex;
+struct Array {
+    int n;
+    int arr[1000];
+};
+
+void print(void *arg) {
+    // Your Code Here
+}
+void *rotate_by_one(void *arg) {
+    struct Array *ar = (struct Array *)arg;
+    // Your Code Here
+    print(ar);
+    return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+static int run_case(struct Array obj, int k)
+{
+    struct Array original = obj;
+    pthread_t threads[13];
+    FILE *fp = tmpfile();
+    if (!fp) return 0;
+    fflush(stdout);
+    int fd = dup(1);
+    if (fd < 0 || dup2(fileno(fp), 1) < 0) {
+        if (fd >= 0) close(fd);
+        fclose(fp);
+        return 0;
+    }
+    int count = 0;
+    while (count < k && !pthread_create(&threads[count], NULL, rotate_by_one, &obj))
+        ++count;
+    for (int i = 0; i < count; ++i) pthread_join(threads[i], NULL);
+    fflush(stdout);
+    dup2(fd, 1);
+    close(fd);
+    rewind(fp);
+    int n = original.n, ok = count == k && obj.n == n;
+    char line[1024];
+    for (int r = 1; r <= k && ok; ++r) {
+        if (!fgets(line, sizeof line, fp)) { ok = 0; break; }
+        char *p = line;
+        for (int i = 0; i < n; ++i) {
+            int value, used;
+            if (sscanf(p, "%d%n", &value, &used) != 1 ||
+                value != original.arr[(i+r)%n]) { ok = 0; break; }
+            p += used;
+        }
+        if (p[strspn(p, " \r\t\n")]) ok = 0;
+    }
+    if (fgetc(fp) != EOF) ok = 0;
+    fclose(fp);
+    for (int i = 0; i < n; ++i)
+        if (obj.arr[i] != original.arr[(i+k)%n]) ok = 0;
+    return ok;
+}
+int main(void)
+{
+    if (sem_init(&mutex, 0, 1)) return 1;
+    struct Array a = {5,{1,2,3,4,5}}, b = {1,{1000}}, c = {3,{7,12,7}};
+    CHECK(run_case(a,1));
+    CHECK(run_case(a,4));
+    CHECK(run_case(b,2));
+    CHECK(run_case(c,13));
+    sem_destroy(&mutex);
+    puts(fails ? "Some tests failed" : "All tests passed");
+    return fails != 0;
+}
+```
+## Hint
+Save the first value. Which index can you safely copy to index zero? Keep printing inside the critical section.
+## Solution
+```c
+#include <stdio.h>
+#include <pthread.h>
+#include <semaphore.h>
+#include <unistd.h>
+#include <string.h>
+#include <errno.h>
+
+sem_t mutex;
+struct Array {
+    int n;
+    int arr[1000];
+};
+
+void print(void *arg)
+{
+    struct Array *ar = (struct Array *)arg;
+    for (int i = 0; i < ar->n; ++i)
+        printf("%d%c", ar->arr[i], i+1 == ar->n ? '\n' : ' ');
+}
+
+void *rotate_by_one(void *arg)
+{
+    struct Array *ar = (struct Array *)arg;
+    while (sem_wait(&mutex) != 0)
+        if (errno != EINTR) return NULL;
+    int *a = ar->arr, first = a[0];
+    for (int i = 1; i < ar->n; ++i)
+        a[i-1] = a[i];
+    a[ar->n-1] = first;
+    print(ar);
+    sem_post(&mutex);
+    return NULL;
+}
+```
+## Explanation
+A thread that releases the semaphore before printing can be overtaken by the next thread. Holding it until the newline ensures that every line shows exactly one completed rotation. For a single element the loop skips all copies and writes the saved value back.

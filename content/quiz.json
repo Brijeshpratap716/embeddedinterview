@@ -898,5 +898,101 @@
   ],
   "a": 1,
   "e": "An MPU (memory protection unit) only enforces access permissions — read/write/execute, privileged/unprivileged, cacheability — on a small number of physical address regions; addresses are not translated. An MMU provides virtual memory: per-process address spaces, page-based translation, demand paging. Cortex-M and Cortex-R use MPUs (for stack guards and task isolation), Cortex-A uses MMUs (needed for Linux)."
+ },
+ {
+  "cat": "OS Concepts",
+  "q": "Which of the following is the biggest challenge in the cache memory design?",
+  "o": [
+   "coherency",
+   "memory access",
+   "size",
+   "delay"
+  ],
+  "a": 0,
+  "e": "In a multicore system, two cores can cache the same address. When one writes to it, the coherence protocol must keep the other from using stale data. The main design challenge depends on the architecture."
+ },
+ {
+  "cat": "OS Concepts",
+  "q": "Which task method allows a currently running task to be stopped by a higher priority task?",
+  "o": [
+   "scheduling algorithm",
+   "time slice",
+   "cooperative multitasking",
+   "pre-emption"
+  ],
+  "a": 3,
+  "e": "A higher-priority task that becomes ready can pre-empt the running task before its time slice ends. A cooperative task must yield or block first."
+ },
+ {
+  "cat": "OS Concepts",
+  "q": "What will happen if a non-recursive mutex is locked more than once?",
+  "o": [
+   "Starvation",
+   "Deadlock",
+   "Aging",
+   "Signaling"
+  ],
+  "a": 1,
+  "e": "With a normal blocking mutex, the same thread waits for a lock that only it can release. An error-checking mutex can report EDEADLK instead."
+ },
+ {
+  "cat": "OS Concepts",
+  "q": "Which one of the following can not be scheduled by the kernel?",
+  "o": [
+   "kernel level thread",
+   "user level thread",
+   "process",
+   "none of the mentioned"
+  ],
+  "a": 1,
+  "e": "A purely user-level thread is visible only to its runtime. The kernel schedules the underlying execution context. Linux pthreads normally have a one-to-one kernel mapping."
+ },
+ {
+  "cat": "OS Concepts",
+  "q": "Memory management technique in which system stores and retrieves data from secondary storage for use in main memory is called?",
+  "o": [
+   "fragmentation",
+   "paging",
+   "mapping",
+   "none of the mentioned"
+  ],
+  "a": 1,
+  "e": "Paging divides memory into fixed-size units. The OS can bring a page from backing storage into a RAM frame when needed."
+ },
+ {
+  "cat": "OS Concepts",
+  "q": "Priority inversion is solved by use of",
+  "o": [
+   "two phase lock protocol",
+   "time protocol",
+   "priority inheritance protocol",
+   "all of the mentioned"
+  ],
+  "a": 2,
+  "e": "The lock holder temporarily inherits the priority of a higher-priority waiter. This keeps unrelated medium-priority tasks from delaying the release."
+ },
+ {
+  "cat": "OS Concepts",
+  "q": "When a process begins execution with no pages in memory?",
+  "o": [
+   "process execution becomes impossible",
+   "a page fault occurs for every page brought into memory",
+   "process causes system crash",
+   "none of the mentioned"
+  ],
+  "a": 1,
+  "e": "With pure demand paging, even the first instruction fetch faults. Each first access to an absent page triggers a fault so the OS can supply it."
+ },
+ {
+  "cat": "OS Concepts",
+  "q": "In most cases, if a process is sent a signal while it is executing a system call",
+  "o": [
+   "the system call will continue execution and the signal will be ignored completely",
+   "the system call is interrupted by the signal, and the signal handler comes in",
+   "the signal has no effect until the system call completes",
+   "none of the mentioned"
+  ],
+  "a": 2,
+  "e": "For a short, nonblocking system call, a pending handler normally runs on return to user space. An interruptible blocking call may instead return EINTR or restart after the handler."
  }
 ]
