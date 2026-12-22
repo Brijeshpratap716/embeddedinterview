@@ -1,6 +1,13 @@
-.home-hero{min-height:calc(100svh - 58px);display:grid;align-items:center}
-.home-hero .home-hero-grid{width:100%;max-width:1340px;grid-template-columns:1fr 1.06fr;gap:3.6%;align-items:center}
-.home-hero h1{font-size:clamp(36px,3.6vw,52px)}
+.home-hero{padding:40px 0}
+.home-hero .home-hero-grid{width:100%;max-width:1460px;grid-template-columns:minmax(0,1fr) minmax(0,1.14fr);gap:3.6%;align-items:center}
+.home-hero h1{font-size:clamp(36px,4.2vw,60px);text-wrap:balance}
+.home-hero h1 span{display:block}
+.home-entry-wrap{max-width:1460px}
+@media(min-width:961px){
+  .home-hero .home-actions{grid-template-columns:1fr 1fr 1.15fr}
+  .home-hero .home-intro{font-size:clamp(16px,1.2vw,18px);line-height:1.6}
+  .home-hero .home-metrics span{font-size:13px}
+}
 .tour,#viewer{border-radius:17px;border:1px solid #44716d;overflow:hidden;box-shadow:0 26px 62px #020b1666;background:#0c1925;color:#f8fafc;min-width:0}
 .tour{container-type:inline-size}
 .tourtop,.viewTop,.tourControls,.steps,.resultTop,.bars span{display:flex;align-items:center}
