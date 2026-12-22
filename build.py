@@ -748,9 +748,9 @@ def build_home(topics, problems, articles, nquiz):
 <section class="home-hero">
   <div class="wrap home-hero-grid">
     <div class="home-hero-copy">
-      <p class="home-kicker"><span class="home-live"></span> FREE EMBEDDED SYSTEMS INTERVIEW PREPARATION</p>
-      <h1>Master Embedded <span>Systems Interviews</span></h1>
-      <p class="home-intro">Explore embedded interview questions on C, ARM, RTOS and Linux drivers. Practice C/C++ with AI code review or try a free 5- or 10-minute AI mock interview without signing up.</p>
+      <p class="home-kicker"><span class="home-live"></span> FREE INTERVIEW PREPARATION</p>
+      <h1>Embedded Systems <span>Interview Questions</span></h1>
+      <p class="home-intro">Review {total:,} questions and answers on Embedded C, ARM, RTOS and Linux device drivers. Solve C/C++ problems with AI code review or take a free 5- or 10-minute AI mock interview without signing up.</p>
       <div class="home-actions">
         <a class="home-primary" href="{url('questions/')}">Browse questions <span aria-hidden="true">→</span></a>
         <a class="home-secondary" href="{url('problems/')}"><span aria-hidden="true">&lt;/&gt;</span> Practice C/C++</a>
