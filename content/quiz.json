@@ -994,5 +994,114 @@
   ],
   "a": 2,
   "e": "For a short, nonblocking system call, a pending handler normally runs on return to user space. An interruptible blocking call may instead return EINTR or restart after the handler."
+ },
+ {
+  "cat": "C Programming",
+  "q": "True or false: Variable names in C are case-sensitive.",
+  "o": [
+   "True",
+   "False"
+  ],
+  "a": 0,
+  "e": "C identifiers are case-sensitive: `count`, `Count`, and `COUNT` are three different names."
+ },
+ {
+  "cat": "C Programming",
+  "q": "Which development methodology follows test-driven development (TDD)?",
+  "o": [
+   "Methodology #1: Write tests for F, confirm they fail, implement F, then confirm they pass",
+   "Methodology #2: Implement F, write tests for F, then confirm they pass"
+  ],
+  "a": 0,
+  "e": "Methodology #1 is test-driven development: write a failing test first (red), implement the functionality to pass it (green), then refactor as needed. Writing the tests first helps clarify the expected behavior."
+ },
+ {
+  "cat": "C Programming",
+  "q": "In C, what is the value of `x` after `int x = 5 % 2;`?",
+  "o": [
+   "2",
+   "3",
+   "5",
+   "0",
+   "1",
+   "10"
+  ],
+  "a": 4,
+  "e": "The modulo operator `%` returns the remainder of integer division. 5 divided by 2 leaves a remainder of 1."
+ },
+ {
+  "cat": "C Programming",
+  "q": "What is the value of `i3` in `int i1 = 5; int i2 = 2; int i3 = i1 / i2;`?",
+  "o": [
+   "2",
+   "0",
+   "3",
+   "2.5"
+  ],
+  "a": 0,
+  "e": "Both operands are integers, so integer division truncates toward zero. `5 / 2` evaluates to `2`, not `2.5`."
+ },
+ {
+  "cat": "C Programming",
+  "q": "Which C library function dynamically allocates memory?",
+  "o": [
+   "malloc",
+   "free",
+   "printf",
+   "strlen"
+  ],
+  "a": 0,
+  "e": "`malloc(size)` allocates an uninitialized block of the requested size and returns a pointer (or NULL on failure). Release successfully allocated memory with `free()`."
+ },
+ {
+  "cat": "C Programming",
+  "q": "Given `typedef struct { char var1; int var2; int var3; } myStruct;` and `sizeof(int) == 4`, what is `sizeof(myStruct)`?",
+  "o": [
+   "12",
+   "3",
+   "8",
+   "9",
+   "4",
+   "It depends on the architecture and/or compiler"
+  ],
+  "a": 5,
+  "e": "Member alignment and padding depend on the C implementation and ABI. With typical 4-byte `int` alignment, the structure occupies 12 bytes: 1 for the char, 3 padding bytes, and 8 for two ints. A packed layout can occupy 9 bytes."
+ },
+ {
+  "cat": "C Programming",
+  "q": "Which return value from `main()` indicates successful completion of a C program?",
+  "o": [
+   "Programs do not return a value",
+   "1",
+   "-1",
+   "0"
+  ],
+  "a": 3,
+  "e": "`return 0;` from `main()` signals successful termination. Reaching the end of `main()` is also equivalent to returning zero in standard hosted C."
+ },
+ {
+  "cat": "C Programming",
+  "q": "What is printed by `int foo(){ static int i = 1; i++; return i; } int main(void){ int value; value = foo(); value = foo(); printf(\"%d\", value); }`?",
+  "o": [
+   "0",
+   "1",
+   "2",
+   "3",
+   "4"
+  ],
+  "a": 3,
+  "e": "The static local `i` is initialized only once and retains its value. The first call returns 2; the second returns 3, so the final `printf` prints 3."
+ },
+ {
+  "cat": "C Programming",
+  "q": "The `addDrama` rule adds one `!` to each original consecutive group of `!`, then converts each `.` to `!`. What is the result for `Roses are red. Oranges are orange! Yeah!!!`?",
+  "o": [
+   "Roses are red! Oranges are orange!! Yeah!!!!",
+   "Roses are red!! Oranges are orange!! Yeah!!!!",
+   "Roses are red! Oranges are orange! Yeah!!!",
+   "Roses are red!! Oranges are orange!!! Yeah!!!!!"
+  ],
+  "a": 0,
+  "e": "First, the existing `!` after `orange` becomes `!!`, and the existing `!!!` after `Yeah` becomes `!!!!`. Only then is the period after `red` converted to one `!`. New exclamation marks from periods are not doubled."
  }
 ]
