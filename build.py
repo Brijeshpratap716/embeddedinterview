@@ -749,10 +749,10 @@ def build_home(topics, problems, articles, nquiz):
   <div class="wrap home-hero-grid">
     <div class="home-hero-copy">
       <p class="home-kicker"><span class="home-live"></span> FREE EMBEDDED SYSTEMS INTERVIEW PREPARATION</p>
-      <h1>Embedded systems interview questions, <span>coding practice, AI code review and AI mock interviews.</span></h1>
-      <p class="home-intro">Prepare with {total:,} embedded interview questions and answers, {len(problems)} interactive C/C++ coding problems, company interview guides, AI-powered code evaluation and free 5- or 10-minute AI mock interviews without registration. Learn Embedded C, ARM, RTOS and Linux device drivers for fresher and experienced roles.</p>
+      <h1>Master Embedded <span>Systems Interviews</span></h1>
+      <p class="home-intro">Explore embedded interview questions on C, ARM, RTOS and Linux drivers. Practice C/C++ with AI code review or try a free 5- or 10-minute AI mock interview without signing up.</p>
       <div class="home-actions">
-        <a class="home-primary" href="{url('questions/')}">Embedded interview questions <span aria-hidden="true">→</span></a>
+        <a class="home-primary" href="{url('questions/')}">Browse questions <span aria-hidden="true">→</span></a>
         <a class="home-secondary" href="{url('problems/')}"><span aria-hidden="true">&lt;/&gt;</span> Practice C/C++</a>
         <a class="home-ai-primary" href="{url('mock-interview/')}">Free AI Mock Interview <span aria-hidden="true">→</span></a>
       </div>
