@@ -40,6 +40,47 @@ class PublicInterviewTests(unittest.TestCase):
         return self.client.post("/interview/start", headers=headers or {},
             json=dict(duration=duration, domain=self.domain, consent=True, **extra))
 
+    def test_interview_transcription(self):
+        import httpx, io, wave
+        url = "/interview/transcribe"
+        pcm = b"\x10\x00" * 16000
+        token = self.start(5, ai_audio=True).json()["token"]
+        headers = {"Content-Type": "application/octet-stream", "Authorization": "Bearer " + token}
+        def send(data=pcm):
+            return self.client.post(url, content=data, headers=headers)
+        self.assertEqual(self.client.post(url, content=pcm).status_code, 401)
+        self.assertEqual(send(b"bad").status_code, 422)
+        self.assertEqual(send(bytes(32000)).status_code, 422)
+        self.assertEqual(send(pcm * 121).status_code, 413)
+        response = httpx.Response(200, request=httpx.Request("POST", "https://api.openai.com"),
+                                  json={"text": "Use a mutex."})
+        with patch.object(main, "STT_DAILY", 1), patch.object(httpx, "AsyncClient") as mock_client:
+            post = mock_client.return_value.__aenter__.return_value.post
+            post.return_value = response
+            self.assertEqual(send().json(), {"text": "Use a mutex."})
+            args = post.call_args.kwargs
+            self.assertEqual(args["data"]["model"], main.STT_MODEL)
+            for term in "mutex semaphore spinlock volatile ISR IRQ DMA MMU IOMMU IOCTL UART SPI I2C Cortex-A RTOS".split() + ["context switching"]:
+                self.assertIn(term, args["data"]["prompt"])
+            with wave.open(io.BytesIO(args["files"]["file"][1])) as audio:
+                self.assertEqual((audio.getframerate(), audio.getnchannels(), audio.getsampwidth()), (16000, 1, 2))
+                self.assertEqual(audio.readframes(16000), pcm)
+            self.assertEqual(send().status_code, 429)
+            post.assert_awaited_once()
+        self.assertFalse(main.sessions[token]["transcribing"])
+
+    def test_transcription_requires_opt_in_and_recovers_from_provider_failure(self):
+        import httpx
+        def send(token):
+            return self.client.post("/interview/transcribe", content=b"aa" * 16000, headers={
+                "Authorization": "Bearer " + token, "Content-Type": "application/octet-stream"})
+        self.assertEqual(send(self.start(5).json()["token"]).status_code, 503)
+        token = self.start(5, ai_audio=True).json()["token"]
+        with patch.object(main, "transcribe_pcm", side_effect=httpx.ReadTimeout("offline")):
+            self.assertEqual(send(token).status_code, 502)
+        self.assertFalse(main.sessions[token]["transcribing"])
+        self.assertFalse(main.sessions[token]["busy"])
+
     def test_resume_is_optional_and_project_evidence_is_isolated(self):
         import base64
         import json

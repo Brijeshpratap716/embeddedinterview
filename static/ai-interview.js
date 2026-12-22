@@ -62,6 +62,7 @@
   // Load the device's available voices early; some browsers populate these asynchronously.
   synth?.getVoices();
   function stopSpeech(){
+    cancelCapture();
     ++voiceRun;
     if(voiceRequest){voiceRequest.abort();voiceRequest=null;}
     if(voiceAudio){voiceAudio.pause();voiceAudio.removeAttribute("src");voiceAudio.load();voiceAudio=null;}
@@ -121,7 +122,13 @@
       browserSpeak(text,run);
     }
   }
-  function controls(){ $("next").disabled=busy||ended||awaitingMode;$("explain").disabled=busy||ended||awaitingMode;$("theory").disabled=$("coding").disabled=busy||ended;$("end").disabled=busy;$("discard").disabled=busy;$("mic").disabled=busy||ended||!Speech;$("repeat").disabled=busy||ended; }
+  function controls(){
+    const locked=busy||ended||!!capture;
+    $("next").disabled=$("explain").disabled=locked||awaitingMode;
+    $("theory").disabled=$("coding").disabled=$("repeat").disabled=locked;
+    $("end").disabled=$("discard").disabled=busy;
+    $("mic").disabled=locked||awaitingMode||!(aiAudio||Speech);
+  }
   function renderQuestion(q){voiceCache.clear();$("voice").textContent="Your turn";$("clarification").hidden=true;$("clarification").textContent="";question=q; $("question").textContent=q;transcript.push("Interviewer: "+q);renderTranscript();speak();}
   function clock(seconds){return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,"0")).join(":");}
   function tick(){
@@ -218,14 +225,15 @@
     sayStatus(f ? "Reading your resume and preparing questions…" : "Preparing your first question…");
     try{
       const encoded=f ? await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(f);}) : "";
-      const result=await post("/interview/start",{domain:selected,practice_id:account?"":guestPracticeId(),experience:$("experience")?.value || "auto",company:company.value,resume:encoded,filename:f ? f.name : "",role:$("role").value,jd:$("jd").value,duration:Number($("duration").value),invite:$("invite").value,consent:$("consent").checked},account);
+      const result=await post("/interview/start",{domain:selected,ai_audio:canRecord&&!$("browser-only").checked,practice_id:account?"":guestPracticeId(),experience:$("experience")?.value || "auto",company:company.value,resume:encoded,filename:f ? f.name : "",role:$("role").value,jd:$("jd").value,duration:Number($("duration").value),invite:$("invite").value,consent:$("consent").checked},account);
       $("active-domain").textContent=[$("role").value,topic].filter(Boolean).join(" · ");
       $("report-domain").textContent=topic;
       codingRound=result.coding_round??["mixed","embedded-c","coding"].includes(selected);
+      aiAudio=canRecord&&result.ai_audio===true&&!$("browser-only").checked;
       total=result.seconds;token=result.token;deadline=Date.now()+result.seconds*1000;transcript=[];ended=false;
       $("setup").hidden=true;meeting(true);$("resume").value=$("invite").value="";
       $("answer").value="";renderQuestion(result.question);
-      sayStatus(Speech?"Speak or type your answer. Submit when you are done.":"Voice recognition unavailable in this browser. Type your answers.");
+      sayStatus((aiAudio||Speech)?"Speak or type your answer. Submit when you are done.":"Voice recognition unavailable in this browser. Type your answers.");
       timer=setInterval(tick,500);tick();
     }catch(err){sayStatus(err.message||"Could not start.");$("start").disabled=false;refreshQuota();}
     finally{domain.disabled=company.disabled=false;busy=false;controls();updateAccess();}
@@ -336,21 +344,138 @@
     };
     try{
       r.start();$("stop").disabled=false;micState(true);
-      sayStatus("Listening with embedded terminology. Stop when finished, check the text, then submit.");
+      sayStatus("Listening with browser recognition. Stop when finished, check the text, then submit.");
     }catch{
       recognition=null;
       if(biased&&!received){phraseBiasUnavailable=true;startRecognition(false);return;}
       $("stop").disabled=true;micState(false);sayStatus("Microphone unavailable. Type your answer instead.");
     }
   }
+  // Only capture while the candidate explicitly records an answer.
+  const AudioInput=window.AudioContext||window.webkitAudioContext;
+  const canRecord=!!(AudioInput && window.AudioWorkletNode && navigator.mediaDevices?.getUserMedia);
+  const workletURL=new URL("interview-pcm.js",document.currentScript.src);
+  let aiAudio=false, capture=null;
+  if(!canRecord)$("browser-only").disabled=true;
+
+  function releaseInput(c){
+    clearTimeout(c.limit);
+    clearTimeout(c.flush);
+    c.stream?.getTracks().forEach(t=>t.stop());
+    c.node?.disconnect();
+    c.node?.port.close();
+    if(c.ctx && c.ctx.state!=="closed")c.ctx.close().catch(()=>{});
+    micState(false);
+    $("stop").disabled=true;
+  }
+  function cancelCapture(){
+    if(!capture)return;
+    const c=capture;
+    capture=null;
+    c.abort.abort();
+    releaseInput(c);
+    controls();
+  }
+  function fallback(c,setup=false){
+    if(capture!==c)return;
+    cancelCapture();
+    aiAudio=false;
+    controls();
+    if(ended||busy)return;
+    if(Speech && setup)startRecognition();
+    else sayStatus(Speech
+      ?"AI transcription unavailable. Tap Speak answer to repeat using browser recognition, or type."
+      :"Voice input unavailable. Please type your answer.");
+  }
+  async function sendRecording(c){
+    if(capture!==c||c.sending)return;
+    c.sending=true;
+    releaseInput(c);
+    const audio=new Blob(c.blocks,{type:"application/octet-stream"});
+    c.blocks=[];
+    const timeout=setTimeout(()=>c.abort.abort(),32000);
+    try{
+      if(audio.size<16000||!c.audible){
+        sayStatus("No speech detected. Tap Speak answer and try again.");
+        return;
+      }
+      sayStatus("Transcribing your answer…");
+      const r=await fetch(api+"/interview/transcribe",{method:"POST",cache:"no-store",
+        headers:{Authorization:"Bearer "+token,"Content-Type":audio.type},body:audio,signal:c.abort.signal});
+      if(capture!==c)return;
+      if(r.status===422){sayStatus("No speech detected. Please try again.");return;}
+      if(!r.ok)throw Error();
+      const result=await r.json();
+      if(capture!==c)return;
+      if(typeof result.text!=="string"||!result.text.trim())throw Error();
+      const field=$("answer");
+      const combined=(field.value+" "+result.text).trim();
+      field.value=combined.slice(0,6000);
+      sayStatus(combined.length>6000?"Transcript trimmed to 6,000 characters. Check before submitting."
+        :"Review the transcript, edit if needed, then submit.");
+    }catch{fallback(c);}
+    finally{
+      clearTimeout(timeout);
+      if(capture===c){capture=null;controls();}
+    }
+  }
+  function stopRecording(){
+    const c=capture;
+    if(!c||c.stopping||c.sending)return;
+    if(!c.node){cancelCapture();sayStatus("Recording cancelled.");return;}
+    c.stopping=true;
+    $("stop").disabled=true;
+    c.node.port.postMessage("flush");
+    c.flush=setTimeout(()=>sendRecording(c),300);
+  }
+  async function recordAnswer(){
+    const c={abort:new AbortController(),blocks:[],samples:0};
+    capture=c;
+    controls();
+    $("stop").disabled=false;
+    sayStatus("Waiting for microphone access…");
+    try{
+      c.ctx=new AudioInput({sampleRate:16000});
+      await c.ctx.resume();
+      if(capture!==c)return;
+      await c.ctx.audioWorklet.addModule(workletURL.href);
+      if(capture!==c)return;
+      const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true}});
+      if(capture!==c){stream.getTracks().forEach(t=>t.stop());return;}
+      c.stream=stream;
+      c.node=new AudioWorkletNode(c.ctx,"interview-pcm",{channelCount:1,channelCountMode:"explicit"});
+      c.node.onprocessorerror=()=>fallback(c);
+      c.node.port.onmessage=({data})=>{
+        if(capture!==c||c.sending)return;
+        if(!data){sendRecording(c);return;}
+        const chunk=data.subarray(0,16000*120-c.samples);
+        if(!c.audible)c.audible=chunk.some(v=>Math.abs(v)>24);
+        c.blocks.push(chunk);
+        c.samples+=chunk.length;
+        if(c.samples>=16000*120)stopRecording();
+      };
+      c.ctx.createMediaStreamSource(stream).connect(c.node).connect(c.ctx.destination);
+      stream.getAudioTracks()[0].onended=()=>{if(capture===c)stopRecording();};
+      c.limit=setTimeout(stopRecording,120000);
+      micState(true);
+      sayStatus("Recording for AI transcription. Press Stop listening when finished (2 min max).");
+    }catch(err){
+      if(capture!==c)return;
+      if(err.name==="NotAllowedError"){
+        cancelCapture();sayStatus("Microphone permission denied. Allow access or type your answer.");
+      }else fallback(c,true);
+    }
+  }
   $("mic").addEventListener("click",()=>{
-    if(!Speech||busy||ended||recognition)return;
-    stopSpeech();startRecognition();
+    if(busy||ended||awaitingMode||recognition||capture)return;
+    stopSpeech();
+    if(aiAudio)recordAnswer();
+    else if(Speech)startRecognition();
   });
-  $("stop").addEventListener("click",()=>recognition?.stop());
+  $("stop").addEventListener("click",()=>capture?stopRecording():recognition?.stop());
   $("repeat").addEventListener("click",()=>speak());
   $("answer-form").addEventListener("submit",async e=>{
-    e.preventDefault();if(busy||ended||awaitingMode)return;const answer=$("answer").value.trim();if(!answer)return;
+    e.preventDefault();if(busy||ended||awaitingMode||capture)return;const answer=$("answer").value.trim();if(!answer)return;
     stopSpeech();busy=true;controls();sayStatus("Reviewing your answer…");
     try{const result=await post("/interview/answer",{answer},true);
       transcript.push("Candidate: "+answer);renderTranscript();$("answer").value="";

@@ -649,7 +649,9 @@ async def start(request: Request):
         raise
     now = time.monotonic()
     sessions[token] = {"candidate": candidate, "context": context, "question_cap": QUESTION_CAPS[duration], "order": order, "tasks": plan.coding_tasks(company), "duration": duration, "mode": None, "started": now, "history": [{**slot, "question": question}], "deadline": now + duration * 60, "busy": False, "attempts": 0, "report_attempts": 0}
+    sessions[token]["ai_audio"] = data.get("ai_audio") is True and bool(STT_DAILY and STT_MODEL)
     return {"token": token, "question": question, "seconds": duration*60,
+            "ai_audio": sessions[token]["ai_audio"],
             "coding_round": domain in plan.CODING_ROUND_DOMAINS}
 
 @app.post("/interview/answer")
@@ -736,6 +738,87 @@ async def explain(request: Request):
 # Voice rendering is isolated from the interview reasoning and never accepts free-form
 # text from the browser. A persistent, separate daily ceiling protects the API budget.
 VOICE_MODEL = "gpt-realtime-2.1-mini"
+# Voice input is independent of interviewer voice synthesis. Accept only mono
+# PCM16 at 16 kHz, so byte counts enforce duration without trusting metadata.
+STT_MODEL = os.getenv("INTERVIEW_STT_MODEL", "gpt-4o-mini-transcribe")
+STT_DAILY = max(0, int(os.getenv("DAILY_TRANSCRIPTION_MINUTES", "100"))) * 60
+PCM_RATE = 16000
+STT_PROMPT = (
+    "Embedded systems interview in English. Technical vocabulary: mutex, semaphore, "
+    "spinlock, volatile, ISR, IRQ, DMA, MMU, IOMMU, IOCTL, UART, SPI, I2C, Cortex-A, "
+    "RTOS, context switching, Cortex-M, ARM, NVIC, FreeRTOS, Zephyr, GPIO, MMIO, "
+    "cache coherency, Linux kernel, device tree, U-Boot, PCIe, QEMU and KVM."
+)
+stt_slots = asyncio.Semaphore(3)
+
+
+def reserve_transcription(session, seconds):
+    # Count attempts as well as successes so retries cannot bypass spend limits.
+    if seconds > STT_DAILY or session.get("audio_seconds", 0) + seconds > session["duration"] * 60:
+        raise HTTPException(429, "Transcription allowance reached.")
+    with reviews.db() as con:
+        cur = con.execute("""INSERT INTO usage VALUES(?, 'interview-stt:seconds', ?)
+            ON CONFLICT(day,owner) DO UPDATE SET calls=calls+excluded.calls
+            WHERE calls+excluded.calls <= ?""", (reviews.today(), seconds, STT_DAILY))
+        if not cur.rowcount:
+            raise HTTPException(429, "Transcription allowance reached.")
+    session["audio_seconds"] = session.get("audio_seconds", 0) + seconds
+
+
+async def transcribe_pcm(pcm):
+    audio = io.BytesIO()
+    with wave.open(audio, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(PCM_RATE)
+        wav.writeframes(pcm)
+    async with httpx.AsyncClient(timeout=22) as client:
+        response = await client.post("https://api.openai.com/v1/audio/transcriptions",
+            headers={"Authorization": "Bearer " + os.environ["OPENAI_API_KEY"]},
+            files={"file": ("answer.wav", audio.getvalue(), "audio/wav")},
+            data={"model": STT_MODEL, "language": "en", "prompt": STT_PROMPT, "response_format": "json"})
+    response.raise_for_status()
+    result = response.json()
+    text = result.get("text") if isinstance(result, dict) else None
+    if not isinstance(text, str) or not text.strip():
+        raise HTTPException(422, "No speech detected.")
+    return text.strip()[:6000]
+
+
+@app.post("/interview/transcribe")
+async def transcribe(request: Request):
+    _, session = get_session(request)
+    if not session.get("ai_audio") or not ready() or not STT_DAILY:
+        raise HTTPException(503, "AI transcription unavailable.")
+    if request.headers.get("content-type") != "application/octet-stream":
+        raise HTTPException(415, "Expected PCM audio.")
+    if session.get("transcribing") or session["busy"] or "answer" in session["history"][-1] or stt_slots.locked():
+        raise HTTPException(409, "Recording unavailable.")
+    if session.get("audio_attempts", 0) >= session["question_cap"] * 3:
+        raise HTTPException(429, "Recording limit reached.")
+    session["transcribing"] = True
+    try:
+        async with stt_slots:
+            async with asyncio.timeout(30):
+                pcm = bytearray()
+                async for chunk in request.stream():
+                    if len(pcm) + len(chunk) > PCM_RATE * 2 * 120:
+                        raise HTTPException(413, "Recording too long.")
+                    pcm.extend(chunk)
+                if len(pcm) < PCM_RATE or len(pcm) % 2 or not any(pcm):
+                    raise HTTPException(422, "No speech detected.")
+                get_session(request)
+                reserve_transcription(session, (len(pcm) + 2 * PCM_RATE - 1) // (2 * PCM_RATE))
+                session["audio_attempts"] = session.get("audio_attempts", 0) + 1
+                return {"text": await transcribe_pcm(pcm)}
+    except (httpx.HTTPError, ValueError, TimeoutError) as exc:
+        logging.warning("Interview transcription failed: %s status=%s", type(exc).__name__,
+                        getattr(getattr(exc, "response", None), "status_code", None))
+        raise HTTPException(502, "AI transcription unavailable.") from None
+    finally:
+        session["transcribing"] = False
+
+
 VOICE_DAILY = max(0, min(1000, int(os.getenv("DAILY_VOICE_REQUESTS", "100"))))
 voice_slots = asyncio.Semaphore(3)
 
