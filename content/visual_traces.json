@@ -19381,5 +19381,409 @@
         }
       ]
     }
+  ],
+  "eliminate-vowels": [
+    {
+      "note": "Scan each word, preserving consonant case.",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "*DeepSeek",
+            "is",
+            "an",
+            "AI",
+            "development",
+            "firm"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "_"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Vowels disappear; keep the spaces separating surviving words.",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "DeepSeek",
+            "is",
+            "an",
+            "*AI",
+            "development",
+            "firm"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "+DpSk",
+            "+s",
+            "+n"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "AI contributes no output. The next surviving words are appended with one separator.",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "DeepSeek",
+            "is",
+            "an",
+            "!AI",
+            "development",
+            "firm"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "+DpSk",
+            "+s",
+            "+n",
+            "+dvlpmnt",
+            "+frm"
+          ]
+        }
+      ]
+    }
+  ],
+  "location-detection": [
+    {
+      "note": "Parse the first IPv4 address into four octets.",
+      "lanes": [
+        {
+          "label": "Address",
+          "kind": "v",
+          "values": [
+            "128.12.34.0"
+          ]
+        },
+        {
+          "label": "Octets",
+          "kind": "a",
+          "values": [
+            "*128",
+            "12",
+            "34",
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "All four octets are valid. First octet 128 maps to region 2.",
+      "lanes": [
+        {
+          "label": "Octets",
+          "kind": "a",
+          "values": [
+            "+128",
+            "+12",
+            "+34",
+            "+0"
+          ]
+        },
+        {
+          "label": "Results",
+          "kind": "a",
+          "values": [
+            "+2",
+            "_"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "The second address contains an invalid octet (258). Return -1 for it.",
+      "lanes": [
+        {
+          "label": "Octets",
+          "kind": "a",
+          "values": [
+            "31",
+            "!258",
+            "90",
+            "11"
+          ]
+        },
+        {
+          "label": "Results",
+          "kind": "a",
+          "values": [
+            "+2",
+            "!-1"
+          ]
+        }
+      ]
+    }
+  ],
+  "smallest-substring-with-words": [
+    {
+      "note": "The window starts at Cisco; India is still missing.",
+      "lanes": [
+        {
+          "label": "Big string",
+          "kind": "a",
+          "values": [
+            "*Cisco",
+            "Systems",
+            "India",
+            "Private",
+            "Limited"
+          ]
+        },
+        {
+          "label": "Still needed",
+          "kind": "v",
+          "values": [
+            "India: 1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Extend through Systems and India. Both targets are now present.",
+      "lanes": [
+        {
+          "label": "Big string",
+          "kind": "a",
+          "values": [
+            "*Cisco",
+            "*Systems",
+            "*India",
+            "Private",
+            "Limited"
+          ]
+        },
+        {
+          "label": "Still needed",
+          "kind": "v",
+          "values": [
+            "0"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Save the window and remove Cisco from the left; the window becomes incomplete.",
+      "lanes": [
+        {
+          "label": "Big string",
+          "kind": "a",
+          "values": [
+            "Cisco",
+            "*Systems",
+            "*India",
+            "Private",
+            "Limited"
+          ]
+        },
+        {
+          "label": "Best substring",
+          "kind": "a",
+          "values": [
+            "+Cisco",
+            "+Systems",
+            "+India"
+          ]
+        },
+        {
+          "label": "Still needed",
+          "kind": "v",
+          "values": [
+            "Cisco: 1"
+          ]
+        }
+      ]
+    }
+  ],
+  "longest-increasing-subsequence": [
+    {
+      "note": "After the first three values, the smallest tails for lengths 1 and 2 are 0 and 1.",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "0",
+            "1",
+            "*0",
+            "3",
+            "2",
+            "3"
+          ]
+        },
+        {
+          "label": "Tails",
+          "kind": "a",
+          "values": [
+            "+0",
+            "+1"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Read 3, extending the current subsequence length.",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "0",
+            "1",
+            "0",
+            "*3",
+            "2",
+            "3"
+          ]
+        },
+        {
+          "label": "Tails",
+          "kind": "a",
+          "values": [
+            "+0",
+            "+1",
+            "*3"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Read 2. Replace tail 3 with the smaller value 2.",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "0",
+            "1",
+            "0",
+            "3",
+            "*2",
+            "3"
+          ]
+        },
+        {
+          "label": "Tails",
+          "kind": "a",
+          "values": [
+            "0",
+            "1",
+            "*2"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "The final 3 extends the length to four.",
+      "lanes": [
+        {
+          "label": "Input",
+          "kind": "a",
+          "values": [
+            "0",
+            "1",
+            "0",
+            "3",
+            "2",
+            "*3"
+          ]
+        },
+        {
+          "label": "Tails",
+          "kind": "a",
+          "values": [
+            "+0",
+            "+1",
+            "+2",
+            "+3"
+          ]
+        },
+        {
+          "label": "Length",
+          "kind": "v",
+          "values": [
+            "+4"
+          ]
+        }
+      ]
+    }
+  ],
+  "convert-number-to-names": [
+    {
+      "note": "Split 1030 into Indian place-value groups.",
+      "lanes": [
+        {
+          "label": "Place values",
+          "kind": "a",
+          "values": [
+            "Lakh: 0",
+            "*Thousand: 1",
+            "Hundred: 0",
+            "Units: 30"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "v",
+          "values": [
+            "_"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Append the nonzero thousand group.",
+      "lanes": [
+        {
+          "label": "Place values",
+          "kind": "a",
+          "values": [
+            "0",
+            "+1",
+            "0",
+            "*30"
+          ]
+        },
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "+one",
+            "+thousand"
+          ]
+        }
+      ]
+    },
+    {
+      "note": "Append thirty, trim the last space and capitalize.",
+      "lanes": [
+        {
+          "label": "Output",
+          "kind": "a",
+          "values": [
+            "+One",
+            "+thousand",
+            "+thirty"
+          ]
+        }
+      ]
+    }
   ]
 }

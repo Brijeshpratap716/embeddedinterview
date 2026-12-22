@@ -3410,5 +3410,75 @@
       "The next three threads move 2, then 3, then 4 to the end."
     ],
     "complexity": "O(nk) time to rotate and print k rows. Each worker uses O(1) local data. The harness keeps k thread handles."
+  },
+  "eliminate-vowels": {
+    "steps": [
+      "Scan the input one character at a time; skip uppercase and lowercase vowels.",
+      "Write consonants and a space only after a non-space output character.",
+      "Trim the last space if present and null-terminate the output."
+    ],
+    "example": "Input: DeepSeek is an AI development firm → DpSk s n dvlpmnt frm",
+    "dryrun": [
+      "DeepSeek becomes DpSk; is becomes s and an becomes n.",
+      "AI produces no characters; skip the duplicate space.",
+      "development becomes dvlpmnt and firm becomes frm."
+    ],
+    "complexity": "O(n) time, O(n) output space, O(1) additional working space."
+  },
+  "location-detection": {
+    "steps": [
+      "Parse four digit groups of at most three digits and reject trailing characters.",
+      "Reject any octet above 255 or with a leading zero (except 0).",
+      "Use the first octet's range to return the region index."
+    ],
+    "example": "[128.12.34.0, 31.258.90.11] → [2, -1]",
+    "dryrun": [
+      "128, 12, 34, 0: all valid; 128 is in region 2.",
+      "31, 258, 90, 11: octet 258 is invalid.",
+      "Store the region or -1 in the result array in input order."
+    ],
+    "complexity": "O(n) time and O(n) result space for n addresses, since each address is at most 15 characters."
+  },
+  "smallest-substring-with-words": {
+    "steps": [
+      "Tokenize a copy of each string; count the required occurrences of each distinct target word.",
+      "Expand the right boundary, decrementing required counts when matching a word.",
+      "When all required occurrences are present, shrink from the left and save the shortest character span."
+    ],
+    "example": "big = \"Cisco Systems India Private Limited\", small = \"India Cisco\" → \"Cisco Systems India\"",
+    "dryrun": [
+      "Read Cisco: one required word is still missing.",
+      "Read Systems then India: no required words are missing.",
+      "Save Cisco Systems India; removing Cisco makes the window incomplete again."
+    ],
+    "complexity": "O((B + S)D) worst-case time using linear word lookup, where B and S are string lengths and D is the number of distinct required words. O(B + S) space. Hash-based lookup can reduce expected time to O(B + S)."
+  },
+  "longest-increasing-subsequence": {
+    "steps": [
+      "Create a temporary tails array and set its active length to zero.",
+      "For each value, binary-search for the first tail greater than or equal to that value.",
+      "Replace that tail, or extend the active length if the value is greater than every tail."
+    ],
+    "example": "[0, 1, 0, 3, 2, 3] → 4",
+    "dryrun": [
+      "Process 0, 1, 0: tails stay [0, 1].",
+      "Process 3 then 2: tails grow to [0, 1, 3] then become [0, 1, 2].",
+      "Process the final 3: tails become [0, 1, 2, 3]; return 4."
+    ],
+    "complexity": "O(n log n) time, O(n) auxiliary space."
+  },
+  "convert-number-to-names": {
+    "steps": [
+      "Use division and remainder to extract lakh, thousand, hundred and units groups.",
+      "Convert each nonzero group using the tens and 1–19 word tables, appending its scale.",
+      "Remove the final space and capitalize the first character; special-case zero."
+    ],
+    "example": "1030 → One thousand thirty",
+    "dryrun": [
+      "Lakh group is zero; skip it.",
+      "Thousand group is 1; append one thousand and leave remainder 30.",
+      "Hundred group is zero; append thirty and capitalize the first letter."
+    ],
+    "complexity": "O(1) time and space for the fixed maximum of 10 lakh."
   }
 }

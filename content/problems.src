@@ -19618,3 +19618,573 @@ void *rotate_by_one(void *arg)
 ```
 ## Explanation
 A thread that releases the semaphore before printing can be overtaken by the next thread. Holding it until the newline ensures that every line shows exactly one completed rotation. For a single element the loop skips all copies and writes the saved value back.
+
+@@@ eliminate-vowels
+title: Eliminate Vowels
+difficulty: E
+category: Strings
+priority: 3
+order: 240
+## Problem
+Write a program to eliminate vowels in a string.
+
+**Input:** A string containing alphabets and spaces including vowels.
+
+**Output:** A string containing alphabets and spaces without vowels.
+
+**Example 1:**
+
+Input: `"Cisco Systems India Private Limited"`
+
+Output: `"Csc Systms nd Prvt Lmtd"`
+
+**Example 2:**
+
+Input: `"DeepSeek is an AI development firm"`
+
+Output: `"DpSk s n dvlpmnt frm"`
+
+**Constraints:**
+
+- The function should optimize space if the acronym or word is completely removed. In the above example, AI removal caused double space which must be optimized.
+- Length of the input string can be up to 1024.
+- Remove leading/trailing spaces and collapse adjacent spaces in the result.
+## Starter code
+```c
+#include <stdio.h>
+#include <string.h>
+
+char* eliminate_vowels(char* str_in)
+{
+    // Write your code here
+    return str_in;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+static int matches(const char *in, const char *expected)
+{
+    char s[1025]; strcpy(s,in);
+    char *out=eliminate_vowels(s);
+    return out && !strcmp(out,expected);
+}
+int main(void)
+{
+    CHECK(matches("Cisco Systems India Private Limited","Csc Systms nd Prvt Lmtd"));
+    CHECK(matches("DeepSeek is an AI development firm","DpSk s n dvlpmnt frm"));
+    CHECK(matches("a E IO u",""));
+    CHECK(matches("AE abc IO xyz U","bc xyz"));
+    CHECK(matches("rhythm crypt","rhythm crypt"));
+    CHECK(matches("   abc   def   ","bc df"));
+    CHECK(matches("",""));
+    char longstr[1025]; memset(longstr,'b',1024); longstr[1024]=0;
+    CHECK(matches(longstr,longstr));
+    puts(fails ? "Some tests failed" : "All tests passed");
+    return fails != 0;
+}
+```
+## Hint
+Use one write index. Skip vowels and any space that would become a repeated or leading space.
+## Solution
+```c
+#include <stdio.h>
+#include <string.h>
+
+char* eliminate_vowels(char* str_in)
+{
+    static char s[1025];
+    int j=0;
+    for(int i=0; str_in[i]; i++){
+        char c=str_in[i];
+        if(strchr("aeiouAEIOU",c)) continue;
+        if(c==' ' && (!j || s[j-1]==' ')) continue;
+        s[j++]=c;
+    }
+    if(j && s[j-1]==' ') j--;
+    s[j]='\0';
+    return s;
+}
+```
+## Explanation
+A single write index builds the filtered string. The previous output character detects duplicate spaces even when an entire word disappears. The static buffer survives after the function returns.
+
+**Complexity:** O(n) time, O(n) output space, O(1) additional working space.
+
+@@@ location-detection
+title: Location Detection
+difficulty: M
+category: Protocols & Parsing
+priority: 3
+order: 241
+## Problem
+A user's region can be identified using their IP address.
+
+IPv4 addresses are written as four numbers separated by periods, like `"127.10.20.30"`. Each number is called an octet. Based on the first octet, addresses fall into one of five regions:
+
+1. 0.0.0.0 — 127.255.255.255
+2. 128.0.0.0 — 191.255.255.255
+3. 192.0.0.0 — 223.255.255.255
+4. 224.0.0.0 — 239.255.255.255
+5. 240.0.0.0 — 255.255.255.255
+
+You are given a list of IP addresses. For each one, check if it is valid. If it is valid, return the region index (1 through 5). If it is not valid, return -1.
+
+A valid IPv4 address must meet all of these rules:
+
+- It contains exactly four octets separated by periods.
+- Each octet is an integer between 0 and 255, inclusive.
+- No octet can have leading zeros.
+
+**Example 1**
+
+IP Addresses: `["128.12.34.0", "31.258.90.11"]`
+
+Return: `[2, -1]`
+
+| IP | Region | Remarks |
+| --- | --- | --- |
+| 128.12.34.0 | 2 | Belongs to region 2 |
+| 31.258.90.11 | -1 | The second octet, 258 > 255, is invalid |
+
+**Example 2**
+
+IP Addresses: `["123.211.102.13", "271.142.67.142", "225.217.132.58"]`
+
+Return: `[1, -1, 4]`
+
+| IP | Region | Remarks |
+| --- | --- | --- |
+| 123.211.102.13 | 1 | First octet is in region 1 |
+| 271.142.67.142 | -1 | 271 is invalid |
+| 225.217.132.58 | 4 | First octet is in region 4 |
+
+**Assume:**
+
+- The list of IP addresses has up to 1,000 entries.
+- Each IP address string is between 7 and 15 characters long.
+
+**Test Case Input Format:** The first line contains the integer `n`, the size of `ip_addresses[]`. The next `n` lines contain a string element of `ip_addresses[]`.
+
+Set `*result_count` to the length of the returned integer array. The editor runs the tests automatically.
+
+Note: These regions are numerical IPv4 ranges for this exercise, not geographic locations.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int* getRegions(int ip_addresses_count, char** ip_addresses, int* result_count)
+{
+    // Write your code here
+    *result_count=0;
+    return NULL;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+static int region(const char *ip)
+{
+    char s[16]; strcpy(s,ip);
+    char *a[]={s};
+    int count=0, *r=getRegions(1,a,&count);
+    return r && count==1 ? r[0] : -99;
+}
+int main(void)
+{
+    char a[]="128.12.34.0", b[]="31.258.90.11"; char *ips[]={a,b}; int n=0;
+    int *r=getRegions(2,ips,&n);
+    CHECK(r && n==2 && r[0]==2 && r[1]==-1);
+    char c[]="123.211.102.13", d[]="271.142.67.142", e[]="225.217.132.58"; char *more[]={c,d,e};
+    r=getRegions(3,more,&n);
+    CHECK(r && n==3 && r[0]==1 && r[1]==-1 && r[2]==4);
+    CHECK(region("0.0.0.0")==1 && region("127.255.255.255")==1);
+    CHECK(region("191.0.0.0")==2 && region("192.0.0.0")==3);
+    CHECK(region("223.0.0.0")==3 && region("224.0.0.0")==4);
+    CHECK(region("239.0.0.0")==4 && region("240.0.0.0")==5 && region("255.255.255.255")==5);
+    CHECK(region("01.2.3.4")==-1 && region("1.02.3.4")==-1);
+    CHECK(region("1.2.3.4x")==-1 && region("1..2.34")==-1 && region("+1.2.3.4")==-1);
+    CHECK(region("1.2.3.256")==-1 && region("1.2.3.4.5")==-1);
+    puts(fails ? "Some tests failed" : "All tests passed");
+    return fails != 0;
+}
+```
+## Hint
+Match exactly four digit groups, check each octet, then classify by the first octet.
+## Solution
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int* getRegions(int ip_addresses_count, char** ip_addresses, int* result_count)
+{
+    static int r[1000];
+    *result_count=ip_addresses_count;
+    for(int i=0;i<*result_count;i++){
+        char a[4][4],c;
+        int ok=1;
+        r[i]=-1;
+        if(sscanf(ip_addresses[i],"%3[0-9].%3[0-9].%3[0-9].%3[0-9]%c",
+                  a[0],a[1],a[2],a[3],&c)!=4) continue;
+        for(int j=0;j<4;j++)
+            if(atoi(a[j])>255 || (a[j][0]=='0' && a[j][1])) ok=0;
+        int v=atoi(a[0]);
+        if(ok) r[i]=v<128?1:v<192?2:v<224?3:v<240?4:5;
+    }
+    return r;
+}
+```
+## Explanation
+The width-limited digit scansets accept only decimal digits, and the final `%c` detects extra data. Validate all four octets before assigning the numerical region.
+
+**Complexity:** O(n) time and O(n) result space for n addresses, since each address is at most 15 characters.
+
+@@@ smallest-substring-with-words
+title: Find SubString in Big String
+difficulty: H
+category: Strings
+priority: 3
+order: 242
+## Problem
+You are given two strings, `big_string` and `small_string`. Your task is to find the smallest contiguous substring in `big_string` that contains all the words from `small_string` (in any order).
+
+Words in both strings are separated by spaces. The result should be case-sensitive and must include all the words from `small_string` with their exact occurrences. If no such substring exists, return an empty string.
+
+**Input:**
+
+- `big_string`: A string of length 1 ≤ len(big_string) ≤ 10⁵, consisting of words separated by spaces.
+- `small_string`: A string of length 1 ≤ len(small_string) ≤ 10³, consisting of words separated by spaces.
+
+**Output:** A string representing the smallest substring in `big_string` that contains all the words from `small_string`. If no such substring exists, return an empty string.
+
+**Example 1:**
+
+Input: `big_string = "Cisco Systems India Private Limited"`, `small_string = "Cisco India"`
+
+Output: `"Cisco Systems India"`
+
+The substring contains both "Cisco" and "India" and is the shortest one that does so.
+
+**Example 2:**
+
+Input: `big_string = "Cisco Systems India Private Limited"`, `small_string = "India Cisco"`
+
+Output: `"Cisco Systems India"`
+
+The words may occur in any order.
+
+**Example 3:**
+
+Input: `big_string = "This is an example"`, `small_string = "test case"`
+
+Output: `""`
+
+The required words are not present in the big string.
+
+**Constraints:**
+
+- `big_string` and `small_string` consist of alphanumeric words separated by single spaces.
+- Words in `small_string` may appear multiple times, and all occurrences must be included in the substring.
+- The function should aim for an efficient solution since `big_string` can be very large.
+
+For these practice tests, if two windows have the same character length, return the one that starts first.
+## Starter code
+```c
+#include <stdio.h>
+#include <string.h>
+
+char* smallestSubstringWithWords(char* bigString, char* smallString)
+{
+    // Write your code here
+    static char result[1];
+    return result;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+static int matches(const char *big, const char *small, const char *expected)
+{
+    static char b[100001],s[1001];
+    strcpy(b,big); strcpy(s,small);
+    char *out=smallestSubstringWithWords(b,s);
+    return out && !strcmp(out,expected);
+}
+int main(void)
+{
+    CHECK(matches("Cisco Systems India Private Limited","Cisco India","Cisco Systems India"));
+    CHECK(matches("Cisco Systems India Private Limited","India Cisco","Cisco Systems India"));
+    CHECK(matches("This is an example","test case",""));
+    CHECK(matches("x a q a b a","a a b","a b a"));
+    CHECK(matches("cat Cat catch","Cat","Cat"));
+    CHECK(matches("scatter caterpillar","cat",""));
+    CHECK(matches("a longword b x a b","a b","a b"));
+    CHECK(matches("a b x b a","a b","a b"));
+    CHECK(matches("a b","a a",""));
+    CHECK(matches("ABC","abc",""));
+    static char large[100001]; for(int i=0;i<99996;i+=2){large[i]='x';large[i+1]=' ';} strcpy(large+99996,"a b");
+    CHECK(matches(large,"a b","a b"));
+    puts(fails ? "Some tests failed" : "All tests passed");
+    return fails != 0;
+}
+```
+## Hint
+Use a sliding window over complete words and a count of how many required occurrences are still missing.
+## Solution
+```c
+#include <stdio.h>
+#include <string.h>
+
+char* smallestSubstringWithWords(char* bigString, char* smallString)
+{
+    static char b[100001],ans[100001];
+    static int id[50001],pos[50001];
+    char *w[1001],s[1001];
+    int need[1001]={0},m=0,missing=0;
+    int l=0,r=0,best=100001,start=0,k;
+    strcpy(b,bigString);
+    strcpy(s,smallString);
+    for(char *p=strtok(s," ");p;p=strtok(NULL," ")){
+        for(k=0;k<m && strcmp(w[k],p);k++);
+        if(k==m) w[m++]=p;
+        need[k]++;
+        missing++;
+    }
+    ans[0]=0;
+    if(!missing) return ans;
+    for(char *p=strtok(b," ");p;p=strtok(NULL," "),r++){
+        for(k=0;k<m && strcmp(w[k],p);k++);
+        id[r]=k;
+        pos[r]=p-b;
+        if(k<m && need[k]-- >0) missing--;
+        while(!missing){
+            int len=p-b+strlen(p)-pos[l];
+            if(len<best){best=len;start=pos[l];}
+            k=id[l++];
+            if(k<m && ++need[k]>0) missing++;
+        }
+    }
+    if(best==100001) return ans;
+    memcpy(ans,bigString+start,best);
+    ans[best]=0;
+    return ans;
+}
+```
+## Explanation
+Track signed required counts so duplicates and excess occurrences are handled correctly. Word offsets refer to the original string, which is copied unchanged when a smaller window is found. Since updates happen only for strictly shorter windows, ties keep the earlier window.
+
+**Complexity:** O((B + S)D) worst-case time using linear word lookup, where B and S are string lengths and D is the number of distinct required words. O(B + S) space. Hash-based lookup can reduce expected time to O(B + S).
+
+@@@ longest-increasing-subsequence
+title: Find the Length of the Longest Subsequence of Numbers in Ascending Order
+difficulty: M
+category: Arrays, Sorting & Searching
+priority: 3
+order: 243
+## Problem
+You are given an array of integers in random order. Your task is to find the longest subsequence in the array such that the elements of the subsequence are in strictly ascending order.
+
+A subsequence is derived by deleting some or no elements of the array without changing the order of the remaining elements. For example, given the array `[10, 22, 9, 33, 21, 50, 41, 60, 80]`, the subsequences `[10, 22, 33, 50, 60, 80]` and `[10, 21, 50, 60]` are valid ascending subsequences, but `[10, 33, 22]` is not because the order is not maintained.
+
+**Input:** An array of integers `arr` in random order.
+
+**Output:** Return the length of the longest subsequence of numbers in ascending order.
+
+**Example 1:**
+
+Input: `arr = [10, 9, 2, 5, 3, 7, 101, 18]`
+
+Output: `4`
+
+The longest ascending subsequence can be `[2, 3, 7, 101]`, which has a length of 4.
+
+**Example 2:**
+
+Input: `arr = [0, 1, 0, 3, 2, 3]`
+
+Output: `4`
+
+The longest ascending subsequence is `[0, 1, 2, 3]`, which has a length of 4.
+
+**Example 3:**
+
+Input: `arr = [7, 7, 7, 7, 7, 7, 7]`
+
+Output: `1`
+
+The longest ascending subsequence is `[7]`, which has a length of 1 since all elements are equal.
+
+**Constraints:**
+
+- The length of the input array `arr` is at least 1.
+- The elements of the array can be negative or positive integers.
+
+**Additional example:** `[1, 0, 3, 2, 3]` returns `3`. A valid longest subsequence is `[0, 2, 3]`.
+## Starter code
+```c
+#include <stdio.h>
+#include <stdlib.h>
+
+int longestSubsequenceLength(int nums_count, int* nums)
+{
+    // Write your code here
+    return 0;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void)
+{
+    int a[]={10,9,2,5,3,7,101,18};
+    CHECK(longestSubsequenceLength(8,a)==4);
+    int b[]={0,1,0,3,2,3};
+    CHECK(longestSubsequenceLength(6,b)==4);
+    int c[]={7,7,7,7,7,7,7};
+    CHECK(longestSubsequenceLength(7,c)==1);
+    int d[]={1,0,3,2,3};
+    CHECK(longestSubsequenceLength(5,d)==3);
+    int e[]={-3,-2,-1,0,1};
+    CHECK(longestSubsequenceLength(5,e)==5);
+    int f[]={9,8,7,6,5};
+    CHECK(longestSubsequenceLength(5,f)==1);
+    int g[]={-5};
+    CHECK(longestSubsequenceLength(1,g)==1);
+    int h[]={10,22,9,33,21,50,41,60,80};
+    CHECK(longestSubsequenceLength(9,h)==6);
+    puts(fails ? "Some tests failed" : "All tests passed");
+    return fails != 0;
+}
+```
+## Hint
+Maintain the smallest possible ending value for each subsequence length. Use binary search to replace or append a tail.
+## Solution
+```c
+#include <stdio.h>
+#include <stdlib.h>
+
+int longestSubsequenceLength(int nums_count, int* nums)
+{
+    if(nums_count<=0) return 0;
+    int *a=(int*)malloc(nums_count*sizeof *a),n=0;
+    if(!a) return 0;
+    for(int i=0;i<nums_count;i++){
+        int low=0,high=n;
+        while(low<high){
+            int m=low+(high-low)/2;
+            if(a[m]<nums[i]) low=m+1;
+            else high=m;
+        }
+        a[low]=nums[i];
+        if(low==n) n++;
+    }
+    free(a);
+    return n;
+}
+```
+## Explanation
+The tails array stores the smallest possible ending value for each length, not necessarily one actual subsequence. Using the first tail greater than or equal to the current value prevents duplicates from increasing the length.
+
+**Complexity:** O(n log n) time, O(n) auxiliary space.
+
+@@@ convert-number-to-names
+title: Write a Program to Convert a Number into Number Names
+difficulty: M
+category: Strings
+priority: 3
+order: 244
+## Problem
+Write a program to convert a number into number names.
+
+**Examples:**
+
+- 1 → one
+- 15 → fifteen
+- 35 → thirty five
+- 105 → one hundred five
+- 1030 → one thousand thirty
+
+**Constraints:**
+
+- Write code to support till 10 lakhs.
+- Capitalize the first letter in the final output string.
+
+**Example:** 77 → `Seventy seven`
+
+Use Indian numbering (lakh, thousand, hundred) for integers from 0 through 10,00,000. Return `Zero` for 0. Do not add "and", hyphens, or extra spaces. All final outputs, including the examples above, must start with a capital letter.
+## Starter code
+```c
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+
+char* convertToNumberNames(long number)
+{
+    // Write your code here
+    static char result[1];
+    return result;
+}
+
+/* ---- tests ---- */
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+static int matches(long n,const char *expected)
+{
+    char *out=convertToNumberNames(n);
+    return out && !strcmp(out,expected);
+}
+int main(void)
+{
+    CHECK(matches(77,"Seventy seven"));
+    CHECK(matches(105,"One hundred five"));
+    CHECK(matches(1030,"One thousand thirty"));
+    CHECK(matches(1,"One"));
+    CHECK(matches(15,"Fifteen"));
+    CHECK(matches(35,"Thirty five"));
+    CHECK(matches(0,"Zero"));
+    CHECK(matches(100000,"One lakh"));
+    CHECK(matches(1000000,"Ten lakh"));
+    CHECK(matches(999999,"Nine lakh ninety nine thousand nine hundred ninety nine"));
+    CHECK(matches(20,"Twenty"));
+    CHECK(matches(100,"One hundred"));
+    puts(fails ? "Some tests failed" : "All tests passed");
+    return fails != 0;
+}
+```
+## Hint
+Use word arrays for 1–19 and the tens. Extract lakh, thousand, hundred and remaining units in that order.
+## Solution
+```c
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+
+char* convertToNumberNames(long number)
+{
+    static char s[200];
+    const char *a[]={"","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"};
+    const char *b[]={"","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"};
+    int d[]={100000,1000,100,1};
+    const char *u[]={"lakh ","thousand ","hundred ",""};
+    s[0]=0;
+    if(!number){strcpy(s,"Zero");return s;}
+    for(int i=0;i<4;i++){
+        int n=number/d[i];
+        number%=d[i];
+        if(!n) continue;
+        if(n>=20){strcat(s,b[n/10]);strcat(s," ");n%=10;}
+        if(n){strcat(s,a[n]);strcat(s," ");}
+        strcat(s,u[i]);
+    }
+    s[strlen(s)-1]=0;
+    s[0]=toupper((unsigned char)s[0]);
+    return s;
+}
+```
+## Explanation
+The scale divisors ensure Indian place values: the lakh group is at most 10, the thousand group at most 99, and the hundred group at most 9. The last group covers tens and units. Lookup tables handle irregular teen names.
+
+**Complexity:** O(1) time and space for the fixed maximum of 10 lakh.
