@@ -2989,3 +2989,120 @@ C11 provides static_assert through assert.h as a macro; C23 adds static_assert a
 
 **Interview takeaway:** Use static assertions to catch incorrect sizes, offsets, alignment and build-time configurations before firmware runs. They complement rather than replace runtime validation.
 
+
+### Where are different C variables stored? {E}
+On a typical bare-metal STM32, code executes from Flash and writable variables live in RAM or CPU registers. The key distinction in this example is that `p` and the memory it points to have separate lifetimes.
+
+```c
+#include <stdlib.h>
+
+int a = 10;
+int b;
+static int c = 20;
+const int d = 30;
+
+int main(void)
+{
+    int e = 40;
+    static int f;
+
+    int *p = malloc(100);
+
+    return 0;
+}
+```
+
+#### 1. Memory allocation
+
+| Variable | Section or location | Memory | Reason |
+|---|---|---|---|
+| `a` | `.data` | RAM | Initialized global variable |
+| `b` | `.bss` | RAM | Global variable with no explicit initializer |
+| `c` | `.data` | RAM | Initialized file-scope static variable |
+| `d` | `.rodata` | Flash | Read-only global variable |
+| `e` | Stack or register | RAM or CPU | Automatic local variable |
+| `f` | `.bss` | RAM | Static local variable initialized to zero |
+| `p` | Stack or register | RAM or CPU | Local pointer variable |
+| `malloc(100)` allocation | Heap | RAM | 100 bytes if allocation succeeds |
+| `main()` instructions | `.text` | Flash | Executable instructions |
+
+#### 2. Memory layout
+
+<div style="max-width:680px;margin:1em auto">
+<svg viewBox="0 0 600 332" role="img" aria-label="Startup copies the initial values of a and c from Flash into RAM and clears b and f in RAM. The heap and stack grow towards each other in this example." xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" font-size="19" text-anchor="middle">
+<rect x="20" y="14" width="248" height="44" rx="6" fill="#183552"/><text x="144" y="43" fill="white">Flash</text>
+<rect x="332" y="14" width="248" height="44" rx="6" fill="#183552"/><text x="456" y="43" fill="white">RAM</text>
+<rect x="20" y="66" width="248" height="44" rx="6" fill="#dceaff"/><text x="144" y="95" fill="#16334a">.text · main()</text>
+<rect x="332" y="66" width="248" height="44" rx="6" fill="#cef4e9"/><text x="456" y="95" fill="#16334a">Stack ↓ · e, p if in RAM</text>
+<rect x="20" y="118" width="248" height="44" rx="6" fill="#dceaff"/><text x="144" y="147" fill="#16334a">.rodata · d = 30</text>
+<rect x="332" y="118" width="248" height="44" rx="6" fill="#eef1f5"/><text x="456" y="147" fill="#16334a">Free space</text>
+<rect x="332" y="170" width="248" height="44" rx="6" fill="#cef4e9"/><text x="456" y="199" fill="#16334a">Heap ↑ · 100 bytes</text>
+<rect x="20" y="222" width="248" height="44" rx="6" fill="#dceaff"/><text x="144" y="251" fill="#16334a">.data image · 10, 20</text>
+<rect x="332" y="222" width="248" height="44" rx="6" fill="#cef4e9"/><text x="456" y="251" fill="#16334a">.data · a = 10, c = 20</text>
+<rect x="332" y="274" width="248" height="44" rx="6" fill="#cef4e9"/><text x="456" y="303" fill="#16334a">.bss · b = 0, f = 0</text>
+<path d="M272 244H324M314 235L324 244L314 253" fill="none" stroke="#368aca" stroke-width="4"/>
+</svg>
+</div>
+
+The arrow shows the startup copy. Flash holds the initial values of `a` and `c`, while the running program reads and writes their RAM copies.
+
+#### 3. What happens during startup?
+
+Before calling `main()`, the reset handler typically performs two operations. These examples use word-aligned sections and linker symbols declared as `uint32_t` objects.
+
+**Copy .data from Flash to RAM**
+
+```c
+uint32_t *src = &_sidata;
+uint32_t *dst = &_sdata;
+
+while (dst < &_edata)
+{
+    *dst++ = *src++;
+}
+```
+
+This initializes `a = 10` and `c = 20`. The linker script defines `_sidata` as the Flash source and `_sdata` and `_edata` as the RAM boundaries.
+
+**Clear .bss to zero**
+
+```c
+dst = &_sbss;
+
+while (dst < &_ebss)
+{
+    *dst++ = 0;
+}
+```
+
+This initializes `b = 0` and `f = 0`. The linker provides the boundaries `_sbss` and `_ebss`, so the firmware does not need to store a copy of all those zeros in Flash.
+
+#### 4. Important interview questions
+
+**Why is f stored in .bss even though it is a local variable?**
+
+Block scope controls where the name `f` is visible. The `static` keyword gives it static storage duration, so it exists throughout program execution and retains its value across calls. Its implicit zero initialization makes it a typical candidate for `.bss`.
+
+**Where is the pointer p stored?**
+
+```c
+int *p = malloc(100);
+```
+
+The pointer itself typically lives on the stack or in a CPU register. On success it holds the address of 100 bytes on the heap. On failure it holds `NULL`. Leaving the block ends the lifetime of the local pointer. In running firmware, use `free(p)` when you finish with the allocation.
+
+**Where is an explicitly zero-initialized variable stored?**
+
+```c
+/* File scope */
+int x = 0;
+static int y = 0;
+```
+
+Both typically go into `.bss` to save Flash space.
+
+**Does const always mean Flash?**
+
+No. Placement depends on the compiler, linker script and target architecture. For example, a local `const` variable can live in a register.
+
+**Interview takeaway:** The C standard does not mandate specific sections. The compiler may eliminate unused variables and even the unused `malloc()` call. Check the linker map for section placement and the disassembly for register and stack use.
