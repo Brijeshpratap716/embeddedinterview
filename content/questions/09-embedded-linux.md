@@ -1328,3 +1328,71 @@ BL31 identifies the requested service, switches the execution context and transf
 </div>
 
 **Most important point for your AMD interview:** Understand how `SMC`, `ERET`, `SCR_EL3`, `SPSR_EL3` and `ELR_EL3` work together to transfer execution between exception levels and secure/non-secure worlds.
+
+### Difference between `bind()` and `probe()` in U-Boot {M}
+
+**`bind()`** associates a device with its driver, while **`probe()`** initializes the actual hardware.
+
+| Feature | `bind()` | `probe()` |
+|---|---|---|
+| Purpose | Associate device with driver | Initialize hardware |
+| When called | During device discovery | Usually when device is required |
+| Hardware access | Generally no | Yes |
+| Enable clocks | No | Yes, if required |
+| Configure registers | No | Yes, if required |
+| Device state | Bound | Active |
+| Execution | Early discovery | Lazy initialization |
+
+#### 1. Bind example
+
+```c
+static int uart_bind(struct udevice *dev)
+{
+    printf("UART device bound\n");
+    return 0;
+}
+```
+
+During binding, U-Boot's Driver Model creates a `struct udevice`, associates it with the driver and registers it with its uclass.
+
+#### 2. Probe example
+
+```c
+static int uart_probe(struct udevice *dev)
+{
+    fdt_addr_t base = dev_read_addr(dev);
+
+    // Enable UART clock
+    // Configure baud rate
+    // Initialize UART registers
+
+    return 0;
+}
+```
+
+#### 3. Driver registration
+
+```c
+U_BOOT_DRIVER(my_uart) = {
+    .name     = "my_uart",
+    .id       = UCLASS_SERIAL,
+    .of_match = my_uart_ids,
+    .bind     = uart_bind,
+    .probe    = uart_probe,
+};
+```
+
+#### Why separate bind and probe?
+
+Suppose a board has four UART controllers, but U-Boot only requires UART0.
+
+| Device | Bound | Probed |
+|---|---|---|
+| UART0 | Yes | Yes |
+| UART1 | Yes | No |
+| UART2 | Yes | No |
+| UART3 | Yes | No |
+
+This saves boot time and memory through **lazy probing**.
+
+**Interview answer:** Binding establishes the software association between a device and its driver. Probing makes the device operational by initializing its hardware when required.
