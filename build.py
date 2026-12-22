@@ -25,7 +25,7 @@ TODAY = datetime.date.today().isoformat()
 import hashlib
 # version tag for static files, so browsers fetch fresh copies after every change
 ASSET_V = hashlib.sha1(b"".join(open(os.path.join(BASE, "static", f), "rb").read()
-                                for f in ("app.js", "editor.js", "style.css", "account.js", "account.css", "ai-code.js", "ai-interview.js", "ai-practice.css", "interview-admin.js", "interview-admin.css", "site-analytics.js"))).hexdigest()[:10]
+                                for f in ("home-tour.js", "home-tour.css", "app.js", "editor.js", "style.css", "account.js", "account.css", "ai-code.js", "ai-interview.js", "ai-practice.css", "interview-admin.js", "interview-admin.css", "site-analytics.js"))).hexdigest()[:10]
 DIFF = {"E": "Easy", "M": "Medium", "H": "Hard"}
 
 
@@ -744,6 +744,7 @@ def build_home(topics, problems, articles, nquiz):
     prob = "".join(f'<a class="row" href="{url("problems/" + p["slug"] + "/")}"><span>{html.escape(p["title"])}</span><span class="tt">{html.escape(p["category"])}</span>{badge(p["difficulty"])}</a>' for p in featured)
     arts = "".join(f'<a class="row" href="{url("articles/" + a["slug"] + "/")}"><span>{html.escape(a["title"])}</span><span class="tt">{html.escape(a.get("tag",""))}</span></a>' for a in articles[:6])
     body = f"""
+<link rel="stylesheet" href="static/home-tour.css?v={ASSET_V}">
 <section class="home-hero">
   <div class="wrap home-hero-grid">
     <div class="home-hero-copy">
@@ -762,26 +763,23 @@ def build_home(topics, problems, articles, nquiz):
         <div><strong>{nquiz}</strong><span>Quiz questions</span></div>
       </div>
     </div>
-    <aside class="home-preview" aria-label="Example coding practice">
-      <div class="home-preview-top"><span class="home-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Interview practice</span><span class="home-lang">C / C++</span></div>
-      <div class="home-preview-content">
-        <span class="home-example-label">BIT MANIPULATION · SAMPLE PROBLEM</span>
-        <h2>Count set bits in an integer</h2>
-        <p>Can you solve it without checking every bit?</p>
-        <pre aria-label="C code example"><code><span class="home-code-dim">#include</span> <span class="home-code-str">&lt;stdint.h&gt;</span>
-
-<span class="home-code-key">unsigned</span> popcount(uint32_t n)
-{{
-    <span class="home-code-key">unsigned</span> count = 0;
-    <span class="home-code-key">while</span> (n) {{
-        n &amp;= n - 1;
-        ++count;
-    }}
-    <span class="home-code-key">return</span> count;
-}}</code></pre>
-        <div class="home-preview-bottom"><span><b aria-hidden="true">✓</b> Built-in tests &amp; AI code review</span><a href="{url('problems/count-set-bits/')}">Try problem →</a></div>
-      </div>
-    </aside>
+<aside class="tour" aria-label="Practice features" aria-roledescription="carousel">
+<div class="tourtop"><svg class="signal" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3 9v4M7 6v10M11 3v16M15 7v8M19 9v4"/></svg><strong id="tourTitle">AI Mock Interview</strong><span id="count">01 / 03</span><button id="expand" aria-label="Expand screenshot"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg></button></div>
+<button class="pictures" aria-label="Open full screenshot">
+<span class="slide active"><img src="static/tour/interview.webp" alt="Alex asks a Linux ioctl interview question"></span>
+<span class="slide report"><span class="resultTop"><span class="ring"><img src="static/tour/report-score.webp" alt="34 out of 100"></span><span><b>Senior Embedded Linux Engineer</b><small>10 min · 6 questions · 2 follow-ups</small></span></span>
+<span class="breakdown"><span class="bars"><span>Technical knowledge <b>38</b></span><i style="--v:38%"></i><span>Problem-solving <b>27</b></span><i style="--v:27%"></i><span>Communication <b>43</b></span><i style="--v:43%"></i><span>Depth of understanding <b>30</b></span><i style="--v:30%"></i></span>
+<span class="feedback"><em>What went well</em>Byte order and pointer lifetime<em>Areas for improvement</em>IRQ latency and reset sequence<em>7-day study plan</em>Boot ROM, I²C and DMA debugging</span></span></span>
+<span class="slide"><img src="static/tour/code-review.webp" alt="AI score of 100 with a C solution and code feedback"></span>
+</button>
+<div class="tourBottom"><p id="tourText">Answer by voice or text and get follow-up questions.</p>
+<div class="tourControls"><button id="pause" aria-label="Pause slideshow">Ⅱ</button>
+<div class="steps"><button aria-label="AI Mock Interview"></button><button aria-label="Interview Report"></button><button aria-label="AI Code Review"></button></div>
+<button id="back" aria-label="Previous slide">‹</button><button id="forward" aria-label="Next slide">›</button></div></div>
+</aside>
+<dialog id="viewer"><div class="viewTop"><strong></strong><button aria-label="Close" id="closeView">×</button></div>
+<div id="zoom"><div></div><div class="fullReport"><img src="static/tour/report-score.webp" alt="Interview score and assessment"><img src="static/tour/report-feedback.webp" alt="Strengths and areas for improvement"><img src="static/tour/report-plan.webp" alt="DMA feedback and seven-day study plan"></div><div></div></div></dialog>
+<script src="static/home-tour.js?v={ASSET_V}" defer></script>
   </div>
 </section>
 <div class="wrap home-entry-wrap">
