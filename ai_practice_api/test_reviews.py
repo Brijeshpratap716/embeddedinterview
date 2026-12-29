@@ -29,6 +29,54 @@ class Reviews(unittest.TestCase):
     def post(self, headers, **changes):
         return self.client.post("/code/evaluate", json={**self.payload,**changes},headers=headers)
 
+    def test_reminder_directory(self):
+        import community
+        import time
+        import csv
+        import io
+        self.enterContext(patch.dict(os.environ, ADMIN_ACCESS_TOKEN="a"*42))
+        self.enterContext(patch.dict(community.cache, data=({"p/x"},{"arm/a"},{}), until=time.monotonic()+120))
+        token = self.client.post("/admin/login",json={"password":"a"*42}).json()["token"]
+        admin_headers = {"Authorization":"Bearer "+token}
+        user = self.login("manual")
+        directory = "/admin/directory"
+        export = "/admin/reminders.csv"
+        prefs = "/account/reminders"
+        for path in [directory,export]:
+            self.assertEqual(self.client.get(path,headers=user).status_code,401)
+            self.assertEqual(self.client.get(path).status_code,401)
+        def rows():
+            return self.client.get(directory,headers=admin_headers).json()["users"]
+        def contacts():
+            return list(csv.DictReader(io.StringIO(self.client.get(export,headers=admin_headers).text)))
+        data = dict(action="subscribe",email="practice@example.com",name="=Test")
+        self.assertEqual(self.client.post(prefs,json=data,headers=user).status_code,400)
+        self.assertFalse(contacts())
+        data["consent"] = True
+        response = self.client.post(prefs,json=data,headers=user)
+        self.assertEqual(response.json(),{"status":"Pending confirmation"})
+        self.assertFalse(contacts())
+        link = rows()[0]["link"]
+        payload = dict(action="confirm",code=link.split("/")[-1])
+        self.assertEqual(self.client.post("/reminders",json=payload).status_code,200)
+        self.assertEqual(self.client.post("/reminders",json=payload).status_code,400)
+        contact = contacts()[0]
+        self.assertEqual(contact["name"],"'=Test")
+        self.assertNotIn(data["email"], self.client.post("/study/rankings",json={}).text)
+        self.client.post("/reminders",json=dict(action="stop",code=contact["unsubscribe_url"].split("/")[-1]))
+        self.assertFalse(contacts())
+        self.assertFalse(rows()[0]["email"])
+        self.google.return_value=dict(sub="verified",aud="client",email_verified=True,
+                                      email="member@example.com",name="Member")
+        self.client.post("/code/login",json={"credential":"fake"})
+        self.assertFalse(contacts())
+        login=self.client.post("/code/login",json={"credential":"fake","reminders":True})
+        self.assertNotIn("member@example.com",login.text)
+        self.assertEqual(contacts()[0]["email"],"member@example.com")
+        self.assertFalse(rows()[0]["link"])
+        self.client.post(prefs,json={"action":"stop"},headers={"Authorization":"Bearer "+login.json()["token"]})
+        self.assertFalse(contacts())
+
     def test_dashboard_theory(self):
         import community
         import time

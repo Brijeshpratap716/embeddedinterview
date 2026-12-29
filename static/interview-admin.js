@@ -4,7 +4,60 @@
   let token="", offset=0, total=0, generation=0, busy=false, expiry;
   const status=s=>{$("status").textContent=s;};
   const add=(p,tag,t,cls)=>{const el=document.createElement(tag);el.textContent=t;if(cls)el.className=cls;p.append(el);return el;};
+  let users=[],start=0,dirVersion=0;
+  const directoryStatus=t=>{$("directory-status").textContent=t;};
+  function hideUsers(){
+    dirVersion++;users=[];start=0;
+    $("directory-view").hidden=true;$("directory-rows").replaceChildren();
+    $("directory-query").value=$("directory-filter").value="";
+    directoryStatus("");
+  }
+  function showUsers(){
+    const q=$("directory-query").value.trim().toLowerCase(), filter=$("directory-filter").value;
+    const rows=users.filter(r=>(!filter||r.status===filter)&&(!q||(r.email+" "+r.name).toLowerCase().includes(q)));
+    const body=$("directory-rows");body.replaceChildren();
+    for(const user of rows.slice(start,start+50)){
+      const tr=add(body,"tr","");
+      for(const k of ["name","email","account","registered","last_active","coding","theory","status","requested","confirmed"]){
+        const v=user[k];
+        add(tr,"td",typeof v==="string"&&["registered","last_active","requested","confirmed"].includes(k)?v.slice(0,16).replace("T"," ")||"—":String(v===""?"—":v));
+      }
+      const td=add(tr,"td",user.link?"":user.source||"—");
+      if(user.link){
+        const copy=add(td,"button","Copy confirmation link");
+        copy.onclick=async()=>{try{await navigator.clipboard.writeText(user.link);copy.textContent="Copied";}catch{td.textContent=user.link;}};
+      }
+    }
+    $("directory-page").textContent=(rows.length?start+1:0)+"–"+Math.min(start+50,rows.length)+" of "+rows.length;
+    $("directory-prev").disabled=!start;$("directory-next").disabled=start+50>=rows.length;
+  }
+  $("directory-load").onclick=async()=>{
+    if(!token)return;
+    hideUsers();const version=dirVersion;
+    directoryStatus("Loading accounts…");
+    try{
+      const data=await(await call("/admin/directory")).json();
+      if(!token||version!==dirVersion)return;
+      users=data.users;$("directory-view").hidden=false;showUsers();
+      directoryStatus(users.length+" accounts · "+users.filter(u=>u.status==="Subscribed").length+" confirmed subscribers");
+    }catch(e){if(version===dirVersion)directoryStatus(e.message);else if(!token)status(e.message);}
+  };
+  $("directory-query").oninput=$("directory-filter").onchange=()=>{start=0;showUsers();};
+  $("directory-prev").onclick=()=>{start=Math.max(0,start-50);showUsers();};
+  $("directory-next").onclick=()=>{start+=50;showUsers();};
+  $("directory-hide").onclick=hideUsers;
+  $("directory-csv").onclick=async()=>{
+    if(!token)return;
+    const current=token;
+    try{
+      const blob=await(await call("/admin/reminders.csv")).blob();
+      if(token!==current)return;
+      const url=URL.createObjectURL(blob),a=document.createElement("a");
+      a.href=url;a.download="confirmed-subscribers.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(e){if(token)directoryStatus(e.message);else status(e.message);}
+  };
   function clear(){
+    hideUsers();
     token="";generation++;clearTimeout(expiry);offset=0;total=0;
     $("dashboard").hidden=true;$("login-panel").hidden=false;$("logout").hidden=true;
     for(const id of ["metrics","ratings","daily","companies","domains","durations","feedback","website-metrics","website-daily","website-sections","website-pages"])$(id).replaceChildren();

@@ -98,7 +98,7 @@ def throttle(request):
     attempts[ip] = start, n + 1
 
 
-async def google_owner(credential):
+async def google_owner(credential, contact=None):
     if not CLIENT:
         raise HTTPException(503, "Google sign-in is unavailable.")
     try:
@@ -108,6 +108,8 @@ async def google_owner(credential):
         raise HTTPException(401, "Google sign-in failed. Please try again.")
     if not info.get("sub") or info.get("aud") != CLIENT:
         raise HTTPException(401, "Invalid Google account.")
+    if contact is not None and info.get("email_verified") is True and info.get("email"):
+        contact.update(email=info["email"], name=info.get("name") or "")
     return "google:" + digest(info["sub"])
 
 

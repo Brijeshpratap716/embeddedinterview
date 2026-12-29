@@ -35,7 +35,7 @@ app.include_router(site_analytics.router)
 @app.middleware("http")
 async def private_admin_headers(request, call_next):
     response = await call_next(request)
-    if request.url.path.startswith("/admin/"):
+    if request.url.path.startswith(("/admin/", "/reminders", "/account/reminders")):
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
@@ -142,12 +142,16 @@ def review_score(review):
     return (sum(review[k] * weight for k, weight in WEIGHTS.items()) + 50) // 100
 
 import community
+import reminders
+reminders.install(app, body)
 community.install(app, body)
 
 
 @app.post("/account/password")
 async def password_login(request: Request):
-    owner, recovery = await accounts.authenticate(request, await body(request, 4096))
+    data = await body(request, 4096)
+    owner, recovery = await accounts.authenticate(request, data)
+    reminders.touch(owner, data.get("action") == "register")
     return {"token": reviews.issue(owner), "account": reviews.digest(owner), "recovery": recovery, "kind": "email"}
 
 
@@ -155,22 +159,35 @@ async def password_login(request: Request):
 async def progress(request: Request):
     owner = reviews.user(request)
     accounts.limit("progress:" + owner, 180, 60)
-    return accounts.progress(owner, await body(request, 750000))
+    result = accounts.progress(owner, await body(request, 750000))
+    reminders.touch(owner)
+    return result
 
 
 @app.post("/code/login")
 async def login(request: Request):
     reviews.throttle(request)
     data = await body(request, 10000)
+    extra = {}
     if "credential" in data:
-        owner = await reviews.google_owner(field(data, "credential", 9000, True))
+        contact = {} if data.get("reminders") is True else None
+        owner = await reviews.google_owner(field(data, "credential", 9000, True), contact)
+        reminders.touch(owner)
+        if contact is not None:
+            extra["reminderNotice"] = "Use Account to set up practice reminders."
+            if contact:
+                try:
+                    reminders.signup(owner, contact["email"], contact["name"], google=True)
+                    extra["reminderNotice"] = "Subscribed to practice reminders."
+                except HTTPException:
+                    pass
     else:
         await gate(request, data)
         device = field(data, "device", 100, True)
         if len(device) < 32:
             raise HTTPException(400, "Invalid browser identifier.")
         owner = "invite:" + reviews.digest(os.environ["AI_INVITE_CODE"] + ":" + device)
-    return {"token": reviews.issue(owner), "account": reviews.digest(owner), **reviews.history(owner)}
+    return {"token": reviews.issue(owner), "account": reviews.digest(owner), **reviews.history(owner), **extra}
 
 
 @app.post("/code/logout")
@@ -1051,6 +1068,7 @@ def expire_interviews():
 async def start_cleanup():
     reviews.init()
     accounts.init()
+    reminders.init()
     init_interview_feedback()
     admin.init()
     site_analytics.init()
@@ -1067,5 +1085,6 @@ async def start_cleanup():
             prune_interview_feedback()
             expire_interviews()
             admin.prune()
+            reminders.prune()
             site_analytics.prune()
     asyncio.create_task(cleanup())

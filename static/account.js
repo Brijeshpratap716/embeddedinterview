@@ -13,6 +13,7 @@
     <h2 id="accountTitle">Sign in</h2>
     <div id="accountAccess">
       <p>Pick up where you left off on any device.</p>
+      <label id="googleRemindersLabel" hidden><input type="checkbox" id="googleReminders"> With Google sign-in, share my name and verified email privately with the site admin for occasional practice reminders. Optional. Unsubscribe anytime.</label>
       <div id="accountGoogle"></div>
       <form id="accountForm">
         <label>Email address<input type="email" id="accountEmail" name="email" maxlength="254" autocomplete="username" required></label>
@@ -30,6 +31,17 @@
       <p id="accountKind"></p>
       <div class="strip stats"><span><b id="studyCount"></b>Questions</span><span><b id="solveCount"></b>Problems</span><span><b id="bestScore"></b>Quiz best</span></div>
       <p id="syncState" role="status"></p>
+      <details id="reminderPanel">
+        <summary style="cursor:pointer;font-weight:600">Email practice reminders</summary>
+        <p id="reminderStatus" role="status"></p>
+        <form id="reminderForm" hidden>
+          <label>Email address<input id="reminderEmail" type="email" required maxlength="254" autocomplete="email"></label>
+          <label>Name (optional)<input id="reminderName" maxlength="100" autocomplete="given-name"></label>
+          <label><input type="checkbox" id="reminderConsent" required> Share these details privately with the site admin and email me occasional reminders to return to EmbeddedInterview. I can unsubscribe anytime.</label>
+          <button class="action">Request confirmation</button>
+        </form>
+        <button class="link" id="reminderStop" hidden>Unsubscribe</button>
+      </details>
       <p>Unsubmitted code drafts stay on this browser.</p>
       <div class="strip"><button class="link" id="syncNow">Sync now</button><button class="link" id="accountLogout">Sign out</button></div>
     </div>
@@ -114,6 +126,7 @@
     }
   }
   function clearSession() {
+    resetReminders();
     session = null;
     state = guest();
     persist();
@@ -138,6 +151,7 @@
     if (auth === undefined || sameAuth(session,auth) || (!session && !auth)) return;
     savePending();
     if (!auth) { clearSession(); return; }
+    resetReminders();
     session = makeSession(auth);
     state = session.state;
     $("newRecovery").hidden = true;
@@ -219,6 +233,7 @@
     const move = $("importGuest").checked;
     try {
       const auth = await call(path,data);
+      $("googleReminders").checked=false;
       $("accountForm").reset();
       const old = guest();
       const previous = get(true,"ei-pending-"+auth.account,null);
@@ -240,7 +255,10 @@
       if (session && move && btn.dataset.pending === "false") {
         try { localStorage.removeItem("ei-study-days"); localStorage.removeItem("ei-practice-days"); localStorage.removeItem("ei-done"); localStorage.removeItem("ei-quiz-best"); } catch {}
       }
-      if (session && !auth.recovery && btn.dataset.pending === "false") dialog.close();
+      if (session && auth.reminderNotice) {
+        $("reminderPanel").open=true;
+        error(auth.reminderNotice);
+      } else if (session && !auth.recovery && btn.dataset.pending === "false") dialog.close();
     } catch(e) { error(e.message); }
     finally { authBusy = $("accountSubmit").disabled = $("accountClose").disabled = false; }
   }
@@ -269,6 +287,8 @@
     $("recoveryLabel").hidden = !reset;
     $("recoveryInput").required = reset;
     $("accountGoogle").hidden = !normal;
+    $("googleRemindersLabel").hidden = !normal || !$("accountGoogle").childElementCount;
+    $("googleReminders").checked=false;
   }
   async function googleLogin() {
     if (googleStarted) return;
@@ -279,10 +299,40 @@
       const script = document.createElement("script");
       script.src = "https://accounts.google.com/gsi/client";
       await new Promise((resolve,reject)=>{ script.onload=resolve; script.onerror=reject; document.head.append(script); });
-      google.accounts.id.initialize({client_id:info.google_client_id,callback:r=>login("/code/login",{credential:r.credential})});
+      google.accounts.id.initialize({client_id:info.google_client_id,callback:r=>login("/code/login",{credential:r.credential,reminders:$("googleReminders").checked})});
+      $("googleRemindersLabel").hidden=mode!=="login";
       google.accounts.id.renderButton($("accountGoogle"),{theme:"outline",size:"large"});
     } catch { googleStarted=false; error("Google sign-in unavailable. Email sign-in is still available."); }
   }
+  let reminderSeq=0;
+  function resetReminders(){
+    reminderSeq++;
+    $("reminderPanel").open=false;
+    $("reminderForm").reset();
+    $("reminderForm").hidden=$("reminderStop").hidden=true;
+    $("reminderStatus").textContent="";
+    $("googleReminders").checked=false;
+  }
+  async function reminderAction(action){
+    if(!session)return;
+    const seq=++reminderSeq, current=session, payload={action};
+    if(action==="subscribe")Object.assign(payload,{email:$("reminderEmail").value.trim(),name:$("reminderName").value.trim(),consent:$("reminderConsent").checked});
+    const form=$("reminderForm"), stop=$("reminderStop"), msg=$("reminderStatus");
+    form.hidden=stop.hidden=true;msg.textContent="Checking preferences…";
+    try{
+      const r=await call("/account/reminders",payload,current.token);
+      if(seq!==reminderSeq||current!==session)return;
+      form.reset(); form.hidden=r.status!=="Off";stop.hidden=!form.hidden;
+      stop.textContent=r.status==="Subscribed"?"Unsubscribe":"Cancel request";
+      msg.textContent=r.status==="Pending confirmation"?"Pending confirmation. The admin can send a confirmation link within seven days.":r.status==="Off"?"Reminders are off. Confirm your address before receiving reminders.":"Subscribed to occasional practice reminders.";
+    }catch(e){
+      if(seq!==reminderSeq||current!==session)return;
+      msg.textContent=e.message;form.hidden=action!=="subscribe";stop.hidden=action!=="stop";
+    }
+  }
+  $("reminderPanel").ontoggle=()=>{if($("reminderPanel").open)reminderAction("status")};
+  $("reminderForm").onsubmit=e=>{e.preventDefault();reminderAction("subscribe")};
+  $("reminderStop").onclick=()=>reminderAction("stop");
   function open() {
     error("");
     if (!session) {
@@ -300,7 +350,7 @@
   };
   $("accountClose").onclick=()=>dialog.close();
   dialog.oncancel=e=>{ if (authBusy) e.preventDefault(); };
-  dialog.onclose=()=>{ $("accountPassword").value=$("recoveryInput").value=""; $("recoveryValue").textContent=""; $("newRecovery").hidden=true; };
+  dialog.onclose=()=>{resetReminders(); $("accountPassword").value=$("recoveryInput").value=""; $("recoveryValue").textContent=""; $("newRecovery").hidden=true; };
   $("switchMode").onclick=()=>changeMode(mode==="login"?"register":"login");
   $("resetMode").onclick=()=>changeMode("recover");
   $("accountLogout").onclick=logout;
