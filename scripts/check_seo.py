@@ -87,6 +87,9 @@ def main():
         "/questions/": "embedded systems interview questions",
         "/topics/embedded-c/": "embedded c interview questions",
         "/problems/": "embedded c and c++ coding interview questions",
+        "/topics/embedded-linux/": "embedded linux interview questions",
+        "/topics/rtos/": "rtos interview questions",
+        "/topics/linux-device-drivers/": "linux device driver interview questions",
     }
     for path, keyword in targets.items():
         url = DOMAIN + path
@@ -99,7 +102,16 @@ def main():
                 assert local_path(resolved).is_file(), (url, href)
     bank = (ROOT / "questions/index.html").read_text()
     assert bank.count('class="qa seo-sample"') == 12
-    print(f"{len(urls)} sitemap pages validated for canonical URLs, metadata and breadcrumbs; four keyword landing pages checked with 12 linked model answers.")
+    assert bank.index('id="common-questions"') < bank.index('id="question-bank"') < bank.index('id="bank"')
+    assert 'id="more-common-questions"' in bank
+    assert "interview preparation" in pages[DOMAIN + "/"].h1[0].lower()
+    coding = (ROOT / "problems/index.html").read_text()
+    assert 'id="coding-starter-challenges"' in coding
+    for slug in ("count-set-bits", "swap-nibbles-endian", "register-field", "reverse-bits-32"):
+        assert f'href="{slug}/"' in coding
+    for topic in ("embedded-linux", "rtos", "linux-device-drivers"):
+        assert 'topic-debug-scenario' in (ROOT / "topics" / topic / "index.html").read_text()
+    print(f"{len(urls)} sitemap pages validated for canonical URLs, metadata and breadcrumbs; seven keyword landing pages checked.")
 
 
 if __name__ == "__main__":
