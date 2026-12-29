@@ -140,3 +140,9 @@ body.iv-meeting-open{overflow:hidden}
 .edtop .ai-review-primary:hover:not(:disabled){background:#ffc04d;box-shadow:0 0 0 3px #ffb02040}
 .edtop .ai-review-primary:focus-visible{outline:2px solid #ffdf99;outline-offset:3px}
 .edtop .ai-review-primary:disabled{opacity:.65;cursor:wait;box-shadow:none}
+
+#ai-iv-live .iv-answer-heading{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin-bottom:8px}
+#ai-iv-live .iv-answer-heading label{margin:0}
+#ai-iv-live #ai-iv-input-mode{width:auto;max-width:100%;margin:0;padding:4px 8px;font-size:13px;color:#fff;background:#353741;border:1px solid #717483;border-radius:6px}
+#ai-iv-live #ai-iv-input-mode option{color:white;background:#353741}
+#ai-iv-preview{color:#c5daff;font-size:14px;overflow-wrap:anywhere;padding:6px 0;max-height:5em;overflow:auto}
