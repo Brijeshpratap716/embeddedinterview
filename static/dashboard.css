@@ -1,5 +1,8 @@
 .study{padding-top:30px;padding-bottom:60px}
-.study h1,.study h2,.study p{margin:0}
+.study h1,.study h2,.study p,.study .study-panel{margin:0}
+.study .study-panel{width:100%;overflow-wrap:anywhere}
+.study .study-top .ghost{margin:0}
+.study .study-switch{max-width:100%}
 .study h1{font-size:clamp(25px,3vw,34px);letter-spacing:-.04em}
 .study h2{font-size:19px;letter-spacing:-.03em}
 .study button,.study input,.study select{font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
@@ -67,4 +70,7 @@
 .study-stats span,.study-stats small,.study button,.study input,.study select{font-size:12px}
 .study-row b{font-size:14px}
 .study-controls select{max-width:45%}
+.study .study-controls input,.study .study-controls select{font-size:16px}
+.study .study-controls input{flex-basis:100%}
+.study .study-controls select{max-width:100%;width:100%}
 }
