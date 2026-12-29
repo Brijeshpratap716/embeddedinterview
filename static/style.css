@@ -624,3 +624,18 @@ body.iv-meeting-open .ei-analytics-notice{display:none}
 #testCases[hidden],#hiddenCaseNote[hidden]{display:none!important}
 
 .editor-caret-mirror{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;white-space:pre;box-sizing:border-box;font-variant-ligatures:none;overflow:visible;max-height:0}.editor-suggestions{position:absolute;z-index:5;width:min(310px,calc(100% - 8px));max-height:204px;overflow:auto;background:#172330;color:#e6edf3;border:1px solid #40566d;border-radius:7px;box-shadow:0 8px 24px #0008;font:13px/1.4 var(--mono);padding:3px}.editor-suggestions[hidden]{display:none!important}.editor-suggestion{display:flex;justify-content:space-between;gap:10px;padding:5px 8px;cursor:pointer;border-radius:4px}.editor-suggestion span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.editor-suggestion small{color:#a5b5c7;flex-shrink:0}.editor-suggestion.selected,.editor-suggestion:hover{background:#294966;color:#fff}
+
+/* Keep the topic dropdown on small screens and mirror it beside the problem list on desktop. */
+.practice-topics{display:none}
+@media(min-width:920px){
+  .practice-list{display:grid;grid-template-columns:clamp(232px,22vw,272px) minmax(0,1fr);gap:20px;align-items:start}
+  .practice-list #bank{scroll-margin-top:76px}
+  .practice-topics{display:block;position:sticky;top:76px;max-height:calc(100vh - 92px);overflow-y:auto;scrollbar-width:thin;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+  .practice-topics h2{margin:4px 10px 10px;font-size:16px}
+  .practice-topics button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:14px;line-height:1.35;text-align:left;cursor:pointer}
+  .practice-topics small{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .practice-topics button:hover{background:var(--bg)}
+  .practice-topics button[aria-pressed=true]{color:var(--accent-ink);background:var(--accent-soft);font-weight:700;box-shadow:inset 3px 0 var(--accent)}
+  .practice-topics button[aria-pressed=true] small{color:inherit}
+  .practice-topics button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+}

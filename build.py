@@ -700,6 +700,11 @@ def build_problems(problems):
                          f'<td class="practice-problem-name"><a href="{url(p["slug"] + "/")}">{html.escape(p["title"])}</a></td><td class="practice-priority">{priority_stars(p)}</td><td class="practice-difficulty">{badge(p["difficulty"])}</td></tr>')
         rows.append(f'<tbody data-practice-topic="{topic_id}">{"".join(group)}</tbody>')
     opts = "".join(f'<option value="{slugify(c)}">{html.escape(c)} ({sum(p["category"] == c for p in problems)})</option>' for c in cats)
+    topic_buttons = "".join(
+        f'<button type="button" data-bank-topic="{slugify(c)}" aria-pressed="false" aria-controls="bank">'
+        f'<span>{html.escape(c)}</span><small>{sum(p["category"] == c for p in problems)}</small></button>'
+        for c in cats
+    )
     priority_opts = "".join(f'<option value="{rank}">{"★" * rank} — {PRIORITY_LABEL[rank]} ({sum(int(p["priority"]) == rank for p in problems)})</option>' for rank in (3, 2, 1))
     body = f"""
 <section class="wrap pagehead practice-head"><div class="practice-hero"><div><p class="practice-kicker">EMBEDDED INTERVIEW / PRACTICE</p><h1>Embedded C and C++ Coding Interview Questions</h1><p class="lead">Build real embedded engineering skills, one problem at a time. Practice bit manipulation, memory, drivers, buffers, algorithms and RTOS patterns in an interactive C/C++ workspace.</p><a class="btn" id="continuePractice" href="{url(problems[0]['slug'] + '/')}">Start practicing →</a></div><aside class="practice-progress"><span>Your progress</span><strong id="practiceSolved">0 / {len(problems)}</strong><progress id="practiceProgress" max="{len(problems)}" value="0"></progress><div class="practice-levels"><span class="level-e">Easy · <b id="practiceE">0</b> / {sum(p['difficulty'] == 'E' for p in problems)}</span><span class="level-m">Medium · <b id="practiceM">0</b> / {sum(p['difficulty'] == 'M' for p in problems)}</span><span class="level-h">Hard · <b id="practiceH">0</b> / {sum(p['difficulty'] == 'H' for p in problems)}</span></div><small>Sign in to sync progress across devices.</small></aside></div>
@@ -710,7 +715,13 @@ def build_problems(problems):
 <select id="bankP" aria-label="Filter by interview priority"><option value="">All star ratings</option>{priority_opts}</select>
 <select id="bankD" aria-label="Filter by difficulty"><option value="">All levels</option><option value="E">Easy</option><option value="M">Medium</option><option value="H">Hard</option></select>
 <label class="chk"><input type="checkbox" id="bankTodo"> Hide solved</label><button type="button" class="ghost sm" id="bankReset">Clear filters</button><span class="count" id="bankCount" role="status" aria-live="polite"></span></div></section>
-<section class="wrap practice-list"><div class="practice-table"><table class="tbl practice-grouped" id="bank"><thead><tr><th aria-label="Status">Status</th><th>#</th><th>Problem</th><th>Priority</th><th>Difficulty</th></tr></thead>{''.join(rows)}</table><p id="practiceEmpty" hidden>No matching problems. Try changing your filters.</p></div></section>"""
+<section class="wrap practice-list">
+<aside class="practice-topics" aria-label="Filter coding problems by topic">
+<h2>Topics</h2>
+<button type="button" data-bank-topic="" aria-pressed="true" aria-controls="bank"><span>All</span><small>{len(problems)}</small></button>
+{topic_buttons}
+</aside>
+<div class="practice-table"><table class="tbl practice-grouped" id="bank"><thead><tr><th aria-label="Status">Status</th><th>#</th><th>Problem</th><th>Priority</th><th>Difficulty</th></tr></thead>{''.join(rows)}</table><p id="practiceEmpty" hidden>No matching problems. Try changing your filters.</p></div></section>"""
     write("problems/index.html", page("problems/index.html", "Embedded C and C++ Coding Interview Questions", body,
           f"{len(problems)} embedded C and C++ coding interview questions with online tests, solutions, animated dry runs, bit manipulation, arrays, drivers and RTOS.", "problems/", {"@context": "https://schema.org", "@type": "CollectionPage", "name": "Embedded C and C++ Coding Interview Questions", "url": SITE_URL + "/problems/"}))
 

@@ -28,15 +28,19 @@ function run(practice, search="") {
   if(practice)ids.push("#bankP","#bankReset","#practiceProgress","#practiceSolved","#practiceE","#practiceM","#practiceH","#practiceEmpty","#continuePractice");
   const map=Object.fromEntries(ids.map(id=>[id,el()]));
   map["#bankT"].options=[{value:""},...[...new Set(data.map(d=>d.t))].map(value=>({value}))];
+  const buttons=practice?map["#bankT"].options.map(o=>Object.assign(el(),{
+    dataset:{bankTopic:o.value},setAttribute(k,v){this[k]=v;}
+  })):[];
   const solved=new Set([rows[0].dataset.id,rows[5].dataset.id]);
   const ctx={location:{search},URLSearchParams,isDone:id=>solved.has(id),
     $:(q,node)=>q==="a"?node.link:q===".n"?node.serial:q==="[data-group-count]"?node.count:map[q],
-    $$:(q,node)=>q==="tbody tr[data-id]"?rows:q==="tbody[data-practice-topic]"?groups:q==="tr[data-id]"?node.items:[]};
+    $$:(q,node)=>q===".practice-topics [data-bank-topic]"?buttons:q==="tbody tr[data-id]"?rows:q==="tbody[data-practice-topic]"?groups:q==="tr[data-id]"?node.items:[]};
   vm.createContext(ctx);vm.runInContext(app.slice(begin,end),ctx);
-  const apply=ctx.mountBank({});
+  const apply=ctx.mountBank({getBoundingClientRect:()=>({top:100})});
   function check() {
     apply();
     const val=k=>map[k]?.value||"";
+    for(const button of buttons)assert.equal(button["aria-pressed"],String(button.dataset.bankTopic===val("#bankT")));
     const expected=rows.filter(r=>(!val("#bankQ")||r.textContent.toLowerCase().includes(val("#bankQ").toLowerCase().trim()))&&(!val("#bankT")||r.dataset.t===val("#bankT"))&&(!val("#bankD")||r.dataset.d===val("#bankD"))&&(!val("#bankP")||r.dataset.priority===val("#bankP"))&&(!map["#bankTodo"].checked||!solved.has(r.dataset.id)));
     assert.deepEqual(rows.filter(r=>!r.classes.has("hidden")),expected);
     if(practice) assert.deepEqual(expected.map(r=>r.serial.textContent),expected.map((r,i)=>String(i+1)), "Visible serial numbers must be contiguous");
@@ -46,6 +50,7 @@ function run(practice, search="") {
   }
   check();
   if(practice){
+    for(const button of buttons){button.handlers.click();assert.equal(map["#bankT"].value,button.dataset.bankTopic);check();}
     for(const t of ["",...new Set(data.map(d=>d.t))])for(const p of ["","1","2","3"])for(const d of ["","E","M","H"]){
       map["#bankT"].value=t;map["#bankP"].value=p;map["#bankD"].value=d;check();
       map["#bankTodo"].checked=true;check();map["#bankTodo"].checked=false;

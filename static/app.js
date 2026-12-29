@@ -106,7 +106,18 @@
     if (/^[EMH]$/.test(params.get("difficulty") || "")) di.value = params.get("difficulty");
     var rows = $$("tbody tr[data-id]", bank);
     var groups = $$("tbody[data-practice-topic]", bank);
+    var topicButtons = $$(".practice-topics [data-bank-topic]");
+    topicButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        ti.value = button.dataset.bankTopic;
+        apply();
+        if (bank.getBoundingClientRect().top < 70) bank.scrollIntoView({block: "start"});
+      });
+    });
     function apply() {
+      topicButtons.forEach(function (button) {
+        button.setAttribute("aria-pressed", String(button.dataset.bankTopic === ti.value));
+      });
       var q = qi.value.trim().toLowerCase(), t = ti.value, d = di.value, p = pi ? pi.value : "", n = 0;
       rows.forEach(function (r) {
         var serial = groups.length ? $(".n", r) : null;
