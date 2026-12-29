@@ -271,6 +271,7 @@ def inline(text):
 
 
 TOPIC_SEO = {
+    "embedded-ai": ("Embedded AI Interview Questions and Projects", "Explore embedded AI interview questions on edge inference, processor choice, model deployment and memory bandwidth. Start with a hands-on project."),
     "cpp-embedded": ("Embedded C++ Interview Questions and Answers", "Practise embedded C++ interview questions on RAII, virtual functions, templates, memory pools and predictable resource use in firmware."),
     "aerospace-defence": ("DO-178C and Aerospace Software Interview Questions", "Prepare for aerospace software interviews with DO-178C questions on assurance levels, structural coverage, MC/DC and related avionics standards."),
     "embedded-c": ("Embedded C Interview Questions and Answers", "Embedded C interview questions for freshers and experienced engineers, with answers on volatile, interrupts, registers, linker scripts, startup code and firmware."),
@@ -289,6 +290,9 @@ QUESTION_PRIORITY_LABELS = {3: "Most important", 2: "Medium importance", 1: "Les
 
 # Keep search titles independent of question text, which determines the permalink.
 QUESTION_SEO = {
+    "embedded-ai/what-is-embedded-ai-explain-in-brief": (
+        "What Is Embedded AI? Examples and Hardware",
+        "See how embedded AI runs models on devices, compare hardware options and calculate the RAM needed for a vibration sensor inference pipeline."),
     "embedded-c/what-is-an-isr-and-what-are-the-rules-for-writing-one": (
         "ISR in Embedded Systems with a UART Example",
         "Learn what an interrupt service routine does, review a UART receive ISR in C and calculate how much interrupt latency a 16-byte FIFO can tolerate."),
@@ -311,6 +315,11 @@ QUESTION_SEO = {
 
 # Short reading paths link directly to answers, even with filters enabled.
 TOPIC_GUIDES = {
+    "embedded-ai": ("How do you build an embedded AI project?", [
+        ("what-is-embedded-ai-explain-in-brief", "Embedded AI basics"),
+        ("how-to-make-simple-embedded-ai-project-for-learning-basics-tell-all-in", "First project"),
+        ("how-do-you-deploy-a-trained-ai-model-on-an-embedded-device-explain-ten", "Model deployment"),
+    ]),
     "cpp-embedded": ("How do you manage resources in firmware?", [
         ("what-is-raii-resource-acquisition-is-initialization-how-can-it-be-used", "RAII and scope"),
         ("why-is-dynamic-memory-allocation-often-avoided-in-embedded-and-real-ti", "Allocation risks"),
@@ -382,6 +391,12 @@ def interview_cases():
 
 
 def worked_example(qid):
+    if qid == "embedded-ai/what-is-embedded-ai-explain-in-brief":
+        return f"""
+<h2>How much RAM does an embedded AI application need?</h2>
+<p>Suppose a fan monitor collects one second of vibration data at 8,000 samples per second on one axis. At 16 bits per sample, one window needs 16,000 bytes. Two buffers let the sensor fill one while the model processes the other.</p>
+<p>With 64 KiB of RAM, the two buffers leave 65,536 − 32,000 = 33,536 bytes. If the inference engine reserves 24 KiB for tensors, only 8,960 bytes remain for the stack, other data and any extra work buffers. This assumes model weights stay in flash.</p>
+<p>Measure peak RAM and the time from a completed window to a prediction. With continuous non-overlapping windows, preprocessing and inference must keep pace with one new window per second. Compare this with a <a href="../../../{url('embedded-systems/')}">threshold-based fan controller</a> and try a <a href="../{url('how-to-make-simple-embedded-ai-project-for-learning-basics-tell-all-in/')}">first embedded AI project</a>.</p>"""
     if qid not in INTERVIEW_CASES:
         return ""
     question, answer, follow_up, _ = INTERVIEW_CASES[qid]
@@ -435,8 +450,8 @@ def build_topics(topics):
             related = f"""
 <div class="prose seo-intro">
 <h2>Embedded C interview preparation for freshers and experienced engineers</h2>
-<p>Start with volatile, storage classes, pointers, memory layout and bitwise operations. Then explain interrupt handling, atomicity, memory-mapped registers, startup code and linker scripts. For experienced firmware roles, practise debugging and concurrency scenarios as well as writing C code under memory and timing constraints.</p>
-<p>Each embedded C interview question below has a model answer and technical follow-ups. Test your understanding with the <a href="../../{url('problems/')}">embedded C coding interview questions</a>, revise <a href="../{url('c-programming/')}">C programming interview questions</a> and <a href="../{url('pointers-memory/')}">pointers and memory</a>, or browse the <a href="../../{url('questions/')}">complete embedded interview question bank</a>.</p>
+<p><strong>Warm-up question.</strong> A status register clears each flag when you write a 1 to that bit. Bits 2 and 5 are set. How do you clear only bit 2? For a register made entirely of write-one-to-clear flags, write <code>STATUS = 1u &lt;&lt; 2;</code>. Using <code>|=</code> would read both flags and write both ones back, clearing bit 5 too.</p>
+<p>Review volatile, interrupt handling, startup code and linker scripts below. Test your understanding with the <a href="../../{url('problems/')}">embedded C coding interview questions</a>, revise <a href="../{url('c-programming/')}">C programming interview questions</a> and <a href="../{url('pointers-memory/')}">pointers and memory</a>, or browse the <a href="../../{url('questions/')}">complete embedded interview question bank</a>.</p>
 </div>"""
         body = f"""
 <section class="wrap pagehead"><div class="crumbs"><a href="../{url('')}">Topics</a> / {html.escape(t['title'])}</div>
@@ -841,9 +856,60 @@ def build_quiz():
     return len(data)
 
 
+SYSTEMS_TITLE = "Embedded Systems Explained with Examples"
+SYSTEMS_DESC = "Learn how embedded systems combine hardware and firmware. Follow a sensor reading from ADC to fan control and compare bare metal, RTOS and Linux."
+
+
+def build_systems_guide():
+    body = f"""
+<article class="wrap narrow single">
+<h1>What are embedded systems?</h1>
+<div class="prose">
+<p>An embedded system is a computer built into a product to perform a specific job. A washing machine controller reads sensors and drives a motor. A router forwards packets. Both combine hardware with software designed around the product’s timing, power and memory limits.</p>
+<h2>How does an embedded system work?</h2>
+<p>Consider a cooling fan that should speed up as a board gets hot. Follow one measurement through the system.</p>
+<ol>
+<li><strong>Input.</strong> A temperature sensor produces a voltage. A timer triggers the microcontroller’s analog-to-digital converter (ADC) every 100 ms.</li>
+<li><strong>Processing.</strong> Firmware uses the sensor’s calibration curve to convert the sampled value to degrees Celsius. It checks for an invalid reading before making a decision.</li>
+<li><strong>Decision.</strong> The controller switches to high speed at 60 °C and back to low speed at 55 °C. In between, it keeps the previous speed. This gap, called hysteresis, prevents rapid switching near a single threshold.</li>
+<li><strong>Output.</strong> A timer generates a pulse-width modulation (PWM) signal for the fan controller. A tachometer signal lets the firmware check whether the fan is actually turning.</li>
+</ol>
+<h2>What happens at 58 °C?</h2>
+<p>Start at low speed. Readings of 57, 61, 58 and 54 °C produce low, high, high and low speed. At 58 °C the answer depends on the earlier reading. Test both directions across the thresholds, then test a disconnected sensor and a stalled fan.</p>
+<h2>Bare metal, RTOS or embedded Linux?</h2>
+<ul>
+<li><strong>Bare metal.</strong> For a small controller, a timer and a main loop may be enough. Check that the longest operation in the loop cannot delay the next sample.</li>
+<li><strong>RTOS.</strong> If the controller also handles a display and communications, split the work into tasks. Give the control loop a deadline and measure the time it spends waiting for shared resources. Study <a href="../{url('topics/rtos/')}">RTOS scheduling</a>.</li>
+<li><strong>Embedded Linux.</strong> A networked gateway might need a filesystem, networking and a rich user interface. A separate microcontroller can still handle the fan loop. Explore <a href="../{url('topics/embedded-linux/')}">Linux boot and board support</a>.</li>
+</ul>
+<h2>When would you use embedded AI?</h2>
+<p>A threshold is enough to choose a fan speed. Detecting a worn bearing from vibration patterns is a different task. Compare a simple signal threshold with a trained classifier, then measure missed faults, false alarms and power consumption. Learn <a href="../{url('topics/embedded-ai/what-is-embedded-ai-explain-in-brief/')}">how embedded AI works</a>.</p>
+<h2>Embedded systems interview preparation</h2>
+<p>Try explaining the fan controller in one minute. Describe the inputs, timing, state and failure handling. Then practise <a href="../{url('topics/embedded-c/')}">Embedded C interview questions</a>, browse <a href="../{url('questions/')}">embedded systems interview questions</a> or follow the <a href="../{url('roadmap/')}">embedded interview preparation roadmap</a>.</p>
+</div></article>"""
+    write("embedded-systems/index.html", page("embedded-systems/index.html", SYSTEMS_TITLE, body, SYSTEMS_DESC))
+
+
+def prep_session():
+    return f"""
+<h2>One hour of embedded interview prep</h2>
+<ol>
+<li><strong>10 minutes.</strong> Sketch the <a href="../{url('embedded-systems/')}">fan controller example</a> from memory. Explain why the same temperature can produce two different outputs.</li>
+<li><strong>20 minutes.</strong> Pick a bit manipulation exercise from the <a href="../{url('problems/')}">C coding problem bank</a> and write a solution without hints. Test zero, the highest bit and an input just outside the valid range.</li>
+<li><strong>15 minutes.</strong> Work through the <a href="../{url('questions/')}#scenarios">UART interrupt timing example</a>. Double the baud rate and recalculate the time available to service the FIFO.</li>
+<li><strong>15 minutes.</strong> Rehearse a debugging story from your project. Identify the symptom, the measurement that ruled out your first theory and the test that confirmed your fix.</li>
+</ol>
+"""
+
+
 def simple_page(path, title, mdtext, desc, active=""):
     schema = {"@context": "https://schema.org", "@type": "ProfilePage", "mainEntity": AUTHOR} if path == "about/index.html" else None
-    write(path, page(path, title, f'<article class="wrap narrow single"><h1>{html.escape(title)}</h1><div class="prose">{md(mdtext)}</div></article>', desc, active, schema))
+    intro = ""
+    if path == "roadmap/index.html":
+        title = "Embedded Systems Interview Preparation Roadmap"
+        desc = "Start with a one-hour embedded interview prep session or follow a weekly plan for C, ARM, RTOS, Linux drivers, coding and embedded AI."
+        intro = prep_session()
+    write(path, page(path, title, f'<article class="wrap narrow single"><h1>{html.escape(title)}</h1><div class="prose">{intro}{md(mdtext)}</div></article>', desc, active, schema))
 
 
 def build_home(topics, problems, articles, nquiz):
@@ -899,12 +965,12 @@ def build_home(topics, problems, articles, nquiz):
     <a href="{url('companies/')}"><span class="home-entry-icon" aria-hidden="true">Co.</span><span><strong>Company guides</strong><small>Prepare for interview rounds</small></span><span class="home-entry-arrow" aria-hidden="true">→</span></a>
   </nav>
 </div>
-<section class="wrap home-top" id="learn"><div class="sechead"><h2>Embedded interview questions by topic</h2><a href="{url('topics/')}">All topics →</a></div><p class="home-section-intro">Try three <a href="{url('questions/')}#scenarios">embedded software interview questions</a> on UART timing, ARM address translation and C++ resource management.</p><div class="home-topic-links" aria-label="Popular topics"><a href="{url('topics/c-programming/')}">C programming</a><a href="{url('topics/embedded-c/')}">Embedded C interview questions</a><a href="{url('topics/cpp-embedded/')}">Embedded C++ interview questions</a><a href="{url('topics/microcontrollers-arm/')}">ARM Cortex-M</a><a href="{url('topics/rtos/')}">RTOS</a><a href="{url('topics/linux-device-drivers/')}">Linux device drivers</a><a href="{url('topics/embedded-linux/')}">Embedded Linux</a></div><div class="grid cards">{cards}</div></section>
+<section class="wrap home-top" id="learn"><div class="sechead"><h2>Embedded interview questions by topic</h2><a href="{url('topics/')}">All topics →</a></div><p class="home-section-intro">New to <a href="{url('embedded-systems/')}">embedded systems</a>? Start with a fan controller or explore <a href="{url('topics/embedded-ai/what-is-embedded-ai-explain-in-brief/')}">embedded AI</a> for fault detection. Try three <a href="{url('questions/')}#scenarios">embedded software interview questions</a> on UART timing, ARM address translation and C++ resource management.</p><div class="home-topic-links" aria-label="Popular topics"><a href="{url('topics/c-programming/')}">C programming</a><a href="{url('topics/embedded-c/')}">Embedded C interview questions</a><a href="{url('topics/cpp-embedded/')}">Embedded C++ interview questions</a><a href="{url('topics/microcontrollers-arm/')}">ARM Cortex-M</a><a href="{url('topics/rtos/')}">RTOS</a><a href="{url('topics/linux-device-drivers/')}">Linux device drivers</a><a href="{url('topics/embedded-linux/')}">Embedded Linux</a></div><div class="grid cards">{cards}</div></section>
 <section class="wrap home-why" aria-labelledby="home-why-title">
 <div class="home-why-inner">
 <div><p class="home-small-label">YOUR INTERVIEW PREPARATION ROADMAP</p><h2 id="home-why-title">Prepare for embedded systems interviews with theory and practical coding</h2>
 <p>Choose a resource that covers both the fundamentals and real embedded engineering problems. EmbeddedInterview.com brings together {total:,} technical questions and answers, {len(problems)} coding exercises and {len(topics)} topics in one free platform for freshers and experienced engineers.</p>
-<a class="btn" href="{url('roadmap/')}">Explore the preparation roadmap →</a></div>
+<a class="btn" href="{url('roadmap/')}">Embedded interview preparation →</a></div>
 <div class="home-why-links">
 <a href="{url('topics/embedded-c/')}"><strong>Embedded C interview questions</strong><span>Volatile, pointers, interrupts, startup and registers.</span></a>
 <a href="{url('problems/')}"><strong>C/C++ coding interview practice</strong><span>Browser editor, visible and hidden tests, C/C++ solutions and animated dry runs.</span></a>
@@ -920,7 +986,7 @@ def build_home(topics, problems, articles, nquiz):
 <section class="wrap"><div class="banner"><div><h2>Test yourself in 5 minutes</h2><p>10 random MCQs with explanations. Track your best score.</p></div><a class="btn big" href="{url('quiz/')}">Take the quiz</a></div></section>
 <section class="wrap about-home"><h2>Free embedded systems interview preparation for freshers and experienced engineers</h2>
 <p>EmbeddedInterview has {total} embedded interview questions with detailed answers, written the way you would answer in a real interview: the short answer first, then the detail, the common mistakes and the follow-up questions interviewers ask next. The questions cover what firmware, embedded software, BSP and Linux driver interviews actually test: <a href="{url('topics/c-programming/')}">C programming</a>, <a href="{url('topics/pointers-memory/')}">pointers and memory</a>, <a href="{url('topics/embedded-c/')}">Embedded C</a> (volatile, interrupts, linker scripts), <a href="{url('topics/bit-manipulation/')}">bit manipulation</a>, <a href="{url('topics/microcontrollers-arm/')}">ARM Cortex-M microcontrollers</a>, <a href="{url('topics/rtos/')}">RTOS</a>, <a href="{url('topics/communication-protocols/')}">I2C, SPI, UART and CAN</a>, and <a href="{url('topics/linux-device-drivers/')}">Linux kernel and device drivers</a>.</p>
-<p>Use the <a href="{url('questions/')}">full list of embedded interview questions</a> to filter by topic and difficulty, practise the {len(problems)} <a href="{url('problems/')}">embedded C and C++ coding interview questions</a> with a browser-based editor and test cases, or follow the <a href="{url('roadmap/')}">preparation roadmap</a> from fresher to senior level.</p>
+<p>Use the <a href="{url('questions/')}">full list of embedded systems interview questions</a> to filter by topic and difficulty, practise the {len(problems)} <a href="{url('problems/')}">embedded C and C++ coding interview questions</a> with a browser-based editor and test cases, or follow the <a href="{url('roadmap/')}">preparation roadmap</a> from fresher to senior level.</p>
 </section>
 <section class="wrap how"><h2>How to use this site</h2><div class="grid three">
 <div><b>1. Read</b><p>Work through a topic. Each answer is written the way you would say it in an interview: the short version first, then the detail.</p></div>
@@ -933,7 +999,8 @@ def build_home(topics, problems, articles, nquiz):
 
 
 def build_search(topics, problems, articles, companies=()):
-    idx = []
+    idx = [{"t": SYSTEMS_TITLE, "s": "Guide", "u": url("embedded-systems/"), "x": SYSTEMS_DESC},
+           {"t": "Embedded Systems Interview Preparation Roadmap", "s": "Guide", "u": url("roadmap/"), "x": "Embedded interview prep, study plan and practice"}]
     for c in companies:
         idx.append({"t": f"{c['title']} embedded interview guide", "s": "Company guide", "u": url(f"companies/{c['slug']}/"), "x": c.get("desc", "")})
     for t in topics:
@@ -1246,6 +1313,7 @@ def main():
     build_articles(articles)
     nquiz = build_quiz()
     build_home(topics, problems, articles, nquiz)
+    build_systems_guide()
     build_forum()
     with open(os.path.join(BASE, "ai_practice_api", "domains.json"), encoding="utf-8") as f:
         domains = json.load(f)
