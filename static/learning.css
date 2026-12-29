@@ -46,3 +46,14 @@
 .lp-list .lp-line.partial{color:#755000}
 .lp-panel .lp-list details.partial{background:transparent}
 .lp-track button span{font-size:11px}
+
+.lp-panel progress{appearance:none;border:0;background:var(--line);border-radius:8px;overflow:hidden;height:7px}
+.lp-panel progress::-webkit-progress-bar{background:var(--line)}
+.lp-panel progress::-webkit-progress-value{background:var(--accent);border-radius:8px}
+.lp-panel progress::-moz-progress-bar{background:var(--accent)}
+.lp-list .partial progress::-webkit-progress-value{background:#cd8705}
+.lp-list .partial progress::-moz-progress-bar{background:#cd8705}
+.lp-list .lp-line:not(.partial) a{color:var(--accent-ink)}
+.lp-track button{position:relative}
+.lp-track button:not(:first-child):before{content:"";height:2px;width:calc(100% - 33px);background:var(--line);position:absolute;top:22px;right:calc(50% + 20px)}
+@media(max-width:1190px){.lp-track button:not(:first-child):before{display:none}}

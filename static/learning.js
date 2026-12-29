@@ -12,7 +12,7 @@ const label={coding:"Coding",articles:"Articles",forum:"Forum"};
 const page=location.pathname.split("/").filter(Boolean)[0];
 const category=page==="problems"?"coding":page;
 const panel=(root,title)=>{const p=add(root,"section",null,"lp-panel");add(p,"h2",title);return p};
-const pct=(n,total)=>total?Math.floor(100*n/total):0;
+const pct=(n,total)=>n>0 && n*100<total ? "<1" : total ? Math.floor(100*n/total) : 0;
 const meter=(root,n,total,title)=>{const m=add(root,"progress");m.max=total||1;m.value=n;m.setAttribute("aria-label",title)};
 let groups=[],remote=null,active=label[category]?category:"coding",request=0;
 const paths=[
@@ -78,7 +78,7 @@ function learning(root,state){
   selected.forEach((s,i)=>{
     const items=s.groups.flatMap(g=>g.items), stars=items.filter(x=>x[3]===3);
     const done=count(items), priority=stars.length && count(stars)===stars.length;
-    const color=done===items.length?"finished":done||priority?"partial":"";
+    const color=done===items.length?"finished":(done||priority)?"partial":"";
     const row=add(list,"details",null,color);row.open=i===current;
     const head=add(row,"summary"), point=button(track,"",()=>{row.open=true;row.scrollIntoView({block:"start"})});
     point.className=color;
