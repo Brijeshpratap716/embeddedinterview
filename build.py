@@ -271,6 +271,8 @@ def inline(text):
 
 
 TOPIC_SEO = {
+    "cpp-embedded": ("Embedded C++ Interview Questions and Answers", "Practise embedded C++ interview questions on RAII, virtual functions, templates, memory pools and predictable resource use in firmware."),
+    "aerospace-defence": ("DO-178C and Aerospace Software Interview Questions", "Prepare for aerospace software interviews with DO-178C questions on assurance levels, structural coverage, MC/DC and related avionics standards."),
     "embedded-c": ("Embedded C Interview Questions and Answers", "Embedded C interview questions for freshers and experienced engineers, with answers on volatile, interrupts, registers, linker scripts, startup code and firmware."),
     "c-programming": ("C Programming Interview Questions for Embedded Engineers", "Practice C programming interview questions on pointers, arrays, structures, memory, macros and bitwise operations for embedded software roles."),
     "linux-device-drivers": ("Linux Device Driver Interview Questions and Answers", "Prepare for Linux device driver interviews: kernel modules, character drivers, interrupts, DMA, device tree, synchronization and driver debugging."),
@@ -287,6 +289,9 @@ QUESTION_PRIORITY_LABELS = {3: "Most important", 2: "Medium importance", 1: "Les
 
 # Keep search titles independent of question text, which determines the permalink.
 QUESTION_SEO = {
+    "embedded-c/what-is-an-isr-and-what-are-the-rules-for-writing-one": (
+        "ISR in Embedded Systems with a UART Example",
+        "Learn what an interrupt service routine does, review a UART receive ISR in C and calculate how much interrupt latency a 16-byte FIFO can tolerate."),
     "embedded-c/what-is-a-memory-barrier-and-why-would-firmware-need-one": (
         "Memory Barriers in Embedded C and ARM Firmware",
         "Learn how memory barriers order CPU and device accesses, why volatile alone is insufficient and when firmware needs synchronization."),
@@ -306,6 +311,15 @@ QUESTION_SEO = {
 
 # Short reading paths link directly to answers, even with filters enabled.
 TOPIC_GUIDES = {
+    "cpp-embedded": ("How do you manage resources in firmware?", [
+        ("what-is-raii-resource-acquisition-is-initialization-how-can-it-be-used", "RAII and scope"),
+        ("why-is-dynamic-memory-allocation-often-avoided-in-embedded-and-real-ti", "Allocation risks"),
+        ("what-is-a-memory-pool-how-can-custom-memory-allocators-improve-determi", "Memory pools"),
+    ]),
+    "aerospace-defence": ("Preparing for DO-178C interview questions?", [
+        ("what-is-do-178c-explain-the-different-design-assurance-levels-dal-a-to", "Assurance levels"),
+        ("what-are-statement-coverage-decision-coverage-and-modified-condition-d", "Structural coverage and MC/DC"),
+    ]),
     "embedded-c": ("Can volatile make a register update safe?", [
         ("what-is-volatile-and-when-must-you-use-it", "When to use volatile"),
         ("why-can-a-read-modify-write-on-a-register-be-dangerous", "Read-modify-write hazards"),
@@ -332,6 +346,47 @@ def topic_guide(topic):
     if not anchors:
         return ""
     return f'<p><strong>{html.escape(heading)}</strong> {" · ".join(anchors)}</p>'
+
+
+# Reuse the same worked examples in the question bank and relevant answers.
+INTERVIEW_CASES = {
+    "embedded-c/what-is-an-isr-and-what-are-the-rules-for-writing-one": (
+        "How long can a UART receive interrupt wait before data is lost?",
+        "At 115200 baud with 8N1 framing, each byte takes 10 bit times, or about 86.8 µs. "
+        "If a 16-byte FIFO raises an interrupt at 12 bytes, the four free slots fill in about 347 µs under continuous traffic. "
+        "Treat that as a conservative budget to start draining the FIFO. Include time spent with interrupts masked and in higher-priority handlers.",
+        "How would you test it? Measure the worst delay to the first FIFO read under load and check the UART overrun counter separately from software queue drops.",
+        "ISR rules and a UART example in Embedded C"),
+    "arm-architecture/what-is-a-tlb-and-what-happens-on-a-tlb-miss": (
+        "Does a TLB miss always cause a page fault on ARM?",
+        "No. On an ARM core with hardware page-table walks, a valid mapping with sufficient permissions lets the processor refill the TLB and continue. "
+        "An invalid descriptor can cause a translation fault. A valid mapping can still cause a permission fault.",
+        "What if reads work but writes fail? Check the fault syndrome, the access permissions and the exception level of the writer.",
+        "ARM address translation and TLB misses"),
+    "cpp-embedded/what-is-raii-resource-acquisition-is-initialization-how-can-it-be-used": (
+        "How can a C++ driver release an SPI bus on every early return?",
+        "Use a scoped guard that owns the bus lock after acquisition. If a transfer times out and the function returns, the guard destructor releases the lock. "
+        "Keep the guard non-copyable so two objects cannot release the same lock.",
+        "What changes with asynchronous DMA? A local guard ends when the function returns. Keep ownership with the pending transfer until completion or cancellation.",
+        "RAII in embedded C++"),
+}
+
+
+def interview_cases():
+    cards = []
+    for key, (question, answer, follow_up, label) in INTERVIEW_CASES.items():
+        href = "../" + url("topics/" + key + "/")
+        cards.append(f'<article><h3>{html.escape(question)}</h3><p>{html.escape(answer)}</p>'
+                     f'<p>{html.escape(follow_up)}</p><a href="{href}">{html.escape(label)}</a></article>')
+    return "".join(cards)
+
+
+def worked_example(qid):
+    if qid not in INTERVIEW_CASES:
+        return ""
+    question, answer, follow_up, _ = INTERVIEW_CASES[qid]
+    return (f'<h2>{html.escape(question)}</h2><p>{html.escape(answer)}</p><p>{html.escape(follow_up)}</p>'
+            f'<p><a href="../../../{url("questions/")}#scenarios">More embedded software interview scenarios</a></p>')
 
 
 def build_topics(topics):
@@ -413,7 +468,7 @@ def build_topics(topics):
 <div class="crumbs"><a href="../../{url('')}">Topics</a> / <a href="../{url('')}">{html.escape(t['title'])}</a> / Q{i+1}</div>
 <h1>{inline(q['q'])}</h1>
 <div class="meta">{badge(q['d'])}<span>{html.escape(t['title'])}</span><button class="mark" data-id="{qid}">Mark as done</button></div>
-<div class="prose">{md(q['md'])}</div>
+<div class="prose">{md(q['md'])}{worked_example(qid)}</div>
 <p class="byline">Written by <a href="../../../{url('about/')}">Brijesh Pratap Singh</a>, senior embedded software engineer</p>
 <p class="muted">Continue learning: <a href="../{url('')}">{html.escape(seo_title)}</a> · <a href="../../../{url('questions/')}">All embedded interview questions</a> · <a href="../../../{url('problems/')}">Embedded C/C++ coding practice</a></p>
 {pn}
@@ -462,13 +517,14 @@ def build_question_bank(topics):
     opts = "".join(f'<option value="{t["slug"]}">{html.escape(t["title"])}</option>' for t in topics)
     body = f"""
 <section class="wrap pagehead"><h1>{total} Embedded Systems Interview Questions and Answers</h1><p class="lead">Prepare for embedded software, firmware, BSP and Linux driver interviews with {total} embedded interview questions and answers for freshers and experienced engineers. Learn Embedded C, pointers, bit manipulation, ARM Cortex-M, RTOS, I2C/SPI/UART/CAN and Linux device drivers.</p>
-<p><a href="#common-questions">Start with 12 common interview questions and answers</a> · <a href="../{url('topics/embedded-c/')}">Embedded C interview questions</a> · <a href="../{url('problems/')}">Interactive coding practice</a></p>
+<p><a href="#common-questions">12 common interview questions</a> · <a href="#scenarios">3 worked interview scenarios</a> · <a href="../{url('topics/embedded-c/')}">Embedded C interview questions</a> · <a href="../{url('problems/')}">Interactive coding practice</a></p>
 <p class="byline">Written by <a href="../{url('about/')}">Brijesh Pratap Singh</a>, embedded software engineer with experience at Qualcomm, Intel and Boeing. Independent preparation resource.</p>
 <h2>Complete embedded interview question bank</h2><p>Filter by topic and difficulty, open the detailed answer, and track your progress.</p>
 <div class="filters bank"><input id="bankQ" type="search" placeholder="Filter questions…"><select id="bankT"><option value="">All topics</option>{opts}</select>
 <select id="bankD"><option value="">All levels</option><option value="E">Easy</option><option value="M">Medium</option><option value="H">Hard</option></select>
 <label class="chk"><input type="checkbox" id="bankTodo"> Hide done</label><span class="count" id="bankCount"></span></div></section>
 <section class="wrap"><table class="tbl" id="bank"><thead><tr><th></th><th>Question</th><th>Topic</th><th>Level</th></tr></thead><tbody>{''.join(rows)}</tbody></table></section>
+<section class="wrap prose" id="scenarios"><h2>Embedded software interview questions with worked examples</h2>{interview_cases()}</section>
 <section class="wrap prose" id="common-questions"><h2>12 commonly asked embedded interview questions and answers</h2><p>Use these examples to practise concise interview answers, then follow each link for the complete explanation and code where applicable.</p>{''.join(sample_cards)}</section>
 <section class="wrap prose"><h2>Embedded systems interview questions by topic</h2><ul>{top_links}</ul>
 <h2>How to prepare for an embedded systems interview</h2><p>For fresher roles, focus on C, memory layout, bitwise operators, microcontrollers, interrupts and communication protocols. For experienced roles, add RTOS scheduling, DMA, cache coherency, device drivers, debugging and design trade-offs. Practise explaining your own projects: requirements, constraints, failures, debugging steps and measurable results.</p><p>Use the <a href="../{url('roadmap/')}">embedded interview preparation roadmap</a> and the <a href="../{url('problems/')}">C and C++ coding problems with animated dry runs</a> to prepare for practical rounds.</p></section>"""
@@ -843,7 +899,7 @@ def build_home(topics, problems, articles, nquiz):
     <a href="{url('companies/')}"><span class="home-entry-icon" aria-hidden="true">Co.</span><span><strong>Company guides</strong><small>Prepare for interview rounds</small></span><span class="home-entry-arrow" aria-hidden="true">→</span></a>
   </nav>
 </div>
-<section class="wrap home-top" id="learn"><div class="sechead"><h2>Embedded interview questions by topic</h2><a href="{url('topics/')}">All topics →</a></div><p class="home-section-intro">Build your foundations or revise the topics that matter most for your next interview.</p><div class="home-topic-links" aria-label="Popular topics"><a href="{url('topics/c-programming/')}">C programming</a><a href="{url('topics/embedded-c/')}">Embedded C interview questions</a><a href="{url('topics/microcontrollers-arm/')}">ARM Cortex-M</a><a href="{url('topics/rtos/')}">RTOS</a><a href="{url('topics/linux-device-drivers/')}">Linux device drivers</a><a href="{url('topics/embedded-linux/')}">Embedded Linux</a></div><div class="grid cards">{cards}</div></section>
+<section class="wrap home-top" id="learn"><div class="sechead"><h2>Embedded interview questions by topic</h2><a href="{url('topics/')}">All topics →</a></div><p class="home-section-intro">Try three <a href="{url('questions/')}#scenarios">embedded software interview questions</a> on UART timing, ARM address translation and C++ resource management.</p><div class="home-topic-links" aria-label="Popular topics"><a href="{url('topics/c-programming/')}">C programming</a><a href="{url('topics/embedded-c/')}">Embedded C interview questions</a><a href="{url('topics/cpp-embedded/')}">Embedded C++ interview questions</a><a href="{url('topics/microcontrollers-arm/')}">ARM Cortex-M</a><a href="{url('topics/rtos/')}">RTOS</a><a href="{url('topics/linux-device-drivers/')}">Linux device drivers</a><a href="{url('topics/embedded-linux/')}">Embedded Linux</a></div><div class="grid cards">{cards}</div></section>
 <section class="wrap home-why" aria-labelledby="home-why-title">
 <div class="home-why-inner">
 <div><p class="home-small-label">YOUR INTERVIEW PREPARATION ROADMAP</p><h2 id="home-why-title">Prepare for embedded systems interviews with theory and practical coding</h2>
