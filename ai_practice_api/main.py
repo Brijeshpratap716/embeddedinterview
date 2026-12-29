@@ -879,7 +879,9 @@ def speech_hints(session):
     question = session["history"][-1].get("question", "").casefold()
     preferred = [word for word in SPEECH_TERMS if re.search(
         r"(?<!\w)" + re.escape(word.casefold()) + r"(?!\w)", question)]
-    return {"languages": ["en"], "prompt": "English embedded systems interview covering C, firmware, RTOS and Linux drivers.",
+    return {"languages": ["en"], "prompt": ("English embedded systems interview on C, firmware, RTOS and Linux drivers. "
+            "Topics may include mutex, semaphore, spinlock, integer types, volatile, ISR, IRQ, DMA, "
+            "MMU, IOMMU, IOCTL, UART, SPI, I2C, Cortex-A and context switching."),
             "keywords": list(dict.fromkeys(preferred + list(SPEECH_TERMS)))[:32]}
 
 
