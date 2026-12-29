@@ -410,6 +410,40 @@ def worked_example(qid):
             f'<p><a href="../../../{url("questions/")}#scenarios">More embedded software interview scenarios</a></p>')
 
 
+# Worked interview scenarios put domain-specific reasoning at the top of
+# the landing pages, without changing any existing questions or permalinks.
+TOPIC_DEBUG_SCENARIOS = {
+    "embedded-linux": (
+        "Embedded Linux interview scenario: the kernel starts but the system never reaches userspace",
+        "Separate a missing console from an actual boot failure. Check the boot arguments, early console configuration and the last kernel message. If the kernel cannot mount its root filesystem, check root=, the storage driver and whether the required filesystem support is built in or available in the initramfs. If the root filesystem mounts but init fails, inspect the init path, executable format and its interpreter or shared libraries.",
+        "How would you isolate it? Boot a known-good kernel with the same root filesystem, then change one component at a time.",
+        [("linux-device-drivers", "Linux device driver interview questions"), ("arm-architecture", "ARM architecture interview questions")],
+    ),
+    "rtos": (
+        "RTOS interview scenario: a high-priority task misses its deadline",
+        "First measure where the time went: runnable but not scheduled, blocked on a lock, or waiting for an interrupt. If a low-priority mutex owner is preempted by medium-priority work while the high-priority task waits, suspect priority inversion. Priority inheritance can reduce that delay, but lock duration and other blocking dependencies still matter.",
+        "How would you prove it? Capture task state changes, mutex ownership and interrupt latency under worst-case load, then compare response time with the deadline.",
+        [("embedded-c", "Embedded C interview questions"), ("operating-systems", "Operating systems interview questions")],
+    ),
+    "linux-device-drivers": (
+        "Linux device driver interview scenario: why is probe not being called?",
+        "Check that a device exists on the expected bus and that its compatible string or device ID matches the registered driver. Confirm the device-tree node is enabled, the module is loaded if needed, and no other driver has already bound the device. Distinguish probe never running from a probe that runs and returns an error or EPROBE_DEFER while waiting for a dependency.",
+        "How would you debug it? Inspect kernel logs and the relevant bus devices and drivers in sysfs; add targeted debug messages to the registration and probe paths.",
+        [("embedded-linux", "Embedded Linux interview questions"), ("embedded-c", "Embedded C interview questions")],
+    ),
+}
+
+
+def topic_debug_scenario(slug):
+    heading, answer, follow_up, links = TOPIC_DEBUG_SCENARIOS[slug]
+    anchors = " · ".join(
+        f'<a href="../{url(target + "/")}">{html.escape(label)}</a>' for target, label in links
+    )
+    return (f'<div class="prose seo-intro topic-debug-scenario"><h2>{html.escape(heading)}</h2>'
+            f'<p>{html.escape(answer)}</p><p>{html.escape(follow_up)}</p>'
+            f'<p>Related interview topics: {anchors}</p></div>')
+
+
 def build_topics(topics):
     # Keep priorities tied to stable permalinks even when questions are reordered.
     with open(os.path.join(CONTENT, "question-priorities.json"), encoding="utf-8") as f:
@@ -459,6 +493,8 @@ def build_topics(topics):
 <p><strong>Warm-up question.</strong> A status register clears each flag when you write a 1 to that bit. Bits 2 and 5 are set. How do you clear only bit 2? For a register made entirely of write-one-to-clear flags, write <code>STATUS = 1u &lt;&lt; 2;</code>. Using <code>|=</code> would read both flags and write both ones back, clearing bit 5 too.</p>
 <p>Review volatile, interrupt handling, startup code and linker scripts below. Test your understanding with the <a href="../../{url('problems/')}">embedded C coding interview questions</a>, revise <a href="../{url('c-programming/')}">C programming interview questions</a> and <a href="../{url('pointers-memory/')}">pointers and memory</a>, or browse the <a href="../../{url('questions/')}">complete embedded interview question bank</a>.</p>
 </div>"""
+        if t["slug"] in TOPIC_DEBUG_SCENARIOS:
+            related += topic_debug_scenario(t["slug"])
         body = f"""
 <section class="wrap pagehead"><div class="crumbs"><a href="../{url('')}">Topics</a> / {html.escape(t['title'])}</div>
 <h1><span class="ticon" aria-hidden="true">{t.get('icon','')}</span>{html.escape(seo_title)}</h1>
@@ -535,18 +571,27 @@ def build_question_bank(topics):
         slug = lookup[(topic, question)]
         sample_cards.append(f'<article class="qa seo-sample"><h3>{html.escape(question)}</h3><p>{html.escape(answer)}</p><a href="../{url("topics/" + topic + "/" + slug + "/")}">Read full answer and follow-up questions →</a></article>')
     top_links = "".join(f'<li><a href="../{url("topics/" + t["slug"] + "/")}">{html.escape(TOPIC_SEO.get(t["slug"], (t["title"] + " interview questions", ""))[0])}</a> <span class="muted">({len(t["qs"])} questions)</span></li>' for t in topics)
+    featured_indexes = (0, 1, 6, 8)
+    featured_cards = "".join(sample_cards[i] for i in featured_indexes)
+    more_cards = "".join(card for i, card in enumerate(sample_cards) if i not in featured_indexes)
     opts = "".join(f'<option value="{t["slug"]}">{html.escape(t["title"])}</option>' for t in topics)
     body = f"""
 <section class="wrap pagehead"><h1>{total} Embedded Systems Interview Questions and Answers</h1><p class="lead">Prepare for embedded software, firmware, BSP and Linux driver interviews with {total} embedded interview questions and answers for freshers and experienced engineers. Learn Embedded C, pointers, bit manipulation, ARM Cortex-M, RTOS, I2C/SPI/UART/CAN and Linux device drivers.</p>
-<p><a href="#common-questions">12 common interview questions</a> · <a href="#scenarios">3 worked interview scenarios</a> · <a href="../{url('topics/embedded-c/')}">Embedded C interview questions</a> · <a href="../{url('problems/')}">Interactive coding practice</a></p>
-<p class="byline">Written by <a href="../{url('about/')}">Brijesh Pratap Singh</a>, embedded software engineer with experience at Qualcomm, Intel and Boeing. Independent preparation resource.</p>
-<h2>Complete embedded interview question bank</h2><p>Filter by topic and difficulty, open the detailed answer, and track your progress.</p>
+<p><a href="#common-questions">12 common interview questions</a> · <a href="#question-bank">Jump to all questions</a> · <a href="#scenarios">3 worked interview scenarios</a> · <a href="../{url('topics/embedded-c/')}">Embedded C interview questions</a> · <a href="../{url('problems/')}">Interactive coding practice</a></p>
+<p class="byline">Written by <a href="../{url('about/')}">Brijesh Pratap Singh</a>, embedded software engineer with experience at Qualcomm, Intel and Boeing. Independent preparation resource.</p></section>
+<section class="wrap prose" id="common-questions">
+<h2>Start with four commonly asked embedded interview questions and answers</h2>
+<p>Practise a concise answer before opening the full technical explanation and follow-up questions.</p>
+{featured_cards}
+<p><a href="#more-common-questions">Read eight more common interview questions</a> · <a href="#question-bank">Jump to the complete question bank</a></p>
+</section>
+<section class="wrap pagehead" id="question-bank"><h2>Complete embedded interview question bank</h2><p>Filter by topic and difficulty, open the detailed answer, and track your progress.</p>
 <div class="filters bank"><input id="bankQ" type="search" placeholder="Filter questions…"><select id="bankT"><option value="">All topics</option>{opts}</select>
 <select id="bankD"><option value="">All levels</option><option value="E">Easy</option><option value="M">Medium</option><option value="H">Hard</option></select>
 <label class="chk"><input type="checkbox" id="bankTodo"> Hide done</label><span class="count" id="bankCount"></span></div></section>
 <section class="wrap"><table class="tbl" id="bank"><thead><tr><th></th><th>Question</th><th>Topic</th><th>Level</th></tr></thead><tbody>{''.join(rows)}</tbody></table></section>
 <section class="wrap prose" id="scenarios"><h2>Embedded software interview questions with worked examples</h2>{interview_cases()}</section>
-<section class="wrap prose" id="common-questions"><h2>12 commonly asked embedded interview questions and answers</h2><p>Use these examples to practise concise interview answers, then follow each link for the complete explanation and code where applicable.</p>{''.join(sample_cards)}</section>
+<section class="wrap prose" id="more-common-questions"><h2>Eight more commonly asked embedded interview questions</h2><p>Continue practising concise model answers, then open the complete explanations.</p>{more_cards}</section>
 <section class="wrap prose"><h2>Embedded systems interview questions by topic</h2><ul>{top_links}</ul>
 <h2>How to prepare for an embedded systems interview</h2><p>For fresher roles, focus on C, memory layout, bitwise operators, microcontrollers, interrupts and communication protocols. For experienced roles, add RTOS scheduling, DMA, cache coherency, device drivers, debugging and design trade-offs. Practise explaining your own projects: requirements, constraints, failures, debugging steps and measurable results.</p><p>Use the <a href="../{url('roadmap/')}">embedded interview preparation roadmap</a> and the <a href="../{url('problems/')}">C and C++ coding problems with animated dry runs</a> to prepare for practical rounds.</p></section>"""
     write("questions/index.html", page("questions/index.html", f"{total} Embedded Systems Interview Questions and Answers", body,
@@ -677,6 +722,28 @@ def ai_practice_origin():
         return html.escape(json.load(f).get("api", ""), quote=True)
 
 
+def coding_starter_challenges(problems):
+    # Keep the links tied to the real coding bank; the exercises have tested
+    # solutions and interactive dry runs already, so do not create duplicate pages.
+    recommendations = [
+        ("count-set-bits", "Clear the lowest set bit without scanning every bit."),
+        ("swap-nibbles-endian", "Reverse byte order and explain why host endianness matters."),
+        ("register-field", "Extract or replace selected register bits without corrupting other fields."),
+        ("reverse-bits-32", "Reverse a fixed-width bit pattern and reason about unsigned shifts."),
+    ]
+    by_slug = {p["slug"]: p for p in problems}
+    cards = "".join(
+        f'<li><a href="{url(slug + "/")}">{html.escape(by_slug[slug]["title"])}</a> — {html.escape(description)}</li>'
+        for slug, description in recommendations if slug in by_slug
+    )
+    if not cards:
+        return ""
+    return ('<section class="prose seo-intro" id="coding-starter-challenges">'
+            '<h2>Start with these embedded coding interview questions</h2>'
+            '<p>Each challenge tests a different low-level C/C++ skill. Try the problem before reading the solution.</p>'
+            f'<ul>{cards}</ul></section>')
+
+
 def build_problems(problems):
     ai_api = ai_practice_origin()
     with open(os.path.join(CONTENT, "solution_guides.json"), encoding="utf-8") as guide_file:
@@ -712,9 +779,11 @@ def build_problems(problems):
         for c in cats
     )
     priority_opts = "".join(f'<option value="{rank}">{"★" * rank} — {PRIORITY_LABEL[rank]} ({sum(int(p["priority"]) == rank for p in problems)})</option>' for rank in (3, 2, 1))
+    starter_challenges = coding_starter_challenges(problems)
     body = f"""
 <section class="wrap pagehead practice-head"><div class="practice-hero"><div><p class="practice-kicker">EMBEDDED INTERVIEW / PRACTICE</p><h1>Embedded C and C++ Coding Interview Questions</h1><p class="lead">Build real embedded engineering skills, one problem at a time. Practice bit manipulation, memory, drivers, buffers, algorithms and RTOS patterns in an interactive C/C++ workspace.</p><a class="btn" id="continuePractice" href="{url(problems[0]['slug'] + '/')}">Start practicing →</a></div><aside class="practice-progress"><span>Your progress</span><strong id="practiceSolved">0 / {len(problems)}</strong><progress id="practiceProgress" max="{len(problems)}" value="0"></progress><div class="practice-levels"><span class="level-e">Easy · <b id="practiceE">0</b> / {sum(p['difficulty'] == 'E' for p in problems)}</span><span class="level-m">Medium · <b id="practiceM">0</b> / {sum(p['difficulty'] == 'M' for p in problems)}</span><span class="level-h">Hard · <b id="practiceH">0</b> / {sum(p['difficulty'] == 'H' for p in problems)}</span></div><small>Sign in to sync progress across devices.</small></aside></div>
 <p>Practise embedded C interview coding questions with tested C and C++ solutions, step-by-step explanations and interactive animated dry runs. For theory rounds, use the <a href="../{url('topics/embedded-c/')}">Embedded C interview questions and answers</a> or the <a href="../{url('questions/')}">embedded systems interview question bank</a>.</p>
+{starter_challenges}
 <div class="practice-list-title"><h2>Problems by topic</h2><span>{len(cats)} topics · {len(problems)} questions · C &amp; C++</span></div>
 <p class="practice-priority-help"><span class="problem-stars" aria-hidden="true">★★★</span> Most important · <span class="problem-stars" aria-hidden="true">★★</span> Important · <span class="problem-stars" aria-hidden="true">★</span> Lower priority. Ratings are recommended interview preparation priorities, not measured company question frequency. Difficulty is separate.</p>
 <div class="filters bank practice-filters"><input id="bankQ" type="search" aria-label="Search coding problems" placeholder="Filter problems…"><select id="bankT" aria-label="Filter by topic"><option value="">All topics</option>{opts}</select>
@@ -986,10 +1055,10 @@ def build_home(topics, problems, articles, nquiz):
   <div class="wrap home-hero-grid">
     <div class="home-hero-copy">
       <p class="home-kicker"><span class="home-live"></span> FREE INTERVIEW PREPARATION</p>
-      <h1>Embedded Systems <span>Interview Questions</span></h1>
+      <h1>Embedded Systems <span>Interview Preparation</span></h1>
       <p class="home-intro">Prepare with {total:,} embedded interview questions and answers covering Embedded C, ARM, RTOS and Linux device drivers. Practice C/C++ coding with AI code review or take a free 5- or 10-minute AI mock interview without signing up.</p>
       <div class="home-actions">
-        <a class="home-primary" href="{url('questions/')}">Browse questions <span aria-hidden="true">→</span></a>
+        <a class="home-primary" href="{url('questions/')}">Browse interview questions <span aria-hidden="true">→</span></a>
         <a class="home-secondary" href="{url('problems/')}"><span aria-hidden="true">&lt;/&gt;</span> Practice C/C++</a>
         <a class="home-ai-primary" href="{url('mock-interview/')}">Free AI Mock Interview <span aria-hidden="true">→</span></a>
       </div>
@@ -1027,7 +1096,7 @@ def build_home(topics, problems, articles, nquiz):
     <a href="{url('companies/')}"><span class="home-entry-icon" aria-hidden="true">Co.</span><span><strong>Company guides</strong><small>Prepare for interview rounds</small></span><span class="home-entry-arrow" aria-hidden="true">→</span></a>
   </nav>
 </div>
-<section class="wrap home-top" id="learn"><div class="sechead"><h2>Embedded interview questions by topic</h2><a href="{url('topics/')}">All topics →</a></div><p class="home-section-intro">New to <a href="{url('embedded-systems/')}">embedded systems</a>? Start with a fan controller or explore <a href="{url('topics/embedded-ai/what-is-embedded-ai-explain-in-brief/')}">embedded AI</a> for fault detection. Try three <a href="{url('questions/')}#scenarios">embedded software interview questions</a> on UART timing, ARM address translation and C++ resource management.</p><div class="home-topic-links" aria-label="Popular topics"><a href="{url('topics/c-programming/')}">C programming</a><a href="{url('topics/embedded-c/')}">Embedded C interview questions</a><a href="{url('topics/cpp-embedded/')}">Embedded C++ interview questions</a><a href="{url('topics/microcontrollers-arm/')}">ARM Cortex-M</a><a href="{url('topics/rtos/')}">RTOS</a><a href="{url('topics/linux-device-drivers/')}">Linux device drivers</a><a href="{url('topics/embedded-linux/')}">Embedded Linux</a></div><div class="grid cards">{cards}</div></section>
+<section class="wrap home-top" id="learn"><div class="sechead"><h2>Embedded interview questions by topic</h2><a href="{url('topics/')}">All topics →</a></div><p class="home-section-intro">New to <a href="{url('embedded-systems/')}">embedded systems</a>? Start with a fan controller or explore <a href="{url('topics/embedded-ai/what-is-embedded-ai-explain-in-brief/')}">embedded AI</a> for fault detection. Try three <a href="{url('questions/')}#scenarios">embedded software interview questions</a> on UART timing, ARM address translation and C++ resource management.</p><div class="home-topic-links" aria-label="Popular topics"><a href="{url('topics/c-programming/')}">C programming</a><a href="{url('topics/embedded-c/')}">Embedded C interview questions</a><a href="{url('topics/cpp-embedded/')}">Embedded C++ interview questions</a><a href="{url('topics/microcontrollers-arm/')}">ARM Cortex-M</a><a href="{url('topics/rtos/')}">RTOS interview questions</a><a href="{url('topics/linux-device-drivers/')}">Linux device driver interview questions</a><a href="{url('topics/embedded-linux/')}">Embedded Linux interview questions</a></div><div class="grid cards">{cards}</div></section>
 <section class="wrap home-why" aria-labelledby="home-why-title">
 <div class="home-why-inner">
 <div><p class="home-small-label">YOUR INTERVIEW PREPARATION ROADMAP</p><h2 id="home-why-title">Prepare for embedded systems interviews with theory and practical coding</h2>
