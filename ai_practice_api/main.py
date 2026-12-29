@@ -141,6 +141,10 @@ def review_score(review):
             raise ValueError()
     return (sum(review[k] * weight for k, weight in WEIGHTS.items()) + 50) // 100
 
+import community
+community.install(app, body)
+
+
 @app.post("/account/password")
 async def password_login(request: Request):
     owner, recovery = await accounts.authenticate(request, await body(request, 4096))

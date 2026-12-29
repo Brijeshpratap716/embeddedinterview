@@ -61,11 +61,11 @@
   const groups = JSON.parse($("studyData").textContent);
   const items = new Map();
   groups.forEach(g => g.items.forEach(([id, title, level]) => {
-    const path = id.startsWith("p/") ? "problems/" + id.slice(2) : "topics/" + id;
+    const path = id.startsWith("article/") ? "articles/" + id.slice(8) : id.startsWith("p/") ? "problems/" + id.slice(2) : "topics/" + id;
     items.set(id, {id, title, level, group:g, href:"../" + path + "/" + (document.body.dataset.preview === "1" ? "index.html" : "")});
   }));
   let type = "Theory", expanded = false;
-  const levels = {E:"Easy", M:"Medium", H:"Hard"};
+  const levels = {E:"Easy", M:"Medium", H:"Hard", R:"Article"};
   const node = (tag, text, cls) => {
     const el = document.createElement(tag);
     if (text != null) el.textContent = text;
@@ -121,7 +121,7 @@
     const signed = account.studyScope() !== "guest";
     const state = account.studySnapshot();
     const done = new Set(Object.keys(state.done).filter(id => state.done[id] && items.has(id)));
-    const totals = {Theory:0,Coding:0}, counts = {Theory:0,Coding:0};
+    const totals = {Theory:0,Coding:0,Reading:0}, counts = {Theory:0,Coding:0,Reading:0};
     groups.forEach(g => {
       g.done = done;
       g.count = g.items.filter(([id]) => done.has(id)).length;
@@ -136,15 +136,16 @@
     $("codingTotal").textContent = counts.Coding+" / "+totals.Coding;
     $("quizTotal").textContent = state.best == null ? "— / 10" : state.best+" / 10";
     const recent = resolve("recent")[0];
-    const group = (recent && recent.group.status !== "done" && recent.group) ||
-      groups.find(g => g.status === "started") || groups.find(g => g.status === "new") || groups[0];
-    const choice = recent && !done.has(recent.id) ? recent : next(group);
-    const complete = done.size === items.size;
-    $("nextLabel").textContent = complete ? "ALL COMPLETE" : choice === recent ? "PICK UP WHERE YOU LEFT OFF" : "UP NEXT";
+    const eligible = groups.filter(g => g.items.length && (!window.studySelection || window.studySelection.has(g.name)));
+    const group = (recent && eligible.includes(recent.group) && recent.group.status !== "done" && recent.group) ||
+      eligible.find(g => g.status === "started") || eligible.find(g => g.status === "new") || eligible[0] || groups[0];
+    const choice = recent && eligible.includes(recent.group) && !done.has(recent.id) ? recent : next(group);
+    const complete = eligible.length && eligible.every(g=>g.status==="done");
+    $("nextLabel").textContent = complete ? "PLAN COMPLETE" : choice === recent ? "PICK UP WHERE YOU LEFT OFF" : "UP NEXT";
     $("nextTitle").textContent = choice.title;
     $("nextMeta").textContent = [choice.group.name, choice.group.type, levels[choice.level]].join(" · ");
     $("nextLink").href = choice.href;
-    $("nextLink").textContent = complete ? "Review →" : choice === recent ? "Resume →" : choice.group.type === "Coding" ? "Solve problem →" : "Open question →";
+    $("nextLink").textContent = complete ? "Review →" : choice === recent ? "Resume →" : choice.group.type === "Reading" ? "Read article →" : choice.group.type === "Coding" ? "Solve problem →" : "Open question →";
     $("studyAccount").textContent = signed ? "Manage account" : "Sign in to sync";
     $("studyNote").textContent = (signed ? "Account progress includes completions and quiz best. " : "Guest progress stays in this browser. ")+"Bookmarks and recent items are saved only in this browser.";
     $("savedCount").textContent = shelf("saved",$("studySaved"),"Select ☆ Bookmark on a question or coding problem to save it here.");
@@ -168,6 +169,7 @@
   $("studyMore").onclick = () => { expanded = !expanded; rows(); };
   $("studyQuery").oninput = $("studyFilter").onchange = () => { expanded = false; rows(); };
   document.addEventListener("ei:progress",render);
+  document.addEventListener("ei:plan",render);
   listen(render);
   render();
 })();

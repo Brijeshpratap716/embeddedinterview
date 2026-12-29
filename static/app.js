@@ -627,7 +627,7 @@
     $$(".fform").forEach(function (form) {
       var msg = $(".fmsg", form), btn = $("button[type=submit]", form);
       function say(text, ok) { msg.textContent = text; msg.className = "fmsg " + (ok ? "ok" : "bad"); }
-      form.addEventListener("submit", function (e) {
+      form.addEventListener("submit", async function (e) {
         e.preventDefault();
         if (!api) { say("Posting opens very soon. Please check back shortly.", false); return; }
         var fd = new FormData(form), data = {};
@@ -639,13 +639,34 @@
         delete data["cf-turnstile-response"];
         if (!data.turnstile) { say("Please complete the human check above.", false); return; }
         btn.disabled = true; say("Posting…", true);
+        var name = $(".forum-name", form).value.trim();
+        var scope = accountSync.studyScope(), ref = "", title = data.title || data.company || document.title.split("|")[0];
+        if (name) {
+          try {
+            if (!/^[\p{L}\p{N}][\p{L}\p{N} .'-]{0,35}$/u.test(name)) throw Error("Use letters, numbers, spaces, apostrophes, dots or hyphens.");
+            ref = crypto.randomUUID().replace(/-/g,"").slice(0,24);
+            if (accountSync.token() && kind !== "reply") {
+              var receipt = await fetch($("#accountBtn").dataset.api.replace(/\/$/,"")+"/study/receipt", {
+                method:"POST",headers:{Authorization:"Bearer "+accountSync.token()}
+              });
+              if (!receipt.ok) throw Error("Could not register this post. Sign in again or retry later.");
+              ref = (await receipt.json()).ref;
+            }
+            var field = kind === "exp" ? "rounds" : "body";
+            data[field] += "\n\nEI author " + name + " · ref " + ref;
+            if (data[field].length > (kind === "reply" ? 4000 : 8000)) throw Error("Shorten your message to leave room for the name.");
+          } catch (err) { say(err.message,false); btn.disabled=false; return; }
+        }
         fetch(api + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) })
           .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
           .then(function (res) {
             if (!res.ok || !res.j.ok) throw new Error(res.j.error || "Something went wrong.");
+            var logKey = "ei-study:"+scope+":forum";
+            var record = {title:title, ref:ref, name:name, kind:kind, day:new Date().toISOString().slice(0,10)};
+            store.set(logKey,[record].concat(store.get(logKey,[])).slice(0,500));
             form.reset();
             form.innerHTML = '<div class="fdone"><h2>Thank you! 🎉</h2><p>Your ' + (kind === "reply" ? "reply" : "post") +
-              ' was submitted anonymously. It will appear here in about a minute.</p><p><button class="btn" type="button" onclick="location.reload()">Refresh page</button></p></div>';
+              (name ? ' was submitted with your display name.' : ' was submitted anonymously.') + ' It will appear here in about a minute.</p><p><button class="btn" type="button" onclick="location.reload()">Refresh page</button></p></div>';
           })
           .catch(function (err) {
             say(err.message || "Could not post. Please try again.", false);

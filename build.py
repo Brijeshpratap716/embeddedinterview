@@ -25,7 +25,7 @@ TODAY = datetime.date.today().isoformat()
 import hashlib
 # version tag for static files, so browsers fetch fresh copies after every change
 ASSET_V = hashlib.sha1(b"".join(open(os.path.join(BASE, "static", f), "rb").read()
-                                for f in ("dashboard.js", "dashboard.css", "home-tour.js", "home-tour.css", "app.js", "editor.js", "style.css", "account.js", "account.css", "ai-code.js", "ai-interview.js", "ai-practice.css", "interview-admin.js", "interview-admin.css", "site-analytics.js"))).hexdigest()[:10]
+                                for f in ("learning.js", "learning.css", "dashboard.js", "dashboard.css", "home-tour.js", "home-tour.css", "app.js", "editor.js", "style.css", "account.js", "account.css", "ai-code.js", "ai-interview.js", "ai-practice.css", "interview-admin.js", "interview-admin.css", "site-analytics.js"))).hexdigest()[:10]
 DIFF = {"E": "Easy", "M": "Medium", "H": "Hard"}
 
 
@@ -95,6 +95,9 @@ AUTHOR = {"@type": "Person", "name": "Brijesh Pratap Singh", "url": "https://emb
           "sameAs": ["https://www.linkedin.com/in/brijesh9/"]}
 
 
+LEARN_PAGES = {"dashboard/index.html", "roadmap/index.html", "problems/index.html", "articles/index.html", "forum/index.html"}
+
+
 def page(path, title, body, desc="", active="", schema=None):
     depth = path.count("/")
     root = "../" * depth
@@ -150,6 +153,7 @@ def page(path, title, body, desc="", active="", schema=None):
 <link rel="stylesheet" href="{root}static/style.css?v={ASSET_V}">
 <link rel="stylesheet" href="{root}static/code.css?v={ASSET_V}">
 <link rel="stylesheet" href="{root}static/account.css?v={ASSET_V}">
+{f'<link rel="stylesheet" href="{root}static/learning.css?v={ASSET_V}">' if path in LEARN_PAGES else ""}
 <script>try{{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')}}catch(e){{}}</script>
 {ld}
 </head>
@@ -188,7 +192,8 @@ def page(path, title, body, desc="", active="", schema=None):
 <script src="{root}static/account.js?v={ASSET_V}"></script>
 <script src="{root}static/editor.js?v={ASSET_V}"></script>
 <script src="{root}static/app.js?v={ASSET_V}"></script>
-{f'<script src="{root}static/dashboard.js?v={ASSET_V}"></script>' if path.startswith(("dashboard/", "topics/", "problems/")) else ""}
+{f'<script src="{root}static/dashboard.js?v={ASSET_V}"></script>' if path.startswith(("dashboard/", "topics/", "problems/", "articles/")) else ""}
+{f'<script src="{root}static/learning.js?v={ASSET_V}"></script>' if path in LEARN_PAGES else ""}
 <script src="{root}static/site-analytics.js?v={ASSET_V}" defer></script>
 <script data-goatcounter="https://embeddedinterview.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
@@ -843,7 +848,7 @@ def build_articles(articles):
 <article class="wrap narrow single">
 <div class="crumbs"><a href="../{url('')}">Articles</a> / {html.escape(a.get('tag',''))}</div>
 <h1>{html.escape(a['title'])}</h1>
-<div class="meta"><span>{reading_time(a['body'])} min read</span><span>{a.get('date','')}</span></div>
+<div class="meta"><button class="mark" data-id="article/{a['slug']}">Mark as read</button><span>{reading_time(a['body'])} min read</span><span>{a.get('date','')}</span></div>
 <p class="byline">By <a href="../../{url('about/')}">Brijesh Pratap Singh</a> · Embedded software engineer</p>
 {f'<nav class="toc"><b>On this page</b>{toc}</nav>' if toc else ''}
 <div class="prose">{body_html}</div>
@@ -907,10 +912,11 @@ def simple_page(path, title, mdtext, desc, active=""):
     if path == "roadmap/index.html":
         title = "Embedded Systems Interview Preparation Roadmap"
         desc = "Follow a weekly embedded interview preparation plan for C, ARM, RTOS, Linux drivers, coding and embedded AI."
-    write(path, page(path, title, f'<article class="wrap narrow single"><h1>{html.escape(title)}</h1><div class="prose">{md(mdtext)}</div></article>', desc, active, schema))
+    plan = '<div id="learnHub"></div>' if path == "roadmap/index.html" else ""
+    write(path, page(path, title, f'<article class="wrap narrow single"><h1>{html.escape(title)}</h1>{plan}<div class="prose">{md(mdtext)}</div></article>', desc, active, schema))
 
 
-def build_dashboard(topics, problems):
+def build_dashboard(topics, problems, articles):
     # Only the public catalog is built into the page. Account data stays runtime-only.
     groups = [{"name": t["title"], "type": "Theory",
                "items": [[t["slug"] + "/" + q["slug"], q["q"], q["d"]] for q in t["qs"]]}
@@ -920,8 +926,16 @@ def build_dashboard(topics, problems):
                        key=lambda p: (-int(p["priority"]), int(p["order"])))
         if items:
             groups.append({"name": cat, "type": "Coding",
-                           "items": [["p/" + p["slug"], p["title"], p["difficulty"]] for p in items]})
+                           "items": [["p/" + p["slug"], p["title"], p["difficulty"], int(p["priority"])] for p in items]})
+    groups.append({"name": "Articles", "type": "Reading", "items": [
+        ["article/" + a["slug"], a["title"], "R"] for a in articles]})
+    write("static/study-catalog.json", json.dumps({
+        "coding": ["p/" + p["slug"] for p in problems],
+        "articles": ["article/" + a["slug"] for a in articles],
+        "posts": PUBLISHED
+    }, ensure_ascii=True))
     data = json.dumps(groups, separators=(",", ":")).replace("<", r"\u003c")
+    write("static/learning-path.json", data)
     body = f"""
 <link rel="stylesheet" href="../static/dashboard.css?v={ASSET_V}">
 <div class="wrap study" id="study">
@@ -929,7 +943,7 @@ def build_dashboard(topics, problems):
 <div class="study-top"><h1>My dashboard</h1><button id="studyAccount" class="ghost" type="button">Sign in to sync</button></div>
 <noscript>Enable JavaScript to view your progress.</noscript>
 <section class="study-hero" aria-label="Preparation progress">
-<div class="study-ring" id="studyRing"><div><strong id="studyPct">—</strong><span>Complete</span></div></div>
+<div class="study-ring" id="studyRing"><div><strong id="studyPct">—</strong><span>All content</span></div></div>
 <div class="study-next"><small id="nextLabel">UP NEXT</small><h2 id="nextTitle">Your next question</h2>
 <p id="nextMeta"></p><a class="btn" id="nextLink" href="../{url('questions/')}">Start learning →</a></div>
 </section>
@@ -939,6 +953,7 @@ def build_dashboard(topics, problems):
 <a href="../{url('quiz/')}"><span>Best quiz score</span><strong id="quizTotal">—</strong><small>Take a quiz ↗</small></a>
 <a href="../{url('mock-interview/')}"><span>Interview practice</span><strong>AI mock</strong><small>Start an interview ↗</small></a>
 </div>
+<div id="learnHub"></div>
 <div class="study-grid">
 <section class="study-panel">
 <div class="study-top"><h2>Topic progress</h2><div class="study-switch" role="group" aria-label="Practice type">
@@ -1093,9 +1108,27 @@ def parse_form(body):
     return fields
 
 
-def avatar(a=None):
-    """Every forum author is shown as Anonymous."""
-    return '<span class="who"><span class="anon" aria-hidden="true">?</span>Anonymous</span>'
+PUBLISHED = {}
+BYLINE = re.compile(r"EI author ([^<>\r\n]{1,100}?) · ref ([0-9a-f]{24})")
+
+
+def clean_byline(body):
+    return re.sub(r"<p>" + BYLINE.pattern + r"</p>", "", body)
+
+
+def byline(post):
+    # Only a new, explicit public byline can supply the name. Never show GitHub logins.
+    m = BYLINE.search(post.get("body", "") or post.get("bodyHTML", ""))
+    if m:
+        name = html.unescape(m[1]).strip()
+        if name and len(name) <= 36 and all(c.isalnum() or c in " .-'" for c in name):
+            return name, m[2]
+    return "Anonymous", ""
+
+
+def avatar(post):
+    name = byline(post)[0]
+    return '<span class="who">' + html.escape(name) + '</span>'
 
 
 def when(iso):
@@ -1111,13 +1144,16 @@ def build_forum():
                 '<button class="btn ghost" data-open="ask" data-cat="general">Start a discussion</button>')
     rows, companies = [], set()
     for d in posts:
-        f = parse_form(d.get("body", ""))
+        f = parse_form(BYLINE.sub("", d.get("body", "")))
         comp = f.get("Company", "")
         if comp:
             companies.add(comp)
         slug = f'{d["number"]}-{slugify(d["title"], 60)}'
         d["_slug"], d["_fields"] = slug, f
-        preview = f.get("Rounds and questions") or re.sub(r"^### .*$", "", d.get("body", ""), flags=re.M)
+        name, ref = byline(d)
+        if ref:
+            PUBLISHED[ref] = [slug, d["title"], d["createdAt"][:10]]
+        preview = f.get("Rounds and questions") or BYLINE.sub("", re.sub(r"^### .*$", "", d.get("body", ""), flags=re.M))
         chips = ""
         if comp:
             chips += f'<span class="fchip co">{html.escape(comp)}</span>'
@@ -1132,7 +1168,7 @@ def build_forum():
 <div class="votes"><b>{ncom}</b><span>{'reply' if ncom == 1 else 'replies'}</span></div>
 <div class="fbody"><h3>{html.escape(d['title'])}</h3><div class="fchips">{chips}</div>
 <p>{html.escape(plain(preview, 180))}</p>
-<div class="fmeta"><span>Anonymous</span>{when(d['createdAt'])}<span class="cat">{html.escape(d['category']['name'])}</span></div></div></a>""")
+<div class="fmeta">{avatar(d)}{when(d['createdAt'])}<span class="cat">{html.escape(d['category']['name'])}</span></div></div></a>""")
         build_thread(d, f, ncom)
 
     curated = json.load(open(os.path.join(CONTENT, "curated.json"), encoding="utf-8")) if os.path.exists(os.path.join(CONTENT, "curated.json")) else []
@@ -1175,7 +1211,7 @@ def build_forum():
 <div class="cta">{new_btns}</div></div>"""
     body = f"""
 <section class="wrap pagehead"><h1>Community Forum</h1>
-<p class="lead">Real embedded interview experiences, questions and discussions from engineers preparing for firmware, embedded software and Linux driver roles. Post anonymously, no account needed.</p>
+<p class="lead">Real embedded interview experiences, questions and discussions from engineers preparing for firmware, embedded software and Linux driver roles. Use a display name or post anonymously. No account needed.</p>
 <div class="cta fnew">{new_btns}</div>
 <p class="fnote" style="margin:4px 0 0">Preparing for a specific company? Read the <a href="{url('../companies/')}">company interview guides</a>.</p>
 <div class="filters ftabs">{tabs}</div>
@@ -1184,7 +1220,7 @@ def build_forum():
 <select id="fsort"><option value="new">Newest</option><option value="top">Most replies</option></select><span class="count" id="fcount">{posts_total} {"discussion" if posts_total == 1 else "discussions"}</span></div>
 </section>
 <section class="wrap"><div id="flist" class="flist">{''.join(rows) if rows else empty}</div>
-<p class="fnote">All posts are anonymous and appear here about a minute after you submit. Please keep it respectful and don't share confidential or NDA-protected material.</p></section>
+<p class="fnote">Posts appear here about a minute after you submit. Please keep it respectful and don't share confidential or NDA-protected material.</p></section>
 {forum_forms()}"""
     write("forum/index.html", page("forum/index.html", "Embedded Interview Experiences & Community Forum", body,
           "Real embedded interview experiences and discussions: firmware, embedded C and Linux driver interviews at Qualcomm, NXP, Bosch, TI and more.", "forum/"))
@@ -1231,9 +1267,11 @@ def reply_form(number):
     return f"""<form class="fform reply-form" data-kind="reply" data-number="{number}">
 <h3>Write a reply</h3>
 <textarea name="body" rows="5" maxlength="4000" required placeholder="Share an answer, a follow-up question or what helped you…"></textarea>
+<label>Public display name (optional)<input class="forum-name" maxlength="36" autocomplete="off" placeholder="Leave blank for Anonymous"></label>
+<p class="fhint">Leave blank to post anonymously. Names are public and self-reported. Only named discussion posts made while signed in count toward forum rankings.</p>
 {human_check()}
 <div class="frow"><button class="btn" type="submit">Post reply</button><span class="fmsg" role="status"></span></div>
-<p class="fhint">Replies are anonymous and appear here about a minute after posting.</p>
+<p class="fhint">Replies appear here about a minute after posting.</p>
 </form>"""
 
 
@@ -1242,7 +1280,7 @@ def forum_forms():
     return f"""
 <dialog class="fdialog" id="dlg-exp"><form class="fform" data-kind="exp">
 <div class="fhead"><h2>Share your interview experience</h2><button type="button" class="ghost fclose" aria-label="Close">✕</button></div>
-<p class="fhint">Your post is anonymous. Please don't share confidential or NDA-protected material, such as exact take-home tasks.</p>
+<p class="fhint">Please don't share confidential or NDA-protected material, such as exact take-home tasks.</p>
 <div class="fgrid">
 <label>Company *<input name="company" required maxlength="120" placeholder="e.g. Qualcomm"></label>
 <label>Role *<input name="role" required maxlength="120" placeholder="e.g. Embedded Software Engineer"></label>
@@ -1254,41 +1292,45 @@ def forum_forms():
 <label>Rounds and questions *<textarea name="rounds" required rows="7" maxlength="8000" placeholder="Round 1 (online test): C output questions, bit manipulation…&#10;Round 2 (technical): volatile, ISR rules, write a ring buffer…"></textarea></label>
 <label>Tips for others<textarea name="tips" rows="3" maxlength="8000" placeholder="What would you prepare differently?"></textarea></label>
 <label class="chk"><input type="checkbox" name="nda" required> This post contains no confidential or NDA-protected information.</label>
+<label>Public display name (optional)<input class="forum-name" maxlength="36" autocomplete="off" placeholder="Leave blank for Anonymous"></label>
+<p class="fhint">Leave blank to post anonymously. Names are public and self-reported. Only named discussion posts made while signed in count toward forum rankings.</p>
 {human_check()}
-<div class="frow"><button class="btn" type="submit">Post anonymously</button><span class="fmsg" role="status"></span></div>
+<div class="frow"><button class="btn" type="submit">Publish post</button><span class="fmsg" role="status"></span></div>
 </form></dialog>
 <dialog class="fdialog" id="dlg-ask"><form class="fform" data-kind="ask">
 <div class="fhead"><h2>Start a discussion</h2><button type="button" class="ghost fclose" aria-label="Close">✕</button></div>
 <label>Category<select name="category"><option value="q-a">Q&amp;A: ask a question</option><option value="general">General discussion</option></select></label>
 <label>Title *<input name="title" required minlength="5" maxlength="140" placeholder="e.g. How should I prepare for a Linux driver interview in 3 weeks?"></label>
 <label>Details *<textarea name="body" required rows="8" maxlength="8000"></textarea></label>
+<label>Public display name (optional)<input class="forum-name" maxlength="36" autocomplete="off" placeholder="Leave blank for Anonymous"></label>
+<p class="fhint">Leave blank to post anonymously. Names are public and self-reported. Only named discussion posts made while signed in count toward forum rankings.</p>
 {human_check()}
-<div class="frow"><button class="btn" type="submit">Post anonymously</button><span class="fmsg" role="status"></span></div>
-<p class="fhint">Your post is anonymous and appears on the forum about a minute after posting.</p>
+<div class="frow"><button class="btn" type="submit">Publish post</button><span class="fmsg" role="status"></span></div>
+<p class="fhint">Your post appears on the forum about a minute after posting.</p>
 </form></dialog>
 {forum_scripts()}"""
 
 
 def build_thread(d, f, ncom):
     meta = "".join(f'<div><dt>{html.escape(k)}</dt><dd>{html.escape(f[k])}</dd></div>' for k in FORM_FIELDS if f.get(k))
-    body_html = d.get("bodyHTML", "")
+    body_html = clean_byline(d.get("bodyHTML", ""))
     if meta:  # drop the field blocks GitHub rendered, they are shown in the info box
         for k in FORM_FIELDS + ["Confirmation"]:
             body_html = re.sub(r"<h3[^>]*>\s*" + re.escape(html.escape(k, quote=False)) + r"\s*</h3>\s*(<p[^>]*>.*?</p>|<ul.*?</ul>)", "", body_html, flags=re.S)
     comments = []
     for c in d["comments"]["nodes"]:
-        reps = "".join(f'<div class="reply"><div class="chead">{avatar(r.get("author"))}{when(r["createdAt"])}</div><div class="prose cbody">{r["bodyHTML"]}</div></div>' for r in c["replies"]["nodes"])
+        reps = "".join(f'<div class="reply"><div class="chead">{avatar(r)}{when(r["createdAt"])}</div><div class="prose cbody">{clean_byline(r["bodyHTML"])}</div></div>' for r in c["replies"]["nodes"])
         ans = '<span class="fchip fo-ok">✓ Answer</span>' if c.get("isAnswer") else ""
-        comments.append(f'<div class="comment"><div class="chead">{avatar(c.get("author"))}{when(c["createdAt"])}{ans}</div><div class="prose cbody">{c["bodyHTML"]}</div>{reps}</div>')
+        comments.append(f'<div class="comment"><div class="chead">{avatar(c)}{when(c["createdAt"])}{ans}</div><div class="prose cbody">{clean_byline(c["bodyHTML"])}</div>{reps}</div>')
     schema = {"@context": "https://schema.org", "@type": "DiscussionForumPosting", "headline": d["title"],
               "url": f'{SITE_URL}/forum/{d["_slug"]}/', "datePublished": d["createdAt"],
-              "author": {"@type": "Person", "name": "Anonymous"},
+              "author": {"@type": "Person", "name": byline(d)[0]},
               "interactionStatistic": [{"@type": "InteractionCounter", "interactionType": "https://schema.org/CommentAction", "userInteractionCount": ncom}]}
     body = f"""
 <article class="wrap narrow single thread">
 <div class="crumbs"><a href="../{url('')}">Forum</a> / {html.escape(d['category']['name'])}</div>
 <h1>{html.escape(d['title'])}</h1>
-<div class="meta">{avatar()}{when(d['createdAt'])}<span>💬 {ncom} {'reply' if ncom == 1 else 'replies'}</span></div>
+<div class="meta">{avatar(d)}{when(d['createdAt'])}<span>💬 {ncom} {'reply' if ncom == 1 else 'replies'}</span></div>
 {f'<dl class="finfo">{meta}</dl>' if meta else ''}
 <div class="prose">{body_html}</div>
 <h2 class="sec">{ncom} {'reply' if ncom == 1 else 'replies'}</h2>
@@ -1296,7 +1338,7 @@ def build_thread(d, f, ncom):
 {'' if d.get('locked') else reply_form(d['number'])}
 </article>
 {forum_scripts()}"""
-    desc = plain(f.get("Rounds and questions") or d.get("body", ""), 155)
+    desc = plain(f.get("Rounds and questions") or BYLINE.sub("", d.get("body", "")), 155)
     write(f"forum/{d['_slug']}/index.html", page(f"forum/{d['_slug']}/index.html", d["title"], body, desc, "forum/", schema))
 
 
@@ -1357,10 +1399,10 @@ def main():
     build_problems(problems)
     build_articles(articles)
     nquiz = build_quiz()
-    build_dashboard(topics, problems)
     build_home(topics, problems, articles, nquiz)
     build_systems_guide()
     build_forum()
+    build_dashboard(topics, problems, articles)
     with open(os.path.join(BASE, "ai_practice_api", "domains.json"), encoding="utf-8") as f:
         domains = json.load(f)
     options = []

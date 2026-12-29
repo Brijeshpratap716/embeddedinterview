@@ -43,7 +43,7 @@
     try { return JSON.parse((session ? sessionStorage : localStorage).getItem(name)) ?? fallback; }
     catch { return fallback; }
   }
-  function guest() { return {done:get(false,"ei-done",{}),best:get(false,"ei-quiz-best",null)}; }
+  function guest() { return {dates:get(false,"ei-study-days",{}),done:get(false,"ei-done",{}),best:get(false,"ei-quiz-best",null)}; }
   // Share only authentication across tabs; keep each tab's pending progress
   // separate so concurrent sync requests cannot overwrite each other's queue.
   function sharedAuth() {
@@ -90,7 +90,7 @@
     $("accountKind").textContent = session.kind === "google" ? "Signed in with Google" : "Signed in with email";
     const ids = Object.keys(state.done).filter(k=>state.done[k]);
     const problems = ids.filter(k=>k.startsWith("p/")).length;
-    $("studyCount").textContent = ids.length-problems;
+    $("studyCount").textContent = ids.filter(k=>!k.startsWith("p/")&&!k.startsWith("article/")).length;
     $("solveCount").textContent = problems;
     $("bestScore").textContent = state.best === null ? "—" : state.best+"/10";
   }
@@ -160,6 +160,7 @@
         if (current.items[id] === value) delete current.items[id];
       }
       if (current.best === best) current.best = null;
+      state.dates = remote.dates || {};
       state.done = Object.fromEntries(remote.done.map(id=>[id,1]));
       for (const [id,value] of Object.entries(current.items)) {
         if (value) state.done[id] = 1; else delete state.done[id];
@@ -175,6 +176,11 @@
     } finally { syncing = false; if (repeat || (session && session !== current)) sync(); }
   }
   function update(id,value) {
+    if (id && value && !session && !state.done[id]) {
+      state.dates ||= {};
+      state.dates[id] ||= new Date().toISOString().slice(0,10);
+      try { localStorage.setItem("ei-study-days",JSON.stringify(state.dates)); } catch {}
+    }
     if (id) { if (value) state.done[id]=1; else delete state.done[id]; }
     else state.best = value;
     if (!session) {
@@ -210,7 +216,7 @@
       emit("account");
       await sync();
       if (session && move && btn.dataset.pending === "false") {
-        try { localStorage.removeItem("ei-done"); localStorage.removeItem("ei-quiz-best"); } catch {}
+        try { localStorage.removeItem("ei-study-days"); localStorage.removeItem("ei-done"); localStorage.removeItem("ei-quiz-best"); } catch {}
       }
       if (session && !auth.recovery && btn.dataset.pending === "false") dialog.close();
     } catch(e) { error(e.message); }

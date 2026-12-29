@@ -25,6 +25,11 @@ def init():
             login TEXT PRIMARY KEY, owner TEXT UNIQUE, password_hash TEXT, recovery_hash TEXT);
         CREATE TABLE IF NOT EXISTS completed(
             owner TEXT, item TEXT, PRIMARY KEY(owner,item));
+        CREATE TABLE IF NOT EXISTS study_dates(
+            owner TEXT, item TEXT, day TEXT, PRIMARY KEY(owner,item));
+        CREATE TABLE IF NOT EXISTS study_profiles(owner TEXT PRIMARY KEY, alias TEXT COLLATE NOCASE UNIQUE);
+        CREATE TABLE IF NOT EXISTS study_receipts(ref TEXT PRIMARY KEY, owner TEXT, issued INTEGER);
+        CREATE INDEX IF NOT EXISTS study_receipt_owner ON study_receipts(owner);
         CREATE TABLE IF NOT EXISTS quizzes(owner TEXT PRIMARY KEY, best INTEGER);
         """)
 
@@ -114,6 +119,10 @@ def progress(owner, data):
             (best is not None and (type(best) is not int or not 0 <= best <= 10))):
         raise HTTPException(400, "Invalid progress update.")
     with reviews.db() as con:
+        con.executemany("""INSERT OR IGNORE INTO study_dates
+                        SELECT ?,?,date('now') WHERE NOT EXISTS
+                        (SELECT 1 FROM completed WHERE owner=? AND item=?)""",
+                        [(owner,k,owner,k) for k,v in updates.items() if v])
         con.executemany("INSERT OR IGNORE INTO completed VALUES(?,?)",
                         [(owner,k) for k,v in updates.items() if v])
         con.executemany("DELETE FROM completed WHERE owner=? AND item=?",
@@ -125,5 +134,6 @@ def progress(owner, data):
         if len(ids)>5000:
             raise HTTPException(400,"Progress limit exceeded.")
         score = con.execute("SELECT best FROM quizzes WHERE owner=?", (owner,)).fetchone()
-        return dict(done=ids, best=score[0] if score else None, kind=owner.split(":")[0],
+        dates = dict(con.execute("SELECT item,day FROM study_dates WHERE owner=? AND day>=date('now','-182 days') LIMIT 5000",(owner,)))
+        return dict(done=ids, dates=dates, best=score[0] if score else None, kind=owner.split(":")[0],
                     account=reviews.digest(owner))
