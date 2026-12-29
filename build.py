@@ -777,7 +777,7 @@ def build_problems(problems):
 <div class="tabpane prose" id="t-exp">{guide_html}<h2>Explanation and trade-offs</h2>{md(s.get('explanation',''))}</div>
 <div class="tabpane prose" id="t-ai">
 <link rel="stylesheet" href="../../static/ai-practice.css?v={ASSET_V}">
-<div class="ai-panel" id="ai-code-panel" data-api="{ai_api}" data-title="{html.escape(p["title"])}">
+<div class="ai-panel" id="ai-code-panel" data-item="p/{p['slug']}" data-api="{ai_api}" data-title="{html.escape(p["title"])}">
 <h2>AI Code Evaluation</h2>
 <div hidden>
 <p class="ai-muted">Quick feedback and a suggested solution. Tests are optional; AI feedback is advisory.</p>
@@ -815,7 +815,7 @@ def build_problems(problems):
 <div class="workspace-label code-label"><span>&lt;/&gt; &nbsp; Code</span><span id="editorSaved">Saved locally</span></div>
 <div class="edtop"><select id="codeLang" aria-label="Programming language" title="Select programming language"><option value="c">C (GCC)</option><option value="cpp">C++ (G++)</option></select><span class="file" id="codeFile">solution.c</span>
 <span class="sp"></span><button class="ghost sm" id="resetCode" title="Restore the starter code">Reset</button><button class="ghost sm" id="copyCode">Copy</button><button class="btn run" id="runCode">▶ Run tests</button><button class="btn ai-review-primary" id="ai-code-open" type="button" aria-describedby="ai-toolbar-notice" title="Review sends your code to OpenAI">AI review</button></div>
-<p class="ai-toolbar-notice" id="ai-toolbar-notice">AI review sends code to OpenAI; signed-in reviews are saved for up to 30 days. Do not submit confidential code. <a href="../../privacy/">Privacy</a></p>
+<p class="ai-toolbar-notice" id="ai-toolbar-notice">AI review sends code to OpenAI. Reviews are saved for signed-in users for up to 30 days. <span id="rank-note" role="status"></span> Do not submit confidential code. <a href="../../privacy/">Privacy</a></p>
 <div class="edwrap"><pre class="gutter" id="gutter" aria-hidden="true">1</pre><div class="code-layer"><pre id="codeHighlight" aria-hidden="true"></pre><textarea id="code" aria-label="Solution code editor" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off">{html.escape(user_code)}</textarea></div></div>
 <div class="editor-footer"><span id="editorPosition">Ln 1, Col 1</span><span>Spaces: 4 · Ctrl / ⌘ + Space: suggest · Ctrl / ⌘ + Enter: run</span></div>
 <div class="test-panel">
@@ -931,6 +931,7 @@ def build_dashboard(topics, problems, articles):
         ["article/" + a["slug"], a["title"], "R"] for a in articles]})
     write("static/study-catalog.json", json.dumps({
         "coding": ["p/" + p["slug"] for p in problems],
+        "titles": {"p/" + p["slug"]: p["title"] for p in problems},
         "articles": ["article/" + a["slug"] for a in articles],
         "posts": PUBLISHED
     }, ensure_ascii=True))

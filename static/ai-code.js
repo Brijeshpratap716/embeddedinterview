@@ -19,8 +19,50 @@
     $("ai-current").textContent = observations();
     if (!output.hidden) say("The review below refers to the saved submission.");
   }
+  const rankNote = $("rank-note");
+  let rankEnabled;
+  function rankLabel() {
+    const enabled = window.eiAccount.read().ranked === true;
+    if (rankEnabled === enabled) return;
+    rankEnabled = enabled;
+    rankNote.textContent = enabled ? "Leaderboard on. Passing submissions are automatically reviewed by OpenAI." : "";
+  }
+  document.addEventListener("ei:progress",rankLabel);
+  document.addEventListener("ei:account",rankLabel);
+  rankLabel();
+  let ranking = null;
+  async function scorePass(run) {
+    const user = window.eiAccount, active = user.token();
+    if (!active || run.sample || run.status !== "✓ All tests passed" ||
+        run.scope !== user.studyScope() || !user.read().ranked) return;
+    const payload = {
+      consent:true, automatic:true, item:panel.dataset.item, title:panel.dataset.title,
+      problem:$("t-problem").textContent.trim().slice(0,12000),
+      language:run.language, code:run.code,
+      reference:$("solsrc"+(run.language==="cpp"?"-cpp":"")).value.slice(0,16000),
+      test_observation:(run.status+"\n"+run.output).trim().slice(0,4000)
+    };
+    rankNote.textContent = "Tests passed. Checking leaderboard points…";
+    const previous = ranking;
+    if (previous) await previous.catch(()=>{});
+    if (active !== user.token()) return;
+    try {
+      const raw=JSON.stringify(payload);
+      const res=await fetch(api+"/code/evaluate",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+active},
+        body:raw,keepalive:new Blob([raw]).size<60000});
+      const result=await res.json();
+      if(!res.ok || typeof result.rankPoints!=="number") throw Error();
+      if(active===user.token() && test===run){
+        rankNote.textContent="Best AI points for this problem: "+result.rankPoints.toFixed(1)+" / 10.";
+        if(token===active && ready && !busy) request("/code/history").then(info=>{if(token===active)account(info)}).catch(()=>{});
+      }
+    } catch {
+      if(active===user.token() && test===run) rankNote.textContent="AI points pending. Run tests again or choose AI review to retry.";
+    }
+  }
   document.addEventListener("ei:tests-complete", event => {
     test = event.detail;
+    ranking = scorePass(test);
     $("ai-run-btn").disabled = false;
     updateTests();
   });
@@ -171,6 +213,8 @@
   };
   async function requestReview() {
     if (reviewRequested || (busy && ready)) return;
+    if (ranking) await ranking;
+    if (reviewRequested || busy && ready) return;
     const code = $("code").value, language = $("codeLang").value;
     const title = panel.dataset.title, tests = observations().slice(0,4000);
     const reference = $("solsrc" + (language === "cpp" ? "-cpp" : "")).value;
@@ -195,12 +239,13 @@
         try {
           result = await request("/code/evaluate", {
             consent:true, problem:$("t-problem").textContent.trim().slice(0,12000),
-            title, code, language, reference:reference.slice(0,16000), test_observation:tests
+            item: matches(test) && !test.sample ? panel.dataset.item : "", title, code, language, reference:reference.slice(0,16000), test_observation:tests
           });
         } catch (error) {
           if (reference.trim() && (error.reviewUnavailable || error instanceof TypeError)) return showReference();
           throw error;
         }
+        if (typeof result.rankPoints==="number") rankNote.textContent="Best AI points for this problem: "+result.rankPoints.toFixed(1)+" / 10.";
         render(result,code,tests,title + " · " + languageName(language));
         say((result.cached ? "Saved review." : "Review complete.") +
           (matches({code,language}) ? "" : " The editor has changed since submission."));

@@ -438,7 +438,7 @@
         restoreLanguage(solutionLanguage);
         store.set("ei-code-language", language);
       }
-      code.value = selectedSolution(); save(); run();
+      code.value = selectedSolution(); save(); run(true);
     });
 
     /* tabs */
@@ -463,8 +463,11 @@
       return (a || []).map(function (x) { return x.text; }).join("\n").replace(/\x1b?\[[0-9;]*[mK]/g, "");
     }
     var running = false;
-    function run() {
+    function run(referenceRun) {
       if (running) return;
+      var submittedCode = code.value, submittedLanguage = language;
+      var scope = accountSync && accountSync.studyScope();
+      var sample = referenceRun === true, ranItem = "";
       running = true;
       var cfg = configs[language];
       var src = code.value + "\n" + instrument(source("tests"), cfg);
@@ -493,6 +496,8 @@
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
       }).then(function (r) {
+        if (accountSync && scope !== accountSync.studyScope()) { show("bad","Account changed","Please run again."); return; }
+        ranItem = "p/" + location.pathname.replace(/\/$/, "").split("/").pop();
         var b = r.buildResult || {};
         if (b.code && b.code !== 0) {
           show("bad", "Compile error", texts(b.stderr).split(/\r?\n/).filter(function(line){return !/test_harness|CHECK\(|ei_(?:pass|fail)_counts/.test(line);}).join("\n").replace(/<source>/g, cfg.file));
@@ -505,7 +510,8 @@
         if (r.code === 0 && /All tests passed/.test(stdout)) {
           show("good", "✓ All tests passed", txt);
           var id = "p/" + location.pathname.replace(/\/$/, "").split("/").pop();
-          if (!isDone(id)) toggle(id);
+          if (!sample && !isDone(id)) toggle(id);
+
         } else if (r.timedOut || r.code === -1) {
           show("bad", "Timed out: check for an infinite loop", txt);
         } else {
@@ -514,7 +520,8 @@
       }).catch(function () {
         show("bad", "Could not reach the online compiler.", "Check your internet connection and try again.\nYou can also run your code with the test harness locally: " + cfg.command + " -std=" + cfg.standard + " -pthread -Wall " + cfg.file + " && ./a.out");
       }).then(function () {
-        document.dispatchEvent(new CustomEvent("ei:tests-complete", {detail: {code: code.value, language: language, status: outStatus.textContent, output: outText.textContent}}));
+        if (ranItem && !sample && accountSync && accountSync.practice) accountSync.practice(ranItem);
+        document.dispatchEvent(new CustomEvent("ei:tests-complete", {detail: {code: submittedCode, language: submittedLanguage, sample:sample, scope:scope, status: outStatus.textContent, output: outText.textContent}}));
         running = false; code.readOnly = false;
         $("#runCode").disabled = false; $("#resetCode").disabled = false;
         if ($("#loadSol")) $("#loadSol").disabled = false;
@@ -541,6 +548,7 @@
     function render() {
       if (cur >= set.length) {
         var pct = Math.round(100 * score / set.length);
+        if (set.length && accountSync && accountSync.practice) accountSync.practice("quiz");
         if (set.length === 10 && (best === null || score > best)) { best = score; if (accountSync) accountSync.score(best); else store.set("ei-quiz-best", best); showBest(); }
         box.innerHTML = '<div class="qcard score"><b>' + score + " / " + set.length + "</b><p>" + (pct >= 80 ? "Interview ready on this set. 🎯" : pct >= 50 ? "Good. Review the explanations you missed." : "Keep going. Read the topic pages, then retry.") + '</p><button class="btn" id="again">Try another set</button></div>';
         $("#again").onclick = start; return;

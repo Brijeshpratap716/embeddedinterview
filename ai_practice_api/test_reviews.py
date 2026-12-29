@@ -29,6 +29,41 @@ class Reviews(unittest.TestCase):
     def post(self, headers, **changes):
         return self.client.post("/code/evaluate", json={**self.payload,**changes},headers=headers)
 
+    def test_ranked_passing_solutions(self):
+        import community
+        import time
+        catalog = ({"p/x","p/y"},set(),{})
+        self.enterContext(patch.dict(community.cache, data=catalog, titles={"p/x":"X","p/y":"Y"},
+                                     until=time.monotonic()+500))
+        a,b,c = [self.login(sub) for sub in ("first","second","third")]
+        passed = dict(item="p/x", automatic=True, test_observation="✓ All tests passed")
+        self.assertEqual(self.post(a, **passed).status_code,409)
+        for n, user in enumerate((a,b,c)):
+            result = self.client.post("/study/profile",headers=user,json={"alias":"user"+str(n),"autoScore":True})
+            self.assertEqual(result.status_code,200)
+            updates = {"p/x":True}
+            if n==2:
+                updates["p/y"]=True
+            self.client.post("/account/progress",headers=user,json={"items":updates,"activity":["p/x"]})
+        self.ai.return_value={"total":100}
+        self.assertEqual(self.post(a, **passed).json()["rankPoints"],10)
+        self.ai.return_value={"total":94}
+        self.assertEqual(self.post(b, **passed).json()["rankPoints"],9.4)
+        self.assertEqual(self.post(b, **passed).json()["rankPoints"],9.4)
+        self.assertEqual(self.ai.call_count,2)
+        self.ai.return_value={"total":60}
+        self.assertEqual(self.post(b, code="return 0;",**passed).json()["rankPoints"],9.4)
+        def board():
+            return self.client.post("/study/rankings",json={}).json()["boards"]["coding"]["top"]
+        self.assertEqual([(u["name"],u["ai"]) for u in board()],
+                         [("user2",0),("user0",10),("user1",9.4)])
+        self.ai.return_value={"total":100}
+        self.post(b, code="return 1;",**passed)
+        self.assertEqual([u["rank"] for u in board()],[1,2,2])
+        response=self.client.post("/account/progress",headers=a,json={"items":{"p/x":False}})
+        self.assertEqual(sum(response.json()["activity"].values()),1)
+        self.assertEqual([u["name"] for u in board()],["user2","user1"])
+
     def test_isolation_and_quota(self):
         a,b = self.login("a"),self.login("b")
         self.assertEqual(self.post(a,consent=False).status_code,400)

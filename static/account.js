@@ -154,19 +154,23 @@
     let repeat = false;
     try {
       const sent = {...current.items}, best = current.best;
-      const remote = await call("/account/progress",{items:sent,best},current.token,Object.keys(sent).length<50);
+      const activity = (current.activity || []).slice(0,256);
+      const remote = await call("/account/progress",{items:sent,best,activity},current.token,Object.keys(sent).length<50);
       if (current !== session) return;
       for (const [id,value] of Object.entries(sent)) {
         if (current.items[id] === value) delete current.items[id];
       }
       if (current.best === best) current.best = null;
+      current.activity = (current.activity||[]).slice(activity.length);
+      state.activity = remote.activity || {};
+      state.ranked = remote.ranked === true;
       state.dates = remote.dates || {};
       state.done = Object.fromEntries(remote.done.map(id=>[id,1]));
       for (const [id,value] of Object.entries(current.items)) {
         if (value) state.done[id] = 1; else delete state.done[id];
       }
       state.best = current.best === null ? remote.best : Math.max(current.best,remote.best ?? 0);
-      repeat = Object.keys(current.items).length || current.best !== null;
+      repeat = Object.keys(current.items).length || current.best !== null || current.activity.length;
       $("syncState").textContent = "Synced · "+new Date().toLocaleTimeString();
       persist(); paint(); emit("progress");
     } catch (e) {
@@ -174,6 +178,19 @@
       if (e.status === 401) { expire(); error("Session expired. Sign in again."); }
       else { $("syncState").textContent = "Sync paused. Reconnect and choose Sync now."; btn.dataset.pending = "true"; }
     } finally { syncing = false; if (repeat || (session && session !== current)) sync(); }
+  }
+  function practice(item) {
+    if (session) {
+      session.activity ||= [];
+      if (!session.activity.includes(item)) session.activity.push(item);
+      persist(); sync();
+    } else {
+      const history = get(false,"ei-practice-days",{});
+      const day = new Date().toISOString().slice(0,10);
+      history[day] = [...new Set([...(history[day]||[]),item])];
+      for (const d of Object.keys(history).sort().slice(0,-182)) delete history[d];
+      try { localStorage.setItem("ei-practice-days",JSON.stringify(history)); } catch {}
+    }
   }
   function update(id,value) {
     if (id && value && !session && !state.done[id]) {
@@ -216,7 +233,7 @@
       emit("account");
       await sync();
       if (session && move && btn.dataset.pending === "false") {
-        try { localStorage.removeItem("ei-study-days"); localStorage.removeItem("ei-done"); localStorage.removeItem("ei-quiz-best"); } catch {}
+        try { localStorage.removeItem("ei-study-days"); localStorage.removeItem("ei-practice-days"); localStorage.removeItem("ei-done"); localStorage.removeItem("ei-quiz-best"); } catch {}
       }
       if (session && !auth.recovery && btn.dataset.pending === "false") dialog.close();
     } catch(e) { error(e.message); }
@@ -284,7 +301,7 @@
   $("accountLogout").onclick=logout;
   $("syncNow").onclick=sync;
   btn.onclick=open;
-  window.eiAccount={studySnapshot:()=>session ? state : guest(),studyScope:()=>session ? 'user-'+session.account : 'guest',read:()=>state,mark:update,score:v=>update(null,v),token:()=>session?.token || "",open,logout,expire};
+  window.eiAccount={practice,studySnapshot:()=>session ? state : guest(),studyScope:()=>session ? 'user-'+session.account : 'guest',read:()=>state,mark:update,score:v=>update(null,v),token:()=>session?.token || "",open,logout,expire};
   persist();
   paint();
   sync();

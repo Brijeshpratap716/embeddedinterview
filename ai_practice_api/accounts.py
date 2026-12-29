@@ -25,6 +25,11 @@ def init():
             login TEXT PRIMARY KEY, owner TEXT UNIQUE, password_hash TEXT, recovery_hash TEXT);
         CREATE TABLE IF NOT EXISTS completed(
             owner TEXT, item TEXT, PRIMARY KEY(owner,item));
+        CREATE TABLE IF NOT EXISTS rank_opt_in(owner TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS coding_points(
+            owner TEXT, item TEXT, best INTEGER CHECK(best BETWEEN 0 AND 100), PRIMARY KEY(owner,item));
+        CREATE TABLE IF NOT EXISTS practice_days(
+            owner TEXT, day TEXT, item TEXT, PRIMARY KEY(owner,day,item));
         CREATE TABLE IF NOT EXISTS study_dates(
             owner TEXT, item TEXT, day TEXT, PRIMARY KEY(owner,item));
         CREATE TABLE IF NOT EXISTS study_profiles(owner TEXT PRIMARY KEY, alias TEXT COLLATE NOCASE UNIQUE);
@@ -114,6 +119,10 @@ def progress(owner, data):
         raise HTTPException(403, "Sign in with an account to sync progress.")
     updates = data.get("items", {})
     best = data.get("best")
+    activity = data.get("activity", [])
+    if (not isinstance(activity, list) or len(activity)>256 or
+            any(not isinstance(k,str) or not re.fullmatch(r"p/[a-z0-9_-]{1,180}|quiz",k) for k in activity)):
+        raise HTTPException(400, "Invalid activity.")
     if (not isinstance(updates, dict) or len(updates)>5000 or
             any(not valid_id.fullmatch(k) or type(v) is not bool for k,v in updates.items()) or
             (best is not None and (type(best) is not int or not 0 <= best <= 10))):
@@ -135,5 +144,14 @@ def progress(owner, data):
             raise HTTPException(400,"Progress limit exceeded.")
         score = con.execute("SELECT best FROM quizzes WHERE owner=?", (owner,)).fetchone()
         dates = dict(con.execute("SELECT item,day FROM study_dates WHERE owner=? AND day>=date('now','-182 days') LIMIT 5000",(owner,)))
-        return dict(done=ids, dates=dates, best=score[0] if score else None, kind=owner.split(":")[0],
+        if activity:
+            con.executemany("INSERT OR IGNORE INTO practice_days VALUES(?,date('now'),?)",
+                            [(owner,k) for k in activity])
+            con.execute("DELETE FROM practice_days WHERE owner=? AND day<date('now','-182 days')",(owner,))
+        days = dict(con.execute("""SELECT day,count(*) FROM (
+            SELECT day,item FROM study_dates WHERE owner=? AND day>=date('now','-182 days')
+            UNION SELECT day,item FROM practice_days WHERE owner=? AND day>=date('now','-182 days')
+        ) GROUP BY day""",(owner,owner)))
+        ranked = bool(con.execute("SELECT 1 FROM rank_opt_in WHERE owner=?", (owner,)).fetchone())
+        return dict(done=ids, dates=dates, activity=days, ranked=ranked, best=score[0] if score else None, kind=owner.split(":")[0],
                     account=reviews.digest(owner))

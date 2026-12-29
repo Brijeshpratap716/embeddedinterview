@@ -109,20 +109,43 @@ function achievements(root,state){
   for(const [name,earned,hint] of [["First bit",passed.length,"Complete one item"],["Hello C",coding,"Solve a problem"],["Deep dive",passed.length>=50,"Complete 50 items"],["Full marks",state.best===10,"Score 10/10"],["Topic master",groups.some(g=>g.items.length&&g.items.every(x=>state.done[x[0]])),"Complete a topic"]]){
     const badge=add(badges,"span",(earned?"✓ ":"○ ")+name,earned?"earned":"");badge.title=hint;
   }
-  const dates={};
-  for(const day of Object.values(state.dates||{}))dates[day]=(dates[day]||0)+1;
+  const dates={...(state.activity||{})};
+  if (!state.activity) {
+    const days=new Map();
+    function note(day,item){
+      if(!days.has(day))days.set(day,new Set());
+      days.get(day).add(item);
+    }
+    for(const [item,day] of Object.entries(state.dates||{}))note(day,item);
+    if(scope()==="guest"){
+      try {
+        for(const [day,items] of Object.entries(JSON.parse(localStorage.getItem("ei-practice-days")||"{}")))
+          for(const item of items)note(day,item);
+      }catch{}
+    }
+    days.forEach((items,day)=>{dates[day]=items.size});
+  }
+  for(const entry of read("forum"))dates[entry.day]=(dates[entry.day]||0)+1;
   const grid=add(heat,"div",null,"lp-heat"),now=new Date(),today=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
   let total=0,days=0;
   for(let i=175+(now.getUTCDay()+6)%7;i>=0;i--){
     const date=new Date(today-i*86400000),d=date.toISOString().slice(0,10),v=dates[d]||0;
-    const cell=add(grid,"span",null,"l"+Math.min(4,v));
-    cell.title=d+" · "+v+" first completions";cell.setAttribute("aria-label",cell.title);
+    const cell=add(grid,"span",null,"l"+(v>=7?4:v>=4?3:v>=2?2:v?1:0));
+    cell.title=d+" · "+v+(v===1?" activity":" activities");cell.setAttribute("aria-label",cell.title);
+    if(i===0)cell.classList.add("today");
+    if(v)cell.onclick=()=>{summary.textContent=cell.title};
     if(v)days++;total+=v;
   }
   const legend=add(heat,"div",null,"lp-legend");
   for(const offset of [175,140,105,70,35,0])add(legend,"small",new Date(today-offset*86400000).toLocaleDateString("en",{month:"short",day:"numeric",timeZone:"UTC"}));
-  add(heat,"strong",days+" active days · "+total+" completions");
-  add(heat,"p","Last 26 weeks · UTC · Darker cells mean more first completions. Earlier undated progress still earns XP.");
+  const footer=add(heat,"div",null,"lp-heat-footer");
+  add(footer,"strong",days+" active days · "+total+" activities");
+  const scale=add(footer,"div",null,"lp-scale");
+  add(scale,"small","Less");
+  ["0","1","2–3","4–6","7+"].forEach((v,i)=>{const box=add(scale,"span",null,"l"+i);box.title=v+" activities";});
+  add(scale,"small","More");
+  const summary=add(heat,"p","26 weeks · UTC · First completions, distinct coding problems tested each day, quiz days and local forum submissions. Undated history is excluded.");
+  summary.setAttribute("aria-live","polite");
 }
 
 function records(root,state){
@@ -131,7 +154,11 @@ function records(root,state){
     const entries=groups.filter(g=>g.type===type).flatMap(g=>g.items).filter(x=>state.done[x[0]]);
     const section=add(box,"details"),summary=add(section,"summary",type+" · "+entries.length+" completed");
     const list=add(section,"div",null,"lp-scroll");
-    entries.forEach(([id,title])=>link(list,title,route(id)));
+    entries.forEach(([id,title])=>{
+      const total=remote?.personal?.[id];
+      const extra=type==="Coding"&&remote?.ranked?(total==null?" · Run tests to score":" · "+(total/10).toFixed(1)+"/10 AI pts"):"";
+      link(list,title+extra,route(id));
+    });
     if(!entries.length)add(list,"p","No completions yet.");
   }
   if(account.token()){
@@ -183,29 +210,30 @@ function board(){
   Object.keys(label).forEach(k=>{
     const b=button(tabs,label[k],()=>{active=k;board()});b.setAttribute("aria-pressed",String(active===k));
   });
-  add(box,"p",{coding:"Distinct problems marked solved",articles:"Distinct articles marked read",forum:"Published named discussion posts, excluding replies"}[active]+" · Equal scores share a rank.");
+  add(box,"p",{coding:"Most problems solved first. Ties use the sum of each solved problem’s best passing AI score ÷ 10. Unscored problems add no AI points",articles:"Distinct articles marked read",forum:"Published named discussion posts, excluding replies"}[active]+" · Equal scores share a rank.");
   const data=remote?.boards?.[active];
   if(!data){
     add(box,"p",remote?.error||"Loading rankings…");
     if(remote?.error)button(box,"Retry",fetchBoard);
     return;
   }
-  if(account.token())add(box,"strong","Your rank "+(data.rank?"#"+data.rank:"—")+" · "+data.score+" "+({coding:"solved",articles:"read",forum:"posts"}[active]));
+  const aiLine=row=>active==="coding"?" · "+Number(row.ai||0).toFixed(1)+" AI pts · "+(row.graded||0)+"/"+row.score+" scored":"";
+  if(account.token())add(box,"strong","Your rank "+(data.rank?"#"+data.rank:"—")+" · "+data.score+" "+({coding:"solved",articles:"read",forum:"posts"}[active])+aiLine(data));
   if(!data.top.length)add(box,"p","No scores published yet. Join the rankings to appear here after your first contribution.");
   data.top.forEach(r=>{
     const row=add(box,"div",null,"lp-line"+(r.name===remote.alias?" finished":""));
-    add(row,"b","#"+r.rank+"  "+r.name);add(row,"strong",r.score);
+    add(row,"b","#"+r.rank+"  "+r.name);add(row,"strong",active==="coding"?r.score+" solved"+aiLine(r):r.score);
   });
   if(!account.token())button(box,"Sign in to join",()=>account.open());
   else {
     const form=add(box,"form",null,"lp-actions"),name=add(form,"input");
     name.maxLength=30;name.required=true;name.placeholder="Public display name";name.value=remote.alias;
     name.setAttribute("aria-label","Leaderboard display name");
-    const save=add(form,"button",remote.alias?"Update name":"Join rankings");save.type="submit";
-    const msg=add(box,"p","Joining publishes your alias and counts in all three rankings. Your email and anonymous posts stay private.");
+    const save=add(form,"button",remote.alias?(remote.ranked?"Update name":"Enable AI scoring"):"Join rankings");save.type="submit";
+    const msg=add(box,"p","Joining publishes your alias, counts and AI points. It enables automatic OpenAI review of passing code after Run tests. Only submit code you can share. Run tests again for older unscored solutions. Leave to stop automatic scoring and remove leaderboard points.");
     msg.setAttribute("role","status");
     async function update(alias){
-      try{await post("profile",{alias});await fetchBoard()}catch(e){msg.textContent=e.message}
+      try{await post("profile",{alias,autoScore:!!alias});await fetchBoard()}catch(e){msg.textContent=e.message}
     }
     form.onsubmit=e=>{e.preventDefault();if(name.value.trim())update(name.value.trim())};
     if(remote.alias)button(form,"Leave rankings",()=>update(""));

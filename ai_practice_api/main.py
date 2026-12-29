@@ -236,7 +236,36 @@ async def evaluate(request: Request):
         raise HTTPException(400, "Unsupported language.")
     submitted["code"] = data.get("code", "")
     title = field(data, "title", 200) or submitted["problem"][:80]
-    return await reviews.evaluate(owner, submitted, title, MODEL + ":embedded-v4-repair", generate_review)
+    item = field(data, "item", 200)
+    automatic = data.get("automatic") is True
+    eligible = False
+    if item.startswith("p/") and submitted["test_observation"].startswith("✓ All tests passed") and submitted["code"].strip():
+        with reviews.db() as con:
+            eligible = bool(con.execute("SELECT 1 FROM rank_opt_in WHERE owner=?", (owner,)).fetchone())
+        if eligible:
+            await community.catalog()
+            eligible = community.cache.get("titles", {}).get(item) == title
+    if automatic and not eligible:
+        raise HTTPException(409, "Automatic scoring is unavailable. Check your leaderboard settings.")
+    result = None
+    if automatic:
+        # Reuse a prior review of this exact solution even if it preceded the test run.
+        with reviews.db() as con:
+            previous = con.execute("""SELECT result FROM reviews WHERE owner=? AND title=?
+                AND language=? AND code=? ORDER BY created DESC LIMIT 1""",
+                (owner,title,submitted["language"],submitted["code"])).fetchone()
+            if previous:
+                result = dict(json.loads(previous[0]), cached=True)
+    if result is None:
+        result = await reviews.evaluate(owner, submitted, title, MODEL + ":embedded-v4-repair", generate_review)
+    if eligible:
+        with reviews.db() as con:
+            con.execute("BEGIN IMMEDIATE")
+            if con.execute("SELECT 1 FROM rank_opt_in WHERE owner=?", (owner,)).fetchone():
+                community.record(con,owner,item,result["total"])
+                result["rankPoints"] = con.execute("SELECT best FROM coding_points WHERE owner=? AND item=?",
+                                                   (owner,item)).fetchone()[0] / 10
+    return result
 
 
 async def generate_review(submitted):
