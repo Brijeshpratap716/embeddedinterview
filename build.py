@@ -285,6 +285,55 @@ TOPIC_SEO = {
 QUESTION_PRIORITY_LABELS = {3: "Most important", 2: "Medium importance", 1: "Less important"}
 
 
+# Keep search titles independent of question text, which determines the permalink.
+QUESTION_SEO = {
+    "embedded-c/what-is-a-memory-barrier-and-why-would-firmware-need-one": (
+        "Memory Barriers in Embedded C and ARM Firmware",
+        "Learn how memory barriers order CPU and device accesses, why volatile alone is insufficient and when firmware needs synchronization."),
+    "communication-protocols/what-is-i2s-and-how-is-it-different-from-i2c": (
+        "I2S vs I2C for Audio and Device Control",
+        "Compare I2S and I2C signals, clocking and data flow. Learn why an audio codec can use I2C for configuration and I2S for digital audio samples."),
+    "communication-protocols/what-is-clock-stretching": (
+        "I2C Clock Stretching and SCL Timing",
+        "What happens when an I2C target holds SCL low? Learn why the controller must wait for the clock line to rise before continuing the transfer."),
+    "virtualization/what-is-virtio-and-why-is-it-faster-than-emulating-a-real-device": (
+        "How Virtio Works and Why It Can Be Faster",
+        "Learn how a guest driver exchanges buffers with a virtual device through virtqueues and how this reduces hardware emulation overhead."),
+    "cpp-embedded/what-is-undefined-behavior-in-c-explain-common-examples-and-their-cons": (
+        "Undefined Behavior in C++ with Examples",
+        "Review common examples of undefined behavior in C++, why compiler optimizations can expose bugs and what to look for when reviewing embedded code."),
+}
+
+# Short reading paths link directly to answers, even with filters enabled.
+TOPIC_GUIDES = {
+    "embedded-c": ("Can volatile make a register update safe?", [
+        ("what-is-volatile-and-when-must-you-use-it", "When to use volatile"),
+        ("why-can-a-read-modify-write-on-a-register-be-dangerous", "Read-modify-write hazards"),
+        ("what-is-a-memory-barrier-and-why-would-firmware-need-one", "Memory barriers in firmware"),
+    ]),
+    "arm-architecture": ("How does ARM translate a virtual address?", [
+        ("what-is-the-mmu", "The MMU"),
+        ("what-is-a-tlb-and-what-happens-on-a-tlb-miss", "TLB misses"),
+        ("what-data-structure-is-used-for-mmu-page-tables", "Page tables"),
+    ]),
+    "communication-protocols": ("How do you read an I2C bus trace?", [
+        ("what-does-an-i2c-transaction-look-like", "I2C transactions"),
+        ("what-is-clock-stretching", "Clock stretching"),
+        ("how-do-you-recover-a-stuck-i2c-bus", "Stuck bus recovery"),
+    ]),
+}
+
+
+def topic_guide(topic):
+    heading, links = TOPIC_GUIDES.get(topic["slug"], ("", []))
+    available = {q["slug"] for q in topic["qs"]}
+    anchors = [f'<a href="{url(slug + "/")}">{html.escape(label)}</a>'
+               for slug, label in links if slug in available]
+    if not anchors:
+        return ""
+    return f'<p><strong>{html.escape(heading)}</strong> {" · ".join(anchors)}</p>'
+
+
 def build_topics(topics):
     # Keep priorities tied to stable permalinks even when questions are reordered.
     with open(os.path.join(CONTENT, "question-priorities.json"), encoding="utf-8") as f:
@@ -298,6 +347,8 @@ def build_topics(topics):
 
     for t in topics:
         seo_title, seo_desc = TOPIC_SEO.get(t["slug"], (f"{t['title']} Interview Questions and Answers", t.get("desc", "")))
+        if t["slug"] in ("embedded-c", "arm-architecture"):
+            seo_title = f"{len(t['qs'])} {seo_title}"
         rows = []
         priorities = topic_priorities.get(t["slug"], {})
         priority_filters = ""
@@ -337,6 +388,7 @@ def build_topics(topics):
 <h1><span class="ticon" aria-hidden="true">{t.get('icon','')}</span>{html.escape(seo_title)}</h1>
 <div class="lead">{md(t['intro'])}</div>
 {related}
+{topic_guide(t)}
 <p class="byline">Written by <a href="../../{url('about/')}">Brijesh Pratap Singh</a>, senior embedded software engineer (Qualcomm, Intel, Boeing)</p>
 <div class="meta"><span>{len(t['qs'])} questions</span><span>Level: {t.get('level','')}</span><span class="prog" data-topic="{t['slug']}" data-total="{len(t['qs'])}"></span></div>
 {priority_filters}<div class="filters" data-target=".qa"><button class="f on" data-f="all">All</button><button class="f" data-f="E">Easy</button><button class="f" data-f="M">Medium</button><button class="f" data-f="H">Hard</button><button class="f" data-f="todo">Not done</button><button class="ghost" id="expandAll">Expand all</button></div>
@@ -352,8 +404,9 @@ def build_topics(topics):
             qid = f"{t['slug']}/{q['slug']}"
             pn = '<div class="pn">' + (f'<a href="../{url(prev["slug"] + "/")}">← {inline(prev["q"])}</a>' if prev else "<span></span>") + \
                  (f'<a class="r" href="../{url(nxt["slug"] + "/")}">{inline(nxt["q"])} →</a>' if nxt else "<span></span>") + "</div>"
+            search_title, description = QUESTION_SEO.get(qid) or (q["q"], plain(q["md"]))
             schema = {"@context": "https://schema.org", "@type": "Article", "headline": q["q"],
-                      "description": plain(q["md"]), "author": AUTHOR,
+                      "description": description, "author": AUTHOR,
                       "mainEntityOfPage": SITE_URL + "/topics/" + t["slug"] + "/" + q["slug"] + "/"}
             body = f"""
 <article class="wrap narrow single">
@@ -366,7 +419,7 @@ def build_topics(topics):
 {pn}
 </article>"""
             write(f"topics/{t['slug']}/{q['slug']}/index.html",
-                  page(f"topics/{t['slug']}/{q['slug']}/index.html", q["q"], body, plain(q["md"]), "topics/", schema))
+                  page(f"topics/{t['slug']}/{q['slug']}/index.html", search_title, body, description, "topics/", schema))
 
 
 def topic_card(t, root):
