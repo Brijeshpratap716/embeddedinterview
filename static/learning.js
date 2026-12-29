@@ -274,7 +274,8 @@ function board(){
     if(!remote.ranked){
       button(form,"Publish name & enable AI",()=>submit(true));
     }
-    add(box,"p","Your display name is public across all three rankings. Choose Hide my rankings to leave and remove your name. Automatic AI scoring sends passing code to OpenAI after Run tests. Only enable it for code you can share.");
+    add(box,"p","Your display name is public across all three rankings. Automatic AI scoring sends passing code to OpenAI after Run tests. Only enable it for code you can share.");
+    if(!dash && !remote.hidden)add(box,"p","Choose Hide my rankings to leave and remove your name.");
     const msg=add(box,"p","");
     msg.setAttribute("role","status");
     const owner=scope();
@@ -287,7 +288,7 @@ function board(){
       update(name.value.trim(),ai);
     }
     form.onsubmit=e=>{e.preventDefault();submit(false)};
-    if(!remote.hidden)button(form,"Hide my rankings",()=>update(""));
+    if(!dash && !remote.hidden)button(form,"Hide my rankings",()=>update(""));
   }
 }
 async function fetchBoard(){
