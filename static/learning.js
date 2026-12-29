@@ -257,7 +257,7 @@ function board(){
     return;
   }
   const aiLine=row=>active==="coding"?" · "+Number(row.ai||0).toFixed(1)+" AI pts · "+(row.graded||0)+"/"+row.score+" scored":"";
-  add(box,"p",(data.participants??data.top.length)+" ranked users · Only users who choose a public name are identified.");
+  add(box,"p",(data.participants??data.top.length)+" ranked users · Each player gets a random nickname and can change it anytime.");
   if(account.token())add(box,"strong","Your rank "+(data.rank?"#"+data.rank:"—")+" · "+data.score+" "+({coding:"solved",forum:"posts"}[active])+aiLine(data));
   if(!data.top.length)add(box,"p","No eligible recorded contributions yet.");
   data.top.forEach(r=>{
@@ -274,7 +274,7 @@ function board(){
     if(!remote.ranked){
       button(form,"Publish name & enable AI",()=>submit(true));
     }
-    add(box,"p","Your display name is public in the coding and forum rankings. Automatic AI scoring sends passing code to OpenAI after Run tests. Only enable it for code you can share.");
+    add(box,"p","Your nickname appears on the coding and forum leaderboards. Automatic AI scoring sends passing code to OpenAI after Run tests. Only enable it for code you can share.");
     if(!dash && !remote.hidden)add(box,"p","Choose Hide my rankings to leave and remove your name.");
     const msg=add(box,"p","");
     msg.setAttribute("role","status");

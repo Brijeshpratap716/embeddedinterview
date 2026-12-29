@@ -29,6 +29,27 @@ class Reviews(unittest.TestCase):
     def post(self, headers, **changes):
         return self.client.post("/code/evaluate", json={**self.payload,**changes},headers=headers)
 
+    def test_nicknames(self):
+        import community
+        catalog = ({"p/x"}, set(), {})
+        with reviews.db() as con:
+            for n in range(4):
+                con.execute("INSERT INTO completed VALUES(?,?)", (f"email:{n}", "p/x"))
+            con.execute("INSERT INTO study_profiles VALUES('email:0','MyName')")
+            con.execute("INSERT INTO rank_hidden VALUES('email:3')")
+        first = community.results(None, catalog)
+        names = [row["name"] for row in first["boards"]["coding"]["top"]]
+        self.assertIn("MyName", names)
+        self.assertEqual(len(set(names)), 3)
+        self.assertEqual(first, community.results(None, catalog))
+        for n in (1, 2):
+            result = community.results(f"email:{n}", catalog)
+            self.assertIn(result["alias"], names)
+            self.assertRegex(result["alias"], r"^[A-Za-z]+_[0-9]+$")
+            self.assertFalse(result["ranked"])
+        self.assertEqual(community.results("email:3", catalog)["alias"], "")
+        self.assertNotIn("email:", str(first))
+
     def test_ranked_passing_solutions(self):
         import community
         import time

@@ -1,4 +1,4 @@
-"""Anonymous-by-default leaderboards. Only published catalog entries earn credit."""
+"""Pseudonymous leaderboards. Only published catalog entries earn credit."""
 import asyncio
 import json
 import secrets
@@ -80,6 +80,28 @@ def restore_history(titles):
                         (who,item,day,who,item))
 
 
+PREFIXES = "Kernel Bit Stack Firmware Interrupt UART Cache DMA Binary GPIO Cortex Logic Timer Debug RTOS Signal Pixel Bus Serial Boot".split()
+SUFFIXES = "Ninja Wizard Master Fox King Falcon Panda Otter Tiger Owl Lynx Hawk Pilot Rover Scout Knight Ranger Gecko Wolf Ace".split()
+
+
+def assign_nickname(con, who):
+    # Reserve names in the same unique namespace as user-selected aliases.
+    for attempt in range(12):
+        suffix = secrets.randbelow(90) + 10 if attempt < 5 else secrets.randbelow(900000) + 100000
+        name = f"{secrets.choice(PREFIXES)}{secrets.choice(SUFFIXES)}_{suffix}"
+        inserted = con.execute("""INSERT OR IGNORE INTO study_profiles(owner,alias)
+            SELECT ?,? WHERE NOT EXISTS (SELECT 1 FROM rank_hidden WHERE owner=?)""",
+            (who, name, who))
+        if inserted.rowcount:
+            return name
+        existing = con.execute("SELECT alias FROM study_profiles WHERE owner=?", (who,)).fetchone()
+        if existing:
+            return existing[0]
+        if con.execute("SELECT 1 FROM rank_hidden WHERE owner=?", (who,)).fetchone():
+            return None
+    raise HTTPException(503, "Please retry loading the rankings.")
+
+
 def results(owner, content):
     coding, articles, posts = content
     totals = {"coding": {}, "articles": {}, "forum": {}}
@@ -106,6 +128,15 @@ def results(owner, content):
                 totals["forum"][who] = totals["forum"].get(who, 0) + 1
                 if who == owner:
                     mine.append(ref)
+        participants = set().union(*totals.values())
+        if owner:
+            participants.add(owner)
+        for who in participants.difference(hidden, profiles):
+            nickname = assign_nickname(con, who)
+            if nickname:
+                profiles[who] = nickname
+            else:
+                hidden.add(who)
     boards = {}
     for key, scores in totals.items():
         # Compare integer hundred-point totals. Scale to tenths only for display.
@@ -117,11 +148,11 @@ def results(owner, content):
                 result.update(ai=points.get(w,0)/10,graded=graded.get(w,0))
             return result
         ordered = sorted((w for w in scores if w not in hidden),
-                         key=lambda w:(-value(w)[0],-value(w)[1],profiles.get(w,"Anonymous").casefold()))
+                         key=lambda w:(-value(w)[0],-value(w)[1],profiles[w].casefold()))
         ranks = {}
         for n, w in enumerate(ordered, 1):
             ranks.setdefault(value(w), n)
-        boards[key] = dict(top=[dict(name=profiles.get(w,"Anonymous"), **entry(w)) for w in ordered[:20]],
+        boards[key] = dict(top=[dict(name=profiles[w], **entry(w)) for w in ordered[:20]],
                            participants=len(ordered), **entry(owner))
     return dict(boards=boards, hidden=owner in hidden, ranked=ranked, personal=personal, alias=profiles.get(owner, ""), posts=mine, published={k: posts[k] for k in mine})
 
