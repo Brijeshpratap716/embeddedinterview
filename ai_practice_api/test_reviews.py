@@ -29,6 +29,18 @@ class Reviews(unittest.TestCase):
     def post(self, headers, **changes):
         return self.client.post("/code/evaluate", json={**self.payload,**changes},headers=headers)
 
+    def test_google_name_suggestion(self):
+        for fields, expected in [({}, None), ({"name":"  "}, None),
+                ({"name":"private@example.com"}, None), ({"given_name":"林"}, "林"),
+                ({"name":"  Zoë  O’Neil "}, "Zoë O’Neil"), ({"name":"बृजेश सिंह"}, "बृजेश सिंह")]:
+            self.google.return_value = dict(sub="sample", aud="client", email="private@example.com", **fields)
+            response = self.client.post("/code/login", json={"credential":"fake"})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json().get("googleName"), expected)
+            self.assertNotIn("private@example.com", response.text)
+        with reviews.db() as con:
+            self.assertFalse(con.execute("SELECT 1 FROM study_profiles").fetchone())
+
     def test_ranked_passing_solutions(self):
         import community
         import time

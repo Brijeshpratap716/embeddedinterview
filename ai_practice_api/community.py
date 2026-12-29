@@ -1,7 +1,6 @@
 """Anonymous-by-default leaderboards. Only published catalog entries earn credit."""
 import asyncio
 import json
-import re
 import secrets
 import time
 import sqlite3
@@ -127,6 +126,14 @@ def results(owner, content):
     return dict(boards=boards, hidden=owner in hidden, ranked=ranked, personal=personal, alias=profiles.get(owner, ""), posts=mine, published={k: posts[k] for k in mine})
 
 
+def valid_alias(name):
+    import unicodedata
+    return (isinstance(name, str) and 1 <= len(name) <= 30
+            and name[0].isalnum() and name.casefold() != "anonymous"
+            and all(c.isalnum() or c in " ._-'’" or unicodedata.category(c) in ("Mn","Mc")
+                    for c in name))
+
+
 def install(app, body):
     @app.post("/study/rankings")
     async def rankings(request: Request):
@@ -138,8 +145,8 @@ def install(app, body):
         owner = member(request)
         data = await body(request, 512)
         alias = data.get("alias")
-        if not isinstance(alias, str) or (alias and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 ._-]{1,29}", alias)):
-            raise HTTPException(400, "Use 2–30 characters, starting with a letter or number.")
+        if alias != "" and not valid_alias(alias):
+            raise HTTPException(400, "Choose a name other than Anonymous. Use up to 30 letters, numbers, spaces, periods, underscores, apostrophes or hyphens.")
         if alias and data.get("autoScore") is True:
             await catalog()
         try:

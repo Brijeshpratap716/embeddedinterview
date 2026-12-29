@@ -245,15 +245,34 @@ function board(){
   if(!account.token())button(box,"Sign in to see your rank",()=>account.open());
   else {
     const form=add(box,"form",null,"lp-actions"),name=add(form,"input");
-    name.maxLength=30;name.required=true;name.placeholder="Public display name";name.value=remote.alias;
+    name.autocomplete="off";name.required=true;name.placeholder="Public display name";name.value=remote.alias;
     name.setAttribute("aria-label","Leaderboard display name");
-    const save=add(form,"button",remote.alias?(remote.ranked?"Update name":"Enable AI scoring"):"Publish name & enable AI");save.type="submit";
-    const msg=add(box,"p","Scores appear anonymously by default. Publishing a display name identifies your scores across the three rankings. It enables automatic OpenAI review of passing code after Run tests. Only submit code you can share. Run tests again for older unscored solutions. Leave to stop automatic scoring and remove leaderboard points.");
-    msg.setAttribute("role","status");
-    async function update(alias){
-      try{await post("profile",{alias,autoScore:!!alias});await fetchBoard()}catch(e){msg.textContent=e.message}
+    const googleName=account.googleName?.();
+    if(googleName && googleName!==remote.alias){
+      button(form,"Use my Google name",()=>{
+        name.value=googleName;
+        name.focus();
+        msg.textContent="Review your name before publishing. It will appear on all three leaderboards.";
+      });
     }
-    form.onsubmit=e=>{e.preventDefault();if(name.value.trim())update(name.value.trim())};
+    const save=add(form,"button",remote.alias?"Update name":"Publish name");
+    save.type="submit";
+    if(!remote.ranked){
+      button(form,"Publish name & enable AI",()=>submit(true));
+    }
+    add(box,"p","Your display name is public across all three rankings. Choose Hide my rankings to leave and remove your name. Automatic AI scoring sends passing code to OpenAI after Run tests. Only enable it for code you can share.");
+    const msg=add(box,"p","");
+    msg.setAttribute("role","status");
+    const owner=scope();
+    async function update(alias,autoScore=false){
+      if(owner!==scope())return;
+      try{await post("profile",{alias,autoScore});await fetchBoard()}catch(e){msg.textContent=e.message}
+    }
+    function submit(ai){
+      if(!name.value.trim()){msg.textContent="Enter a display name first.";return}
+      update(name.value.trim(),ai);
+    }
+    form.onsubmit=e=>{e.preventDefault();submit(false)};
     if(!remote.hidden)button(form,"Hide my rankings",()=>update(""));
   }
 }

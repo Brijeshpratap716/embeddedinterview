@@ -162,15 +162,22 @@ async def progress(request: Request):
 async def login(request: Request):
     reviews.throttle(request)
     data = await body(request, 10000)
+    suggestion = {}
     if "credential" in data:
-        owner = await reviews.google_owner(field(data, "credential", 9000, True))
+        owner, names = await reviews.google_owner(field(data, "credential", 9000, True))
+        for raw in names:
+            if isinstance(raw, str):
+                name = " ".join(raw.split())
+                if community.valid_alias(name) and any(c.isalpha() for c in name):
+                    suggestion["googleName"] = name
+                    break
     else:
         await gate(request, data)
         device = field(data, "device", 100, True)
         if len(device) < 32:
             raise HTTPException(400, "Invalid browser identifier.")
         owner = "invite:" + reviews.digest(os.environ["AI_INVITE_CODE"] + ":" + device)
-    return {"token": reviews.issue(owner), "account": reviews.digest(owner), **reviews.history(owner)}
+    return {"token": reviews.issue(owner), "account": reviews.digest(owner), **reviews.history(owner), **suggestion}
 
 
 @app.post("/code/logout")
