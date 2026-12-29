@@ -74,13 +74,16 @@
   };
   const resolve = field => read(field).map(id => items.get(id)).filter(Boolean);
   const next = g => items.get((g.items.find(([id]) => !g.done.has(id)) || g.items[0])[0]);
+  const inPlan = g => g.items.length && (!window.studySelection || window.studySelection.has(g.items[0][0]));
   function rows() {
     const q = $("studyQuery").value.trim().toLowerCase(), filter = $("studyFilter").value;
-    const list = groups.filter(g => g.type === type && g.name.toLowerCase().includes(q) &&
+    const topics = groups.filter(g => g.type === type && inPlan(g));
+    const list = topics.filter(g => g.name.toLowerCase().includes(q) &&
       (filter === "all" || filter === g.status));
     const root = $("studyRows");
     root.replaceChildren();
-    if (!list.length) root.append(node("p","No matching topics. Try another filter.","muted"));
+    if (!topics.length) root.append(node("p","No "+type.toLowerCase()+" topics in your roadmap. Choose more steps under Customize roadmap.","muted"));
+    else if (!list.length) root.append(node("p","No matching topics. Try another filter.","muted"));
     list.slice(0,expanded ? list.length : 6).forEach(g => {
       const a = node("a", null, "study-row"), count = g.count, total = g.items.length;
       a.href = next(g).href;
@@ -139,7 +142,7 @@
     $("articleTotal").textContent = counts.Reading+" / "+totals.Reading;
     $("articleRate").textContent = (totals.Reading ? Math.floor(100*counts.Reading/totals.Reading) : 0)+"% read · Articles ↗";
     const recent = resolve("recent")[0];
-    const eligible = groups.filter(g => g.items.length && (!window.studySelection || window.studySelection.has(g.name)));
+    const eligible = groups.filter(inPlan);
     const group = (recent && eligible.includes(recent.group) && recent.group.status !== "done" && recent.group) ||
       eligible.find(g => g.status === "started") || eligible.find(g => g.status === "new") || eligible[0] || groups[0];
     const choice = recent && eligible.includes(recent.group) && !done.has(recent.id) ? recent : next(group);

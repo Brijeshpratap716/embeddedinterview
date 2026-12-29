@@ -70,6 +70,7 @@
     writeAuth(auth);
   }
   let session = auth ? (sameAuth(cached,auth) ? cached : makeSession(auth)) : null;
+  if (session) delete session.googleName;
   let state = session?.state || guest();
   let mode = "login", syncing = false, authBusy = false, googleStarted = false;
   const error = msg => { $("accountError").textContent = msg; };
@@ -228,7 +229,6 @@
       let best = move ? old.best : null;
       if (previous && previous.best !== null) best = Math.max(previous.best,best ?? 0);
       session = {token:auth.token,kind:auth.kind,account:auth.account,state,items,best,importDates};
-      if (auth.kind === "google" && auth.googleName) session.googleName = auth.googleName;
       try { sessionStorage.removeItem("ei-pending-"+auth.account); } catch {}
       try { sessionStorage.removeItem("ei-review-session"); } catch {}
       writeAuth(credentials(session));
@@ -306,7 +306,7 @@
   $("accountLogout").onclick=logout;
   $("syncNow").onclick=sync;
   btn.onclick=open;
-  window.eiAccount={googleName:()=>session?.kind==="google" ? session.googleName || "" : "",practice,studySnapshot:()=>session ? state : guest(),studyScope:()=>session ? 'user-'+session.account : 'guest',read:()=>state,mark:update,score:v=>update(null,v),token:()=>session?.token || "",open,logout,expire};
+  window.eiAccount={practice,studySnapshot:()=>session ? state : guest(),studyScope:()=>session ? 'user-'+session.account : 'guest',read:()=>state,mark:update,score:v=>update(null,v),token:()=>session?.token || "",open,logout,expire};
   persist();
   paint();
   sync();

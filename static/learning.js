@@ -48,7 +48,7 @@ function learning(root,state){
   let selected=steps.filter(s=>!saved||saved.includes(s.short));
   if(!selected.length)selected=steps;
   const included=selected.flatMap(s=>s.groups);
-  window.studySelection=new Set(included.map(g=>g.name));
+  window.studySelection=new Set(included.map(g=>g.items[0][0]));
   document.dispatchEvent(new Event("ei:plan"));
   const box=panel(root,"Learning path"),all=included.flatMap(g=>g.items);
   const count=items=>items.filter(([id])=>state.done[id]).length;
@@ -245,16 +245,8 @@ function board(){
   if(!account.token())button(box,"Sign in to see your rank",()=>account.open());
   else {
     const form=add(box,"form",null,"lp-actions"),name=add(form,"input");
-    name.autocomplete="off";name.required=true;name.placeholder="Public display name";name.value=remote.alias;
+    name.autocomplete="off";name.required=true;name.placeholder="Choose a display name";name.value=remote.alias;
     name.setAttribute("aria-label","Leaderboard display name");
-    const googleName=account.googleName?.();
-    if(googleName && googleName!==remote.alias){
-      button(form,"Use my Google name",()=>{
-        name.value=googleName;
-        name.focus();
-        msg.textContent="Review your name before publishing. It will appear on all three leaderboards.";
-      });
-    }
     const save=add(form,"button",remote.alias?"Update name":"Publish name");
     save.type="submit";
     if(!remote.ranked){

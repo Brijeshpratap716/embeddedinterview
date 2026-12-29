@@ -108,7 +108,7 @@ async def google_owner(credential):
         raise HTTPException(401, "Google sign-in failed. Please try again.")
     if not info.get("sub") or info.get("aud") != CLIENT:
         raise HTTPException(401, "Invalid Google account.")
-    return "google:" + digest(info["sub"]), (info.get("name"), info.get("given_name"))
+    return "google:" + digest(info["sub"])
 
 
 def issue(owner):
