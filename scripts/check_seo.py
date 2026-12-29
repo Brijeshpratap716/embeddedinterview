@@ -22,12 +22,16 @@ class Page(HTMLParser):
         self.links = []
         self.schemas = []
         self.capture = None
+        self.in_head = False
         self.buf = []
         self.feed(path.read_text(encoding="utf-8"))
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        if tag == "title" or tag == "h1" or (tag == "script" and a.get("type") == "application/ld+json"):
+        if tag == "head":
+            self.in_head = True
+        # Inline SVGs can have their own <title> tooltips; only the HTML head title is SEO metadata.
+        if (tag == "title" and self.in_head) or tag == "h1" or (tag == "script" and a.get("type") == "application/ld+json"):
             self.capture = tag
             self.buf = []
         if tag == "meta":
@@ -45,6 +49,8 @@ class Page(HTMLParser):
             self.buf.append(data)
 
     def handle_endtag(self, tag):
+        if tag == "head":
+            self.in_head = False
         if tag == self.capture:
             value = "".join(self.buf).strip()
             if tag == "title":
