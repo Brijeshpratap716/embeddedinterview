@@ -890,26 +890,12 @@ def build_systems_guide():
     write("embedded-systems/index.html", page("embedded-systems/index.html", SYSTEMS_TITLE, body, SYSTEMS_DESC))
 
 
-def prep_session():
-    return f"""
-<h2>One hour of embedded interview prep</h2>
-<ol>
-<li><strong>10 minutes.</strong> Sketch the <a href="../{url('embedded-systems/')}">fan controller example</a> from memory. Explain why the same temperature can produce two different outputs.</li>
-<li><strong>20 minutes.</strong> Pick a bit manipulation exercise from the <a href="../{url('problems/')}">C coding problem bank</a> and write a solution without hints. Test zero, the highest bit and an input just outside the valid range.</li>
-<li><strong>15 minutes.</strong> Work through the <a href="../{url('questions/')}#scenarios">UART interrupt timing example</a>. Double the baud rate and recalculate the time available to service the FIFO.</li>
-<li><strong>15 minutes.</strong> Rehearse a debugging story from your project. Identify the symptom, the measurement that ruled out your first theory and the test that confirmed your fix.</li>
-</ol>
-"""
-
-
 def simple_page(path, title, mdtext, desc, active=""):
     schema = {"@context": "https://schema.org", "@type": "ProfilePage", "mainEntity": AUTHOR} if path == "about/index.html" else None
-    intro = ""
     if path == "roadmap/index.html":
         title = "Embedded Systems Interview Preparation Roadmap"
-        desc = "Start with a one-hour embedded interview prep session or follow a weekly plan for C, ARM, RTOS, Linux drivers, coding and embedded AI."
-        intro = prep_session()
-    write(path, page(path, title, f'<article class="wrap narrow single"><h1>{html.escape(title)}</h1><div class="prose">{intro}{md(mdtext)}</div></article>', desc, active, schema))
+        desc = "Follow a weekly embedded interview preparation plan for C, ARM, RTOS, Linux drivers, coding and embedded AI."
+    write(path, page(path, title, f'<article class="wrap narrow single"><h1>{html.escape(title)}</h1><div class="prose">{md(mdtext)}</div></article>', desc, active, schema))
 
 
 def build_home(topics, problems, articles, nquiz):
