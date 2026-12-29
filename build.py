@@ -25,7 +25,7 @@ TODAY = datetime.date.today().isoformat()
 import hashlib
 # version tag for static files, so browsers fetch fresh copies after every change
 ASSET_V = hashlib.sha1(b"".join(open(os.path.join(BASE, "static", f), "rb").read()
-                                for f in ("home-tour.js", "home-tour.css", "app.js", "editor.js", "style.css", "account.js", "account.css", "ai-code.js", "ai-interview.js", "ai-practice.css", "interview-admin.js", "interview-admin.css", "site-analytics.js"))).hexdigest()[:10]
+                                for f in ("dashboard.js", "dashboard.css", "home-tour.js", "home-tour.css", "app.js", "editor.js", "style.css", "account.js", "account.css", "ai-code.js", "ai-interview.js", "ai-practice.css", "interview-admin.js", "interview-admin.css", "site-analytics.js"))).hexdigest()[:10]
 DIFF = {"E": "Easy", "M": "Medium", "H": "Hard"}
 
 
@@ -86,7 +86,7 @@ def write(path, content):
 
 
 # ---------------------------------------------------------------- layout
-NAV = [("Topics", "topics/"), ("Questions", "questions/"), ("Coding Practice", "problems/"),
+NAV = [("Dashboard", "dashboard/"), ("Topics", "topics/"), ("Questions", "questions/"), ("Coding Practice", "problems/"),
        ("Quiz", "quiz/"), ("Articles", "articles/"), ("Companies", "companies/"), ("Forum", "forum/"), ("Roadmap", "roadmap/"), ("AI Mock Interview", "mock-interview/")]
 
 
@@ -124,7 +124,7 @@ def page(path, title, body, desc="", active="", schema=None):
     ld = ('<script type="application/ld+json">' +
           json.dumps({"@context": "https://schema.org", "@graph": structured}).replace("<", "\\u003c") +
           "</script>") if structured else ""
-    noindex = path in ("404.html", "problems/set-clear-toggle-bits/index.html") or PREVIEW
+    noindex = path in ("dashboard/index.html", "404.html", "problems/set-clear-toggle-bits/index.html") or PREVIEW
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -179,7 +179,7 @@ def page(path, title, body, desc="", active="", schema=None):
   <div class="wrap cols">
     <div><a class="brand" href="{root}{url('')}"><span class="chip">&lt;/&gt;</span>Embedded<b>Interview</b></a>
       <p class="muted">Free interview preparation for embedded software, firmware and Linux kernel engineers.</p></div>
-    <div><h4>Learn</h4><a href="{root}{url('topics/')}">All topics</a><a href="{root}{url('questions/')}">Embedded interview questions</a><a href="{root}{url('topics/embedded-c/')}">Embedded C interview questions</a><a href="{root}{url('roadmap/')}">Roadmap</a></div>
+    <div><h4>Learn</h4><a href="{root}{url('dashboard/')}">My dashboard</a><a href="{root}{url('topics/')}">All topics</a><a href="{root}{url('questions/')}">Embedded interview questions</a><a href="{root}{url('topics/embedded-c/')}">Embedded C interview questions</a><a href="{root}{url('roadmap/')}">Roadmap</a></div>
     <div><h4>Practice</h4><a href="{root}{url('problems/')}">Embedded C/C++ coding practice</a><a href="{root}{url('quiz/')}">MCQ quiz</a><a href="{root}{url('articles/')}">Articles</a><a href="{root}{url('companies/')}">Company guides</a><a href="{root}{url('forum/')}">Forum</a></div>
     <div><h4>Site</h4><a href="{root}{url('about/')}">About</a><a href="{root}{url('contact/')}">Contact</a><a href="{root}{url('privacy/')}">Privacy</a><a href="{root}{url('terms/')}">Terms</a><button id="analytics-settings" type="button">Analytics preferences</button></div>
   </div>
@@ -188,6 +188,7 @@ def page(path, title, body, desc="", active="", schema=None):
 <script src="{root}static/account.js?v={ASSET_V}"></script>
 <script src="{root}static/editor.js?v={ASSET_V}"></script>
 <script src="{root}static/app.js?v={ASSET_V}"></script>
+{f'<script src="{root}static/dashboard.js?v={ASSET_V}"></script>' if path.startswith(("dashboard/", "topics/", "problems/")) else ""}
 <script src="{root}static/site-analytics.js?v={ASSET_V}" defer></script>
 <script data-goatcounter="https://embeddedinterview.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
@@ -909,6 +910,53 @@ def simple_page(path, title, mdtext, desc, active=""):
     write(path, page(path, title, f'<article class="wrap narrow single"><h1>{html.escape(title)}</h1><div class="prose">{md(mdtext)}</div></article>', desc, active, schema))
 
 
+def build_dashboard(topics, problems):
+    # Only the public catalog is built into the page. Account data stays runtime-only.
+    groups = [{"name": t["title"], "type": "Theory",
+               "items": [[t["slug"] + "/" + q["slug"], q["q"], q["d"]] for q in t["qs"]]}
+              for t in topics if t["qs"]]
+    for cat in PROBLEM_TOPICS:
+        items = sorted((p for p in problems if p["category"] == cat),
+                       key=lambda p: (-int(p["priority"]), int(p["order"])))
+        if items:
+            groups.append({"name": cat, "type": "Coding",
+                           "items": [["p/" + p["slug"], p["title"], p["difficulty"]] for p in items]})
+    data = json.dumps(groups, separators=(",", ":")).replace("<", r"\u003c")
+    body = f"""
+<link rel="stylesheet" href="../static/dashboard.css?v={ASSET_V}">
+<div class="wrap study" id="study">
+<script type="application/json" id="studyData">{data}</script>
+<div class="study-top"><h1>My dashboard</h1><button id="studyAccount" class="ghost" type="button">Sign in to sync</button></div>
+<noscript>Enable JavaScript to view your progress.</noscript>
+<section class="study-hero" aria-label="Preparation progress">
+<div class="study-ring" id="studyRing"><div><strong id="studyPct">—</strong><span>Complete</span></div></div>
+<div class="study-next"><small id="nextLabel">UP NEXT</small><h2 id="nextTitle">Your next question</h2>
+<p id="nextMeta"></p><a class="btn" id="nextLink" href="../{url('questions/')}">Start learning →</a></div>
+</section>
+<div class="study-stats">
+<a href="../{url('questions/')}"><span>Theory questions</span><strong id="theoryTotal">—</strong><small>Question bank ↗</small></a>
+<a href="../{url('problems/')}"><span>Coding problems</span><strong id="codingTotal">—</strong><small>Practice C/C++ ↗</small></a>
+<a href="../{url('quiz/')}"><span>Best quiz score</span><strong id="quizTotal">—</strong><small>Take a quiz ↗</small></a>
+<a href="../{url('mock-interview/')}"><span>Interview practice</span><strong>AI mock</strong><small>Start an interview ↗</small></a>
+</div>
+<div class="study-grid">
+<section class="study-panel">
+<div class="study-top"><h2>Topic progress</h2><div class="study-switch" role="group" aria-label="Practice type">
+<button type="button" aria-pressed="true">Theory</button><button type="button" aria-pressed="false">Coding</button></div></div>
+<div class="study-controls"><input id="studyQuery" type="search" placeholder="Find a topic…" aria-label="Find a topic">
+<select id="studyFilter" aria-label="Filter progress"><option value="all">All topics</option><option value="started">In progress</option><option value="new">Not started</option><option value="done">Completed</option></select></div>
+<div id="studyRows"></div><button type="button" class="ghost" id="studyMore">Show all topics</button>
+</section>
+<aside class="study-side">
+<section class="study-panel"><h2>Bookmarks <span id="savedCount"></span></h2><div id="studySaved"></div></section>
+<section class="study-panel"><div class="study-top"><h2>Recently viewed</h2><button type="button" id="clearRecent">Clear</button></div><div id="studyRecent"></div></section>
+<p class="muted" id="studyNote"></p>
+<a href="../{url('roadmap/')}">View the preparation roadmap →</a>
+</aside></div></div>"""
+    write("dashboard/index.html", page("dashboard/index.html", "My Dashboard", body,
+          "Continue studying, review bookmarks and track your interview preparation.", "dashboard/"))
+
+
 def build_home(topics, problems, articles, nquiz):
     total = sum(len(t["qs"]) for t in topics)
     cards = "".join(topic_card(t, "") for t in topics)
@@ -1017,7 +1065,7 @@ def build_sitemap():
             if f == "index.html":
                 rel = os.path.relpath(os.path.join(dp, f), OUT).replace("\\", "/")
                 rel = rel[: -len("index.html")]
-                if rel in ("problems/set-clear-toggle-bits/", "admin/"):
+                if rel in ("dashboard/", "problems/set-clear-toggle-bits/", "admin/"):
                     continue
                 urls.append(f"<url><loc>{SITE_URL}/{rel}</loc></url>")
     write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "\n".join(sorted(urls)) + "\n</urlset>\n")
@@ -1309,6 +1357,7 @@ def main():
     build_problems(problems)
     build_articles(articles)
     nquiz = build_quiz()
+    build_dashboard(topics, problems)
     build_home(topics, problems, articles, nquiz)
     build_systems_guide()
     build_forum()

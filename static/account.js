@@ -33,6 +33,7 @@
       <p>Unsubmitted code drafts stay on this browser.</p>
       <div class="strip"><button class="link" id="syncNow">Sync now</button><button class="link" id="accountLogout">Sign out</button></div>
     </div>
+    <p><a href="${document.body.dataset.root}dashboard/${document.body.dataset.preview==="1"?"index.html":""}">Open my dashboard →</a></p>
     <p role="alert" id="accountError"></p>
     <a href="/privacy/">Privacy policy</a>`;
   document.body.append(dialog);
@@ -277,7 +278,7 @@
   $("accountLogout").onclick=logout;
   $("syncNow").onclick=sync;
   btn.onclick=open;
-  window.eiAccount={read:()=>state,mark:update,score:v=>update(null,v),token:()=>session?.token || "",open,logout,expire};
+  window.eiAccount={studySnapshot:()=>session ? state : guest(),studyScope:()=>session ? 'user-'+session.account : 'guest',read:()=>state,mark:update,score:v=>update(null,v),token:()=>session?.token || "",open,logout,expire};
   persist();
   paint();
   sync();

@@ -1,10 +1,10 @@
-.top .bar{max-width:1420px;gap:16px}
+.top .bar{max-width:1540px;gap:16px}
 .top .tools{align-items:center;margin-left:auto}
 .top .nav a{white-space:nowrap;padding:8px;font-size:14px}
 #accountBtn{background:#f5a623;color:#111c2c;border:none;border-radius:8px;padding:9px 14px;font:700 14px var(--sans);cursor:pointer;white-space:nowrap}
 #accountBtn:hover{background:#ffc35c}
 #accountBtn[data-pending=true]::before{content:"• ";color:#842b10}
-@media(max-width:1330px){
+@media(max-width:1450px){
  .top .menu{display:grid}
  .top .nav{display:none;position:absolute;top:60px;left:0;right:0;background:var(--navy);flex-direction:column;padding:10px 20px 16px;max-height:80vh;overflow:auto}
  .top .nav.open{display:flex}
@@ -38,3 +38,12 @@
 #eiAccount .notice code{display:block;user-select:all;margin:8px 0;font-size:15px;white-space:pre-wrap}
 #eiAccount [role=alert]{color:var(--ink);font-weight:600}
 #accountGoogle:not(:empty){margin:16px 0;padding-bottom:12px;border-bottom:1px solid var(--line)}
+
+.study-save{border:1px solid var(--line);border-radius:20px;background:var(--surface);color:var(--ink);font:600 13px var(--sans);padding:6px 12px;cursor:pointer}
+.study-save[aria-pressed=true]{background:var(--accent-soft);color:var(--accent-ink)}
+@media(min-width:1280px) and (max-width:1450px){
+ .top .bar{gap:8px}
+ .top .nav,.top .nav.open{display:flex;position:static;flex-direction:row;gap:1px;padding:0;overflow:visible}
+ .top .nav a{font-size:13px;padding:5px}
+ .top .menu{display:none}
+}
