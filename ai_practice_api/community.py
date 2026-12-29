@@ -22,9 +22,9 @@ async def catalog():
                     r.raise_for_status()
                     data = r.json()
                     cache["titles"] = data.get("titles", {})
-                    cache["data"] = (set(data["coding"]), set(data["articles"]), data["posts"])
+                    cache["data"] = (set(data["coding"]), set(data.get("theory", [])), data["posts"])
                     restore_history(cache["titles"])
-                    cache["until"] = time.monotonic() + 180
+                    cache["until"] = time.monotonic() + (180 if data.get("theory") else 10)
             except (httpx.HTTPError, ValueError, KeyError, TypeError):
                 cache["until"] = time.monotonic() + 20
         if "data" not in cache:
@@ -103,8 +103,8 @@ def assign_nickname(con, who):
 
 
 def results(owner, content):
-    coding, articles, posts = content
-    totals = {"coding": {}, "articles": {}, "forum": {}}
+    coding, theory, posts = content
+    totals = {"coding": {}, "theory": {}, "forum": {}}
     mine = []
     points, graded, personal = {}, {}, {}
     with reviews.db() as con:
@@ -114,8 +114,8 @@ def results(owner, content):
         for who, item, best in con.execute("""SELECT c.owner,c.item,b.best FROM completed c
             LEFT JOIN coding_points b ON b.owner=c.owner AND b.item=c.item
             WHERE (c.owner LIKE 'email:%' OR c.owner LIKE 'google:%' OR c.owner IN (SELECT owner FROM study_profiles))
-            AND (c.item LIKE 'p/%' OR c.item LIKE 'article/%')"""):
-            key = "coding" if item in coding else "articles" if item in articles else None
+            AND c.item NOT LIKE 'article/%'"""):
+            key = "coding" if item in coding else "theory" if item in theory else None
             if key == "coding" and best is not None:
                 points[who] = points.get(who,0) + best
                 graded[who] = graded.get(who,0) + 1
@@ -167,9 +167,13 @@ def valid_alias(name):
 
 def install(app, body):
     @app.post("/study/rankings")
-    async def rankings(request: Request):
+    async def rankings(request: Request, dashboard: bool = False):
         owner = member(request) if request.headers.get("authorization") else None
-        return results(owner, await catalog())
+        coding, theory, posts = await catalog()
+        result = results(owner, (coding, theory if dashboard else set(), posts))
+        if not dashboard:
+            result["boards"].pop("theory")
+        return result
 
     @app.post("/study/profile")
     async def profile(request: Request):

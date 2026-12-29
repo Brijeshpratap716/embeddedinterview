@@ -933,6 +933,7 @@ def build_dashboard(topics, problems, articles):
         "coding": ["p/" + p["slug"] for p in problems],
         "titles": {"p/" + p["slug"]: p["title"] for p in problems},
         "articles": ["article/" + a["slug"] for a in articles],
+        "theory": [item[0] for g in groups if g["type"] == "Theory" for item in g["items"]],
         "posts": PUBLISHED
     }, ensure_ascii=True))
     data = json.dumps(groups, separators=(",", ":")).replace("<", r"\u003c")

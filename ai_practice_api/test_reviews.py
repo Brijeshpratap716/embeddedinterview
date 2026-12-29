@@ -29,6 +29,21 @@ class Reviews(unittest.TestCase):
     def post(self, headers, **changes):
         return self.client.post("/code/evaluate", json={**self.payload,**changes},headers=headers)
 
+    def test_dashboard_theory(self):
+        import community
+        import time
+        catalog = ({"p/x"}, {"arm/a", "rtos/b"}, {})
+        self.enterContext(patch.dict(community.cache, data=catalog, until=time.monotonic()+500))
+        for sub, items in [("a", ["arm/a","rtos/b"]), ("b", ["arm/a","rtos/b"]),
+                           ("c", ["arm/a","article/test","p/x","obsolete/q"])]:
+            user = self.login(sub)
+            self.client.post("/account/progress", headers=user, json={"items":dict.fromkeys(items,True)})
+        path = "/study/rankings"
+        self.assertNotIn("theory", self.client.post(path).json()["boards"])
+        board = self.client.post(path+"?dashboard=true", headers=user).json()["boards"]["theory"]
+        self.assertEqual((board["score"],board["rank"]), (1,3))
+        self.assertEqual([r["rank"] for r in board["top"]], [1,1,3])
+
     def test_nicknames(self):
         import community
         catalog = ({"p/x"}, set(), {})
