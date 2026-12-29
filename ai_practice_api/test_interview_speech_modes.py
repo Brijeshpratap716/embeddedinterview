@@ -81,3 +81,49 @@ class InterviewSpeech(unittest.TestCase):
             assert sock.receive_json()['status']==429
             sock.receive()
         assert not s['transcribing']
+
+
+class VoiceStream:
+    def __init__(self):
+        self.request = None
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args):
+        pass
+
+    async def send(self, data):
+        self.request = json.loads(data)["response"]
+
+    async def __aiter__(self):
+        yield json.dumps({"type": "response.output_audio.delta",
+                          "delta": base64.b64encode(b"pcm!").decode()})
+        yield json.dumps({"type": "response.done", "response": {"status": "completed"}})
+
+
+class InterviewVoice(unittest.TestCase):
+    def test_interviewer_audio(self):
+        session = {"history": [{"question": "Explain a mutex."}], "busy": False,
+                   "question_cap": 10, "deadline": time.monotonic() + 60}
+        stream = VoiceStream()
+        self.enterContext(patch.dict(main.sessions, demo=session))
+        self.enterContext(patch.dict(os.environ, OPENAI_API_KEY="mock", AI_INVITE_CODE="a"*16,
+                                     ALLOWED_ORIGINS="https://embeddedinterview.com"))
+        self.enterContext(patch.object(main, "VOICE_DAILY", 100))
+        reserve = self.enterContext(patch.object(main, "reserve_voice"))
+        self.enterContext(patch.object(main, "ws_connect", return_value=stream))
+        client = TestClient(main.app)
+        self.addCleanup(client.close)
+        headers = {"origin": "https://embeddedinterview.com"}
+        with client.websocket_connect("/interview/voice", headers=headers) as socket:
+            socket.send_json({"token": "unknown", "kind": "question"})
+            self.assertEqual(socket.receive_text(), "unavailable")
+        reserve.assert_not_called()
+        with client.websocket_connect("/interview/voice", headers=headers) as socket:
+            socket.send_json({"token": "demo", "kind": "question", "text": "ignored"})
+            self.assertEqual(socket.receive_bytes(), b"pcm!")
+            self.assertEqual(socket.receive_text(), "done")
+        reserve.assert_called_once()
+        self.assertEqual(stream.request["audio"]["output"]["voice"], "cedar")
+        self.assertEqual(stream.request["input"][0]["content"][0]["text"], "Explain a mutex.")
