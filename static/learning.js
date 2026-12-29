@@ -247,7 +247,7 @@ function codingTable(box,entries){
   const table=add(box,"table",null,"lp-coding-board");
   table.setAttribute("aria-label","Coding leaderboard");
   const header=add(add(table,"thead"),"tr");
-  for(const title of ["Rank","Contributor","Solved","AI pts","Scored"]){
+  for(const title of ["Rank","Contributor","Solved","AI pts","AI Score"]){
     add(header,"th",title).scope="col";
   }
   const body=add(table,"tbody");
