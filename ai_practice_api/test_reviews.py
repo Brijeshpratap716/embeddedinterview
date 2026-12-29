@@ -89,7 +89,12 @@ class Reviews(unittest.TestCase):
         path = "/study/rankings"
         self.assertNotIn("theory", self.client.post(path).json()["boards"])
         board = self.client.post(path+"?dashboard=true", headers=user).json()["boards"]["theory"]
-        self.assertEqual((board["score"],board["rank"]), (1,3))
+        self.assertEqual(board["rank"], 3)
+        self.assertNotIn("score", board)
+        public = self.client.post(path+"?dashboard=true").json()["boards"]["theory"]
+        self.assertEqual(public["top"], board["top"])
+        for row in public["top"]:
+            self.assertEqual(set(row), {"rank", "name"})
         self.assertEqual([r["rank"] for r in board["top"]], [1,1,3])
 
     def test_nicknames(self):

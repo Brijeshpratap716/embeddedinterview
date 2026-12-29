@@ -143,7 +143,9 @@ def results(owner, content):
         def value(w):
             return (scores.get(w,0), points.get(w,0) if key=="coding" else 0)
         def entry(w):
-            result = dict(score=scores.get(w,0),rank=ranks.get(value(w)) if w not in hidden else None)
+            result = dict(rank=ranks.get(value(w)) if w not in hidden else None)
+            if key != "theory":
+                result["score"] = scores.get(w, 0)
             if key=="coding":
                 result.update(ai=points.get(w,0)/10,graded=graded.get(w,0))
             return result

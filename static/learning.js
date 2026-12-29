@@ -258,11 +258,16 @@ function board(){
   }
   const aiLine=row=>active==="coding"?" · "+Number(row.ai||0).toFixed(1)+" AI pts · "+(row.graded||0)+"/"+row.score+" scored":"";
   add(box,"p",(data.participants??data.top.length)+" ranked users · Each player gets a random nickname and can change it anytime.");
-  if(account.token())add(box,"strong","Your rank "+(data.rank?"#"+data.rank:"—")+" · "+data.score+" "+({coding:"solved",theory:"completed",forum:"posts"}[active])+aiLine(data));
+  if(account.token()){
+    const rank="Your rank "+(data.rank?"#"+data.rank:"—");
+    const details=active==="theory"?"":" · "+data.score+(active==="coding"?" solved":" posts")+aiLine(data);
+    add(box,"strong",rank+details);
+  }
   if(!data.top.length)add(box,"p","No eligible recorded contributions yet.");
   data.top.forEach(r=>{
     const row=add(box,"div",null,"lp-line"+(r.name===remote.alias?" finished":""));
-    add(row,"b","#"+r.rank+"  "+r.name);add(row,"strong",active==="coding"?r.score+" solved"+aiLine(r):active==="theory"?r.score+" completed":r.score);
+    add(row,"b","#"+r.rank+"  "+r.name);
+    if(active!=="theory")add(row,"strong",active==="coding"?r.score+" solved"+aiLine(r):r.score);
   });
   if(!account.token())button(box,"Sign in to see your rank",()=>account.open());
   else {
