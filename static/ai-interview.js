@@ -63,8 +63,7 @@
     if(!r.ok)throw Error(typeof j.detail==="string"?j.detail:"AI service unavailable.");
     return j;
   }
-  let voiceTimer, voiceRun=0, voiceRequest=null, voiceAudio=null, voiceUrl="", voiceUtterance=null;
-  const voiceCache=new Map();
+  let voiceTimer, voiceRun=0, voiceUtterance=null;
   const synth=window.speechSynthesis;
   // Load the device's available voices early; some browsers populate these asynchronously.
   synth?.getVoices();
@@ -74,9 +73,6 @@
     clearTimeout(voiceTimer);
     clearTimeout(recognitionTimer);
     clearPreview();
-    if(voiceRequest){voiceRequest.abort();voiceRequest=null;}
-    if(voiceAudio){voiceAudio.pause();voiceAudio.removeAttribute("src");voiceAudio.load();voiceAudio=null;}
-    if(voiceUrl){URL.revokeObjectURL(voiceUrl);voiceUrl="";}
     if(recognition){const r=recognition;recognition=null;r.abort();controls();}
     synth?.cancel();voiceUtterance=null;
     $("stop").disabled=true;micState(false);speaking(false);
@@ -88,15 +84,14 @@
       +(/^en[-_]US$/i.test(v.lang)?15:0)+(v.default?2:0);
     return voices.sort((a,b)=>score(b)-score(a))[0];
   }
-  function browserSpeak(text,run,canFallback=false){
+  function browserSpeak(text,run){
     if(run!==voiceRun||ended)return;
     const failed=()=>{
       if(run!==voiceRun||ended)return;
       clearTimeout(voiceTimer);
       voiceUtterance=null;
       speaking(false);
-      if(canFallback)speak(text,true);
-      else $("voice").textContent="Tap Repeat for audio";
+      $("voice").textContent="Tap Repeat for audio";
     };
     if(!synth||!window.SpeechSynthesisUtterance){failed();return;}
     try{
@@ -116,54 +111,19 @@
       synth.speak(u);
     }catch{failed();}
   }
-  async function speak(text=question,forceAI=false){
+  function speak(text=question){
     stopSpeech();
-    if(!text||ended)return;
-    const run=voiceRun, kind=text===question?"question":"explanation";
-    if(!forceAI&&!$("enhanced").checked&&synth&&window.SpeechSynthesisUtterance){
-      browserSpeak(text,run,!!token&&text.length<=600);
-      return;
-    }
-    if(!token||text.length>600){browserSpeak(text,run);return;}
-    $("voice").textContent="Preparing voice…";
-    try{
-      let blob=voiceCache.get(text);
-      if(!blob){
-        const controller=new AbortController();voiceRequest=controller;
-        const timeout=setTimeout(()=>controller.abort(),12500);
-        try{
-          const r=await fetch(api+"/interview/voice",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({kind}),cache:"no-store",signal:controller.signal});
-          if(!r.ok||!r.headers.get("content-type")?.startsWith("audio/wav"))throw Error("Voice unavailable");
-          blob=await r.blob();
-          if(!blob.size||blob.size>1800000)throw Error("Invalid audio");
-          if(run!==voiceRun)return;
-          voiceCache.set(text,blob);
-        }finally{clearTimeout(timeout);if(voiceRequest===controller)voiceRequest=null;}
-      }
-      if(run!==voiceRun||ended)return;
-      const audio=new Audio();voiceAudio=audio;voiceUrl=URL.createObjectURL(blob);audio.src=voiceUrl;
-      const release=()=>{if(run!==voiceRun)return;voiceAudio=null;if(voiceUrl){URL.revokeObjectURL(voiceUrl);voiceUrl="";}speaking(false);};
-      audio.onplaying=()=>{if(run===voiceRun)speaking(true);};
-      audio.onended=release;
-      audio.onerror=()=>{if(run===voiceRun&&voiceAudio===audio){release();browserSpeak(text,run);}};
-      await audio.play().catch(err=>{if(voiceAudio===audio)throw err;});
-    }catch{
-      if(run!==voiceRun||ended)return;
-      if(voiceAudio){voiceAudio.onerror=null;voiceAudio.pause();voiceAudio=null;}
-      if(voiceUrl){URL.revokeObjectURL(voiceUrl);voiceUrl="";}
-      if(forceAI)$("voice").textContent="Tap Repeat for audio";
-      else browserSpeak(text,run);
-    }
+    if(text&&!ended)browserSpeak(text,voiceRun);
   }
   function controls(){
     const locked=busy||ended||!!capture||!!recognition;
-    $("input-mode").disabled=locked||!Speech||!aiAudio;
+    $("input-mode").disabled=locked||!aiAudio||(!Speech&&!liveAudio);
     $("next").disabled=$("explain").disabled=locked||awaitingMode;
     $("theory").disabled=$("coding").disabled=$("repeat").disabled=locked;
     $("end").disabled=$("discard").disabled=busy;
     $("mic").disabled=locked||awaitingMode||!(aiAudio||Speech);
   }
-  function renderQuestion(q){voiceCache.clear();$("voice").textContent="Your turn";$("clarification").hidden=true;$("clarification").textContent="";question=q; $("question").textContent=q;transcript.push("Interviewer: "+q);renderTranscript();speak();}
+  function renderQuestion(q){$("voice").textContent="Your turn";$("clarification").hidden=true;$("clarification").textContent="";question=q; $("question").textContent=q;transcript.push("Interviewer: "+q);renderTranscript();speak();}
   function clock(seconds){return [Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,"0")).join(":");}
   function tick(){
     const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000)), elapsed=total-remaining;
@@ -265,10 +225,13 @@
       $("report-domain").textContent=topic;
       codingRound=result.coding_round??["mixed","embedded-c","coding"].includes(selected);
       aiAudio=canRecord&&result.ai_audio===true&&!$("browser-only").checked;
-      $("input-mode").value=Speech?"live":"ai";
-      $("input-mode").querySelector('[value="ai"]').disabled=!aiAudio;
-      $("input-mode").querySelector('[value="live"]').disabled=!Speech;
-      $("input-mode").hidden=!Speech&&!aiAudio;
+      liveAudio=aiAudio&&result.live_audio===true&&!!window.WebSocket;
+      const mode=$("input-mode");
+      mode.querySelector('[value="ai"]').disabled=!aiAudio;
+      mode.querySelector('[value="live"]').disabled=!liveAudio;
+      mode.querySelector('[value="browser"]').disabled=!Speech;
+      mode.value=liveAudio?"live":aiAudio?"ai":"browser";
+      mode.hidden=!Speech&&!aiAudio;
       guestAttempt=!account;
       total=result.seconds;token=result.token;deadline=Date.now()+result.seconds*1000;transcript=[];ended=false;
       $("setup").hidden=true;meeting(true);$("resume").value=$("invite").value="";
@@ -464,14 +427,14 @@
   const AudioInput=window.AudioContext||window.webkitAudioContext;
   const canRecord=!!(AudioInput && window.AudioWorkletNode && navigator.mediaDevices?.getUserMedia);
   const workletURL=new URL("interview-pcm.js",document.currentScript.src);
-  let aiAudio=false, capture=null;
+  let aiAudio=false, liveAudio=false, capture=null;
   if(!canRecord||!Speech){
     $("browser-option").hidden=true;
     $("browser-only").checked=false;
   }
-  if(!Speech)$("audio-help").textContent=canRecord
-    ?"Live text is unavailable in this browser. Use Speak answer to record for AI transcription, then Stop listening to see the text. You can also type."
-    :"Voice input is unavailable in this browser. You can still type your answers.";
+  if(!canRecord)$("audio-help").textContent=Speech
+    ?"AI audio is unavailable here. Use browser recognition or type your answer."
+    :"Voice input is unavailable here. You can still type your answers.";
   const canTest=!!(AudioInput&&navigator.mediaDevices?.getUserMedia);
   const constraints={audio:{channelCount:1,echoCancellation:true}};
   let test=null;
@@ -523,11 +486,77 @@
     owner.stream=stream;
     return stream;
   }
-  $("input-mode").addEventListener("change",()=>sayStatus($("input-mode").value==="ai"
-    ?"AI transcription sends audio to OpenAI after Stop. Tap Speak answer to begin."
-    :"Live text uses your browser’s speech service. Tap Speak answer to begin."));
+  $("input-mode").addEventListener("change",()=>sayStatus({
+    live:"OpenAI transcribes while you speak. Tap Speak answer to start.",
+    ai:"Audio goes to OpenAI after Stop. Tap Speak answer to start.",
+    browser:"Your browser’s speech service handles recognition."
+  }[$("input-mode").value]));
+
+  function appendTranscript(text){
+    const field=$("answer");
+    const combined=(field.value+" "+text).trim();
+    field.value=combined.slice(0,6000);
+    field.scrollTop=field.scrollHeight;
+    sayStatus(combined.length>6000?"Transcript trimmed to 6,000 characters. Check before submitting."
+      :"Review the transcript, edit if needed, then submit.");
+  }
+  function liveFailed(c,status){
+    if(capture!==c)return;
+    const partial=c.draft.trim();
+    cancelCapture();
+    if(partial)appendTranscript(partial);
+    const limited=status===429;
+    $("input-mode").value=limited&&Speech?"browser":"ai";
+    const reason=limited?"AI speech limit reached.":"Live connection interrupted.";
+    sayStatus(reason+(partial?" Draft saved in your answer.":"")+
+      (limited?(Speech?" Retry with browser recognition or type.":" Type your answer.")
+        :" Use Speak answer to record the remaining words, or type."));
+  }
+  function sendLive(c,chunk){
+    if(!c.ready){c.pending.push(chunk);return;}
+    if(c.socket.readyState!==WebSocket.OPEN||c.socket.bufferedAmount>480000){
+      liveFailed(c);return;
+    }
+    c.socket.send(chunk);
+  }
+  function openLive(c){
+    const url=new URL(api+"/interview/transcribe/live");
+    url.protocol="wss:";
+    const ws=c.socket=new WebSocket(url);
+    c.connectTimer=setTimeout(()=>liveFailed(c),16000);
+    ws.onopen=()=>{if(capture===c)ws.send(token);};
+    ws.onclose=ws.onerror=()=>liveFailed(c);
+    ws.onmessage=e=>{
+      if(capture!==c)return;
+      let msg;
+      try{msg=JSON.parse(e.data);}catch{liveFailed(c);return;}
+      if(msg.type==="ready"){
+        clearTimeout(c.connectTimer);
+        c.ready=true;
+        for(const chunk of c.pending){
+          sendLive(c,chunk);
+          if(capture!==c)return;
+        }
+        c.pending=[];
+        if(c.sending)ws.send("stop");
+      }else if(msg.type==="delta"){
+        c.draft=(c.draft+msg.text).slice(0,6000);
+        const preview=$("preview");
+        preview.textContent=c.draft;
+        preview.hidden=false;
+        preview.scrollTop=preview.scrollHeight;
+      }else if(msg.type==="final"){
+        const text=msg.text.trim()||c.draft.trim();
+        cancelCapture();
+        if(text)appendTranscript(text);
+        else sayStatus(micError("no-speech"));
+      }else if(msg.type==="error")liveFailed(c,msg.status);
+    };
+  }
 
   function releaseInput(c){
+    if(c.released)return;
+    c.released=true;
     clearTimeout(c.setup);
     clearTimeout(c.limit);
     clearTimeout(c.flush);
@@ -542,6 +571,10 @@
     if(!capture)return;
     const c=capture;
     capture=null;
+    clearTimeout(c.connectTimer);
+    clearTimeout(c.finalTimer);
+    c.socket?.close();
+    clearPreview();
     c.abort.abort();
     releaseInput(c);
     controls();
@@ -549,7 +582,7 @@
   function fallback(c,setup=false){
     if(capture!==c)return;
     cancelCapture();
-    if(Speech)$("input-mode").value="live";
+    if(Speech)$("input-mode").value="browser";
     controls();
     if(ended||busy)return;
     if(Speech && setup)sayStatus("AI recording unavailable. Tap Speak answer to retry with live browser text.");
@@ -561,6 +594,15 @@
     if(capture!==c||c.sending)return;
     c.sending=true;
     releaseInput(c);
+    if(c.live){
+      if(c.samples<c.rate/2||!c.audible){
+        cancelCapture();sayStatus(micError("no-speech"));return;
+      }
+      sayStatus("Finishing live transcript…");
+      c.finalTimer=setTimeout(()=>liveFailed(c),20000);
+      if(c.ready&&c.socket.readyState===WebSocket.OPEN)c.socket.send("stop");
+      return;
+    }
     const audio=new Blob(c.blocks,{type:"application/octet-stream"});
     c.blocks=[];
     const timeout=setTimeout(()=>c.abort.abort(),32000);
@@ -578,11 +620,7 @@
       const result=await r.json();
       if(capture!==c)return;
       if(typeof result.text!=="string"||!result.text.trim())throw Error();
-      const field=$("answer");
-      const combined=(field.value+" "+result.text).trim();
-      field.value=combined.slice(0,6000);
-      sayStatus(combined.length>6000?"Transcript trimmed to 6,000 characters. Check before submitting."
-        :"Review the transcript, edit if needed, then submit.");
+      appendTranscript(result.text);
     }catch{fallback(c);}
     finally{
       clearTimeout(timeout);
@@ -600,36 +638,41 @@
     c.flush=setTimeout(()=>sendRecording(c),300);
   }
   async function recordAnswer(){
-    const c={abort:new AbortController(),blocks:[],samples:0};
+    const live=liveAudio&&$("input-mode").value==="live";
+    const c={abort:new AbortController(),blocks:[],samples:0,live,rate:live?24000:16000,pending:[],draft:""};
     capture=c;
     controls();
     $("stop").disabled=false;
     sayStatus("Waiting for microphone access…");
     try{
-      c.ctx=new AudioInput({sampleRate:16000});
+      c.ctx=new AudioInput({sampleRate:c.rate});
       c.setup=setTimeout(()=>{
         if(capture===c){cancelCapture();sayStatus("Mic startup timed out. Check site permissions and retry.");}
       },20000);
       const [,stream]=await Promise.all([c.ctx.resume(),openStream(c),c.ctx.audioWorklet.addModule(workletURL.href)]);
       if(capture!==c)return;
       clearTimeout(c.setup);
-      if(c.ctx.sampleRate!==16000)throw Error("Unsupported recording rate");
+      if(c.ctx.sampleRate!==c.rate)throw Error("Unsupported recording rate");
       c.node=new AudioWorkletNode(c.ctx,"interview-pcm",{channelCount:1,channelCountMode:"explicit"});
       c.node.onprocessorerror=()=>fallback(c);
       c.node.port.onmessage=({data})=>{
         if(capture!==c||c.sending)return;
         if(!data){sendRecording(c);return;}
-        const chunk=data.subarray(0,16000*120-c.samples);
+        const chunk=data.subarray(0,c.rate*120-c.samples);
         if(!c.audible)c.audible=chunk.some(v=>Math.abs(v)>24);
-        c.blocks.push(chunk);
+        if(!chunk.length)return;
+        if(c.live)sendLive(c,chunk);
+        else c.blocks.push(chunk);
+        if(capture!==c)return;
         c.samples+=chunk.length;
         if(!c.stopping){
-          $("mic-state").textContent="Recording "+clock(Math.floor(c.samples/16000));
-          if(c.samples>=48000&&!c.audible)sayStatus(micError("no-speech"));
-          else if(c.audible)sayStatus("Sound detected. Stop listening to transcribe (2 min max).");
+          $("mic-state").textContent="Recording "+clock(Math.floor(c.samples/c.rate));
+          if(c.samples>=c.rate*3&&!c.audible)sayStatus(micError("no-speech"));
+          else if(c.audible)sayStatus(c.live?(c.ready?"Live transcription on. Stop when finished.":"Recording while live text connects…"):"Sound detected. Stop listening to transcribe (2 min max).");
         }
-        if(c.samples>=16000*120)stopRecording();
+        if(c.samples>=c.rate*120)stopRecording();
       };
+      if(c.live)openLive(c);
       c.ctx.createMediaStreamSource(stream).connect(c.node).connect(c.ctx.destination);
       stream.getAudioTracks()[0].onended=()=>{if(capture===c)stopRecording();};
       c.setup=setTimeout(()=>{
@@ -637,7 +680,7 @@
       },4000);
       c.limit=setTimeout(stopRecording,120000);
       micState(true);
-      sayStatus("Recording for AI transcription. Press Stop listening when finished (2 min max).");
+      sayStatus(c.live?"Listening. Connecting live text…":"Recording for AI transcription. Press Stop listening when finished (2 min max).");
     }catch(err){
       if(capture!==c)return;
       if(["NotAllowedError","NotReadableError","NotFoundError","SecurityError"].includes(err.name)){
@@ -649,7 +692,7 @@
     if(busy||ended||awaitingMode)return;
     if(recognition||capture){stopInput();return;}
     stopSpeech();
-    if(aiAudio&&$("input-mode").value==="ai")recordAnswer();
+    if(aiAudio&&$("input-mode").value!=="browser")recordAnswer();
     else if(Speech)startRecognition();
   });
   function stopInput(){
