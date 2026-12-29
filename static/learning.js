@@ -243,6 +243,23 @@ async function post(path,payload){
   return result;
 }
 const rankings=el("div",null,"lp-rankings");
+function codingTable(box,entries){
+  const table=add(box,"table",null,"lp-coding-board");
+  table.setAttribute("aria-label","Coding leaderboard");
+  const header=add(add(table,"thead"),"tr");
+  for(const title of ["Rank","Contributor","Solved","AI pts","Scored"]){
+    add(header,"th",title).scope="col";
+  }
+  const body=add(table,"tbody");
+  for(const r of entries){
+    const row=add(body,"tr",null,r.name===remote.alias?"finished":"");
+    add(row,"td","#"+r.rank);
+    add(row,"th",r.name).scope="row";
+    add(row,"td",r.score);
+    add(row,"td",Number(r.ai||0).toFixed(1));
+    add(row,"td",(r.graded||0)+"/"+r.score);
+  }
+}
 function board(){
   rankings.replaceChildren();
   const box=panel(rankings,"Top 20 contributors"),tabs=add(box,"div",null,"lp-actions");
@@ -264,10 +281,11 @@ function board(){
     add(box,"strong",rank+details);
   }
   if(!data.top.length)add(box,"p","No eligible recorded contributions yet.");
-  data.top.forEach(r=>{
+  else if(active==="coding")codingTable(box,data.top);
+  else data.top.forEach(r=>{
     const row=add(box,"div",null,"lp-line"+(r.name===remote.alias?" finished":""));
     add(row,"b","#"+r.rank+"  "+r.name);
-    if(active!=="theory")add(row,"strong",active==="coding"?r.score+" solved"+aiLine(r):r.score);
+    if(active==="forum")add(row,"strong",r.score);
   });
   if(!account.token())button(box,"Sign in to see your rank",()=>account.open());
   else {

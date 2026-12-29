@@ -75,3 +75,20 @@ html.dark :is(.lp-heat,.lp-scale) .l4{background:#39d353}
 .lp-scroll .lp-line{border-bottom:1px solid var(--line)}
 .lp-scroll .lp-line a{flex:1 1 210px}
 .lp-heat-footer button:disabled{opacity:.45;cursor:default}
+
+.lp-rankings{container-type:inline-size}
+.lp-coding-board{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.lp-coding-board :is(th,td){text-align:left;padding:10px 6px}
+.lp-coding-board thead{background:var(--bg);color:var(--muted);font-size:13px}
+.lp-coding-board tr{border-bottom:1px solid var(--line)}
+.lp-coding-board tr>:first-child{width:4.5rem}
+.lp-coding-board tr>:nth-child(n+3){width:clamp(5rem,13cqi,9rem);white-space:nowrap}
+.lp-coding-board tbody th{overflow-wrap:anywhere}
+@container (max-width:540px){
+  .lp-coding-board,.lp-coding-board thead,.lp-coding-board tbody{display:block}
+  .lp-coding-board tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 0}
+  .lp-coding-board tr>:is(th,td){width:auto;padding:3px 4px}
+  .lp-coding-board tr>:first-child{grid-area:1/1;width:3rem}
+  .lp-coding-board tr>:nth-child(2){grid-area:1/1/2/-1;margin-left:3rem}
+  .lp-coding-board tr>:nth-child(n+3){grid-row:2;width:auto}
+}
