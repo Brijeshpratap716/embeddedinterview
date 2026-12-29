@@ -43,6 +43,7 @@ function catalog(){
   }
   return steps.filter(s=>s.groups.length);
 }
+let expandedTopic=null;
 function learning(root,state){
   const steps=catalog(), saved=read("path",null);
   let selected=steps.filter(s=>!saved||saved.includes(s.short));
@@ -75,12 +76,33 @@ function learning(root,state){
   });
   add(box,"p","Green = complete · Yellow = in progress or all ★★★ problems solved · Unfilled = not started.");
   const track=add(box,"div",null,"lp-track"),list=add(box,"div",null,"lp-list");
+  if(dash && !selected.some(s=>s.short===expandedTopic))expandedTopic=null;
+  function showTopic(name,row,point){
+    expandedTopic=name;
+    for(const btn of track.children)btn.setAttribute("aria-expanded",String(btn===point));
+    list.replaceChildren();
+    list.style.display=name?"":"none";
+    if(name){row.open=true;list.append(row)}
+  }
+  if(dash)list.style.display="none";
   selected.forEach((s,i)=>{
     const items=s.groups.flatMap(g=>g.items), stars=items.filter(x=>x[3]===3);
     const done=count(items), priority=stars.length && count(stars)===stars.length;
     const color=done===items.length?"finished":(done||priority)?"partial":"";
-    const row=add(list,"details",null,color);row.open=i===current;
-    const head=add(row,"summary"), point=button(track,"",()=>{row.open=true;row.scrollIntoView({block:"start"})});
+    const row=el("details",null,color);
+    const head=add(row,"summary"), point=button(track,"",()=>{
+      if(!dash){row.open=true;row.scrollIntoView({block:"start"});return}
+      if(expandedTopic===s.short){showTopic(null);return}
+      showTopic(s.short,row,point);
+      head.scrollIntoView({block:"nearest"});
+    });
+    if(dash){
+      point.setAttribute("aria-expanded","false");
+      if(expandedTopic===s.short)showTopic(s.short,row,point);
+      head.onclick=e=>{e.preventDefault();showTopic(null);point.focus()};
+    }else{
+      list.append(row);row.open=i===current;
+    }
     point.className=color;
     add(point,"b",String(i+1));add(point,"span",s.short);add(point,"small",pct(done,items.length)+"%");
     add(head,"strong",(i+1)+". "+s.name);
@@ -304,7 +326,7 @@ if(hub){
 }
 if(dash){board();fetchBoard()}
 document.addEventListener("ei:account",()=>{
-  ++request;historyPage=0;remote=null;render();board();
+  ++request;expandedTopic=null;historyPage=0;remote=null;render();board();
   if(dash||rankings.parentNode?.open)fetchBoard();
 });
 document.addEventListener("ei:progress",()=>{render();if(dash||rankings.parentNode?.open)fetchBoard()});
