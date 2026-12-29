@@ -19,7 +19,7 @@
 .study-next h2{color:white;font-size:clamp(21px,2.2vw,29px);margin:6px 0}
 .study-next .btn{background:#65e4b9;margin-top:16px;padding:8px 16px}
 .study-stats,.study-grid,.study-side{display:grid;gap:16px}
-.study-stats{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:20px}
+.study-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:20px}
 .study-stats a,.study-panel{background:var(--surface);border:1px solid var(--line);border-radius:15px;padding:20px;box-shadow:var(--shadow);min-width:0}
 .study-stats a{display:grid;gap:4px;transition:border-color .15s}
 .study-stats a:hover{border-color:var(--accent);text-decoration:none}
@@ -52,7 +52,6 @@
 .study-item:last-child{padding-bottom:0;border:none}
 #savedCount{font-size:14px;background:var(--accent-soft);color:var(--accent-ink);padding:3px 8px;border-radius:14px}
 #studySaved{max-height:340px;overflow:auto}
-@media(max-width:1020px){.study-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:840px){
 .study-grid{grid-template-columns:1fr}
 .study-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -60,7 +59,6 @@
 .study-ring{width:122px}
 }
 @media(max-width:560px){
-.study-stats a:last-child{grid-column:1/-1}
 .study{padding:20px 12px 40px}
 .study-hero{display:block;padding:18px}
 .study-ring{float:right;width:84px;padding:6px;margin:0 0 8px 10px}

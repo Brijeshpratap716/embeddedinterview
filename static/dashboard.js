@@ -139,8 +139,6 @@
     $("codingTotal").textContent = counts.Coding+" / "+totals.Coding;
     $("quizTotal").textContent = state.best == null ? "— / 10" : state.best+" / 10";
     $("mockTotal").textContent = (state.mockBest ?? "—")+" / 100";
-    $("articleTotal").textContent = counts.Reading+" / "+totals.Reading;
-    $("articleRate").textContent = (totals.Reading ? Math.floor(100*counts.Reading/totals.Reading) : 0)+"% read · Articles ↗";
     const recent = resolve("recent")[0];
     const eligible = groups.filter(inPlan);
     const group = (recent && eligible.includes(recent.group) && recent.group.status !== "done" && recent.group) ||
