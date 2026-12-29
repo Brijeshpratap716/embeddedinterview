@@ -8,7 +8,7 @@ const el=(tag,text,cls)=>{const n=document.createElement(tag); if(text!=null)n.t
 const add=(root,tag,text,cls)=>root.appendChild(el(tag,text,cls));
 function button(root,text,fn){const b=add(root,"button",text);b.type="button";b.onclick=fn;return b}
 function link(root,text,path){const a=add(root,"a",text);a.href="../"+path;return a}
-const label={coding:"Coding",articles:"Articles",forum:"Forum"};
+const label={coding:"Coding",forum:"Forum"};
 const page=location.pathname.split("/").filter(Boolean)[0];
 const category=page==="problems"?"coding":page;
 const panel=(root,title)=>{const p=add(root,"section",null,"lp-panel");add(p,"h2",title);return p};
@@ -249,7 +249,7 @@ function board(){
   Object.keys(label).forEach(k=>{
     const b=button(tabs,label[k],()=>{active=k;board()});b.setAttribute("aria-pressed",String(active===k));
   });
-  add(box,"p",{coding:"Most problems solved first. Ties use the sum of each solved problem’s best passing AI score ÷ 10. Unscored problems add no AI points",articles:"Distinct articles marked read",forum:"Published named discussion posts, excluding replies"}[active]+" · Equal scores share a rank.");
+  add(box,"p",{coding:"Most problems solved first. Ties use the sum of each solved problem’s best passing AI score ÷ 10. Unscored problems add no AI points",forum:"Published named discussion posts, excluding replies"}[active]+" · Equal scores share a rank.");
   const data=remote?.boards?.[active];
   if(!data){
     add(box,"p",remote?.error||"Loading rankings…");
@@ -258,7 +258,7 @@ function board(){
   }
   const aiLine=row=>active==="coding"?" · "+Number(row.ai||0).toFixed(1)+" AI pts · "+(row.graded||0)+"/"+row.score+" scored":"";
   add(box,"p",(data.participants??data.top.length)+" ranked users · Only users who choose a public name are identified.");
-  if(account.token())add(box,"strong","Your rank "+(data.rank?"#"+data.rank:"—")+" · "+data.score+" "+({coding:"solved",articles:"read",forum:"posts"}[active])+aiLine(data));
+  if(account.token())add(box,"strong","Your rank "+(data.rank?"#"+data.rank:"—")+" · "+data.score+" "+({coding:"solved",forum:"posts"}[active])+aiLine(data));
   if(!data.top.length)add(box,"p","No eligible recorded contributions yet.");
   data.top.forEach(r=>{
     const row=add(box,"div",null,"lp-line"+(r.name===remote.alias?" finished":""));
@@ -274,7 +274,7 @@ function board(){
     if(!remote.ranked){
       button(form,"Publish name & enable AI",()=>submit(true));
     }
-    add(box,"p","Your display name is public across all three rankings. Automatic AI scoring sends passing code to OpenAI after Run tests. Only enable it for code you can share.");
+    add(box,"p","Your display name is public in the coding and forum rankings. Automatic AI scoring sends passing code to OpenAI after Run tests. Only enable it for code you can share.");
     if(!dash && !remote.hidden)add(box,"p","Choose Hide my rankings to leave and remove your name.");
     const msg=add(box,"p","");
     msg.setAttribute("role","status");

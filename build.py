@@ -95,7 +95,7 @@ AUTHOR = {"@type": "Person", "name": "Brijesh Pratap Singh", "url": "https://emb
           "sameAs": ["https://www.linkedin.com/in/brijesh9/"]}
 
 
-LEARN_PAGES = {"dashboard/index.html", "roadmap/index.html", "problems/index.html", "articles/index.html", "forum/index.html"}
+LEARN_PAGES = {"dashboard/index.html", "roadmap/index.html", "problems/index.html", "forum/index.html"}
 
 
 def page(path, title, body, desc="", active="", schema=None):
