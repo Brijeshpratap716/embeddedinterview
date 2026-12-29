@@ -25,6 +25,9 @@ def init():
             login TEXT PRIMARY KEY, owner TEXT UNIQUE, password_hash TEXT, recovery_hash TEXT);
         CREATE TABLE IF NOT EXISTS completed(
             owner TEXT, item TEXT, PRIMARY KEY(owner,item));
+        CREATE TABLE IF NOT EXISTS rank_hidden(owner TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS mock_best(owner TEXT PRIMARY KEY, score INTEGER CHECK(score BETWEEN 0 AND 100));
+        CREATE TABLE IF NOT EXISTS review_dates(owner TEXT,item TEXT,day TEXT,PRIMARY KEY(owner,item));
         CREATE TABLE IF NOT EXISTS rank_opt_in(owner TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS coding_points(
             owner TEXT, item TEXT, best INTEGER CHECK(best BETWEEN 0 AND 100), PRIMARY KEY(owner,item));
@@ -114,6 +117,13 @@ async def authenticate(request, data):
         return owner, recovery
 
 
+def save_mock(con, owner, score):
+    if owner and owner.startswith(("email:", "google:")) and type(score) is int and 0 <= score <= 100:
+        con.execute("""INSERT INTO mock_best VALUES(?,?) ON CONFLICT(owner)
+                       DO UPDATE SET score=max(score,excluded.score)""", (owner,score))
+        con.execute("INSERT OR IGNORE INTO practice_days VALUES(?,date('now'),'mock')",(owner,))
+
+
 def progress(owner, data):
     if not owner.startswith(("google:", "email:")):
         raise HTTPException(403, "Sign in with an account to sync progress.")
@@ -127,11 +137,26 @@ def progress(owner, data):
             any(not valid_id.fullmatch(k) or type(v) is not bool for k,v in updates.items()) or
             (best is not None and (type(best) is not int or not 0 <= best <= 10))):
         raise HTTPException(400, "Invalid progress update.")
+    from datetime import date, timezone, datetime
+    imported = data.get("importDates", {})
+    if not isinstance(imported,dict) or len(imported)>5000:
+        raise HTTPException(400,"Invalid dates.")
+    today = datetime.now(timezone.utc).date()
+    known = {}
+    for item,day in imported.items():
+        if updates.get(item) and isinstance(day,str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+            try:
+                if date(2026,1,1) <= date.fromisoformat(day) <= today:
+                    known[item] = day
+            except ValueError:
+                pass
     with reviews.db() as con:
+        con.executemany("INSERT OR IGNORE INTO study_dates VALUES(?,?,?)",
+                        [(owner,k,day) for k,day in known.items()])
         con.executemany("""INSERT OR IGNORE INTO study_dates
                         SELECT ?,?,date('now') WHERE NOT EXISTS
                         (SELECT 1 FROM completed WHERE owner=? AND item=?)""",
-                        [(owner,k,owner,k) for k,v in updates.items() if v])
+                        [(owner,k,owner,k) for k,v in updates.items() if v and k not in imported])
         con.executemany("INSERT OR IGNORE INTO completed VALUES(?,?)",
                         [(owner,k) for k,v in updates.items() if v])
         con.executemany("DELETE FROM completed WHERE owner=? AND item=?",
@@ -143,15 +168,18 @@ def progress(owner, data):
         if len(ids)>5000:
             raise HTTPException(400,"Progress limit exceeded.")
         score = con.execute("SELECT best FROM quizzes WHERE owner=?", (owner,)).fetchone()
-        dates = dict(con.execute("SELECT item,day FROM study_dates WHERE owner=? AND day>=date('now','-182 days') LIMIT 5000",(owner,)))
+        dates = dict(con.execute("SELECT item,day FROM study_dates WHERE owner=?",(owner,)))
+        review_dates = dict(con.execute("SELECT item,day FROM review_dates WHERE owner=?", (owner,)))
+        mock = con.execute("SELECT score FROM mock_best WHERE owner=?", (owner,)).fetchone()
         if activity:
             con.executemany("INSERT OR IGNORE INTO practice_days VALUES(?,date('now'),?)",
                             [(owner,k) for k in activity])
             con.execute("DELETE FROM practice_days WHERE owner=? AND day<date('now','-182 days')",(owner,))
         days = dict(con.execute("""SELECT day,count(*) FROM (
-            SELECT day,item FROM study_dates WHERE owner=? AND day>=date('now','-182 days')
+            SELECT day,item FROM study_dates WHERE owner=?
+            UNION SELECT day,item FROM review_dates WHERE owner=?
             UNION SELECT day,item FROM practice_days WHERE owner=? AND day>=date('now','-182 days')
-        ) GROUP BY day""",(owner,owner)))
+        ) GROUP BY day""",(owner,owner,owner)))
         ranked = bool(con.execute("SELECT 1 FROM rank_opt_in WHERE owner=?", (owner,)).fetchone())
-        return dict(done=ids, dates=dates, activity=days, ranked=ranked, best=score[0] if score else None, kind=owner.split(":")[0],
+        return dict(done=ids, dates=dates, reviewDates=review_dates, mockBest=mock[0] if mock else None, activity=days, ranked=ranked, best=score[0] if score else None, kind=owner.split(":")[0],
                     account=reviews.digest(owner))

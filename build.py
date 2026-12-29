@@ -952,7 +952,8 @@ def build_dashboard(topics, problems, articles):
 <a href="../{url('questions/')}"><span>Theory questions</span><strong id="theoryTotal">—</strong><small>Question bank ↗</small></a>
 <a href="../{url('problems/')}"><span>Coding problems</span><strong id="codingTotal">—</strong><small>Practice C/C++ ↗</small></a>
 <a href="../{url('quiz/')}"><span>Best quiz score</span><strong id="quizTotal">—</strong><small>Take a quiz ↗</small></a>
-<a href="../{url('mock-interview/')}"><span>Interview practice</span><strong>AI mock</strong><small>Start an interview ↗</small></a>
+<a href="../{url('mock-interview/')}"><span>Best AI mock score</span><strong id="mockTotal">— / 100</strong><small>Start an interview ↗</small></a>
+<a href="../{url('articles/')}"><span>Article reading score</span><strong id="articleTotal">—</strong><small id="articleRate">Browse articles ↗</small></a>
 </div>
 <div id="learnHub"></div>
 <div class="study-grid">

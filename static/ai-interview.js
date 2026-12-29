@@ -4,6 +4,7 @@
   if(!root)return;
   const $=id=>document.getElementById("ai-iv-"+id);
   const api=root.dataset.api.replace(/\/$/,""), Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+  let guestAttempt=false;
   let token="", deadline=0, timer, recognition, busy=false, ended=false, question="", report="", transcript=[];
   let total=0, chosen=false, awaitingMode=false, serviceReady=false, feedbackReceipt="", codingRound=false;
   const sayStatus=s=>{$("status").textContent=s;$("live-status").textContent=s;};
@@ -230,6 +231,7 @@
       $("report-domain").textContent=topic;
       codingRound=result.coding_round??["mixed","embedded-c","coding"].includes(selected);
       aiAudio=canRecord&&result.ai_audio===true&&!$("browser-only").checked;
+      guestAttempt=!account;
       total=result.seconds;token=result.token;deadline=Date.now()+result.seconds*1000;transcript=[];ended=false;
       $("setup").hidden=true;meeting(true);$("resume").value=$("invite").value="";
       $("answer").value="";renderQuestion(result.question);
@@ -503,7 +505,14 @@
   }
   async function finish(){
     if(!token||busy)return;busy=true;ended=true;clearInterval(timer);stopSpeech();controls();sayStatus("Generating your interview report…");
-    try{const result=await post("/interview/finish",{},true);token="";report=result.report;if(result.scorecard)renderReport(result.scorecard);else $("report").textContent=report;$("result").hidden=false;meeting(false);feedbackReceipt=result.feedback_receipt||"";$("feedback").hidden=!feedbackReceipt;sayStatus("Your practice feedback is ready.");}
+    try{const result=await post("/interview/finish",{},true);token="";report=result.report;
+    if(guestAttempt && Number.isInteger(result.scorecard?.score)){
+      try{
+        const key="ei-guest-mock-best";
+        localStorage.setItem(key,String(Math.max(Number(localStorage.getItem(key))||0,result.scorecard.score)));
+      }catch{}
+    }
+    if(result.scorecard)renderReport(result.scorecard);else $("report").textContent=report;$("result").hidden=false;meeting(false);feedbackReceipt=result.feedback_receipt||"";$("feedback").hidden=!feedbackReceipt;sayStatus("Your practice feedback is ready.");}
     catch(err){sayStatus(err.message+" You can retry or discard.");}
     finally{busy=false;controls();}
   }

@@ -43,7 +43,7 @@
     try { return JSON.parse((session ? sessionStorage : localStorage).getItem(name)) ?? fallback; }
     catch { return fallback; }
   }
-  function guest() { return {dates:get(false,"ei-study-days",{}),done:get(false,"ei-done",{}),best:get(false,"ei-quiz-best",null)}; }
+  function guest() { return {mockBest:get(false,"ei-guest-mock-best",null),dates:get(false,"ei-study-days",{}),done:get(false,"ei-done",{}),best:get(false,"ei-quiz-best",null)}; }
   // Share only authentication across tabs; keep each tab's pending progress
   // separate so concurrent sync requests cannot overwrite each other's queue.
   function sharedAuth() {
@@ -109,7 +109,7 @@
   function savePending() {
     if (!session) return;
     if (Object.keys(session.items).length || session.best !== null) {
-      try { sessionStorage.setItem("ei-pending-"+session.account, JSON.stringify({items:session.items,best:session.best})); } catch {}
+      try { sessionStorage.setItem("ei-pending-"+session.account, JSON.stringify({items:session.items,best:session.best,importDates:session.importDates})); } catch {}
     }
   }
   function clearSession() {
@@ -155,13 +155,16 @@
     try {
       const sent = {...current.items}, best = current.best;
       const activity = (current.activity || []).slice(0,256);
-      const remote = await call("/account/progress",{items:sent,best,activity},current.token,Object.keys(sent).length<50);
+      const remote = await call("/account/progress",{items:sent,best,activity,importDates:current.importDates || {}},current.token,Object.keys(sent).length<50);
       if (current !== session) return;
       for (const [id,value] of Object.entries(sent)) {
         if (current.items[id] === value) delete current.items[id];
       }
       if (current.best === best) current.best = null;
       current.activity = (current.activity||[]).slice(activity.length);
+      delete current.importDates;
+      state.mockBest = remote.mockBest ?? null;
+      state.reviewDates = remote.reviewDates || {};
       state.activity = remote.activity || {};
       state.ranked = remote.ranked === true;
       state.dates = remote.dates || {};
@@ -219,11 +222,12 @@
       const old = guest();
       const previous = get(true,"ei-pending-"+auth.account,null);
       const items = move ? Object.fromEntries(Object.keys(old.done).filter(k=>old.done[k]).map(k=>[k,true])) : {};
-      if (previous) Object.assign(items,previous.items);
+      const importDates = Object.fromEntries(Object.keys(items).map(id=>[id,old.dates?.[id]||null]));
+      if (previous) { Object.assign(items,previous.items); Object.assign(importDates,previous.importDates||{}); }
       state = {done:{},best:null};
       let best = move ? old.best : null;
       if (previous && previous.best !== null) best = Math.max(previous.best,best ?? 0);
-      session = {token:auth.token,kind:auth.kind,account:auth.account,state,items,best};
+      session = {token:auth.token,kind:auth.kind,account:auth.account,state,items,best,importDates};
       try { sessionStorage.removeItem("ei-pending-"+auth.account); } catch {}
       try { sessionStorage.removeItem("ei-review-session"); } catch {}
       writeAuth(credentials(session));

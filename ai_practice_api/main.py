@@ -681,7 +681,7 @@ async def start(request: Request):
         release_free_interview(reservation)
         raise
     now = time.monotonic()
-    sessions[token] = {"candidate": candidate, "context": context, "question_cap": QUESTION_CAPS[duration], "order": order, "tasks": plan.coding_tasks(company), "duration": duration, "mode": None, "started": now, "history": [{**slot, "question": question}], "deadline": now + duration * 60, "busy": False, "attempts": 0, "report_attempts": 0}
+    sessions[token] = {"score_owner": owner if owner.startswith(("email:", "google:")) else None, "candidate": candidate, "context": context, "question_cap": QUESTION_CAPS[duration], "order": order, "tasks": plan.coding_tasks(company), "duration": duration, "mode": None, "started": now, "history": [{**slot, "question": question}], "deadline": now + duration * 60, "busy": False, "attempts": 0, "report_attempts": 0}
     sessions[token]["ai_audio"] = data.get("ai_audio") is True and bool(STT_DAILY and STT_MODEL)
     return {"token": token, "question": question, "seconds": duration*60,
             "ai_audio": sessions[token]["ai_audio"],
@@ -1018,6 +1018,7 @@ async def finish(request: Request):
         with reviews.db() as con:
             con.execute("INSERT INTO interview_feedback(receipt,duration,created) VALUES(?,?,?)",
                         (reviews.digest(receipt), s["duration"], int(time.time())))
+            accounts.save_mock(con, s.get("score_owner"), card["score"])
             admin.record_end(con, token, "completed")
         sessions.pop(token, None)
         return {"report": report, "scorecard": card, "feedback_receipt": receipt}

@@ -96,6 +96,7 @@ function learning(root,state){
     }
   });
 }
+let historyPage=0;
 function achievements(root,state){
   const columns=add(root,"div",null,"lp-columns"),level=panel(columns,"Level & achievements"),heat=panel(columns,"Activity");
   const items=groups.flatMap(g=>g.items), passed=items.filter(x=>state.done[x[0]]);
@@ -126,13 +127,24 @@ function achievements(root,state){
     days.forEach((items,day)=>{dates[day]=items.size});
   }
   for(const entry of read("forum"))dates[entry.day]=(dates[entry.day]||0)+1;
-  const grid=add(heat,"div",null,"lp-heat"),now=new Date(),today=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
+  const now=new Date(),utc=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
+  const end=historyPage?utc-(176+(now.getUTCDay()+6)%7+(historyPage-1)*182)*86400000:utc;
+  const first=historyPage?181:175+(now.getUTCDay()+6)%7;
+  const start=end-first*86400000;
+  const control=add(heat,"div",null,"lp-heat-footer");
+  function move(delta){historyPage+=delta;render()}
+  const older=button(control,"← Earlier",()=>move(1));
+  older.disabled=!Object.keys(dates).some(day=>Date.parse(day)<start);
+  add(control,"small",new Date(start).toISOString().slice(0,10)+" – "+new Date(end).toISOString().slice(0,10));
+  button(control,"Later →",()=>move(-1)).disabled=historyPage===0;
+  const grid=add(heat,"div",null,"lp-heat");
+  const today=end;
   let total=0,days=0;
-  for(let i=175+(now.getUTCDay()+6)%7;i>=0;i--){
+  for(let i=first;i>=0;i--){
     const date=new Date(today-i*86400000),d=date.toISOString().slice(0,10),v=dates[d]||0;
     const cell=add(grid,"span",null,"l"+(v>=7?4:v>=4?3:v>=2?2:v?1:0));
     cell.title=d+" · "+v+(v===1?" activity":" activities");cell.setAttribute("aria-label",cell.title);
-    if(i===0)cell.classList.add("today");
+    if(!historyPage && i===0)cell.classList.add("today");
     if(v)cell.onclick=()=>{summary.textContent=cell.title};
     if(v)days++;total+=v;
   }
@@ -146,6 +158,8 @@ function achievements(root,state){
   add(scale,"small","More");
   const summary=add(heat,"p","26 weeks · UTC · First completions, distinct coding problems tested each day, quiz days and local forum submissions. Undated history is excluded.");
   summary.setAttribute("aria-live","polite");
+  const missing=passed.filter(([id])=>!state.dates?.[id]&&!state.reviewDates?.[id]).length;
+  if(missing)add(heat,"p",missing+" earlier "+(missing===1?"completion has":"completions have")+" no saved date. These still count toward progress.");
 }
 
 function records(root,state){
@@ -157,7 +171,10 @@ function records(root,state){
     entries.forEach(([id,title])=>{
       const total=remote?.personal?.[id];
       const extra=type==="Coding"&&remote?.ranked?(total==null?" · Run tests to score":" · "+(total/10).toFixed(1)+"/10 AI pts"):"";
-      link(list,title+extra,route(id));
+      const row=add(list,"div",null,"lp-line");
+      link(row,title+extra,route(id));
+      const day=state.dates?.[id], reviewed=state.reviewDates?.[id];
+      add(row,"small",day||(reviewed?"Passing review · "+reviewed:"Date unavailable"),day||reviewed?"lp-date":"muted");
     });
     if(!entries.length)add(list,"p","No completions yet.");
   }
@@ -218,25 +235,26 @@ function board(){
     return;
   }
   const aiLine=row=>active==="coding"?" · "+Number(row.ai||0).toFixed(1)+" AI pts · "+(row.graded||0)+"/"+row.score+" scored":"";
+  add(box,"p",(data.participants??data.top.length)+" ranked users · Only users who choose a public name are identified.");
   if(account.token())add(box,"strong","Your rank "+(data.rank?"#"+data.rank:"—")+" · "+data.score+" "+({coding:"solved",articles:"read",forum:"posts"}[active])+aiLine(data));
-  if(!data.top.length)add(box,"p","No scores published yet. Join the rankings to appear here after your first contribution.");
+  if(!data.top.length)add(box,"p","No eligible recorded contributions yet.");
   data.top.forEach(r=>{
     const row=add(box,"div",null,"lp-line"+(r.name===remote.alias?" finished":""));
     add(row,"b","#"+r.rank+"  "+r.name);add(row,"strong",active==="coding"?r.score+" solved"+aiLine(r):r.score);
   });
-  if(!account.token())button(box,"Sign in to join",()=>account.open());
+  if(!account.token())button(box,"Sign in to see your rank",()=>account.open());
   else {
     const form=add(box,"form",null,"lp-actions"),name=add(form,"input");
     name.maxLength=30;name.required=true;name.placeholder="Public display name";name.value=remote.alias;
     name.setAttribute("aria-label","Leaderboard display name");
-    const save=add(form,"button",remote.alias?(remote.ranked?"Update name":"Enable AI scoring"):"Join rankings");save.type="submit";
-    const msg=add(box,"p","Joining publishes your alias, counts and AI points. It enables automatic OpenAI review of passing code after Run tests. Only submit code you can share. Run tests again for older unscored solutions. Leave to stop automatic scoring and remove leaderboard points.");
+    const save=add(form,"button",remote.alias?(remote.ranked?"Update name":"Enable AI scoring"):"Publish name & enable AI");save.type="submit";
+    const msg=add(box,"p","Scores appear anonymously by default. Publishing a display name identifies your scores across the three rankings. It enables automatic OpenAI review of passing code after Run tests. Only submit code you can share. Run tests again for older unscored solutions. Leave to stop automatic scoring and remove leaderboard points.");
     msg.setAttribute("role","status");
     async function update(alias){
       try{await post("profile",{alias,autoScore:!!alias});await fetchBoard()}catch(e){msg.textContent=e.message}
     }
     form.onsubmit=e=>{e.preventDefault();if(name.value.trim())update(name.value.trim())};
-    if(remote.alias)button(form,"Leave rankings",()=>update(""));
+    if(!remote.hidden)button(form,"Hide my rankings",()=>update(""));
   }
 }
 async function fetchBoard(){
@@ -275,7 +293,7 @@ if(hub){
 }
 if(dash){board();fetchBoard()}
 document.addEventListener("ei:account",()=>{
-  ++request;remote=null;render();board();
+  ++request;historyPage=0;remote=null;render();board();
   if(dash||rankings.parentNode?.open)fetchBoard();
 });
 document.addEventListener("ei:progress",()=>{render();if(dash||rankings.parentNode?.open)fetchBoard()});

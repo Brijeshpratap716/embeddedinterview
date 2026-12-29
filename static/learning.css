@@ -70,3 +70,8 @@ html.dark :is(.lp-heat,.lp-scale) .l4{background:#39d353}
 .lp-track button{position:relative}
 .lp-track button:not(:first-child):before{content:"";height:2px;width:calc(100% - 33px);background:var(--line);position:absolute;top:22px;right:calc(50% + 20px)}
 @media(max-width:1190px){.lp-track button:not(:first-child):before{display:none}}
+
+.lp-date{color:var(--accent-ink);background:var(--accent-soft);font-weight:600;font-variant-numeric:tabular-nums;border-radius:6px;padding:3px 8px}
+.lp-scroll .lp-line{border-bottom:1px solid var(--line)}
+.lp-scroll .lp-line a{flex:1 1 210px}
+.lp-heat-footer button:disabled{opacity:.45;cursor:default}

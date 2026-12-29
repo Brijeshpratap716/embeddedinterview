@@ -135,6 +135,9 @@
     $("theoryTotal").textContent = counts.Theory+" / "+totals.Theory;
     $("codingTotal").textContent = counts.Coding+" / "+totals.Coding;
     $("quizTotal").textContent = state.best == null ? "— / 10" : state.best+" / 10";
+    $("mockTotal").textContent = (state.mockBest ?? "—")+" / 100";
+    $("articleTotal").textContent = counts.Reading+" / "+totals.Reading;
+    $("articleRate").textContent = (totals.Reading ? Math.floor(100*counts.Reading/totals.Reading) : 0)+"% read · Articles ↗";
     const recent = resolve("recent")[0];
     const eligible = groups.filter(g => g.items.length && (!window.studySelection || window.studySelection.has(g.name)));
     const group = (recent && eligible.includes(recent.group) && recent.group.status !== "done" && recent.group) ||
@@ -147,7 +150,7 @@
     $("nextLink").href = choice.href;
     $("nextLink").textContent = complete ? "Review →" : choice === recent ? "Resume →" : choice.group.type === "Reading" ? "Read article →" : choice.group.type === "Coding" ? "Solve problem →" : "Open question →";
     $("studyAccount").textContent = signed ? "Manage account" : "Sign in to sync";
-    $("studyNote").textContent = (signed ? "Account progress includes completions and quiz best. " : "Guest progress stays in this browser. ")+"Bookmarks and recent items are saved only in this browser.";
+    $("studyNote").textContent = (signed ? "Your account saves completions and your best quiz and AI mock scores. " : "Guest progress stays in this browser. ")+"Bookmarks and recent items are saved only in this browser.";
     $("savedCount").textContent = shelf("saved",$("studySaved"),"Select ☆ Bookmark on a question or coding problem to save it here.");
     $("clearRecent").hidden = !shelf("recent",$("studyRecent"),"Open a question or problem to see it here.");
     rows();
