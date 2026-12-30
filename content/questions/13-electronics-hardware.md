@@ -321,3 +321,16 @@ Connect the Zener cathode to the protected node and its anode to ground. With an
 
 #### 3. Choose by application
 For rectification, compare reverse voltage, current and switching speed. For a clamp, check the breakdown test current, tolerance and power. A nominal 3.3 V Zener does not guarantee that a sensitive input stays within its limits during a surge.
+### What is a voltage divider, and how do you calculate its output voltage? {E}
+Two series resistors divide an input voltage. With R1 above the output and R2 below it, **Vout = Vin × R2 / (R1 + R2)** when the output draws negligible current.
+
+<div role="img" aria-label="5 V input, then R1 = 10 kΩ, then 2.5 V tap, then R2 = 10 kΩ to GND" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">5 V input</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">R1 = 10 kΩ</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">2.5 V tap</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">R2 = 10 kΩ to GND</span></div>
+
+#### 1. Derive the equation
+The same current flows through both resistors when the tap is unloaded. Divide 5 V by 20 kΩ to get 250 µA. The output is the drop across the lower resistor, so 250 µA × 10 kΩ gives 2.5 V.
+
+#### 2. Attach a load
+A 10 kΩ load from the tap to ground sits in parallel with R2. The effective lower resistance becomes 5 kΩ. Now the tap gives 5 × 5/(10 + 5) = 1.67 V. This dependence on load makes a divider a poor supply for a peripheral.
+
+#### 3. Feed an ADC
+The source resistance seen by the ADC is R1 in parallel with R2, here 5 kΩ. Check the acquisition time needed to charge its sample capacitor. Include resistor tolerance and maximum input voltage when checking the ADC range.
