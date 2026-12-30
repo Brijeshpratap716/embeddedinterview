@@ -462,3 +462,16 @@ Suppose an SPI transmitter launches data 25 ns before the sampling edge. If outp
 
 #### 3. Tune the edge
 On an open-drain bus check pull resistance and total capacitance. On a push-pull bus compare drive strength, slew rate and source termination. Use a probe with adequate bandwidth and low loading. Verify both rising and falling edges because source and sink paths may differ.
+### What are EMI, EMC and crosstalk? How can you reduce them? {M}
+Electromagnetic interference (EMI) is a disturbance that affects operation. Electromagnetic compatibility (EMC) means equipment works in its environment while keeping its own emissions within acceptable limits. Crosstalk is unintended coupling between signals.
+
+<div role="img" aria-label="Fast clock edge, then Coupling to adjacent trace, then Glitch on interrupt line, then Spurious ISR" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Fast clock edge</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Coupling to adjacent trace</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Glitch on interrupt line</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Spurious ISR</span></div>
+
+#### 1. Identify the coupling path
+Changing voltage couples through stray capacitance. Changing current couples through mutual inductance. Shared return impedance can also shift a local ground. A fast clock beside a long, weakly pulled interrupt line can disturb it even when the clock frequency is modest.
+
+#### 2. Test the hypothesis
+Capture the clock and interrupt together. If glitches align with clock edges, reduce the drive slew rate within timing limits and repeat. Compare the interrupt count and measured pulse amplitude. Check for probe artifacts before concluding that the PCB needs revision.
+
+#### 3. Reduce the disturbance
+Keep high-current switching loops small, provide continuous return paths and separate sensitive traces from fast signals. Reduce long parallel runs and consider source termination. Place filtering near the affected input or connector. Recheck communication timing and legitimate minimum pulse widths after filtering.
