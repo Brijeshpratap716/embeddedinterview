@@ -292,3 +292,16 @@ Bring-up proceeds from electrical verification to software verification.
 Verify power before running firmware. Confirm reset and clocks, establish console/debug access, run minimal code, then test one peripheral at a time.
 
 **Interview takeaway:** Record expected and observed values at each layer. A captured bus transaction is stronger evidence than a successful software return code.
+### What is a floating GPIO pin, and what problems can it cause? {E}
+A floating input has no reliable DC path to HIGH or LOW. Its tiny capacitance can retain charge or pick up interference, so the same firmware may read different values on successive boots.
+
+<div role="img" aria-label="Driver disconnected, then Pin voltage drifts, then Threshold crossings, then False interrupts" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Driver disconnected</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Pin voltage drifts</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Threshold crossings</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">False interrupts</span></div>
+
+#### 1. Understand the symptoms
+A high-impedance CMOS input draws very little current. A nearby clock or even a finger can change its voltage. Near the switching threshold, both input transistors may conduct, increasing supply current. A wake pin can repeatedly bring a sleeping MCU out of standby.
+
+#### 2. Reproduce the fault
+Suppose a sensor interrupt works until you unplug the sensor. Count interrupts with it disconnected, then enable a suitable pull-up for an active-low input. If the count settles, check whether the sensor normally drives both levels or only pulls LOW.
+
+#### 3. Choose a lasting fix
+Define the idle state during reset, runtime and sleep. Use an external resistor if the internal pull disappears in low power. For unused pins, follow the MCU guidance on disabling the digital input buffer. Avoid driving an unknown net as an output.
