@@ -256,15 +256,18 @@ For an I²C sensor, verify address straps, power-up delay, supported bus rate, i
 **Interview takeaway:** Use the reference manual for register programming and the errata for hardware limitations. Never guess register meanings.
 
 ### How do you read a schematic as a firmware engineer? {E}
-A schematic maps firmware configuration to real electrical connectivity.
+Start at the peripheral and follow each named net to its source or destination. Record supply voltages, enable and reset polarity, MCU pins, bus instance and interrupt wiring. Use the populated board revision when translating the schematic into firmware.
 
-#### Workflow
-Start at power rails and reset. Follow net names to MCU pins, pull resistors, address straps, interrupt polarity, enables, clocks and level translators.
+<div role="img" aria-label="Sensor INT_N, then Pull-up to 1.8 V, then Level translator, then MCU PB7, then GPIO interrupt handler" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Sensor INT_N</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Pull-up to 1.8 V</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Level translator</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">MCU PB7</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">GPIO interrupt handler</span></div>
 
-#### Example
-For an I²C device, identify the actual SCL/SDA controller, pull-up voltage, address pins, reset and power-enable GPIOs. Configure pinmux and device-tree resources to match.
+#### 1. Establish power and reset
+Find VDD and VDDIO, then follow their rail labels to the regulators. Check regulator enables, reset pulls and required delays. Cross-page net labels can join pins without a visible wire. Check the assembly list for unpopulated resistors and alternate routing through zero-ohm links.
 
-**Interview takeaway:** Correct driver code can still fail when the board uses a different bus, voltage domain, polarity or reset sequence.
+#### 2. Map the interface
+For an I²C sensor, trace SDA and SCL to the MCU package pins. Use the alternate-function table to identify the controller and pinmux. Check the pull-up supply, translator enable and address strap. Map these to the board configuration or device tree, including the 7-bit address and GPIO polarity.
+
+#### 3. Verify the interrupt path
+Suppose INT_N reaches PB7 through a non-inverting translator. If the sensor holds the line LOW until status is read, configure the supported low-level trigger and clear the sensor source in the handler. If it emits a short pulse, check falling-edge capture instead. Probe both sides of the translator to distinguish a wiring issue from an interrupt configuration error.
 
 ### What tools do you use for board bring-up? {E}
 A multimeter measures quantities such as DC voltage and resistance. An oscilloscope shows voltage versus time. A logic analyzer captures digital states across channels and decodes transactions. Choose the tool based on what you need to observe.
