@@ -51,18 +51,18 @@ With two open-drain devices, either can pull the wire LOW. Both must release it 
 Use high impedance for an externally driven input and a pull for an otherwise undriven input. Check pin multiplexing and voltage limits before enabling a peripheral. An open-drain setting alone does not make a 3.3 V pad 5 V tolerant.
 
 ### How do you calculate the current-limiting resistor for an LED? {E}
-Use R = (V_supply − V_forward)/I_LED to limit LED current.
+An LED’s current rises steeply with forward voltage. A series resistor drops the remaining voltage and limits current through both the LED and GPIO. Use **R = (Vdrive − Vf)/I** for a sourcing output.
 
-#### Example
-For a red LED with 2 V forward voltage, a 3.3 V supply and 5 mA target current, R = 260 Ω. Choose a standard 270 Ω resistor, giving approximately 4.8 mA.
+<div role="img" aria-label="3.3 V GPIO, then 270 Ω resistor, then Red LED drops 2 V, then Ground" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">3.3 V GPIO</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">270 Ω resistor</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Red LED drops 2 V</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Ground</span></div>
 
-```text
-GPIO HIGH --- 270 ohm --- LED ---> GND
-```
+#### 1. Choose a target
+For a red LED with a 2 V forward drop at about 5 mA, the resistor must drop 1.3 V. Divide by 0.005 A to get 260 Ω. A nearby 270 Ω resistor gives about 4.8 mA. Its dissipation is about 1.3²/270 = 6.3 mW.
 
-The resistor dissipates about I²R = 6.3 mW. Confirm the LED's forward voltage range and GPIO output voltage at the selected current. For larger loads use a transistor or dedicated driver.
+#### 2. Check the extremes
+If the drive reaches 3.5 V and the LED drops only 1.8 V, current rises to about 6.3 mA with 270 Ω. Include resistor tolerance and check the LED rating, GPIO drive specification and total port current. Use a transistor driver when the required current exceeds pin capability.
 
-**Interview takeaway:** Always account for GPIO current limits and worst-case forward voltage; the LED does not regulate its own current.
+#### 3. Recognize active-low wiring
+With the LED and resistor wired from the supply to the GPIO, the pin sinks current when LOW. Subtract the pin’s LOW voltage as well as the LED drop. PWM reduces average brightness but each on-pulse still needs current limiting.
 
 ### How do you interface a 3.3 V MCU with a 5 V device? {M}
 A logic-level shifter translates signals between voltage domains. Check each direction separately. A receiver must recognize both logic levels and tolerate the actual voltage, including when one device is powered off.
