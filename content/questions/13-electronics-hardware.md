@@ -331,3 +331,16 @@ A 10 kΩ load from the tap to ground sits in parallel with R2. The effective low
 
 #### 3. Feed an ADC
 The source resistance seen by the ADC is R1 in parallel with R2, here 5 kΩ. Check the acquisition time needed to charge its sample capacitor. Include resistor tolerance and maximum input voltage when checking the ADC range.
+### What is PWM? Explain frequency, duty cycle and practical applications. {E}
+Pulse-width modulation varies the time a digital output stays active in each period. Frequency is 1/period. Duty cycle is active time divided by period, expressed as a percentage.
+
+<div role="img" aria-label="Timer starts HIGH, then 30 µs HIGH, then 70 µs LOW, then Repeat every 100 µs" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Timer starts HIGH</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">30 µs HIGH</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">70 µs LOW</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Repeat every 100 µs</span></div>
+
+#### 1. Read the waveform
+The period is 30 + 70 = 100 µs, so frequency is 10 kHz and duty cycle is 30%. For a 0 to 3.3 V waveform, the time average is 0.99 V. The pin still reaches 3.3 V during every HIGH pulse.
+
+#### 2. Program a timer
+With a 1 MHz counter, one tick takes 1 µs. In edge-aligned up-counting mode, counting from 0 through 99 gives 100 ticks. An output active while the counter is below 30 produces 30 active ticks. Check polarity, endpoint handling and when compare updates take effect.
+
+#### 3. Apply it
+For LED dimming, change duty while limiting peak LED current. For motor control, use a suitable power driver and choose frequency with switching losses and current ripple in mind. At fixed timer clock, raising PWM frequency leaves fewer counts for brightness or speed adjustment.
