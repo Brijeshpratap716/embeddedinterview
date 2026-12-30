@@ -313,3 +313,16 @@ For a sine wave, capacitive reactance is 1/(2πfC) and inductive reactance is 2�
 
 #### 3. Recognize them on a board
 A capacitor across a supply can deliver a short burst of current. A buck converter uses an inductor to smooth current between switching cycles. Real capacitors have series resistance and inductance, and an inductor can saturate at high current.
+### What is the difference between a regular silicon diode, a Zener diode and a Schottky diode? {E}
+A standard silicon PN diode conducts mainly forward. A Zener is designed to operate in controlled reverse breakdown. A Schottky uses a metal–semiconductor junction and often has lower forward voltage and very little reverse recovery.
+
+<div role="img" aria-label="5 V supply, then 1 kΩ series resistor, then 3.3 V Zener clamp, then Ground return" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">5 V supply</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">1 kΩ series resistor</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">3.3 V Zener clamp</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Ground return</span></div>
+
+#### 1. Compare forward conduction
+At a particular current a silicon diode might drop 0.7 V and a Schottky 0.3 V. At 100 mA that corresponds to 70 mW and 30 mW. Read the forward curves at the expected current and temperature. Schottky reverse leakage may be higher.
+
+#### 2. Understand the clamp
+Connect the Zener cathode to the protected node and its anode to ground. With an assumed 3.3 V clamp, the series resistor carries (5 − 3.3)/1000 = 1.7 mA. The load takes part of this current. If too little remains for the Zener, the voltage can fall below nominal.
+
+#### 3. Choose by application
+For rectification, compare reverse voltage, current and switching speed. For a clamp, check the breakdown test current, tolerance and power. A nominal 3.3 V Zener does not guarantee that a sensitive input stays within its limits during a surge.
