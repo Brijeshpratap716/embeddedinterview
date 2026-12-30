@@ -423,3 +423,16 @@ For a simple RC rise measured from 30% to 70%, rise time ≈ 0.8473 × R × C. W
 
 #### 3. Verify the choice
 At 2.2 kΩ the predicted rise is 186 ns and the current at 0.4 V is 1.32 mA. Check tolerances and parallel resistors. If the capacitance doubles, rise time becomes 373 ns and fails this limit. Reduce capacitance or recalculate for a supported slower mode. See [TI’s pull-up calculation](https://www.ti.com/lit/an/slva689a/slva689a.pdf).
+### What happens if two push-pull GPIO outputs drive opposite levels on the same wire? {E}
+The outputs contend. One sources current while the other sinks it, creating a low-resistance path between supply and ground. The voltage can be invalid and either driver can overheat.
+
+<div role="img" aria-label="Pin A drives HIGH, then Shared wire, then Pin B drives LOW, then Excess current to GND" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Pin A drives HIGH</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Shared wire</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Pin B drives LOW</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Excess current to GND</span></div>
+
+#### 1. Estimate the stress
+Imagine two drivers with effective resistances of 25 Ω each on a 3.3 V rail. A simple model predicts 3.3/50 = 66 mA and a midpoint near 1.65 V. Real drivers are nonlinear. This example illustrates the risk and is not a pin current rating.
+
+#### 2. Find the conflict
+Look for current that rises when firmware configures the pin, a stuck bus or a voltage between valid levels. Check reset defaults, pin multiplexing and output-enable timing. With power removed, trace the net for another driver such as a debugger, transceiver or second SPI peripheral.
+
+#### 3. Prevent overlap
+Give only one push-pull output ownership at a time. Disable the old driver and allow its specified release time before enabling the next. For a shared active-low request line, compatible open-drain drivers and a pull-up let multiple devices assert it together.
