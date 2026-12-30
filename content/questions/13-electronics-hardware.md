@@ -397,3 +397,16 @@ Capture rail ramps and reset on one time base. Compare sequencing, power-good an
 
 #### 3. Separate boot selection from execution
 If the board should boot from SPI flash, trigger on chip select. No activity suggests checking boot mode, clock and reset first. Commands with all-ones replies suggest checking flash power, wiring and device selection. If the image is read, use a debugger to inspect the program counter, reset cause and early memory initialization. A silent UART alone does not prove the CPU stopped.
+### Why does I2C need pull-ups while SPI generally does not? {E}
+Ordinary I²C devices pull SDA and SCL LOW or release them. A pull-up on each line creates HIGH. Typical SPI outputs actively drive both levels, so a selected transmitter supplies its own HIGH.
+
+<div role="img" aria-label="Controller releases SDA, then Receiver pulls LOW on clock 9, then Controller reads ACK, then Pull-up restores HIGH" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Controller releases SDA</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Receiver pulls LOW on clock 9</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Controller reads ACK</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Pull-up restores HIGH</span></div>
+
+#### 1. Follow an acknowledgment
+After sending eight bits, the controller releases SDA for the receiver’s acknowledgment. If the receiver sinks current, the line stays LOW. If nobody pulls it down, the resistor charges the bus capacitance and the controller sees a NACK. The same shared-line principle supports arbitration and clock stretching.
+
+#### 2. Compare SPI ownership
+The controller normally drives SCLK and MOSI. The selected peripheral drives MISO, and other devices must release it. Chip selects often have pull-ups to prevent unintended selection during reset. An idle MISO line may also need biasing when no peripheral is selected.
+
+#### 3. Inspect a real board
+External I²C resistors are common because weak internal pulls may give slow rising edges. Check for pull-ups already fitted to modules. Two 4.7 kΩ resistors on the same line act like 2.35 kΩ. Measure LOW voltage and rise time with the full device population.
