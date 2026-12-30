@@ -436,3 +436,16 @@ Look for current that rises when firmware configures the pin, a stuck bus or a v
 
 #### 3. Prevent overlap
 Give only one push-pull output ownership at a time. Disable the old driver and allow its specified release time before enabling the next. For a shared active-low request line, compatible open-drain drivers and a pull-up let multiple devices assert it together.
+### What is a brownout reset, and how does it differ from a power-on reset? {E}
+Power-on reset (POR) initializes a chip as power comes up. Brownout reset (BOR) holds or returns it to reset when the monitored supply falls below a configured or fixed threshold. Some chips combine these functions.
+
+<div role="img" aria-label="Radio turns on, then Rail dips below trip point, then Reset asserted, then Rail recovers, then Startup repeats" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Radio turns on</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Rail dips below trip point</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Reset asserted</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Rail recovers</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Startup repeats</span></div>
+
+#### 1. Understand the threshold
+Imagine a 3.3 V MCU with a 2.9 V falling threshold. A dip to 2.7 V lasting longer than the detector’s response time can trigger reset. Hysteresis gives a higher release threshold to prevent repeated toggling near the boundary. Some supervisors add a release delay.
+
+#### 2. Capture the evidence
+Read reset-cause flags early, before startup code clears them. Several flags can coexist, so check the chip’s clearing rules. Trigger a scope on a falling supply at the MCU pins and correlate it with radio transmission, motor startup or another load step.
+
+#### 3. Fix the cause
+Check regulator transient response, battery impedance, cable drop and local capacitance. Select a threshold that protects the required clock and flash operating range over tolerance. Lowering the trip point without checking those limits can allow unreliable execution during a dip.
