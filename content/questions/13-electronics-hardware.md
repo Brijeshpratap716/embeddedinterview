@@ -488,3 +488,16 @@ Separate noisy current paths from sensitive sensor and reference routing. Many m
 
 #### 3. Read the chassis connection
 Trace the connector shield and mounting points to see where interference currents return. The chassis may connect to circuit ground directly, through a network or remain isolated. Check the intended grounding scheme before joining nets. Separate ground symbols alone do not establish electrical isolation.
+### How do you verify that a microcontroller receives the correct power, clock and reset signals? {M}
+Probe the signals at the MCU and compare their voltage, timing and sequence with the datasheet. A correct regulator reading elsewhere on the board does not establish what the processor sees during startup.
+
+<div role="img" aria-label="Trigger on power ramp, then Check each supply, then Observe reset release, then Confirm selected clock, then Verify first GPIO toggle" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Trigger on power ramp</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Check each supply</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Observe reset release</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Confirm selected clock</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Verify first GPIO toggle</span></div>
+
+#### 1. Measure the supplies
+Locate core, I/O, analog and backup rails on the schematic. Verify DC levels at local bypass capacitors, then scope the ramp, overshoot and droop. Check enable and power-good signals if a rail starts late. Compare minimum voltage during startup with the specified operating range.
+
+#### 2. Correlate reset and clock
+Capture the external reset pin with the supply. Check assertion polarity, minimum duration and release threshold. Internal resets may only appear in status registers. Check which oscillator is used at reset. A crystal configured later by firmware may legitimately be quiet at power-on.
+
+#### 3. Prove execution
+Route a divided system clock to a clock-output pin if available. A high-capacitance probe on a crystal can stop oscillation. Add an early GPIO toggle before and after the PLL switch. If only the first appears, inspect reference readiness, divider limits, lock timeout and flash wait states.
