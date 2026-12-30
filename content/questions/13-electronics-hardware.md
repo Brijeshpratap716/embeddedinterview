@@ -65,17 +65,18 @@ The resistor dissipates about I²R = 6.3 mW. Confirm the LED's forward voltage r
 **Interview takeaway:** Always account for GPIO current limits and worst-case forward voltage; the LED does not regulate its own current.
 
 ### How do you interface a 3.3 V MCU with a 5 V device? {M}
-A voltage-domain mismatch must be resolved using the receiver's absolute maximum ratings and logic thresholds.
+A logic-level shifter translates signals between voltage domains. Check each direction separately. A receiver must recognize both logic levels and tolerate the actual voltage, including when one device is powered off.
 
-#### 1. Common cases
-- 5 V push-pull output into a 3.3 V input: use a suitable translator, or a resistor divider for a slow unidirectional signal if its impedance and timing are acceptable.
-- 3.3 V output into 5 V input: direct connection is acceptable only if the receiver's VIH specification is satisfied.
-- Open-drain I²C: use a bidirectional open-drain level translator with appropriate pull-ups on each side.
+<div role="img" aria-label="Identify driver, then Check receiver limits, then Choose translator, then Measure both ends" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Identify driver</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Check receiver limits</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Choose translator</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Measure both ends</span></div>
 
-#### 2. Example
-A 10 kΩ upper resistor and 20 kΩ lower resistor divide 5 V to about 3.33 V, assuming negligible load. This is not a universal solution for high-speed or bidirectional signals.
+#### 1. Check the 5 V output
+For a 5 V transmitter feeding a 3.3 V input, verify that the exact pin supports 5 V in the selected mode. For a slow unidirectional signal, 10 kΩ above the tap and 15 kΩ below produce 3 V at a nominal 5 V input. Check tolerances, leakage, rise time and minimum HIGH level.
 
-**Interview takeaway:** Check tolerance when either device is unpowered, power sequencing, propagation delay and contention. Do not rely on protection diodes to absorb continuous overvoltage.
+#### 2. Check the return path
+A 5 V receiver requiring 0.7 × VDD needs at least 3.5 V for HIGH. A 3.3 V GPIO cannot guarantee that. Compare the transmitter’s guaranteed minimum HIGH to the receiver’s minimum HIGH and its maximum LOW to the allowed LOW. Select a compatible buffer where needed.
+
+#### 3. Match the protocol
+For SPI, verify the direction and delay of each signal. For bidirectional open-drain I²C, use a compatible translator with pull-ups on both sides. During power sequencing, check whether a driven line can feed current into an unpowered chip through its protection circuitry.
 
 ### What is a decoupling capacitor and where should it be placed? {E}
 A decoupling capacitor supplies brief current pulses close to an IC. The term *bypass* emphasizes the low-impedance path it gives high-frequency noise. The same capacitor often performs both jobs.
