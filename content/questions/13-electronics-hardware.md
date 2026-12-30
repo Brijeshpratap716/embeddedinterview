@@ -78,23 +78,18 @@ A 10 kΩ upper resistor and 20 kΩ lower resistor divide 5 V to about 3.33 V, as
 **Interview takeaway:** Check tolerance when either device is unpowered, power sequencing, propagation delay and contention. Do not rely on protection diodes to absorb continuous overvoltage.
 
 ### What is a decoupling capacitor and where should it be placed? {E}
-A decoupling capacitor supplies transient current locally and reduces supply disturbances caused by rapidly switching circuits.
+A decoupling capacitor supplies brief current pulses close to an IC. The term *bypass* emphasizes the low-impedance path it gives high-frequency noise. The same capacitor often performs both jobs.
 
-```text
-Power rail ----+---- IC VDD
-               |
-             100 nF
-               |
-Ground --------+---- IC GND
-```
+<div role="img" aria-label="IC switches, then Local capacitor supplies current, then Rail dip is limited, then Supply replenishes charge" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">IC switches</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Local capacitor supplies current</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Rail dip is limited</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Supply replenishes charge</span></div>
 
-#### Placement
-Place the high-frequency ceramic capacitor close to the supply and ground pins with a short, low-inductance loop. Larger bulk capacitors help with slower load changes; exact values and ESR must follow the IC or regulator datasheet.
+#### 1. Estimate the voltage dip
+A regulator and long traces cannot change current instantly. If a 100 nF capacitor alone supplies an extra 20 mA for 100 ns, the ideal voltage drop is IΔt/C = 20 mV. Series resistance and loop inductance add further disturbances.
 
-#### Example
-A processor switching many outputs simultaneously can cause supply droop. Local capacitors reduce the transient current that must travel through long PCB traces.
+#### 2. Place it for a short loop
+Trace the path from the capacitor’s positive pad to VDD, through the IC and back from ground to the capacitor. Keep both connections short with a nearby ground return. A capacitor physically close to VDD can still perform poorly with a long ground trace.
 
-**Interview takeaway:** Capacitance, ESR, ESL and layout all matter. A large capacitor far from the chip cannot replace proper local decoupling.
+#### 3. Verify on the board
+Start with the manufacturer’s recommended values and layout. A small ceramic near each supply pin and bulk capacitance nearby serve different time scales. Probe directly across the local capacitor with a short ground spring during the event that causes the reset.
 
 ### What is the difference between a linear regulator (LDO) and a switching regulator? {M}
 An LDO regulates voltage by dissipating excess energy in a series pass device. A switching regulator transfers energy using switched inductors/capacitors and can be more efficient.
