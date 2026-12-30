@@ -267,19 +267,19 @@ For an I²C device, identify the actual SCL/SDA controller, pull-up voltage, add
 **Interview takeaway:** Correct driver code can still fail when the board uses a different bus, voltage domain, polarity or reset sequence.
 
 ### What tools do you use for board bring-up? {E}
-Bring-up proceeds from electrical verification to software verification.
+A multimeter measures quantities such as DC voltage and resistance. An oscilloscope shows voltage versus time. A logic analyzer captures digital states across channels and decodes transactions. Choose the tool based on what you need to observe.
 
-| Tool | Purpose |
-|---|---|
-| Current-limited supply / multimeter | Verify rails and current |
-| Oscilloscope | Observe analog levels, reset and clock |
-| Logic analyzer | Decode UART, SPI and I²C |
-| JTAG/SWD | Halt CPU and inspect registers |
-| UART console | Boot logs |
+<div role="img" aria-label="Sensor gives no data, then Meter checks VDD, then Scope checks SDA edges, then Analyzer checks address and ACK" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Sensor gives no data</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Meter checks VDD</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Scope checks SDA edges</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Analyzer checks address and ACK</span></div>
 
-Verify power before running firmware. Confirm reset and clocks, establish console/debug access, run minimal code, then test one peripheral at a time.
+#### 1. Start with the meter
+On an unpowered board, check continuity between the expected connector and MCU pin. Once powered, measure supply voltage at the peripheral relative to its local ground. A meter can show a normal average while missing a short drop during startup.
 
-**Interview takeaway:** Record expected and observed values at each layer. A captured bus transaction is stronger evidence than a successful software return code.
+#### 2. Inspect the waveform
+Trigger the scope on reset release or a bus transition. Measure voltage levels, rise time, ringing and supply dips. Use a short ground return on a ground-referenced low-voltage board. A long probe lead can introduce apparent ringing.
+
+#### 3. Decode the transaction
+Capture SDA and SCL with the correct logic threshold and adequate sample rate. Check the address, direction bit and ninth clock for acknowledgment. If the analyzer reports a NACK but the waveform barely reaches HIGH, correct the electrical issue before changing firmware.
+
 ### What is a floating GPIO pin, and what problems can it cause? {E}
 A floating input has no reliable DC path to HIGH or LOW. Its tiny capacitance can retain charge or pick up interference, so the same firmware may read different values on successive boots.
 
