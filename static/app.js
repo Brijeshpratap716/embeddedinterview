@@ -38,8 +38,8 @@
       } else el.classList.toggle("done", on);
     });
     $$("[data-topic]").forEach(function (el) {
-      var t = el.dataset.topic, total = +el.dataset.total, n = 0;
-      for (var k in done) if (k.indexOf(t + "/") === 0) n++;
+      var topics = el.dataset.topic.split(" "), total = +el.dataset.total, n = 0;
+      for (var k in done) if (topics.indexOf(k.split("/")[0]) !== -1) n++;
       if (el.classList.contains("prog-bar")) el.style.width = (100 * n / total) + "%";
       else el.textContent = n + " / " + total + " done";
     });
@@ -140,13 +140,13 @@
       });
       var dn = rows.filter(function (r) { return isDone(r.dataset.id); }).length;
       $("#bankCount").textContent = n + " shown · " + dn + " / " + rows.length + " done";
+      if ($("#practiceEmpty")) $("#practiceEmpty").hidden = n !== 0;
       if ($("#practiceProgress")) {
         $("#practiceSolved").textContent = dn + " / " + rows.length;
         $("#practiceProgress").value = dn;
         ["E","M","H"].forEach(function (level) {
           $("#practice" + level).textContent = rows.filter(function (r) { return r.dataset.d === level && isDone(r.dataset.id); }).length;
         });
-        $("#practiceEmpty").hidden = n !== 0;
         var visibleRows = rows.filter(function (r) { return !r.classList.contains("hidden"); });
         var next = visibleRows.find(function (r) { return !isDone(r.dataset.id); }) || visibleRows[0];
         var cta = $("#continuePractice");

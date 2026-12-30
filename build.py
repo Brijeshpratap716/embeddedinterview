@@ -444,13 +444,84 @@ def topic_debug_scenario(slug):
             f'<p>Related interview topics: {anchors}</p></div>')
 
 
+SOLUTION_TOPICS = (
+    "arrays-strings", "coding-memory-strings", "coding-sorting-arrays",
+    "coding-lists-stacks-queues", "coding-embedded-drivers",
+    "coding-concurrency", "coding-systems", "data-structures",
+)
+SOLUTION_PATH = "topics/coding-solutions/"
+
+
+def topic_cards(topics, root):
+    cards = []
+    grouped = False
+    for t in topics:
+        if t["slug"] not in SOLUTION_TOPICS:
+            cards.append(topic_card(t, root))
+        elif not grouped:
+            grouped = True
+            total = sum(len(s["qs"]) for s in topics if s["slug"] in SOLUTION_TOPICS)
+            cards.append(f"""<a class="card" href="{root}{url(SOLUTION_PATH)}">
+<div class="ticon" aria-hidden="true">&lt;/&gt;</div><h3>Coding Solutions</h3>
+<p>Explore worked solutions for arrays, strings, data structures, drivers, concurrency and more.</p>
+<div class="cardfoot"><span>{total} questions</span><span class="lvl">{len(SOLUTION_TOPICS)} subtopics</span></div>
+<div class="bar"><i class="prog-bar" data-topic="{' '.join(SOLUTION_TOPICS)}" data-total="{total}"></i></div></a>""")
+    return "".join(cards)
+
+
+def build_solutions(topics, priorities):
+    by_slug = {t["slug"]: t for t in topics}
+    groups, options, buttons = [], [], []
+    total = 0
+    for slug in SOLUTION_TOPICS:
+        topic = by_slug[slug]
+        title = html.escape(topic["title"].removeprefix("Coding: "))
+        count = len(topic["qs"])
+        options.append(f'<option value="{slug}">{title} ({count})</option>')
+        buttons.append(f'<button type="button" data-bank-topic="{slug}" aria-controls="bank" aria-pressed="false"><span>{title}</span><small>{count}</small></button>')
+        rows = [f'<tr class="practice-group-heading"><th colspan="5" scope="rowgroup"><div class="practice-group-title"><h2><a href="../{url(slug + "/")}">{title}</a></h2><span class="practice-group-count" data-group-count>{count} questions</span></div></th></tr>']
+        for q in topic["qs"]:
+            total += 1
+            qid = slug + "/" + q["slug"]
+            rank = priorities.get(slug, {}).get(q["slug"], 2)
+            rows.append(f"""<tr data-id="{qid}" data-t="{slug}" data-d="{q['d']}" data-priority="{rank}">
+<td class="st"></td><td class="n">{total}</td>
+<td class="practice-problem-name"><a href="../{url(qid + '/')}">{inline(q['q'])}</a></td>
+<td class="practice-priority">{priority_stars({"priority": rank}, QUESTION_PRIORITY_LABELS)}</td>
+<td class="practice-difficulty">{badge(q['d'])}</td></tr>""")
+        groups.append(f'<tbody data-practice-topic="{slug}">{"".join(rows)}</tbody>')
+    body = f"""
+<section class="wrap pagehead practice-head">
+<div class="crumbs"><a href="../{url('')}">Topics</a> / Coding Solutions</div>
+<h1>Coding Solutions</h1>
+<p class="lead">Choose a subtopic and open a question to read its solution. Select a section heading to browse all its answers together.</p>
+<div class="filters bank practice-filters">
+<input id="bankQ" type="search" aria-label="Search solutions" placeholder="Search solutions…">
+<select id="bankT" aria-label="Select a subtopic"><option value="">All subtopics</option>{''.join(options)}</select>
+<select id="bankP" aria-label="Interview priority"><option value="">All star ratings</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select>
+<select id="bankD" aria-label="Difficulty"><option value="">All levels</option><option value="E">Easy</option><option value="M">Medium</option><option value="H">Hard</option></select>
+<label class="chk"><input type="checkbox" id="bankTodo"> Hide completed</label>
+<button type="button" class="ghost sm" id="bankReset">Clear filters</button><span class="count" id="bankCount" role="status"></span></div></section>
+<section class="wrap practice-list">
+<aside class="practice-topics" aria-label="Filter solutions by subtopic"><h2>Subtopics</h2>
+<button type="button" data-bank-topic="" aria-pressed="true" aria-controls="bank"><span>All</span><small>{total}</small></button>
+{''.join(buttons)}</aside>
+<div class="practice-table"><table class="tbl practice-grouped" id="bank">
+<thead><tr><th>Status</th><th>#</th><th>Question</th><th>Priority</th><th>Difficulty</th></tr></thead>
+{''.join(groups)}</table><p id="practiceEmpty" hidden>No matching solutions. Try changing your filters.</p></div></section>"""
+    path = SOLUTION_PATH + "index.html"
+    write(path, page(path, "Coding Solutions", body,
+                     f"Browse {total} embedded coding interview solutions by subtopic, priority and difficulty.", "topics/"))
+
+
 def build_topics(topics):
     # Keep priorities tied to stable permalinks even when questions are reordered.
     with open(os.path.join(CONTENT, "question-priorities.json"), encoding="utf-8") as f:
         topic_priorities = json.load(f)
     total = sum(len(t["qs"]) for t in topics)
     # topics index
-    cards = "".join(topic_card(t, "../") for t in topics)
+    build_solutions(topics, topic_priorities)
+    cards = topic_cards(topics, "../")
     write("topics/index.html", page("topics/index.html", "All Topics", f"""
 <section class="wrap pagehead"><h1>Topics</h1><p class="lead">{len(topics)} topics · {total} interview questions with detailed answers. Start at the top and work down, or jump to what your next interview needs.</p></section>
 <section class="wrap grid cards">{cards}</section>""", "All embedded systems interview topics: C, pointers, Embedded C, RTOS, ARM Cortex-M, protocols, Linux drivers.", "topics/"))
@@ -1045,7 +1116,7 @@ def build_dashboard(topics, problems, articles):
 
 def build_home(topics, problems, articles, nquiz):
     total = sum(len(t["qs"]) for t in topics)
-    cards = "".join(topic_card(t, "") for t in topics)
+    cards = topic_cards(topics, "")
     featured = [p for p in problems][:6]
     prob = "".join(f'<a class="row" href="{url("problems/" + p["slug"] + "/")}"><span>{html.escape(p["title"])}</span><span class="tt">{html.escape(p["category"])}</span>{badge(p["difficulty"])}</a>' for p in featured)
     arts = "".join(f'<a class="row" href="{url("articles/" + a["slug"] + "/")}"><span>{html.escape(a["title"])}</span><span class="tt">{html.escape(a.get("tag",""))}</span></a>' for a in articles[:6])
@@ -1130,7 +1201,8 @@ def build_home(topics, problems, articles, nquiz):
 
 
 def build_search(topics, problems, articles, companies=()):
-    idx = [{"t": SYSTEMS_TITLE, "s": "Guide", "u": url("embedded-systems/"), "x": SYSTEMS_DESC},
+    idx = [{"t": "Coding Solutions", "s": "Topics", "u": url(SOLUTION_PATH), "x": "Worked coding interview answers"},
+           {"t": SYSTEMS_TITLE, "s": "Guide", "u": url("embedded-systems/"), "x": SYSTEMS_DESC},
            {"t": "Embedded Systems Interview Preparation Roadmap", "s": "Guide", "u": url("roadmap/"), "x": "Embedded interview prep, study plan and practice"}]
     for c in companies:
         idx.append({"t": f"{c['title']} embedded interview guide", "s": "Company guide", "u": url(f"companies/{c['slug']}/"), "x": c.get("desc", "")})
