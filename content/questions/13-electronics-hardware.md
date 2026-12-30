@@ -23,23 +23,18 @@ For DC, P = VI in watts. Substituting Ohm’s law gives I²R or V²/R for a resi
 A 100 mV drop across a known 10 Ω series resistor means 10 mA flows. If the load needs the full supply voltage, account for that 100 mV loss. A smaller sense resistor disturbs the circuit less but gives a smaller signal.
 
 ### What are pull-up and pull-down resistors? {E}
-Pull-up and pull-down resistors establish a predictable logic level when no active driver is present.
+A pull-up connects a signal weakly to the supply and sets its default to HIGH. A pull-down connects it weakly to ground and sets its default to LOW. A switch or active driver can override either one.
 
-```text
-3.3 V                     GPIO
-  |                         |
-  R (pull-up)               R (pull-down)
-  |                         |
-GPIO ---- switch ---- GND  GND
-```
+<div role="img" aria-label="Button open, then 10 kΩ pulls input HIGH, then Press connects to GND, then GPIO reads LOW" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Button open</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">10 kΩ pulls input HIGH</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Press connects to GND</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">GPIO reads LOW</span></div>
 
-#### 1. Example
-With a pull-up, an open switch reads high and a closed switch reads low. With a 10 kΩ pull-up to 3.3 V, pressing the switch draws approximately 0.33 mA.
+#### 1. Follow both states
+Wire a button between the input and ground with 10 kΩ from the input to 3.3 V. Released, almost no current flows into the input. Pressed, the resistor limits current to 3.3 V / 10 kΩ = 330 µA. For an active-high button, put the resistor to ground and switch to the supply.
 
-#### 2. Selecting resistance
-A weaker pull saves current but increases the RC rise time and susceptibility to leakage/noise. A stronger pull switches faster but consumes more current when driven low. Internal pulls are convenient but have relatively wide tolerance.
+#### 2. Choose the resistance
+A smaller resistor charges wiring capacitance faster and tolerates more leakage, but draws more current when overridden. With 10 µA of leakage toward ground, a 100 kΩ pull-up loses 1 V. Compare the remaining voltage with the receiver’s guaranteed HIGH threshold.
 
-**Interview takeaway:** A floating input is not reliably zero or one. I²C specifically needs pull-ups because devices drive the bus low and release it for high.
+#### 3. Check reset behavior
+Internal pulls vary with the chip and pin mode. If a boot strap must be valid before firmware runs, check its reset configuration and sampling time. Use an external pull when the internal one cannot guarantee the required level.
 
 ### What are the GPIO output modes (push-pull vs open-drain) and input options? {E}
 GPIO configuration controls the pad's electrical behavior as well as its logical function.
