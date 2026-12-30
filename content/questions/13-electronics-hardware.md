@@ -410,3 +410,16 @@ The controller normally drives SCLK and MOSI. The selected peripheral drives MIS
 
 #### 3. Inspect a real board
 External I²C resistors are common because weak internal pulls may give slow rising edges. Check for pull-ups already fitted to modules. Two 4.7 kΩ resistors on the same line act like 2.35 kΩ. Measure LOW voltage and rise time with the full device population.
+### How do you calculate the pull-up resistor value for an I2C bus? {M}
+The weakest device’s LOW drive sets the minimum resistance. Bus capacitance and the allowed rise time set the maximum. Pick a standard value inside both limits and verify SDA and SCL separately.
+
+<div role="img" aria-label="Check sink current, then Find Rmin, then Check rise time, then Find Rmax, then Test 2.2 kΩ" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Check sink current</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Find Rmin</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Check rise time</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Find Rmax</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Test 2.2 kΩ</span></div>
+
+#### 1. Set the lower bound
+Assume 3.3 V pull-ups and a device guaranteed to sink 3 mA at 0.4 V. Rmin = (Vpullup − VOLmax)/IOL = (3.3 − 0.4)/0.003 ≈ 967 Ω. A smaller resistor may require more current than the device can sink while meeting its LOW specification.
+
+#### 2. Set the upper bound
+For a simple RC rise measured from 30% to 70%, rise time ≈ 0.8473 × R × C. With a 300 ns Fast-mode limit and 100 pF total capacitance, Rmax = 300 ns/(0.8473 × 100 pF) ≈ 3.54 kΩ. Include traces, cables, device pins and probe loading.
+
+#### 3. Verify the choice
+At 2.2 kΩ the predicted rise is 186 ns and the current at 0.4 V is 1.32 mA. Check tolerances and parallel resistors. If the capacitance doubles, rise time becomes 373 ns and fails this limit. Reduce capacitance or recalculate for a supported slower mode. See [TI’s pull-up calculation](https://www.ti.com/lit/an/slva689a/slva689a.pdf).
