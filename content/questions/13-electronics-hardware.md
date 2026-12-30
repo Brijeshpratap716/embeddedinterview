@@ -37,20 +37,18 @@ A smaller resistor charges wiring capacitance faster and tolerates more leakage,
 Internal pulls vary with the chip and pin mode. If a boot strap must be valid before firmware runs, check its reset configuration and sampling time. Use an external pull when the internal one cannot guarantee the required level.
 
 ### What are the GPIO output modes (push-pull vs open-drain) and input options? {E}
-GPIO configuration controls the pad's electrical behavior as well as its logical function.
+Push-pull actively drives both HIGH and LOW. Open-drain uses a MOSFET to pull LOW and releases the line for HIGH. Open-collector uses a bipolar transistor for the same sinking function. Both need a pull-up for a defined HIGH.
 
-| Mode | Behavior | Typical use |
-|---|---|---|
-| Push-pull | Actively drives high and low | LED, SPI clock |
-| Open-drain | Drives low or releases line | I²C, shared interrupt |
-| Input | High impedance, optionally with pull | Button, sensor IRQ |
-| Alternate function | Peripheral controls pad | UART, SPI |
-| Analog | Digital input path disabled where supported | ADC, low leakage |
+<div role="img" aria-label="Write 1 in open-drain mode, then Sink switches off, then Pull-up charges line, then Receiver sees HIGH" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Write 1 in open-drain mode</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Sink switches off</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Pull-up charges line</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Receiver sees HIGH</span></div>
 
-#### Example
-Two open-drain devices can share a line with a pull-up: either can pull it low without opposing a high-side output driver. Connecting opposing push-pull outputs can cause damaging contention.
+#### 1. Trace the output stage
+A push-pull output switches between a high-side and a low-side device. It can source and sink current, so both edges can be fast. A UART transmitter often uses this mode. Two opposing push-pull drivers can draw excessive current.
 
-**Interview takeaway:** Check pin multiplexing, voltage tolerance, drive strength, slew rate and external pulls. A correct GPIO register value alone does not guarantee a valid signal.
+#### 2. Read a shared line
+With two open-drain devices, either can pull the wire LOW. Both must release it for HIGH. Writing 1 only releases your device. Read the pin input register to discover whether another device is holding it LOW.
+
+#### 3. Select the input mode
+Use high impedance for an externally driven input and a pull for an otherwise undriven input. Check pin multiplexing and voltage limits before enabling a peripheral. An open-drain setting alone does not make a 3.3 V pad 5 V tolerant.
 
 ### How do you calculate the current-limiting resistor for an LED? {E}
 Use R = (V_supply − V_forward)/I_LED to limit LED current.
