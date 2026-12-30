@@ -384,3 +384,16 @@ A pull-up can keep an SPI peripheral deselected while the MCU boots with its pin
 
 #### 3. Avoid double inversion
 Check whether a GPIO API accepts a logical asserted value or a physical pin level. With active-low metadata, logical 1 may already drive the pin LOW. Confirm polarity at the device pin with a scope, especially when a transistor or inverter sits in the path.
+### A new embedded board does not boot. How would you debug it from the hardware side? {M}
+Find the earliest missing event in the expected boot sequence. Start with the unpowered board, then check supply rails, reset, clocks, boot selection and the processor’s first external activity.
+
+<div role="img" aria-label="Inspect assembly, then Measure rails, then Check reset and clock, then Trace boot access, then Locate first code" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Inspect assembly</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Measure rails</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Check reset and clock</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Trace boot access</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Locate first code</span></div>
+
+#### 1. Check before and during power-up
+Compare part orientation, fitted resistors and jumpers with the schematic and assembly list. With power removed check rail resistance against a known-good board if available. A low core resistance alone does not prove a short. Use a current-limited bench supply appropriate for the board and monitor startup current.
+
+#### 2. Find the first missing prerequisite
+Capture rail ramps and reset on one time base. Compare sequencing, power-good and reset width against the processor requirements. Check the clock at a buffered output if available. Verify boot strap levels when sampled, including pulls on shared pins.
+
+#### 3. Separate boot selection from execution
+If the board should boot from SPI flash, trigger on chip select. No activity suggests checking boot mode, clock and reset first. Commands with all-ones replies suggest checking flash power, wiring and device selection. If the image is read, use a debugger to inspect the program counter, reset cause and early memory initialization. A silent UART alone does not prove the CPU stopped.
