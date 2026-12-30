@@ -150,18 +150,18 @@ R = 10 kΩ and C = 100 nF produce a 1 ms time constant and cutoff of approximate
 **Interview takeaway:** Consider ADC input impedance and acquisition time when choosing the resistor; loading changes the ideal response.
 
 ### What is a DAC, and how can you generate an analog voltage with PWM? {E}
-A DAC converts a digital value into an analog voltage or current. An MCU without a DAC can approximate an analog output using filtered PWM.
+A digital-to-analog converter (DAC) turns a code into an analog voltage or current. PWM switches between two levels. A low-pass filter can recover its average, with some ripple and delay.
 
-```text
-PWM GPIO -> RC low-pass filter -> buffer/load
-```
+<div role="img" aria-label="25% duty at 3.3 V, then RC low-pass filter, then Capacitor settles, then About 0.825 V" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">25% duty at 3.3 V</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">RC low-pass filter</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Capacitor settles</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">About 0.825 V</span></div>
 
-For a 0–3.3 V ideal PWM signal, the average is 3.3 × duty cycle. At 25% duty, the average is 0.825 V.
+#### 1. Compare the outputs
+An ideal 12-bit DAC with transfer function Vref × code/4096 gives 0.825 V at code 1024 with a 3.3 V reference. Unfiltered 25% PWM spends one quarter of each period at 3.3 V and the rest at ground. A scope clearly distinguishes these signals even if a meter shows similar averages.
 
-#### Trade-offs
-Higher PWM frequency and a lower filter cutoff reduce ripple, but the filter slows response. Timer resolution also limits available duty steps. A high-impedance load or buffer avoids changing the filter characteristics.
+#### 2. Choose the filter
+A 10 kΩ resistor and 100 nF capacitor give a 1 ms time constant and a cutoff near 159 Hz. With 20 kHz PWM, many pulses contribute to the average. After a duty change, allow roughly five time constants, or 5 ms, to approach the new average.
 
-**Interview takeaway:** Unfiltered PWM is a digital pulse train, not a true analog voltage. A dedicated DAC may offer lower ripple and better settling behavior.
+#### 3. Match the load
+A smaller cutoff reduces ripple but slows response. A low-resistance load also changes the output voltage, so consider a buffer. For a rapidly changing precision setpoint, compare DAC settling, drive capability and reference accuracy against the filtered PWM error budget.
 
 ### What is the difference between a crystal and an RC oscillator? {E}
 An RC oscillator derives frequency from resistance and capacitance; a crystal oscillator uses quartz mechanical resonance.
