@@ -475,3 +475,16 @@ Capture the clock and interrupt together. If glitches align with clock edges, re
 
 #### 3. Reduce the disturbance
 Keep high-current switching loops small, provide continuous return paths and separate sensitive traces from fast signals. Reduce long parallel runs and consider source termination. Place filtering near the affected input or connector. Recheck communication timing and legitimate minimum pulse widths after filtering.
+### What is the difference between analog ground, digital ground and chassis ground? {M}
+Analog ground (AGND) is the reference for sensitive analog circuitry. Digital ground (DGND) carries digital return currents. Chassis ground refers to the enclosure or structural conductor. Their connections depend on the board, isolation requirements and component guidance.
+
+<div role="img" aria-label="Digital load switches, then Shared return impedance, then Reference voltage shifts, then ADC code changes" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Digital load switches</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Shared return impedance</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Reference voltage shifts</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">ADC code changes</span></div>
+
+#### 1. Quantify a shared return
+If a 100 mA current change passes through 50 mΩ shared with a sensor return, the resistive shift is 5 mV. A 12-bit ADC with a 3.3 V span has steps of about 0.806 mV. A 5 mV reference mismatch can therefore look like a six-count signal change.
+
+#### 2. Plan the board return
+Separate noisy current paths from sensitive sensor and reference routing. Many mixed-signal devices use a continuous ground plane with careful component placement. Splitting a plane beneath a fast trace can force a long return detour. Follow the converter’s recommendations for its AGND and DGND pins.
+
+#### 3. Read the chassis connection
+Trace the connector shield and mounting points to see where interference currents return. The chassis may connect to circuit ground directly, through a network or remain isolated. Check the intended grounding scheme before joining nets. Separate ground symbols alone do not establish electrical isolation.
