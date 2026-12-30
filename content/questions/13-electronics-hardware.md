@@ -305,3 +305,16 @@ Suppose a sensor interrupt works until you unplug the sensor. Count interrupts w
 
 #### 3. Choose a lasting fix
 Define the idle state during reset, runtime and sleep. Use an external resistor if the internal pull disappears in low power. For unused pins, follow the MCU guidance on disabling the digital input buffer. Avoid driving an unknown net as an output.
+### How do capacitors and inductors behave with AC and DC? {E}
+A capacitor stores energy in an electric field and resists sudden voltage changes. An inductor stores energy in a magnetic field and resists sudden current changes. Their behavior depends on frequency and time.
+
+<div role="img" aria-label="Apply a DC step, then Capacitor voltage rises through R, then Charging current falls, then Steady state" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Apply a DC step</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Capacitor voltage rises through R</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Charging current falls</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Steady state</span></div>
+
+#### 1. Apply DC through a resistor
+An initially discharged capacitor starts at 0 V. Its voltage reaches about 63% of the final value after one RC time constant. Once settled, an ideal capacitor passes no DC. In a series RL circuit, current rises with time constant L/R. At steady DC an ideal inductor drops zero volts.
+
+#### 2. Change the frequency
+For a sine wave, capacitive reactance is 1/(2πfC) and inductive reactance is 2πfL. At 1 kHz, 1 µF gives about 159 Ω and 1 mH gives 6.28 Ω. At ten times the frequency the first falls tenfold and the second rises tenfold.
+
+#### 3. Recognize them on a board
+A capacitor across a supply can deliver a short burst of current. A buck converter uses an inductor to smooth current between switching cycles. Real capacitors have series resistance and inductance, and an inductor can saturate at high current.
