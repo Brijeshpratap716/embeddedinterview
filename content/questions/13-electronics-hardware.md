@@ -92,18 +92,18 @@ Trace the path from the capacitor’s positive pad to VDD, through the IC and ba
 Start with the manufacturer’s recommended values and layout. A small ceramic near each supply pin and bulk capacitance nearby serve different time scales. Probe directly across the local capacitor with a short ground spring during the event that causes the reset.
 
 ### What is the difference between a linear regulator (LDO) and a switching regulator? {M}
-An LDO regulates voltage by dissipating excess energy in a series pass device. A switching regulator transfers energy using switched inductors/capacitors and can be more efficient.
+A low-dropout regulator (LDO) reduces voltage with a series pass transistor. A buck converter switches energy through an inductor to step voltage down. A boost converter stores energy in an inductor and releases it at a higher output voltage.
 
-| LDO | Switching regulator |
-|---|---|
-| Low noise, simpler circuit | Higher efficiency at large voltage differences |
-| Output below input | Buck, boost or buck-boost |
-| Heat proportional to voltage drop | Switching ripple and layout concerns |
+<div role="img" aria-label="5 V at input, then Buck switch pulses, then Inductor smooths current, then 3.3 V regulated output" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">5 V at input</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Buck switch pulses</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Inductor smooths current</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">3.3 V regulated output</span></div>
 
-#### Example
-Converting 5 V to 3.3 V at 200 mA with an idealized LDO dissipates (5 − 3.3) × 0.2 = 0.34 W. Efficiency ignoring quiescent current is 66%. A buck at 90% efficiency dissipates about 73 mW for the same output power.
+#### 1. Calculate LDO heat
+At 5 V in, 3.3 V out and 500 mA, the pass device dissipates approximately (5 − 3.3) × 0.5 = 0.85 W. Check package thermal resistance and dropout at the required load. If input headroom falls too low, regulation is lost.
 
-**Interview takeaway:** Select using input range, load, noise, thermal budget, quiescent current and transient response—not efficiency alone.
+#### 2. Compare switching paths
+An ideal buck in continuous conduction uses duty ratio Vout/Vin, about 66% here. A boost charges the inductor while the switch is on. When it opens, the inductor and source feed the output together. Delivering 5 V at 200 mA from 3 V at 90% efficiency requires about 370 mA at the input.
+
+#### 3. Select for the system
+For a quiet, low-current sensor rail, an LDO may be convenient. For a high-current rail, estimate buck losses and ripple. If the battery crosses the target voltage, consider buck-boost regulation. Compare sleep current, startup behavior and layout requirements.
 
 ### How does an ADC work, and what are resolution, reference and sampling time? {M}
 An ADC converts an analog input into a numerical code. A SAR ADC, common in MCUs, samples the voltage and performs successive comparisons against an internal DAC.
