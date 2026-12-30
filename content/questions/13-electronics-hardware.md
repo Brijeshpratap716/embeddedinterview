@@ -449,3 +449,16 @@ Read reset-cause flags early, before startup code clears them. Several flags can
 
 #### 3. Fix the cause
 Check regulator transient response, battery impedance, cable drop and local capacitance. Select a threshold that protects the required clock and flash operating range over tolerance. Lowering the trip point without checking those limits can allow unreliable execution during a dip.
+### What are rise time and fall time, and how do they affect high-speed communication? {M}
+Rise time measures how long a signal takes to move between specified lower and upper voltage levels. Fall time measures the reverse. Slow edges consume timing margin. Very fast edges can increase ringing, crosstalk and emissions.
+
+<div role="img" aria-label="Driver changes state, then Trace capacitance charges, then Input crosses threshold, then Receiver samples" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Driver changes state</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Trace capacitance charges</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Input crosses threshold</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Receiver samples</span></div>
+
+#### 1. Measure the right interval
+A common scope convention is 10% to 90% of the swing. On a 3.3 V signal that is 0.33 V to 2.97 V. I²C rise time uses 30% to 70%, or 0.99 V to 2.31 V here. Set the measurement thresholds to match the interface specification.
+
+#### 2. Budget the timing
+Suppose an SPI transmitter launches data 25 ns before the sampling edge. If output delay, flight time and settling use 20 ns and the receiver requires 4 ns of setup, only 1 ns remains before accounting for skew and jitter. Measure at the receiving pin relative to its clock.
+
+#### 3. Tune the edge
+On an open-drain bus check pull resistance and total capacitance. On a push-pull bus compare drive strength, slew rate and source termination. Use a probe with adequate bandwidth and low loading. Verify both rising and falling edges because source and sink paths may differ.
