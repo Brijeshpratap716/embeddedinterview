@@ -357,3 +357,16 @@ An asynchronous button can change arbitrarily close to a sampling edge. For a pe
 
 #### 3. Recognize the limits
 A synchronizer reduces failure probability but can miss a narrow pulse. Use a pulse stretcher, toggle or handshake when every event matters. For a data word, independently synchronizing each bit can mix old and new values. Use a handshake with stable data or an asynchronous FIFO.
+### What is switch bouncing? How do you debounce a switch in hardware and software? {E}
+A mechanical contact can open and close several times during one press or release. Debouncing accepts a new state only after the input has settled, so one physical action produces one event.
+
+<div role="img" aria-label="First LOW edge, then Start stability timer, then Restart on change, then Confirm stable LOW once" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">First LOW edge</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Start stability timer</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Restart on change</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Confirm stable LOW once</span></div>
+
+#### 1. Observe the raw signal
+With a pull-up, a press may read HIGH, LOW, HIGH, LOW before settling at LOW. An interrupt on every falling edge can count two presses. Capture both press and release on a scope to estimate a suitable debounce interval.
+
+#### 2. Filter in hardware
+An RC network slows short excursions. For example, 10 kΩ and 1 µF give a 10 ms time constant. Actual switching delay depends on thresholds and charge and discharge paths. A Schmitt-trigger input adds hysteresis so a slow edge is less likely to chatter.
+
+#### 3. Filter in firmware
+Sample every millisecond. When the raw state changes, record the candidate state and time. After 10 ms without another observed change, update the accepted state only if it differs. Emit one press on the accepted HIGH-to-LOW transition and rearm on stable release. Use a timer instead of waiting inside the ISR.
