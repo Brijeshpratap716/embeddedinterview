@@ -9,15 +9,18 @@ desc: Ohm's law and power, pull-ups, GPIO modes, LEDs, level shifting, decouplin
 Firmware engineers are expected to read schematics, bring up boards and talk to hardware engineers. These are the basics that come up, each with a short answer, the numbers to know and the follow-ups.
 
 ### What are Ohm's law and the power formula, and how do you use them on a board? {E}
-Ohm's law relates voltage, current and resistance: V = IR. Electrical power is P = VI = I²R = V²/R for a resistor.
+Voltage is energy per unit charge between two points. Current is charge flowing per second. Resistance limits that flow. Power is energy transferred per second. For an ohmic resistor, **V = IR**.
 
-#### 1. Board calculation
-A 3.3 V output drives a 1 kΩ resistor to ground. The current is 3.3 mA and the resistor dissipates 10.89 mW. Check that the GPIO can supply that current and that the resistor's power rating includes adequate margin.
+<div role="img" aria-label="3.3 V across 1 kΩ, then I = 3.3 mA, then P = 10.89 mW" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">3.3 V across 1 kΩ</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">I = 3.3 mA</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">P = 10.89 mW</span></div>
 
-#### 2. Debugging application
-Measure the voltage across a known series resistor and calculate current using I = V/R. If a board draws unexpectedly high current, inspect the affected power rail for shorts, incorrect components or improperly configured outputs.
+#### 1. Read the circuit
+A GPIO drives a 1 kΩ resistor to ground. Measure voltage in volts across the resistor. With 3.3 V at the pin, divide by 1,000 Ω to get 0.0033 A. The same current flows through the entire series path.
 
-**Interview takeaway:** Use these equations to size components and validate measured values; do not treat a GPIO as an unlimited voltage source.
+#### 2. Check the power budget
+For DC, P = VI in watts. Substituting Ohm’s law gives I²R or V²/R for a resistor. Halving the resistance at fixed voltage doubles both current and power. Check the resistor rating and the GPIO’s guaranteed output voltage at that current.
+
+#### 3. Use a measurement
+A 100 mV drop across a known 10 Ω series resistor means 10 mA flows. If the load needs the full supply voltage, account for that 100 mV loss. A smaller sense resistor disturbs the circuit less but gives a smaller signal.
 
 ### What are pull-up and pull-down resistors? {E}
 Pull-up and pull-down resistors establish a predictable logic level when no active driver is present.
@@ -296,4 +299,3 @@ Bring-up proceeds from electrical verification to software verification.
 Verify power before running firmware. Confirm reset and clocks, establish console/debug access, run minimal code, then test one peripheral at a time.
 
 **Interview takeaway:** Record expected and observed values at each layer. A captured bus transaction is stronger evidence than a successful software return code.
-
