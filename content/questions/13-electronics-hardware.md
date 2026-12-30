@@ -181,23 +181,18 @@ An internal RC clock may be adequate for blinking an LED. An accurate RTC or a U
 **Interview takeaway:** Choose by frequency tolerance, startup time, power and jitter. A PLL does not eliminate reference frequency error.
 
 ### What is a MOSFET and how do you use one to switch a load? {M}
-A MOSFET is a voltage-controlled transistor used to switch loads. An N-channel MOSFET is convenient as a low-side switch.
+A bipolar junction transistor (BJT) needs base current to stay on as a switch. A MOSFET uses gate-to-source voltage to control a channel. Its insulated gate draws little steady current but must be charged and discharged at each transition.
 
-```text
-Supply --- Load --- Drain
-                     MOSFET
-MCU -- Rg -- Gate    Source --- GND
-             |
-            Rpd
-             |
-            GND
-```
+<div role="img" aria-label="GPIO HIGH, then Gate charges, then Drain-to-source path conducts, then Load current flows" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">GPIO HIGH</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Gate charges</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Drain-to-source path conducts</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Load current flows</span></div>
 
-Select a logic-level device with RDS(on) specified at the actual gate voltage, adequate voltage/current ratings and thermal margin. The pull-down keeps it off during reset.
+#### 1. Wire a low-side switch
+For an N-channel MOSFET, connect the source to ground, the drain to the low end of the load and the other end of the load to its supply. Share a ground reference with the MCU. A gate-to-source pull-down keeps the load off while the GPIO is high impedance.
 
-At 1 A and RDS(on) = 50 mΩ, conduction loss is 50 mW, excluding switching losses.
+#### 2. Check the drive voltage
+Gate threshold describes the onset of conduction at a small test current. Look for guaranteed on-resistance at the available gate voltage. At 2 A and 50 mΩ the conduction loss is I²R = 0.2 W. Check hot resistance and switching losses too.
 
-**Interview takeaway:** Gate threshold is not the full-enhancement voltage. Inductive loads require an appropriate flyback or clamp path.
+#### 3. Compare the BJT alternative
+For a 100 mA load, a forced current gain of 10 would need 10 mA of base drive. Check the saturation specification and GPIO limit before selecting the base resistor. For a relay, provide a flyback path across the coil with the diode cathode toward the positive supply.
 
 ### What is a flyback diode and why is it needed? {E}
 An inductor opposes a sudden change in current. Opening a relay-coil switch can produce a high voltage and damage the driver. Connect a flyback diode across the coil, cathode to supply and anode to the low-side switch.
