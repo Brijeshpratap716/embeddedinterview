@@ -106,21 +106,18 @@ An ideal buck in continuous conduction uses duty ratio Vout/Vin, about 66% here.
 For a quiet, low-current sensor rail, an LDO may be convenient. For a high-current rail, estimate buck losses and ripple. If the battery crosses the target voltage, consider buck-boost regulation. Compare sleep current, startup behavior and layout requirements.
 
 ### How does an ADC work, and what are resolution, reference and sampling time? {M}
-An ADC converts an analog input into a numerical code. A SAR ADC, common in MCUs, samples the voltage and performs successive comparisons against an internal DAC.
+An analog-to-digital converter samples a voltage and reports a numerical code relative to a reference. Resolution sets the number of possible codes. Sampling rate tells how many samples are captured per second.
 
-#### 1. Resolution
-A 12-bit ADC provides 4096 codes. With a 3.3 V reference, one ideal LSB is approximately 0.806 mV. A 1.65 V input maps near code 2048.
+<div role="img" aria-label="Sensor voltage, then Sample and hold, then SAR comparisons, then 12-bit code" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Sensor voltage</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Sample and hold</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">SAR comparisons</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">12-bit code</span></div>
 
-#### 2. Sampling
-The sampling capacitor must settle through the source impedance before conversion. Excessively short acquisition time produces errors, especially with high-impedance sensors.
+#### 1. Calculate the step size
+A 12-bit converter has 4096 codes numbered 0 through 4095. For a unipolar 3.3 V span, one least significant bit (LSB) represents 3.3/4096 ≈ 0.806 mV. A 1.65 V input gives a code near 2048. An ideal converter rounding to the nearest step has about ±0.403 mV quantization error away from clipping.
 
-#### 3. Firmware example
-```c
-float voltage = raw * (3.3f / 4096.0f);
-```
-This estimates voltage using ideal code bins; use the datasheet transfer function and calibration for accuracy.
+#### 2. Follow one conversion
+During acquisition, a switch connects the input to a small capacitor. A successive approximation register (SAR) converter holds that voltage and tries DAC values one bit at a time, starting with the most significant bit. A comparator decides which bits remain set.
 
-**Interview takeaway:** Resolution is not accuracy. Reference tolerance, noise, offset, gain error and effective number of bits matter. Timer-triggered ADC with DMA is useful for periodic acquisition.
+#### 3. Diagnose inaccurate readings
+At 10,000 samples per second the interval is 100 µs. Only part of it may be available for acquisition. A high-resistance sensor may need more settling time. If readings depend on the previously selected channel, lengthen acquisition and retest. Check reference drift and analog filtering separately.
 
 ### What is the Nyquist theorem and what is aliasing? {E}
 The Nyquist sampling condition requires a sampling rate greater than twice the highest frequency in a band-limited baseband signal for ideal reconstruction.
