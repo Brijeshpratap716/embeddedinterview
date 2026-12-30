@@ -344,3 +344,16 @@ With a 1 MHz counter, one tick takes 1 µs. In edge-aligned up-counting mode, co
 
 #### 3. Apply it
 For LED dimming, change duty while limiting peak LED current. For motor control, use a suitable power driver and choose frequency with switching losses and current ripple in mind. At fixed timer clock, raising PWM frequency leaves fewer counts for brightness or speed adjustment.
+### What are setup time, hold time and metastability in digital circuits? {M}
+A flip-flop needs stable data for a short interval before the sampling edge (setup) and after it (hold). A violation can leave its internal state temporarily unresolved. This is metastability.
+
+<div role="img" aria-label="Data stable for setup, then Sampling edge, then Data stable for hold, then Valid output after propagation" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Data stable for setup</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Sampling edge</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Data stable for hold</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Valid output after propagation</span></div>
+
+#### 1. Build a timing window
+Suppose the clock edge arrives at 10 ns, setup is 2 ns and hold is 1 ns. Data must be stable from 8 ns through 11 ns. A change at 9 ns violates setup. A change at 10.5 ns violates hold. Neither violation guarantees a visible failure on every cycle.
+
+#### 2. Cross a clock boundary
+An asynchronous button can change arbitrarily close to a sampling edge. For a persistent single-bit level, two flip-flops in the destination clock domain give the first stage time to resolve before the second samples it. Use the second output and avoid logic between the stages.
+
+#### 3. Recognize the limits
+A synchronizer reduces failure probability but can miss a narrow pulse. Use a pulse stretcher, toggle or handshake when every event matters. For a data word, independently synchronizing each bit can mix old and new values. Use a handshake with stable data or an asynchronous FIFO.
