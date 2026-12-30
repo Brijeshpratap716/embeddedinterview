@@ -296,7 +296,7 @@
   });
   // Bias recognition toward technical vocabulary without changing typed answers,
   // supplying missing concepts, or correcting a candidate's technical reasoning.
-  const technicalTerms = ("volatile|storage classes|structure padding|memory alignment|structure packing|thread|interrupt|interrupt handler|mutex|semaphore|spinlock|context switch|stack|heap|register|pointer|dereference|endianness|bitwise|atomicity|race condition|deadlock|cache coherency|cache coherence|cache line|memory barrier|DMA|MMIO|IOMMU|MMU|TLB|ISR|IRQ|RTOS|UART|SPI|I2C|GPIO|PWM|ADC|DAC|BSS|BSP|ARM|Cortex-M|Cortex-A|NVIC|EL0|EL1|EL2|EL3|Linux kernel|device driver|Device Tree|ioctl|syscall|scheduler|preemption|priority inversion|watchdog|bootloader|U-Boot|QEMU|KVM|DRM|KMS|PCIe|firmware|bare metal|microcontroller|FreeRTOS|Zephyr|ring buffer|linked list|segmentation fault|page fault|virtual memory|physical address|register map|static|extern|malloc|calloc|realloc|memcpy|memset").split("|");
+  const technicalTerms = ("integer|uint32_t|int32_t|uint16_t|uint8_t|volatile|storage classes|structure padding|memory alignment|structure packing|thread|interrupt|interrupt handler|mutex|semaphore|spinlock|context switch|stack|heap|register|pointer|dereference|endianness|bitwise|atomicity|race condition|deadlock|cache coherency|cache coherence|cache line|memory barrier|DMA|MMIO|IOMMU|MMU|TLB|ISR|IRQ|RTOS|UART|SPI|I2C|GPIO|PWM|ADC|DAC|BSS|BSP|ARM|Cortex-M|Cortex-A|NVIC|EL0|EL1|EL2|EL3|Linux kernel|device driver|Device Tree|ioctl|syscall|scheduler|preemption|priority inversion|watchdog|bootloader|U-Boot|QEMU|KVM|DRM|KMS|PCIe|firmware|bare metal|microcontroller|FreeRTOS|Zephyr|ring buffer|linked list|segmentation fault|page fault|virtual memory|physical address|register map|static|extern|malloc|calloc|realloc|memcpy|memset").split("|");
   // Unambiguous spelling/spacing errors are safe to normalize in speech.
   const speechAliases = [
     [/\b(?:mut[\s-]+ex|mu[\s-]+tex|mute[\s-]+ex|cmutex|mutecks|mutecs)\b/gi,"mutex"],
@@ -323,6 +323,13 @@
   ];
   // Ambiguous everyday-English words require explicit surrounding evidence.
   const contextualAliases = [
+    [/\b(?:sem[ai]|sam[ai])[\s-]*(?:four|for|fore|4|phor|phore)(s?)\b/gi,"semaphore$1",/\b(?:sama4|sema4|mutex(?:es)?|semaphores?|spinlocks?|rtos|freertos|threads?|tasks?|binary|counting|signall?ing|synchroni[sz]\w*|critical section|priority inversion|deadlocks?|concurrency|isr|locks?|locking)\b/i],
+    [/\b(?:mew tex|myoo tex|mute eggs|mute axe|mutext)\b/gi,"mutex",/\b(?:mutex|semaphore|lock|critical section|thread|task|rtos|synchroni[sz]\w*)\b/i],
+    [/\b(?:in teger|in tejer|intejer|intiger|in t[ei] jer)\b/gi,"integer",/\b(?:integer|int|bits?|signed|unsigned|overflow|data type|variable|pointer|typecast)\b/i],
+    [/\b(?:u int|you int|uint)[ -]?(8|16|32|64)[ _-]?(?:t|tee)\b/gi,"uint$1_t",/\b(?:uint\w*|int|integer|bits?|unsigned|type|register|pointer|mask)\b/i],
+    [/\b(?:eye two see|eye square[d]? see|i square[d]? see)\b/gi,"I2C",/\b(?:i2c|spi|uart|bus|sda|scl|protocol|slave|sensor|serial)\b/i],
+    [/\b(?:free r toss|free r t o s|free rtos)\b/gi,"FreeRTOS",/\b(?:rtos|tasks?|scheduling|scheduler|semaphore|mutex|freertos)\b/i],
+    [/\b(?:you boot|u boot)\b/gi,"U-Boot",/\b(?:bootloader|u-boot|kernel|linux|spl|boot sequence)\b/i],
     [/\b(?:mute x|mu text)\b/gi,"mutex",/\b(?:mutex|semaphore|spinlock|lock|locking|critical section|synchroni[sz]ation)\b/i],
     [/\bnew text\b/gi,"mutex",/\b(?:mutex|semaphore|spinlock|lock|locking|critical section)\b/i,true],
     [/\b(?:wall a tile|volley tile|vola tell)\b/gi,"volatile",/\b(?:volatile|keyword|memory.mapped|compiler optimiz\w*|hardware register)\b/i],
@@ -344,6 +351,9 @@
     const candidates=alternatives.map(spelling).map(plain);
     for(const [pattern,term,hint,needsAlternate] of contextualAliases){
       if(!hint.test(context+" "+value))continue;
+      // A processor name is not a synchronization primitive.
+      if(term==="semaphore$1"&&/\b(?:atmel|microchip|sama[57]\w*|sam4\w*|chip|soc|processor|board|part number|microcontroller|mpu|mcu)\b/i.test(context+" "+value)
+         && !/\b(?:binary|counting)\s+(?:sam|sem)/i.test(value))continue;
       const corrected=value.replace(pattern,term);
       // Real English words such as "threat" or "stuck" may be intentional.
       // Only replace them when the speech engine independently offers the
@@ -351,6 +361,23 @@
       if(!needsAlternate||candidates.includes(plain(corrected)))value=corrected;
     }
     return value;
+  }
+  function speechText(raw){
+    return normalizeSpeech(raw,question+" "+$("answer").value.slice(-500));
+  }
+  function previewSentences(raw){
+    // Deltas can split words. Leave the unfinished tail for the next sentence or Stop.
+    const boundary=/[.!?]["'”)]*(?=\s|$)/g;
+    let end=0;
+    while(boundary.exec(raw))end=boundary.lastIndex;
+    if(!end)return;
+    const complete=raw.slice(0,end);
+    const preview=$("preview");
+    const text=speechText(complete.trim());
+    if(preview.textContent===text)return;
+    preview.textContent=text;
+    preview.hidden=!text;
+    preview.scrollTop=preview.scrollHeight;
   }
   function technicalTranscript(result){
     const context=question+" "+$("answer").value.slice(-500);
@@ -392,7 +419,7 @@
       clearPreview();
       $("stop").disabled=true;micState(false);controls();
       if(retry&&!stopping&&!busy&&!ended){startRecognition(false);return;}
-      if(partial)append(partial);
+      if(partial)append(speechText(partial));
       if(error&&aiAudio&&!["not-allowed","audio-capture","no-speech"].includes(error)){
         $("input-mode").value="ai";
         sayStatus("Live text unavailable. Select Speak answer again for AI transcription after Stop, or type.");
@@ -540,14 +567,14 @@
     return stream;
   }
   $("input-mode").addEventListener("change",()=>sayStatus({
-    live:"OpenAI transcribes while you speak. Tap Speak answer to start.",
+    live:"Live AI waits for sentence context. Tap Speak answer to start.",
     ai:"Audio goes to OpenAI after Stop. Tap Speak answer to start.",
     browser:"Your browser’s speech service handles recognition."
   }[$("input-mode").value]));
 
   function appendTranscript(text){
     const field=$("answer");
-    const combined=(field.value+" "+text).trim();
+    const combined=(field.value+" "+speechText(text)).trim();
     field.value=combined.slice(0,6000);
     field.scrollTop=field.scrollHeight;
     sayStatus(combined.length>6000?"Transcript trimmed to 6,000 characters. Check before submitting."
@@ -594,10 +621,7 @@
         if(c.sending)ws.send("stop");
       }else if(msg.type==="delta"){
         c.draft=(c.draft+msg.text).slice(0,6000);
-        const preview=$("preview");
-        preview.textContent=c.draft;
-        preview.hidden=false;
-        preview.scrollTop=preview.scrollHeight;
+        previewSentences(c.draft);
       }else if(msg.type==="final"){
         const text=msg.text.trim()||c.draft.trim();
         cancelCapture();
@@ -721,7 +745,7 @@
         if(!c.stopping){
           $("mic-state").textContent="Recording "+clock(Math.floor(c.samples/c.rate));
           if(c.samples>=c.rate*3&&!c.audible)sayStatus(micError("no-speech"));
-          else if(c.audible)sayStatus(c.live?(c.ready?"Live transcription on. Stop when finished.":"Recording while live text connects…"):"Sound detected. Stop listening to transcribe (2 min max).");
+          else if(c.audible)sayStatus(c.live?(c.ready?"Listening. Complete sentences appear here. Stop to finish.":"Recording while live text connects…"):"Sound detected. Stop listening to transcribe (2 min max).");
         }
         if(c.samples>=c.rate*120)stopRecording();
       };

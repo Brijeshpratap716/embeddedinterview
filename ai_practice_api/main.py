@@ -874,15 +874,32 @@ SPEECH_TERMS = (
 )
 
 
+# Include likely answer terms even if the question only names the broader topic.
+SPEECH_TOPICS = (
+    (r"\b(?:rtos|freertos|tasks?|threads?|locks?|semaphores?|mutex(?:es)?|spinlocks?|synchroni[sz]\w*|concurrency|deadlocks?|isr|priority inversion)\b",
+     ("semaphore", "mutex", "spinlock", "binary semaphore", "counting semaphore",
+      "priority inheritance", "priority inversion", "deadlock", "race condition", "critical section", "context switch")),
+    (r"\b(?:integer\w*|int|uint\w*|signed|unsigned|overflow|bits?|bitwise|bytes?|endianness|pointers?|types?)\b",
+     ("integer", "uint32_t", "int32_t", "uint16_t", "uint8_t", "signed", "unsigned", "bitwise", "endianness", "pointer")),
+    (r"\b(?:uart|spi|i2c|i²c|gpio|protocols?|serial|can bus|peripherals?)\b",
+     ("UART", "SPI", "I2C", "GPIO", "CAN bus", "baud rate", "SDA", "SCL", "MOSI", "MISO", "DMA")),
+    (r"\b(?:memory|cache|dma|mmu|iommu|tlb|address\w*|paging|virtuali[sz]ation|qemu)\b",
+     ("MMU", "IOMMU", "SMMU", "TLB", "DMA", "MMIO", "cache coherency", "QEMU", "KVM", "page table")),
+    (r"\b(?:interrupts?|isr|irq|drivers?|kernel|linux|bootloader|u-boot)\b",
+     ("ISR", "IRQ", "NVIC", "GIC", "Linux kernel", "IOCTL", "device tree", "U-Boot", "GPIO", "interrupt handler")),
+)
+
+
 def speech_hints(session):
     # Prioritize terms from the current question without forwarding resume text.
     question = session["history"][-1].get("question", "").casefold()
     preferred = [word for word in SPEECH_TERMS if re.search(
         r"(?<!\w)" + re.escape(word.casefold()) + r"(?!\w)", question)]
+    related = [term for pattern, terms in SPEECH_TOPICS if re.search(pattern, question) for term in terms]
     return {"languages": ["en"], "prompt": ("English embedded systems interview on C, firmware, RTOS and Linux drivers. "
             "Topics may include mutex, semaphore, spinlock, integer types, volatile, ISR, IRQ, DMA, "
             "MMU, IOMMU, IOCTL, UART, SPI, I2C, Cortex-A and context switching."),
-            "keywords": list(dict.fromkeys(preferred + list(SPEECH_TERMS)))[:32]}
+            "keywords": list(dict.fromkeys(preferred + related + list(SPEECH_TERMS)))[:32]}
 
 
 def check_speech(session):
@@ -897,7 +914,7 @@ def check_speech(session):
 async def live_turn(socket, upstream, session, token):
     turn = session["history"][-1]
     config = {"format": {"type": "audio/pcm", "rate": LIVE_RATE}, "turn_detection": None,
-              "transcription": {"model": LIVE_MODEL, "delay": "low", **speech_hints(session)}}
+              "transcription": {"model": LIVE_MODEL, "delay": "high", **speech_hints(session)}}
     await upstream.send(json.dumps({"type": "session.update", "session": {
         "type": "transcription", "audio": {"input": config}}}))
     async with asyncio.timeout(8):

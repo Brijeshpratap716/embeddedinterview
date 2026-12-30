@@ -21,6 +21,7 @@ class Upstream:
         m=json.loads(msg)
         if m['type']=='session.update':
             t=m['session']['audio']['input']['transcription']
+            assert t['delay']=='high'
             assert t['model']=='gpt-live-transcribe' and 'mutex' in t['keywords'] and 'integer' in t['keywords']
             await self.events.put(dict(type='session.updated'))
         elif m['type']=='input_audio_buffer.append':
@@ -32,6 +33,15 @@ class Upstream:
     async def recv(self):return json.dumps(await self.events.get())
 
 class InterviewSpeech(unittest.TestCase):
+    def test_question_vocabulary(self):
+        for question, target in [("How do tasks synchronize?", "counting semaphore"),
+                                 ("Describe integer overflow.", "uint16_t"),
+                                 ("Explain a serial bus.", "SCL"),
+                                 ("Explain virtual memory.", "page table")]:
+            hints = main.speech_hints({"history": [{"question": question}]})
+            self.assertIn(target, hints["keywords"])
+            self.assertLessEqual(len(hints["keywords"]), 32)
+
     def test_shared_budget(self):
         s = dict(ai_audio=True, busy=False, history=[{'question': 'What is a mutex?'}],
                  deadline=time.monotonic()+300, question_cap=10, duration=5)
