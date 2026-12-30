@@ -164,18 +164,18 @@ A 10 kΩ resistor and 100 nF capacitor give a 1 ms time constant and a cutoff ne
 A smaller cutoff reduces ripple but slows response. A low-resistance load also changes the output voltage, so consider a buffer. For a rapidly changing precision setpoint, compare DAC settling, drive capability and reference accuracy against the filtered PWM error budget.
 
 ### What is the difference between a crystal and an RC oscillator? {E}
-An RC oscillator derives frequency from resistance and capacitance; a crystal oscillator uses quartz mechanical resonance.
+An RC oscillator uses resistor-capacitor timing. A crystal oscillator uses a quartz resonator for a more stable frequency. A phase-locked loop (PLL) uses feedback to lock a controlled oscillator to a reference and synthesize a target clock.
 
-| RC | Crystal |
-|---|---|
-| Inexpensive, often internal | Generally higher accuracy |
-| Fast startup possible | Usually longer startup |
-| More temperature and voltage drift | Requires correct load network |
+<div role="img" aria-label="8 MHz crystal, then PLL multiplies by 12, then 96 MHz clock, then Divide by 2 for 48 MHz" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">8 MHz crystal</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">PLL multiplies by 12</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">96 MHz clock</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Divide by 2 for 48 MHz</span></div>
 
-#### Example
-An internal RC clock may be adequate for blinking an LED. An accurate RTC or a UART with a tight clock-error budget may require a calibrated oscillator or crystal.
+#### 1. Choose a reference
+An internal RC clock often starts quickly and requires no external parts. Its frequency can vary with voltage and temperature. A crystal generally offers tighter tolerance but needs suitable loading and startup time. At 100 ppm, an uncompensated clock can drift about 8.64 seconds per day.
 
-**Interview takeaway:** Choose by frequency tolerance, startup time, power and jitter. A PLL does not eliminate reference frequency error.
+#### 2. Follow the feedback loop
+A phase detector compares a divided feedback clock against a reference. The loop adjusts the oscillator until they track. The example shows the net multiplication. Actual input, oscillator and output divider limits depend on the chip. Multiplication preserves the reference’s fractional frequency error.
+
+#### 3. Handle startup failure
+Boot on an available clock, start the reference and wait with a timeout. Configure voltage scaling, flash wait states and bus dividers for the target speed before switching. Confirm PLL lock and clock selection. If UART output becomes garbled, check its actual peripheral clock and baud divisor.
 
 ### What is a MOSFET and how do you use one to switch a load? {M}
 A bipolar junction transistor (BJT) needs base current to stay on as a switch. A MOSFET uses gate-to-source voltage to control a channel. Its insulated gate draws little steady current but must be charged and discharged at each transition.
