@@ -371,3 +371,16 @@ An RC network slows short excursions. For example, 10 kΩ and 1 µF give a 10 ms
 
 #### 3. Filter in firmware
 Sample every millisecond. When the raw state changes, record the candidate state and time. After 10 ms without another observed change, update the accepted state only if it differs. Emit one press on the accepted HIGH-to-LOW transition and rearm on stable release. Use a timer instead of waiting inside the ISR.
+### What are active-high and active-low signals? Why are reset and chip select often active-low? {E}
+Active means the signal’s function is asserted. Active-high asserts at logic 1. Active-low asserts at logic 0. Names such as RESET_N, /RESET and CS# commonly indicate active-low polarity.
+
+<div role="img" aria-label="CS# idle HIGH, then Drive LOW, then Clock command and data, then Return HIGH" style="display:flex;align-items:center;flex-wrap:wrap;gap:.45em;margin:1em 0;font-weight:600"><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">CS# idle HIGH</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Drive LOW</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Clock command and data</span><span aria-hidden="true" style="font-size:1.3em">→</span><span style="padding:.4em .65em;border:1px solid #389b96;border-radius:8px;background:rgba(38,160,150,.09)">Return HIGH</span></div>
+
+#### 1. Trace reset
+A supervisor can pull RESET_N LOW until power is valid, then release the line so a pull-up raises it. Multiple compatible open-drain sources can share that line. Any one of them can keep the device in reset. Check minimum pulse width and recovery time before accessing the device.
+
+#### 2. Trace chip select
+A pull-up can keep an SPI peripheral deselected while the MCU boots with its pins undriven. Once firmware takes over, it drives CS# LOW before the first clock and holds it through the required transfer. Some devices latch the command on the rising edge.
+
+#### 3. Avoid double inversion
+Check whether a GPIO API accepts a logical asserted value or a physical pin level. With active-low metadata, logical 1 may already drive the pin LOW. Confirm polarity at the device pin with a scope, especially when a transistor or inverter sits in the path.
