@@ -112,7 +112,7 @@ def main():
     assert 'id="more-common-questions"' in bank
     assert "interview preparation" in pages[DOMAIN + "/"].h1[0].lower()
     coding = (ROOT / "problems/index.html").read_text()
-    assert 'id="coding-starter-challenges"' in coding
+    assert 'id="coding-starter-challenges"' not in coding
     for slug in ("count-set-bits", "swap-nibbles-endian", "register-field", "reverse-bits-32"):
         assert f'href="{slug}/"' in coding
     for topic in ("embedded-linux", "rtos", "linux-device-drivers"):

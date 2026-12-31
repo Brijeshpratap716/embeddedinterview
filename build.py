@@ -793,28 +793,6 @@ def ai_practice_origin():
         return html.escape(json.load(f).get("api", ""), quote=True)
 
 
-def coding_starter_challenges(problems):
-    # Keep the links tied to the real coding bank; the exercises have tested
-    # solutions and interactive dry runs already, so do not create duplicate pages.
-    recommendations = [
-        ("count-set-bits", "Clear the lowest set bit without scanning every bit."),
-        ("swap-nibbles-endian", "Reverse byte order and explain why host endianness matters."),
-        ("register-field", "Extract or replace selected register bits without corrupting other fields."),
-        ("reverse-bits-32", "Reverse a fixed-width bit pattern and reason about unsigned shifts."),
-    ]
-    by_slug = {p["slug"]: p for p in problems}
-    cards = "".join(
-        f'<li><a href="{url(slug + "/")}">{html.escape(by_slug[slug]["title"])}</a> — {html.escape(description)}</li>'
-        for slug, description in recommendations if slug in by_slug
-    )
-    if not cards:
-        return ""
-    return ('<section class="prose seo-intro" id="coding-starter-challenges">'
-            '<h2>Start with these embedded coding interview questions</h2>'
-            '<p>Each challenge tests a different low-level C/C++ skill. Try the problem before reading the solution.</p>'
-            f'<ul>{cards}</ul></section>')
-
-
 def build_problems(problems):
     ai_api = ai_practice_origin()
     with open(os.path.join(CONTENT, "solution_guides.json"), encoding="utf-8") as guide_file:
@@ -850,11 +828,9 @@ def build_problems(problems):
         for c in cats
     )
     priority_opts = "".join(f'<option value="{rank}">{"★" * rank} — {PRIORITY_LABEL[rank]} ({sum(int(p["priority"]) == rank for p in problems)})</option>' for rank in (3, 2, 1))
-    starter_challenges = coding_starter_challenges(problems)
     body = f"""
 <section class="wrap pagehead practice-head"><div class="practice-hero"><div><p class="practice-kicker">EMBEDDED INTERVIEW / PRACTICE</p><h1>Embedded C and C++ Coding Interview Questions</h1><p class="lead">Build real embedded engineering skills, one problem at a time. Practice bit manipulation, memory, drivers, buffers, algorithms and RTOS patterns in an interactive C/C++ workspace.</p><a class="btn" id="continuePractice" href="{url(problems[0]['slug'] + '/')}">Start practicing →</a></div><aside class="practice-progress"><span>Your progress</span><strong id="practiceSolved">0 / {len(problems)}</strong><progress id="practiceProgress" max="{len(problems)}" value="0"></progress><div class="practice-levels"><span class="level-e">Easy · <b id="practiceE">0</b> / {sum(p['difficulty'] == 'E' for p in problems)}</span><span class="level-m">Medium · <b id="practiceM">0</b> / {sum(p['difficulty'] == 'M' for p in problems)}</span><span class="level-h">Hard · <b id="practiceH">0</b> / {sum(p['difficulty'] == 'H' for p in problems)}</span></div><small>Sign in to sync progress across devices.</small></aside></div>
 <p>Practise embedded C interview coding questions with tested C and C++ solutions, step-by-step explanations and interactive animated dry runs. For theory rounds, use the <a href="../{url('topics/embedded-c/')}">Embedded C interview questions and answers</a> or the <a href="../{url('questions/')}">embedded systems interview question bank</a>.</p>
-{starter_challenges}
 <div class="practice-list-title"><h2>Problems by topic</h2><span>{len(cats)} topics · {len(problems)} questions · C &amp; C++</span></div>
 <p class="practice-priority-help"><span class="problem-stars" aria-hidden="true">★★★</span> Most important · <span class="problem-stars" aria-hidden="true">★★</span> Important · <span class="problem-stars" aria-hidden="true">★</span> Lower priority. Ratings are recommended interview preparation priorities, not measured company question frequency. Difficulty is separate.</p>
 <div class="filters bank practice-filters"><input id="bankQ" type="search" aria-label="Search coding problems" placeholder="Filter problems…"><select id="bankT" aria-label="Filter by topic"><option value="">All topics</option>{opts}</select>
