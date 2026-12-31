@@ -273,11 +273,11 @@
     sayStatus(f ? "Reading your resume and preparing questions…" : "Preparing your first question…");
     try{
       const encoded=f ? await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(f);}) : "";
-      const result=await post("/interview/start",{domain:selected,ai_audio:canRecord&&!$("browser-only").checked,practice_id:account?"":guestPracticeId(),experience:$("experience")?.value || "auto",company:company.value,resume:encoded,filename:f ? f.name : "",role:$("role").value,jd:$("jd").value,duration:Number($("duration").value),invite:$("invite").value,consent:$("consent").checked},account);
+      const result=await post("/interview/start",{domain:selected,ai_audio:canRecord,practice_id:account?"":guestPracticeId(),experience:$("experience")?.value || "auto",company:company.value,resume:encoded,filename:f ? f.name : "",role:$("role").value,jd:$("jd").value,duration:Number($("duration").value),invite:$("invite").value,consent:$("consent").checked},account);
       $("active-domain").textContent=[$("role").value,topic].filter(Boolean).join(" · ");
       $("report-domain").textContent=topic;
       codingRound=result.coding_round??["mixed","embedded-c","coding"].includes(selected);
-      aiAudio=canRecord&&result.ai_audio===true&&!$("browser-only").checked;
+      aiAudio=canRecord&&result.ai_audio===true;
       liveAudio=aiAudio&&result.live_audio===true&&!!window.WebSocket;
       const mode=$("input-mode");
       mode.querySelector('[value="ai"]').disabled=!aiAudio;
@@ -508,10 +508,6 @@
   const canRecord=!!(AudioInput && window.AudioWorkletNode && navigator.mediaDevices?.getUserMedia);
   const workletURL=new URL("interview-pcm.js",document.currentScript.src);
   let aiAudio=false, liveAudio=false, capture=null;
-  if(!canRecord||!Speech){
-    $("browser-option").hidden=true;
-    $("browser-only").checked=false;
-  }
   if(!canRecord)$("audio-help").textContent=Speech
     ?"AI audio is unavailable here. Use browser recognition or type your answer."
     :"Voice input is unavailable here. You can still type your answers.";
