@@ -1,0 +1,52 @@
+<svg width="275pt" height="234pt"
+ viewBox="0.00 0.00 275.04 234.04" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(11.52 222.52)">
+<title>Guest Virtual Address – VA</title>
+<polygon fill="#f6f9fd" stroke="transparent" points="-11.52,11.52 -11.52,-222.52 263.52,-222.52 263.52,11.52 -11.52,11.52"/>
+<g id="node1" class="node">
+<title>0</title>
+<path fill="#dceafd" stroke="#54899b" d="M213,-211C213,-211 39,-211 39,-211 34.5,-211 30,-206.5 30,-202 30,-202 30,-193 30,-193 30,-188.5 34.5,-184 39,-184 39,-184 213,-184 213,-184 217.5,-184 222,-188.5 222,-193 222,-193 222,-202 222,-202 222,-206.5 217.5,-211 213,-211"/>
+<text text-anchor="middle" x="126" y="-194.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Guest Virtual Address – VA</text>
+</g>
+<g id="node2" class="node">
+<title>1</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M189,-165C189,-165 63,-165 63,-165 58.5,-165 54,-160.5 54,-156 54,-156 54,-147 54,-147 54,-142.5 58.5,-138 63,-138 63,-138 189,-138 189,-138 193.5,-138 198,-142.5 198,-147 198,-147 198,-156 198,-156 198,-160.5 193.5,-165 189,-165"/>
+<text text-anchor="middle" x="126" y="-148.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Stage 1 Translation</text>
+</g>
+<g id="edge1" class="edge">
+<title>0&#45;&gt;1</title>
+<path fill="none" stroke="#306080" d="M126,-183.54C126,-179.83 126,-175.72 126,-171.73"/>
+<polygon fill="#306080" stroke="#306080" points="128.28,-171.72 126,-165.22 123.73,-171.72 128.28,-171.72"/>
+</g>
+<g id="node3" class="node">
+<title>2</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M243,-119C243,-119 9,-119 9,-119 4.5,-119 0,-114.5 0,-110 0,-110 0,-101 0,-101 0,-96.5 4.5,-92 9,-92 9,-92 243,-92 243,-92 247.5,-92 252,-96.5 252,-101 252,-101 252,-110 252,-110 252,-114.5 247.5,-119 243,-119"/>
+<text text-anchor="middle" x="126" y="-102.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Intermediate Physical Address – IPA</text>
+</g>
+<g id="edge2" class="edge">
+<title>1&#45;&gt;2</title>
+<path fill="none" stroke="#306080" d="M126,-137.54C126,-133.83 126,-129.72 126,-125.73"/>
+<polygon fill="#306080" stroke="#306080" points="128.28,-125.72 126,-119.22 123.73,-125.72 128.28,-125.72"/>
+</g>
+<g id="node4" class="node">
+<title>3</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M189,-73C189,-73 63,-73 63,-73 58.5,-73 54,-68.5 54,-64 54,-64 54,-55 54,-55 54,-50.5 58.5,-46 63,-46 63,-46 189,-46 189,-46 193.5,-46 198,-50.5 198,-55 198,-55 198,-64 198,-64 198,-68.5 193.5,-73 189,-73"/>
+<text text-anchor="middle" x="126" y="-56.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Stage 2 Translation</text>
+</g>
+<g id="edge3" class="edge">
+<title>2&#45;&gt;3</title>
+<path fill="none" stroke="#306080" d="M126,-91.54C126,-87.83 126,-83.72 126,-79.73"/>
+<polygon fill="#306080" stroke="#306080" points="128.28,-79.72 126,-73.22 123.73,-79.72 128.28,-79.72"/>
+</g>
+<g id="node5" class="node">
+<title>4</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M213.5,-27C213.5,-27 38.5,-27 38.5,-27 34,-27 29.5,-22.5 29.5,-18 29.5,-18 29.5,-9 29.5,-9 29.5,-4.5 34,0 38.5,0 38.5,0 213.5,0 213.5,0 218,0 222.5,-4.5 222.5,-9 222.5,-9 222.5,-18 222.5,-18 222.5,-22.5 218,-27 213.5,-27"/>
+<text text-anchor="middle" x="126" y="-10.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Host Physical Address – PA</text>
+</g>
+<g id="edge4" class="edge">
+<title>3&#45;&gt;4</title>
+<path fill="none" stroke="#306080" d="M126,-45.54C126,-41.83 126,-37.72 126,-33.73"/>
+<polygon fill="#306080" stroke="#306080" points="128.28,-33.72 126,-27.22 123.73,-33.72 128.28,-33.72"/>
+</g>
+</g>
+</svg>

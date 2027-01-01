@@ -1,0 +1,134 @@
+<svg width="470pt" height="560pt"
+ viewBox="0.00 0.00 469.54 560.04" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(11.52 548.52)">
+<title>No UART Output</title>
+<polygon fill="#f6f9fd" stroke="transparent" points="-11.52,11.52 -11.52,-548.52 458.02,-548.52 458.02,11.52 -11.52,11.52"/>
+<g id="node1" class="node">
+<title>0</title>
+<path fill="#dceafd" stroke="#54899b" d="M152.5,-537C152.5,-537 45.5,-537 45.5,-537 41,-537 36.5,-532.5 36.5,-528 36.5,-528 36.5,-519 36.5,-519 36.5,-514.5 41,-510 45.5,-510 45.5,-510 152.5,-510 152.5,-510 157,-510 161.5,-514.5 161.5,-519 161.5,-519 161.5,-528 161.5,-528 161.5,-532.5 157,-537 152.5,-537"/>
+<text text-anchor="middle" x="99" y="-520.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">No UART Output</text>
+</g>
+<g id="node2" class="node">
+<title>1</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M160.5,-489C160.5,-489 37.5,-489 37.5,-489 31.5,-489 25.5,-483 25.5,-477 25.5,-477 25.5,-465 25.5,-465 25.5,-459 31.5,-453 37.5,-453 37.5,-453 160.5,-453 160.5,-453 166.5,-453 172.5,-459 172.5,-465 172.5,-465 172.5,-477 172.5,-477 172.5,-483 166.5,-489 160.5,-489"/>
+<text text-anchor="middle" x="99" y="-474.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Check Power, Reset</text>
+<text text-anchor="middle" x="99" y="-460.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">and Connections</text>
+</g>
+<g id="edge1" class="edge">
+<title>0&#45;&gt;1</title>
+<path fill="none" stroke="#306080" d="M99,-509.76C99,-505.59 99,-500.83 99,-496.11"/>
+<polygon fill="#306080" stroke="#306080" points="101.28,-495.82 99,-489.32 96.73,-495.82 101.28,-495.82"/>
+</g>
+<g id="node3" class="node">
+<title>2</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M148,-432C148,-432 50,-432 50,-432 45.5,-432 41,-427.5 41,-423 41,-423 41,-414 41,-414 41,-409.5 45.5,-405 50,-405 50,-405 148,-405 148,-405 152.5,-405 157,-409.5 157,-414 157,-414 157,-423 157,-423 157,-427.5 152.5,-432 148,-432"/>
+<text text-anchor="middle" x="99" y="-415.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Probe UART TX</text>
+</g>
+<g id="edge2" class="edge">
+<title>1&#45;&gt;2</title>
+<path fill="none" stroke="#306080" d="M99,-452.9C99,-448.37 99,-443.44 99,-438.79"/>
+<polygon fill="#306080" stroke="#306080" points="101.28,-438.77 99,-432.27 96.73,-438.77 101.28,-438.77"/>
+</g>
+<g id="node4" class="node">
+<title>3</title>
+<path fill="#ffe8ba" stroke="#54899b" d="M149,-384C149,-384 49,-384 49,-384 44.5,-384 40,-379.5 40,-375 40,-375 40,-366 40,-366 40,-361.5 44.5,-357 49,-357 49,-357 149,-357 149,-357 153.5,-357 158,-361.5 158,-366 158,-366 158,-375 158,-375 158,-379.5 153.5,-384 149,-384"/>
+<text text-anchor="middle" x="99" y="-367.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Signal Present?</text>
+</g>
+<g id="edge3" class="edge">
+<title>2&#45;&gt;3</title>
+<path fill="none" stroke="#306080" d="M99,-404.93C99,-400.57 99,-395.57 99,-390.8"/>
+<polygon fill="#306080" stroke="#306080" points="101.28,-390.55 99,-384.05 96.73,-390.55 101.28,-390.55"/>
+</g>
+<g id="node5" class="node">
+<title>4</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M148,-324C148,-324 12,-324 12,-324 6,-324 0,-318 0,-312 0,-312 0,-300 0,-300 0,-294 6,-288 12,-288 12,-288 148,-288 148,-288 154,-288 160,-294 160,-300 160,-300 160,-312 160,-312 160,-318 154,-324 148,-324"/>
+<text text-anchor="middle" x="80" y="-309.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Check Baud Rate and</text>
+<text text-anchor="middle" x="80" y="-295.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Adapter</text>
+</g>
+<g id="edge4" class="edge">
+<title>3&#45;&gt;4</title>
+<path fill="none" stroke="#306080" d="M95.16,-356.85C92.85,-349.27 89.85,-339.4 87.13,-330.45"/>
+<polygon fill="#306080" stroke="#306080" points="89.27,-329.69 85.21,-324.13 84.92,-331.01 89.27,-329.69"/>
+<text text-anchor="middle" x="102" y="-337.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">Yes</text>
+</g>
+<g id="node6" class="node">
+<title>5</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M275,-324C275,-324 185,-324 185,-324 179,-324 173,-318 173,-312 173,-312 173,-300 173,-300 173,-294 179,-288 185,-288 185,-288 275,-288 275,-288 281,-288 287,-294 287,-300 287,-300 287,-312 287,-312 287,-318 281,-324 275,-324"/>
+<text text-anchor="middle" x="230" y="-309.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Connect JTAG /</text>
+<text text-anchor="middle" x="230" y="-295.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Trace32</text>
+</g>
+<g id="edge5" class="edge">
+<title>3&#45;&gt;5</title>
+<path fill="none" stroke="#306080" d="M125.51,-356.85C143.47,-348.28 167.59,-336.78 188.13,-326.98"/>
+<polygon fill="#306080" stroke="#306080" points="189.21,-328.98 194.1,-324.13 187.25,-324.88 189.21,-328.98"/>
+<text text-anchor="middle" x="181.5" y="-337.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">No</text>
+</g>
+<g id="node7" class="node">
+<title>6</title>
+<path fill="#ffe8ba" stroke="#54899b" d="M280.5,-267C280.5,-267 179.5,-267 179.5,-267 175,-267 170.5,-262.5 170.5,-258 170.5,-258 170.5,-249 170.5,-249 170.5,-244.5 175,-240 179.5,-240 179.5,-240 280.5,-240 280.5,-240 285,-240 289.5,-244.5 289.5,-249 289.5,-249 289.5,-258 289.5,-258 289.5,-262.5 285,-267 280.5,-267"/>
+<text text-anchor="middle" x="230" y="-250.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">CPU Executing?</text>
+</g>
+<g id="edge6" class="edge">
+<title>5&#45;&gt;6</title>
+<path fill="none" stroke="#306080" d="M230,-287.9C230,-283.37 230,-278.44 230,-273.79"/>
+<polygon fill="#306080" stroke="#306080" points="232.28,-273.77 230,-267.27 227.73,-273.77 232.28,-273.77"/>
+</g>
+<g id="node8" class="node">
+<title>7</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M274,-207C274,-207 152,-207 152,-207 146,-207 140,-201 140,-195 140,-195 140,-183 140,-183 140,-177 146,-171 152,-171 152,-171 274,-171 274,-171 280,-171 286,-177 286,-183 286,-183 286,-195 286,-195 286,-201 280,-207 274,-207"/>
+<text text-anchor="middle" x="213" y="-192.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Check Power, Clock</text>
+<text text-anchor="middle" x="213" y="-178.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">and Reset</text>
+</g>
+<g id="edge7" class="edge">
+<title>6&#45;&gt;7</title>
+<path fill="none" stroke="#306080" d="M226.56,-239.85C224.5,-232.27 221.81,-222.4 219.38,-213.45"/>
+<polygon fill="#306080" stroke="#306080" points="221.56,-212.81 217.66,-207.13 217.17,-214 221.56,-212.81"/>
+<text text-anchor="middle" x="232.5" y="-220.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">No</text>
+</g>
+<g id="node9" class="node">
+<title>8</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M434.5,-207C434.5,-207 311.5,-207 311.5,-207 305.5,-207 299.5,-201 299.5,-195 299.5,-195 299.5,-183 299.5,-183 299.5,-177 305.5,-171 311.5,-171 311.5,-171 434.5,-171 434.5,-171 440.5,-171 446.5,-177 446.5,-183 446.5,-183 446.5,-195 446.5,-195 446.5,-201 440.5,-207 434.5,-207"/>
+<text text-anchor="middle" x="373" y="-192.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Inspect PC and</text>
+<text text-anchor="middle" x="373" y="-178.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Exception Registers</text>
+</g>
+<g id="edge8" class="edge">
+<title>6&#45;&gt;8</title>
+<path fill="none" stroke="#306080" d="M258.94,-239.85C278.71,-231.21 305.3,-219.59 327.84,-209.74"/>
+<polygon fill="#306080" stroke="#306080" points="329.03,-211.7 334.08,-207.01 327.21,-207.53 329.03,-211.7"/>
+<text text-anchor="middle" x="320" y="-220.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">Yes</text>
+</g>
+<g id="node10" class="node">
+<title>9</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M429.5,-150C429.5,-150 316.5,-150 316.5,-150 310.5,-150 304.5,-144 304.5,-138 304.5,-138 304.5,-126 304.5,-126 304.5,-120 310.5,-114 316.5,-114 316.5,-114 429.5,-114 429.5,-114 435.5,-114 441.5,-120 441.5,-126 441.5,-126 441.5,-138 441.5,-138 441.5,-144 435.5,-150 429.5,-150"/>
+<text text-anchor="middle" x="373" y="-135.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Check UART Clock</text>
+<text text-anchor="middle" x="373" y="-121.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">and Pinmux</text>
+</g>
+<g id="edge9" class="edge">
+<title>8&#45;&gt;9</title>
+<path fill="none" stroke="#306080" d="M373,-170.9C373,-166.49 373,-161.67 373,-156.98"/>
+<polygon fill="#306080" stroke="#306080" points="375.28,-156.78 373,-150.28 370.73,-156.78 375.28,-156.78"/>
+</g>
+<g id="node11" class="node">
+<title>10</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M434,-93C434,-93 312,-93 312,-93 306,-93 300,-87 300,-81 300,-81 300,-69 300,-69 300,-63 306,-57 312,-57 312,-57 434,-57 434,-57 440,-57 446,-63 446,-69 446,-69 446,-81 446,-81 446,-87 440,-93 434,-93"/>
+<text text-anchor="middle" x="373" y="-78.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Enable Early Debug</text>
+<text text-anchor="middle" x="373" y="-64.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">UART</text>
+</g>
+<g id="edge10" class="edge">
+<title>9&#45;&gt;10</title>
+<path fill="none" stroke="#306080" d="M373,-113.9C373,-109.49 373,-104.67 373,-99.98"/>
+<polygon fill="#306080" stroke="#306080" points="375.28,-99.78 373,-93.28 370.73,-99.78 375.28,-99.78"/>
+</g>
+<g id="node12" class="node">
+<title>11</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M414.5,-36C414.5,-36 331.5,-36 331.5,-36 325.5,-36 319.5,-30 319.5,-24 319.5,-24 319.5,-12 319.5,-12 319.5,-6 325.5,0 331.5,0 331.5,0 414.5,0 414.5,0 420.5,0 426.5,-6 426.5,-12 426.5,-12 426.5,-24 426.5,-24 426.5,-30 420.5,-36 414.5,-36"/>
+<text text-anchor="middle" x="373" y="-21.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">GPIO or SRAM</text>
+<text text-anchor="middle" x="373" y="-7.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Markers</text>
+</g>
+<g id="edge11" class="edge">
+<title>10&#45;&gt;11</title>
+<path fill="none" stroke="#306080" d="M373,-56.9C373,-52.49 373,-47.67 373,-42.98"/>
+<polygon fill="#306080" stroke="#306080" points="375.28,-42.78 373,-36.28 370.73,-42.78 375.28,-42.78"/>
+</g>
+</g>
+</svg>

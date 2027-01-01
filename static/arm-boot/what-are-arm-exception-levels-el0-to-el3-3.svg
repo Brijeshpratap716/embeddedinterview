@@ -1,0 +1,56 @@
+<svg width="206pt" height="290pt"
+ viewBox="0.00 0.00 206.04 290.04" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(11.52 278.52)">
+<title>Linux EL1</title>
+<polygon fill="#f6f9fd" stroke="transparent" points="-11.52,11.52 -11.52,-278.52 194.52,-278.52 194.52,11.52 -11.52,11.52"/>
+<g id="node1" class="node">
+<title>0</title>
+<path fill="#dceafd" stroke="#54899b" d="M83,-267C83,-267 21,-267 21,-267 16.5,-267 12,-262.5 12,-258 12,-258 12,-249 12,-249 12,-244.5 16.5,-240 21,-240 21,-240 83,-240 83,-240 87.5,-240 92,-244.5 92,-249 92,-249 92,-258 92,-258 92,-262.5 87.5,-267 83,-267"/>
+<text text-anchor="middle" x="52" y="-250.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Linux EL1</text>
+</g>
+<g id="node2" class="node">
+<title>1</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M80,-207C80,-207 24,-207 24,-207 19.5,-207 15,-202.5 15,-198 15,-198 15,-189 15,-189 15,-184.5 19.5,-180 24,-180 24,-180 80,-180 80,-180 84.5,-180 89,-184.5 89,-189 89,-189 89,-198 89,-198 89,-202.5 84.5,-207 80,-207"/>
+<text text-anchor="middle" x="52" y="-190.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">TF&#45;A EL3</text>
+</g>
+<g id="edge1" class="edge">
+<title>0&#45;&gt;1</title>
+<path fill="none" stroke="#306080" d="M52,-239.91C52,-232.24 52,-222.27 52,-213.64"/>
+<polygon fill="#306080" stroke="#306080" points="54.28,-213.56 52,-207.06 49.73,-213.56 54.28,-213.56"/>
+<text text-anchor="middle" x="65.5" y="-220.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">SMC</text>
+</g>
+<g id="node3" class="node">
+<title>2</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M95,-147C95,-147 9,-147 9,-147 4.5,-147 0,-142.5 0,-138 0,-138 0,-129 0,-129 0,-124.5 4.5,-120 9,-120 9,-120 95,-120 95,-120 99.5,-120 104,-124.5 104,-129 104,-129 104,-138 104,-138 104,-142.5 99.5,-147 95,-147"/>
+<text text-anchor="middle" x="52" y="-130.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">OP&#45;TEE S&#45;EL1</text>
+</g>
+<g id="edge2" class="edge">
+<title>1&#45;&gt;2</title>
+<path fill="none" stroke="#306080" d="M52,-179.91C52,-172.24 52,-162.27 52,-153.64"/>
+<polygon fill="#306080" stroke="#306080" points="54.28,-153.56 52,-147.06 49.73,-153.56 54.28,-153.56"/>
+<text text-anchor="middle" x="116.5" y="-160.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">ERET to Secure world</text>
+</g>
+<g id="node4" class="node">
+<title>3</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M80,-87C80,-87 24,-87 24,-87 19.5,-87 15,-82.5 15,-78 15,-78 15,-69 15,-69 15,-64.5 19.5,-60 24,-60 24,-60 80,-60 80,-60 84.5,-60 89,-64.5 89,-69 89,-69 89,-78 89,-78 89,-82.5 84.5,-87 80,-87"/>
+<text text-anchor="middle" x="52" y="-70.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">TF&#45;A EL3</text>
+</g>
+<g id="edge3" class="edge">
+<title>2&#45;&gt;3</title>
+<path fill="none" stroke="#306080" d="M52,-119.91C52,-112.24 52,-102.27 52,-93.64"/>
+<polygon fill="#306080" stroke="#306080" points="54.28,-93.56 52,-87.06 49.73,-93.56 54.28,-93.56"/>
+<text text-anchor="middle" x="98" y="-100.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">SMC with result</text>
+</g>
+<g id="node5" class="node">
+<title>4</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M83,-27C83,-27 21,-27 21,-27 16.5,-27 12,-22.5 12,-18 12,-18 12,-9 12,-9 12,-4.5 16.5,0 21,0 21,0 83,0 83,0 87.5,0 92,-4.5 92,-9 92,-9 92,-18 92,-18 92,-22.5 87.5,-27 83,-27"/>
+<text text-anchor="middle" x="52" y="-10.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Linux EL1</text>
+</g>
+<g id="edge4" class="edge">
+<title>3&#45;&gt;4</title>
+<path fill="none" stroke="#306080" d="M52,-59.91C52,-52.24 52,-42.27 52,-33.64"/>
+<polygon fill="#306080" stroke="#306080" points="54.28,-33.56 52,-27.06 49.73,-33.56 54.28,-33.56"/>
+<text text-anchor="middle" x="117.5" y="-40.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">ERET to Normal world</text>
+</g>
+</g>
+</svg>

@@ -332,3 +332,182 @@ Track allocation growth over time; use sanitizers or Valgrind in userspace and k
 
 Inspect blocked stacks and lock ordering; use lockdep for kernel locking issues and KCSAN or ThreadSanitizer for supported race detection.
 
+### How do you debug a board when UART produces no output? {H}
+
+**Expert-level interview answer**
+
+When UART produces no output during board bring-up, my first objective is to determine whether the CPU is executing instructions and whether the UART peripheral is functioning correctly.
+
+I would debug it systematically in the following order.
+
+#### Step 1. Verify hardware connections
+
+- Check board power supply and voltage rails.
+- Verify UART TX and RX connections.
+- Ensure common ground between the board and USB-to-UART converter.
+- Verify UART voltage levels (1.8 V or 3.3 V).
+- Perform a USB-to-UART loopback test.
+- Check terminal configuration (typically `115200 8N1`, no flow control).
+
+#### Step 2. Check UART TX using an oscilloscope
+
+Probe the UART TX pin during power-on.
+
+|Observation|Possible issue|
+|---|---|
+|TX permanently HIGH|No transmission or UART not initialized|
+|TX permanently LOW|Pin configuration, reset or electrical issue|
+|Pulses visible but no output|Connection, adapter or terminal configuration|
+|Garbage characters|Incorrect baud rate or UART clock|
+|Repeated transmission pattern|Possible watchdog reset or boot loop|
+
+At 115200 baud, the expected bit duration is approximately **8.68 µs**.
+
+#### Step 3. Connect JTAG/Trace32
+
+If there is no UART activity, I would connect Trace32 and halt the CPU to inspect its execution state.
+
+```text
+SYStem.Mode Attach
+Break
+Register.view
+Data.List
+```
+
+Check the following registers.
+
+|Register|Purpose|
+|---|---|
+|`PC`|Current execution address|
+|`SP`|Stack initialization|
+|`X30`|Link register / return address|
+|`CurrentEL`|Current exception level|
+|`ESR_ELx`|Exception cause|
+|`FAR_ELx`|Faulting address, when valid|
+|`ELR_ELx`|Exception return address|
+|`VBAR_ELx`|Exception vector base address|
+
+Using the PC and ELF symbols, identify where execution is stuck.
+
+|PC location|Possible issue|
+|---|---|
+|Boot ROM|Boot device or image authentication failure|
+|SPL|Early initialization failure|
+|DDR initialization|DDR training failure|
+|Exception handler|Invalid memory access or instruction|
+|UART polling loop|Clock, reset or register configuration|
+|`relocate_code()`|DDR or relocation issue|
+
+#### Step 4. Verify UART hardware registers
+
+Using JTAG, inspect the memory-mapped peripheral registers.
+
+- UART clock enable.
+- Peripheral reset deassertion.
+- GPIO pin multiplexing.
+- Baud rate divisor.
+- UART transmitter enable.
+- FIFO status.
+- UART base address.
+- Peripheral access permissions.
+
+For example, simplified register initialization:
+
+```c
+void uart_init(void)
+{
+    enable_uart_clock();
+    deassert_uart_reset();
+    configure_uart_pinmux();
+    set_baudrate(115200);
+    enable_uart_tx();
+}
+```
+
+#### Step 5. Enable early UART in U-Boot
+
+Normal `printf()` may not work before console initialization.
+
+Enable U-Boot debug UART support.
+
+```text
+CONFIG_DEBUG_UART=y
+CONFIG_DEBUG_UART_BASE=<UART_BASE>
+CONFIG_DEBUG_UART_CLOCK=<UART_CLOCK>
+CONFIG_BAUDRATE=115200
+```
+
+Select the appropriate SoC-specific debug UART driver as well.
+
+```c
+#include <debug_uart.h>
+
+void board_init_f(ulong dummy)
+{
+    debug_uart_init();
+
+    printascii("Entered board_init_f\n");
+
+    printascii("Before DDR init\n");
+
+    ddr_init();
+
+    printascii("After DDR init\n");
+}
+```
+
+Debug UART allows early logging before the normal driver model and serial console are available.
+
+#### Step 6. Use GPIO toggling
+
+If UART and JTAG are unavailable, I would use an accessible GPIO pin and monitor it using an oscilloscope or logic analyzer.
+
+```c
+gpio_set_value(DEBUG_PIN, 1);
+
+ddr_init();
+
+gpio_set_value(DEBUG_PIN, 0);
+```
+
+Assuming GPIO initialization is complete, if the pin goes HIGH but never returns LOW, execution may be stuck inside `ddr_init()`.
+
+#### Step 7. Use SRAM-based debugging
+
+Another effective technique is storing execution markers in a reserved, accessible SRAM location.
+
+```c
+#define DEBUG_ADDR (*(volatile uint32_t *)0x0010F000)
+
+DEBUG_ADDR = 0x1111;
+clock_init();
+
+DEBUG_ADDR = 0x2222;
+uart_init();
+
+DEBUG_ADDR = 0x3333;
+ddr_init();
+
+DEBUG_ADDR = 0x4444;
+```
+
+Read the SRAM address using Trace32.
+
+|Value|Interpretation|
+|---|---|
+|`0x1111`|Entered clock initialization|
+|`0x2222`|Entered UART initialization|
+|`0x3333`|Entered DDR initialization|
+|`0x4444`|DDR initialization returned|
+
+The address is illustrative and must be reserved outside the stack, firmware and other active memory regions.
+
+#### Complete debugging flow
+
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/how-do-you-debug-a-board-when-uart-produces-no-output-1.svg" alt="No UART Output · Check Power, Reset and Connections, Probe UART TX, Signal Present?, Check Baud Rate and Adapter, Connect JTAG / Trace32, CPU Executing?, Check Power, Clock and Reset, Inspect PC and Exception Registers, Check UART Clock and Pinmux, Enable Early Debug UART, GPIO or SRAM Markers"></div>
+
+#### Interview-ready answer (30 seconds)
+
+First, I would verify the power supply, reset, UART connections, voltage levels and baud rate. Then I would probe the TX pin using an oscilloscope to check for transmission. If there is no activity, I would connect Trace32, halt the CPU and inspect the PC, stack pointer and exception registers to identify the failing boot stage. I would then verify UART clock gating, pinmux, reset and baud rate registers. For early boot debugging, I would enable U-Boot debug UART or use GPIO toggling and SRAM-based execution markers.
+
+**Important senior-level point:** Absence of UART output does not necessarily mean the CPU is dead. The processor could be executing normally with an incorrectly configured UART, or it could be stuck before reaching console initialization.

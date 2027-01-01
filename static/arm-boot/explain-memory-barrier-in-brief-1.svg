@@ -1,0 +1,62 @@
+<svg width="209pt" height="280pt"
+ viewBox="0.00 0.00 209.04 280.04" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(11.52 268.52)">
+<title>Write data = 100</title>
+<polygon fill="#f6f9fd" stroke="transparent" points="-11.52,11.52 -11.52,-268.52 197.52,-268.52 197.52,11.52 -11.52,11.52"/>
+<g id="node1" class="node">
+<title>0</title>
+<path fill="#dceafd" stroke="#54899b" d="M149.5,-257C149.5,-257 36.5,-257 36.5,-257 32,-257 27.5,-252.5 27.5,-248 27.5,-248 27.5,-239 27.5,-239 27.5,-234.5 32,-230 36.5,-230 36.5,-230 149.5,-230 149.5,-230 154,-230 158.5,-234.5 158.5,-239 158.5,-239 158.5,-248 158.5,-248 158.5,-252.5 154,-257 149.5,-257"/>
+<text text-anchor="middle" x="93" y="-240.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Write data = 100</text>
+</g>
+<g id="node2" class="node">
+<title>1</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M111,-211C111,-211 75,-211 75,-211 70.5,-211 66,-206.5 66,-202 66,-202 66,-193 66,-193 66,-188.5 70.5,-184 75,-184 75,-184 111,-184 111,-184 115.5,-184 120,-188.5 120,-193 120,-193 120,-202 120,-202 120,-206.5 115.5,-211 111,-211"/>
+<text text-anchor="middle" x="93" y="-194.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">DMB</text>
+</g>
+<g id="edge1" class="edge">
+<title>0&#45;&gt;1</title>
+<path fill="none" stroke="#306080" d="M93,-229.54C93,-225.83 93,-221.72 93,-217.73"/>
+<polygon fill="#306080" stroke="#306080" points="95.28,-217.72 93,-211.22 90.73,-217.72 95.28,-217.72"/>
+</g>
+<g id="node3" class="node">
+<title>2</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M138.5,-165C138.5,-165 47.5,-165 47.5,-165 43,-165 38.5,-160.5 38.5,-156 38.5,-156 38.5,-147 38.5,-147 38.5,-142.5 43,-138 47.5,-138 47.5,-138 138.5,-138 138.5,-138 143,-138 147.5,-142.5 147.5,-147 147.5,-147 147.5,-156 147.5,-156 147.5,-160.5 143,-165 138.5,-165"/>
+<text text-anchor="middle" x="93" y="-148.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Write flag = 1</text>
+</g>
+<g id="edge2" class="edge">
+<title>1&#45;&gt;2</title>
+<path fill="none" stroke="#306080" d="M93,-183.54C93,-179.83 93,-175.72 93,-171.73"/>
+<polygon fill="#306080" stroke="#306080" points="95.28,-171.72 93,-165.22 90.73,-171.72 95.28,-171.72"/>
+</g>
+<g id="node4" class="node">
+<title>3</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M156,-119C156,-119 30,-119 30,-119 25.5,-119 21,-114.5 21,-110 21,-110 21,-101 21,-101 21,-96.5 25.5,-92 30,-92 30,-92 156,-92 156,-92 160.5,-92 165,-96.5 165,-101 165,-101 165,-110 165,-110 165,-114.5 160.5,-119 156,-119"/>
+<text text-anchor="middle" x="93" y="-102.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">CPU1 observes flag</text>
+</g>
+<g id="edge3" class="edge">
+<title>2&#45;&gt;3</title>
+<path fill="none" stroke="#306080" d="M93,-137.54C93,-133.83 93,-129.72 93,-125.73"/>
+<polygon fill="#306080" stroke="#306080" points="95.28,-125.72 93,-119.22 90.73,-125.72 95.28,-125.72"/>
+</g>
+<g id="node5" class="node">
+<title>4</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M111,-73C111,-73 75,-73 75,-73 70.5,-73 66,-68.5 66,-64 66,-64 66,-55 66,-55 66,-50.5 70.5,-46 75,-46 75,-46 111,-46 111,-46 115.5,-46 120,-50.5 120,-55 120,-55 120,-64 120,-64 120,-68.5 115.5,-73 111,-73"/>
+<text text-anchor="middle" x="93" y="-56.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">DMB</text>
+</g>
+<g id="edge4" class="edge">
+<title>3&#45;&gt;4</title>
+<path fill="none" stroke="#306080" d="M93,-91.54C93,-87.83 93,-83.72 93,-79.73"/>
+<polygon fill="#306080" stroke="#306080" points="95.28,-79.72 93,-73.22 90.73,-79.72 95.28,-79.72"/>
+</g>
+<g id="node6" class="node">
+<title>5</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M177,-27C177,-27 9,-27 9,-27 4.5,-27 0,-22.5 0,-18 0,-18 0,-9 0,-9 0,-4.5 4.5,0 9,0 9,0 177,0 177,0 181.5,0 186,-4.5 186,-9 186,-9 186,-18 186,-18 186,-22.5 181.5,-27 177,-27"/>
+<text text-anchor="middle" x="93" y="-10.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">CPU1 reads updated data</text>
+</g>
+<g id="edge5" class="edge">
+<title>4&#45;&gt;5</title>
+<path fill="none" stroke="#306080" d="M93,-45.54C93,-41.83 93,-37.72 93,-33.73"/>
+<polygon fill="#306080" stroke="#306080" points="95.28,-33.72 93,-27.22 90.73,-33.72 95.28,-33.72"/>
+</g>
+</g>
+</svg>

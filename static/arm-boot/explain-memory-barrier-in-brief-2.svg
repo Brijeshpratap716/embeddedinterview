@@ -1,0 +1,42 @@
+<svg width="202pt" height="188pt"
+ viewBox="0.00 0.00 202.04 188.04" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(11.52 176.52)">
+<title>Memory Write</title>
+<polygon fill="#f6f9fd" stroke="transparent" points="-11.52,11.52 -11.52,-176.52 190.52,-176.52 190.52,11.52 -11.52,11.52"/>
+<g id="node1" class="node">
+<title>0</title>
+<path fill="#dceafd" stroke="#54899b" d="M135,-165C135,-165 44,-165 44,-165 39.5,-165 35,-160.5 35,-156 35,-156 35,-147 35,-147 35,-142.5 39.5,-138 44,-138 44,-138 135,-138 135,-138 139.5,-138 144,-142.5 144,-147 144,-147 144,-156 144,-156 144,-160.5 139.5,-165 135,-165"/>
+<text text-anchor="middle" x="89.5" y="-148.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Memory Write</text>
+</g>
+<g id="node2" class="node">
+<title>1</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M107.5,-119C107.5,-119 71.5,-119 71.5,-119 67,-119 62.5,-114.5 62.5,-110 62.5,-110 62.5,-101 62.5,-101 62.5,-96.5 67,-92 71.5,-92 71.5,-92 107.5,-92 107.5,-92 112,-92 116.5,-96.5 116.5,-101 116.5,-101 116.5,-110 116.5,-110 116.5,-114.5 112,-119 107.5,-119"/>
+<text text-anchor="middle" x="89.5" y="-102.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">DSB</text>
+</g>
+<g id="edge1" class="edge">
+<title>0&#45;&gt;1</title>
+<path fill="none" stroke="#306080" d="M89.5,-137.54C89.5,-133.83 89.5,-129.72 89.5,-125.73"/>
+<polygon fill="#306080" stroke="#306080" points="91.78,-125.72 89.5,-119.22 87.23,-125.72 91.78,-125.72"/>
+</g>
+<g id="node3" class="node">
+<title>2</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M155,-73C155,-73 24,-73 24,-73 19.5,-73 15,-68.5 15,-64 15,-64 15,-55 15,-55 15,-50.5 19.5,-46 24,-46 24,-46 155,-46 155,-46 159.5,-46 164,-50.5 164,-55 164,-55 164,-64 164,-64 164,-68.5 159.5,-73 155,-73"/>
+<text text-anchor="middle" x="89.5" y="-56.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Wait for Completion</text>
+</g>
+<g id="edge2" class="edge">
+<title>1&#45;&gt;2</title>
+<path fill="none" stroke="#306080" d="M89.5,-91.54C89.5,-87.83 89.5,-83.72 89.5,-79.73"/>
+<polygon fill="#306080" stroke="#306080" points="91.78,-79.72 89.5,-73.22 87.23,-79.72 91.78,-79.72"/>
+</g>
+<g id="node4" class="node">
+<title>3</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M170,-27C170,-27 9,-27 9,-27 4.5,-27 0,-22.5 0,-18 0,-18 0,-9 0,-9 0,-4.5 4.5,0 9,0 9,0 170,0 170,0 174.5,0 179,-4.5 179,-9 179,-9 179,-18 179,-18 179,-22.5 174.5,-27 170,-27"/>
+<text text-anchor="middle" x="89.5" y="-10.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Execute Next Instruction</text>
+</g>
+<g id="edge3" class="edge">
+<title>2&#45;&gt;3</title>
+<path fill="none" stroke="#306080" d="M89.5,-45.54C89.5,-41.83 89.5,-37.72 89.5,-33.73"/>
+<polygon fill="#306080" stroke="#306080" points="91.78,-33.72 89.5,-27.22 87.23,-33.72 91.78,-33.72"/>
+</g>
+</g>
+</svg>

@@ -1,0 +1,113 @@
+<svg width="264pt" height="519pt"
+ viewBox="0.00 0.00 264.04 519.04" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(11.52 507.52)">
+<title>Power ON</title>
+<polygon fill="#f6f9fd" stroke="transparent" points="-11.52,11.52 -11.52,-507.52 252.52,-507.52 252.52,11.52 -11.52,11.52"/>
+<g id="node1" class="node">
+<title>0</title>
+<path fill="#dceafd" stroke="#54899b" d="M152,-496C152,-496 89,-496 89,-496 84.5,-496 80,-491.5 80,-487 80,-487 80,-478 80,-478 80,-473.5 84.5,-469 89,-469 89,-469 152,-469 152,-469 156.5,-469 161,-473.5 161,-478 161,-478 161,-487 161,-487 161,-491.5 156.5,-496 152,-496"/>
+<text text-anchor="middle" x="120.5" y="-479.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Power ON</text>
+</g>
+<g id="node2" class="node">
+<title>1</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M216,-450C216,-450 25,-450 25,-450 20.5,-450 16,-445.5 16,-441 16,-441 16,-432 16,-432 16,-427.5 20.5,-423 25,-423 25,-423 216,-423 216,-423 220.5,-423 225,-427.5 225,-432 225,-432 225,-441 225,-441 225,-445.5 220.5,-450 216,-450"/>
+<text text-anchor="middle" x="120.5" y="-433.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Power and clock stabilization</text>
+</g>
+<g id="edge1" class="edge">
+<title>0&#45;&gt;1</title>
+<path fill="none" stroke="#306080" d="M120.5,-468.54C120.5,-464.83 120.5,-460.72 120.5,-456.73"/>
+<polygon fill="#306080" stroke="#306080" points="122.78,-456.72 120.5,-450.22 118.23,-456.72 122.78,-456.72"/>
+</g>
+<g id="node3" class="node">
+<title>2</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M191,-404C191,-404 50,-404 50,-404 45.5,-404 41,-399.5 41,-395 41,-395 41,-386 41,-386 41,-381.5 45.5,-377 50,-377 50,-377 191,-377 191,-377 195.5,-377 200,-381.5 200,-386 200,-386 200,-395 200,-395 200,-399.5 195.5,-404 191,-404"/>
+<text text-anchor="middle" x="120.5" y="-387.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">CPU reset deasserted</text>
+</g>
+<g id="edge2" class="edge">
+<title>1&#45;&gt;2</title>
+<path fill="none" stroke="#306080" d="M120.5,-422.54C120.5,-418.83 120.5,-414.72 120.5,-410.73"/>
+<polygon fill="#306080" stroke="#306080" points="122.78,-410.72 120.5,-404.22 118.23,-410.72 122.78,-410.72"/>
+</g>
+<g id="node4" class="node">
+<title>3</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M218.5,-358C218.5,-358 22.5,-358 22.5,-358 18,-358 13.5,-353.5 13.5,-349 13.5,-349 13.5,-340 13.5,-340 13.5,-335.5 18,-331 22.5,-331 22.5,-331 218.5,-331 218.5,-331 223,-331 227.5,-335.5 227.5,-340 227.5,-340 227.5,-349 227.5,-349 227.5,-353.5 223,-358 218.5,-358"/>
+<text text-anchor="middle" x="120.5" y="-341.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">PC initialized to reset address</text>
+</g>
+<g id="edge3" class="edge">
+<title>2&#45;&gt;3</title>
+<path fill="none" stroke="#306080" d="M120.5,-376.54C120.5,-372.83 120.5,-368.72 120.5,-364.73"/>
+<polygon fill="#306080" stroke="#306080" points="122.78,-364.72 120.5,-358.22 118.23,-364.72 122.78,-364.72"/>
+</g>
+<g id="node5" class="node">
+<title>4</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M187.5,-312C187.5,-312 53.5,-312 53.5,-312 49,-312 44.5,-307.5 44.5,-303 44.5,-303 44.5,-294 44.5,-294 44.5,-289.5 49,-285 53.5,-285 53.5,-285 187.5,-285 187.5,-285 192,-285 196.5,-289.5 196.5,-294 196.5,-294 196.5,-303 196.5,-303 196.5,-307.5 192,-312 187.5,-312"/>
+<text text-anchor="middle" x="120.5" y="-295.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Boot ROM execution</text>
+</g>
+<g id="edge4" class="edge">
+<title>3&#45;&gt;4</title>
+<path fill="none" stroke="#306080" d="M120.5,-330.54C120.5,-326.83 120.5,-322.72 120.5,-318.73"/>
+<polygon fill="#306080" stroke="#306080" points="122.78,-318.72 120.5,-312.22 118.23,-318.72 122.78,-318.72"/>
+</g>
+<g id="node6" class="node">
+<title>5</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M207.5,-266C207.5,-266 33.5,-266 33.5,-266 27.5,-266 21.5,-260 21.5,-254 21.5,-254 21.5,-242 21.5,-242 21.5,-236 27.5,-230 33.5,-230 33.5,-230 207.5,-230 207.5,-230 213.5,-230 219.5,-236 219.5,-242 219.5,-242 219.5,-254 219.5,-254 219.5,-260 213.5,-266 207.5,-266"/>
+<text text-anchor="middle" x="120.5" y="-251.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Stack and exception vector</text>
+<text text-anchor="middle" x="120.5" y="-237.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">initialization</text>
+</g>
+<g id="edge5" class="edge">
+<title>4&#45;&gt;5</title>
+<path fill="none" stroke="#306080" d="M120.5,-284.76C120.5,-281 120.5,-276.76 120.5,-272.55"/>
+<polygon fill="#306080" stroke="#306080" points="122.78,-272.54 120.5,-266.04 118.23,-272.54 122.78,-272.54"/>
+</g>
+<g id="node7" class="node">
+<title>6</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M191.5,-211C191.5,-211 49.5,-211 49.5,-211 45,-211 40.5,-206.5 40.5,-202 40.5,-202 40.5,-193 40.5,-193 40.5,-188.5 45,-184 49.5,-184 49.5,-184 191.5,-184 191.5,-184 196,-184 200.5,-188.5 200.5,-193 200.5,-193 200.5,-202 200.5,-202 200.5,-206.5 196,-211 191.5,-211"/>
+<text text-anchor="middle" x="120.5" y="-194.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Boot device selection</text>
+</g>
+<g id="edge6" class="edge">
+<title>5&#45;&gt;6</title>
+<path fill="none" stroke="#306080" d="M120.5,-229.76C120.5,-225.95 120.5,-221.89 120.5,-217.99"/>
+<polygon fill="#306080" stroke="#306080" points="122.78,-217.76 120.5,-211.26 118.23,-217.76 122.78,-217.76"/>
+</g>
+<g id="node8" class="node">
+<title>7</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M232,-165C232,-165 9,-165 9,-165 4.5,-165 0,-160.5 0,-156 0,-156 0,-147 0,-147 0,-142.5 4.5,-138 9,-138 9,-138 232,-138 232,-138 236.5,-138 241,-142.5 241,-147 241,-147 241,-156 241,-156 241,-160.5 236.5,-165 232,-165"/>
+<text text-anchor="middle" x="120.5" y="-148.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Load and authenticate next stage</text>
+</g>
+<g id="edge7" class="edge">
+<title>6&#45;&gt;7</title>
+<path fill="none" stroke="#306080" d="M120.5,-183.54C120.5,-179.83 120.5,-175.72 120.5,-171.73"/>
+<polygon fill="#306080" stroke="#306080" points="122.78,-171.72 120.5,-165.22 118.23,-171.72 122.78,-171.72"/>
+</g>
+<g id="node9" class="node">
+<title>8</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M177,-119C177,-119 64,-119 64,-119 59.5,-119 55,-114.5 55,-110 55,-110 55,-101 55,-101 55,-96.5 59.5,-92 64,-92 64,-92 177,-92 177,-92 181.5,-92 186,-96.5 186,-101 186,-101 186,-110 186,-110 186,-114.5 181.5,-119 177,-119"/>
+<text text-anchor="middle" x="120.5" y="-102.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">DDR initialization</text>
+</g>
+<g id="edge8" class="edge">
+<title>7&#45;&gt;8</title>
+<path fill="none" stroke="#306080" d="M120.5,-137.54C120.5,-133.83 120.5,-129.72 120.5,-125.73"/>
+<polygon fill="#306080" stroke="#306080" points="122.78,-125.72 120.5,-119.22 118.23,-125.72 122.78,-125.72"/>
+</g>
+<g id="node10" class="node">
+<title>9</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M174,-73C174,-73 67,-73 67,-73 62.5,-73 58,-68.5 58,-64 58,-64 58,-55 58,-55 58,-50.5 62.5,-46 67,-46 67,-46 174,-46 174,-46 178.5,-46 183,-50.5 183,-55 183,-55 183,-64 183,-64 183,-68.5 178.5,-73 174,-73"/>
+<text text-anchor="middle" x="120.5" y="-56.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">TF&#45;A and U&#45;Boot</text>
+</g>
+<g id="edge9" class="edge">
+<title>8&#45;&gt;9</title>
+<path fill="none" stroke="#306080" d="M120.5,-91.54C120.5,-87.83 120.5,-83.72 120.5,-79.73"/>
+<polygon fill="#306080" stroke="#306080" points="122.78,-79.72 120.5,-73.22 118.23,-79.72 122.78,-79.72"/>
+</g>
+<g id="node11" class="node">
+<title>10</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M160.5,-27C160.5,-27 80.5,-27 80.5,-27 76,-27 71.5,-22.5 71.5,-18 71.5,-18 71.5,-9 71.5,-9 71.5,-4.5 76,0 80.5,0 80.5,0 160.5,0 160.5,0 165,0 169.5,-4.5 169.5,-9 169.5,-9 169.5,-18 169.5,-18 169.5,-22.5 165,-27 160.5,-27"/>
+<text text-anchor="middle" x="120.5" y="-10.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Linux Kernel</text>
+</g>
+<g id="edge10" class="edge">
+<title>9&#45;&gt;10</title>
+<path fill="none" stroke="#306080" d="M120.5,-45.54C120.5,-41.83 120.5,-37.72 120.5,-33.73"/>
+<polygon fill="#306080" stroke="#306080" points="122.78,-33.72 120.5,-27.22 118.23,-33.72 122.78,-33.72"/>
+</g>
+</g>
+</svg>

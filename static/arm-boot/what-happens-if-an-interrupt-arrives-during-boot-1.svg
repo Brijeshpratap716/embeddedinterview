@@ -1,0 +1,140 @@
+<svg width="312pt" height="647pt"
+ viewBox="0.00 0.00 312.04 647.04" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(11.52 635.52)">
+<title>UART Interrupt Generated</title>
+<polygon fill="#f6f9fd" stroke="transparent" points="-11.52,11.52 -11.52,-635.52 300.52,-635.52 300.52,11.52 -11.52,11.52"/>
+<g id="node1" class="node">
+<title>0</title>
+<path fill="#dceafd" stroke="#54899b" d="M219,-624C219,-624 129,-624 129,-624 123,-624 117,-618 117,-612 117,-612 117,-600 117,-600 117,-594 123,-588 129,-588 129,-588 219,-588 219,-588 225,-588 231,-594 231,-600 231,-600 231,-612 231,-612 231,-618 225,-624 219,-624"/>
+<text text-anchor="middle" x="174" y="-609.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">UART Interrupt</text>
+<text text-anchor="middle" x="174" y="-595.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Generated</text>
+</g>
+<g id="node2" class="node">
+<title>1</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M209.5,-567C209.5,-567 138.5,-567 138.5,-567 132.5,-567 126.5,-561 126.5,-555 126.5,-555 126.5,-543 126.5,-543 126.5,-537 132.5,-531 138.5,-531 138.5,-531 209.5,-531 209.5,-531 215.5,-531 221.5,-537 221.5,-543 221.5,-543 221.5,-555 221.5,-555 221.5,-561 215.5,-567 209.5,-567"/>
+<text text-anchor="middle" x="174" y="-552.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">GIC Detects</text>
+<text text-anchor="middle" x="174" y="-538.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Interrupt</text>
+</g>
+<g id="edge1" class="edge">
+<title>0&#45;&gt;1</title>
+<path fill="none" stroke="#306080" d="M174,-587.9C174,-583.49 174,-578.67 174,-573.98"/>
+<polygon fill="#306080" stroke="#306080" points="176.28,-573.78 174,-567.28 171.73,-573.78 176.28,-573.78"/>
+</g>
+<g id="node3" class="node">
+<title>2</title>
+<path fill="#ffe8ba" stroke="#54899b" d="M238,-510C238,-510 110,-510 110,-510 104,-510 98,-504 98,-498 98,-498 98,-486 98,-486 98,-480 104,-474 110,-474 110,-474 238,-474 238,-474 244,-474 250,-480 250,-486 250,-486 250,-498 250,-498 250,-504 244,-510 238,-510"/>
+<text text-anchor="middle" x="174" y="-495.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Delivery Enabled</text>
+<text text-anchor="middle" x="174" y="-481.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">and CPU Unmasked?</text>
+</g>
+<g id="edge2" class="edge">
+<title>1&#45;&gt;2</title>
+<path fill="none" stroke="#306080" d="M174,-530.9C174,-526.49 174,-521.67 174,-516.98"/>
+<polygon fill="#306080" stroke="#306080" points="176.28,-516.78 174,-510.28 171.73,-516.78 176.28,-516.78"/>
+</g>
+<g id="node4" class="node">
+<title>3</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M182.5,-441C182.5,-441 83.5,-441 83.5,-441 77.5,-441 71.5,-435 71.5,-429 71.5,-429 71.5,-417 71.5,-417 71.5,-411 77.5,-405 83.5,-405 83.5,-405 182.5,-405 182.5,-405 188.5,-405 194.5,-411 194.5,-417 194.5,-417 194.5,-429 194.5,-429 194.5,-435 188.5,-441 182.5,-441"/>
+<text text-anchor="middle" x="133" y="-426.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Interrupt May</text>
+<text text-anchor="middle" x="133" y="-412.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Remain Pending</text>
+</g>
+<g id="edge3" class="edge">
+<title>2&#45;&gt;3</title>
+<path fill="none" stroke="#306080" d="M163.44,-473.75C158.51,-465.68 152.56,-455.96 147.23,-447.26"/>
+<polygon fill="#306080" stroke="#306080" points="149,-445.79 143.67,-441.43 145.12,-448.16 149,-445.79"/>
+<text text-anchor="middle" x="165.5" y="-454.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">No</text>
+</g>
+<g id="node8" class="node">
+<title>7</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M261.5,-189C261.5,-189 168.5,-189 168.5,-189 164,-189 159.5,-184.5 159.5,-180 159.5,-180 159.5,-171 159.5,-171 159.5,-166.5 164,-162 168.5,-162 168.5,-162 261.5,-162 261.5,-162 266,-162 270.5,-166.5 270.5,-171 270.5,-171 270.5,-180 270.5,-180 270.5,-184.5 266,-189 261.5,-189"/>
+<text text-anchor="middle" x="215" y="-172.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">CPU Takes IRQ</text>
+</g>
+<g id="edge9" class="edge">
+<title>2&#45;&gt;7</title>
+<path fill="none" stroke="#306080" d="M191.63,-473.96C202.74,-461.34 215,-443.09 215,-424 215,-424 215,-424 215,-239 215,-224.67 215,-208.49 215,-196.18"/>
+<polygon fill="#306080" stroke="#306080" points="217.28,-195.93 215,-189.43 212.73,-195.93 217.28,-195.93"/>
+<text text-anchor="middle" x="225" y="-328.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">Yes</text>
+</g>
+<g id="node5" class="node">
+<title>4</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M176.5,-384C176.5,-384 83.5,-384 83.5,-384 77.5,-384 71.5,-378 71.5,-372 71.5,-372 71.5,-360 71.5,-360 71.5,-354 77.5,-348 83.5,-348 83.5,-348 176.5,-348 176.5,-348 182.5,-348 188.5,-354 188.5,-360 188.5,-360 188.5,-372 188.5,-372 188.5,-378 182.5,-384 176.5,-384"/>
+<text text-anchor="middle" x="130" y="-369.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Boot Execution</text>
+<text text-anchor="middle" x="130" y="-355.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Continues</text>
+</g>
+<g id="edge4" class="edge">
+<title>3&#45;&gt;4</title>
+<path fill="none" stroke="#306080" d="M132.07,-404.9C131.83,-400.49 131.56,-395.67 131.31,-390.98"/>
+<polygon fill="#306080" stroke="#306080" points="133.57,-390.65 130.94,-384.28 129.03,-390.89 133.57,-390.65"/>
+</g>
+<g id="node6" class="node">
+<title>5</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M182.5,-315C182.5,-315 67.5,-315 67.5,-315 61.5,-315 55.5,-309 55.5,-303 55.5,-303 55.5,-291 55.5,-291 55.5,-285 61.5,-279 67.5,-279 67.5,-279 182.5,-279 182.5,-279 188.5,-279 194.5,-285 194.5,-291 194.5,-291 194.5,-303 194.5,-303 194.5,-309 188.5,-315 182.5,-315"/>
+<text text-anchor="middle" x="125" y="-300.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Interrupts Enabled</text>
+<text text-anchor="middle" x="125" y="-286.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Later</text>
+</g>
+<g id="edge5" class="edge">
+<title>4&#45;&gt;5</title>
+<path fill="none" stroke="#306080" d="M128.71,-347.75C128.13,-339.91 127.43,-330.52 126.79,-322.01"/>
+<polygon fill="#306080" stroke="#306080" points="129.05,-321.74 126.3,-315.43 124.52,-322.08 129.05,-321.74"/>
+</g>
+<g id="node7" class="node">
+<title>6</title>
+<path fill="#ffe8ba" stroke="#54899b" d="M177,-258C177,-258 73,-258 73,-258 67,-258 61,-252 61,-246 61,-246 61,-234 61,-234 61,-228 67,-222 73,-222 73,-222 177,-222 177,-222 183,-222 189,-228 189,-234 189,-234 189,-246 189,-246 189,-252 183,-258 177,-258"/>
+<text text-anchor="middle" x="125" y="-243.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Still Pending and</text>
+<text text-anchor="middle" x="125" y="-229.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Eligible?</text>
+</g>
+<g id="edge6" class="edge">
+<title>5&#45;&gt;6</title>
+<path fill="none" stroke="#306080" d="M125,-278.9C125,-274.49 125,-269.67 125,-264.98"/>
+<polygon fill="#306080" stroke="#306080" points="127.28,-264.78 125,-258.28 122.73,-264.78 127.28,-264.78"/>
+</g>
+<g id="edge7" class="edge">
+<title>6&#45;&gt;7</title>
+<path fill="none" stroke="#306080" d="M149.59,-221.92C162.5,-212.96 178.25,-202.02 191.06,-193.12"/>
+<polygon fill="#306080" stroke="#306080" points="192.68,-194.77 196.72,-189.19 190.08,-191.03 192.68,-194.77"/>
+<text text-anchor="middle" x="190" y="-202.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">Yes</text>
+</g>
+<g id="node9" class="node">
+<title>8</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M137,-189C137,-189 9,-189 9,-189 4.5,-189 0,-184.5 0,-180 0,-180 0,-171 0,-171 0,-166.5 4.5,-162 9,-162 9,-162 137,-162 137,-162 141.5,-162 146,-166.5 146,-171 146,-171 146,-180 146,-180 146,-184.5 141.5,-189 137,-189"/>
+<text text-anchor="middle" x="73" y="-172.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Continue Execution</text>
+</g>
+<g id="edge8" class="edge">
+<title>6&#45;&gt;8</title>
+<path fill="none" stroke="#306080" d="M110.79,-221.92C103.72,-213.42 95.17,-203.15 87.99,-194.52"/>
+<polygon fill="#306080" stroke="#306080" points="89.63,-192.93 83.73,-189.39 86.14,-195.84 89.63,-192.93"/>
+<text text-anchor="middle" x="110.5" y="-202.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">No</text>
+</g>
+<g id="node10" class="node">
+<title>9</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M269,-141C269,-141 161,-141 161,-141 155,-141 149,-135 149,-129 149,-129 149,-117 149,-117 149,-111 155,-105 161,-105 161,-105 269,-105 269,-105 275,-105 281,-111 281,-117 281,-117 281,-129 281,-129 281,-135 275,-141 269,-141"/>
+<text text-anchor="middle" x="215" y="-126.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Execute Interrupt</text>
+<text text-anchor="middle" x="215" y="-112.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Handler</text>
+</g>
+<g id="edge10" class="edge">
+<title>7&#45;&gt;9</title>
+<path fill="none" stroke="#306080" d="M215,-161.76C215,-157.59 215,-152.83 215,-148.11"/>
+<polygon fill="#306080" stroke="#306080" points="217.28,-147.82 215,-141.32 212.73,-147.82 217.28,-147.82"/>
+</g>
+<g id="node11" class="node">
+<title>10</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M233,-84C233,-84 197,-84 197,-84 192.5,-84 188,-79.5 188,-75 188,-75 188,-66 188,-66 188,-61.5 192.5,-57 197,-57 197,-57 233,-57 233,-57 237.5,-57 242,-61.5 242,-66 242,-66 242,-75 242,-75 242,-79.5 237.5,-84 233,-84"/>
+<text text-anchor="middle" x="215" y="-67.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">ERET</text>
+</g>
+<g id="edge11" class="edge">
+<title>9&#45;&gt;10</title>
+<path fill="none" stroke="#306080" d="M215,-104.9C215,-100.37 215,-95.44 215,-90.79"/>
+<polygon fill="#306080" stroke="#306080" points="217.28,-90.77 215,-84.27 212.73,-90.77 217.28,-90.77"/>
+</g>
+<g id="node12" class="node">
+<title>11</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M277,-36C277,-36 153,-36 153,-36 147,-36 141,-30 141,-24 141,-24 141,-12 141,-12 141,-6 147,0 153,0 153,0 277,0 277,0 283,0 289,-6 289,-12 289,-12 289,-24 289,-24 289,-30 283,-36 277,-36"/>
+<text text-anchor="middle" x="215" y="-21.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Resume Interrupted</text>
+<text text-anchor="middle" x="215" y="-7.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Code</text>
+</g>
+<g id="edge12" class="edge">
+<title>10&#45;&gt;11</title>
+<path fill="none" stroke="#306080" d="M215,-56.76C215,-52.59 215,-47.83 215,-43.11"/>
+<polygon fill="#306080" stroke="#306080" points="217.28,-42.82 215,-36.32 212.73,-42.82 217.28,-42.82"/>
+</g>
+</g>
+</svg>

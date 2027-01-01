@@ -855,109 +855,162 @@ GRUB is a bootloader that selects and loads an OS kernel and optional initramfs,
 
 ### Explain ARMv8 Secure Boot {H}
 
-Secure boot ensures that a device runs only authenticated boot software. The **chain of trust** starts in immutable Boot ROM and extends to the Linux kernel. Each trusted loader checks the images it loads before allowing them to run.
+**Explain the complete ARM64 boot sequence with Secure Boot**
 
-#### 1. Complete boot flow
+Secure Boot establishes a **chain of trust** starting from immutable Boot ROM, where each boot image is authenticated before execution using a hardware-anchored root of trust.
 
-This example uses Trusted Firmware-A (TF-A), OP-TEE and U-Boot with secure boot enabled. The exact stages and exception levels depend on the SoC.
+Below is a typical ARM64 boot sequence using **Trusted Firmware-A (TF-A), OP-TEE, U-Boot and Linux**.
 
-<div style="text-align:center;margin:1em auto;max-width:30rem">
-<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Power-on reset</strong></div>
-<div>↓ </div>
-<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL1 · Boot ROM (EL3)</strong></div>
-<div>↓ Verifies BL2</div>
-<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL2 · Trusted boot firmware (S-EL1)</strong></div>
-<div>↓ Verifies BL31, BL32 and BL33</div>
-<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL31 · Secure monitor (EL3)</strong></div>
-<div>↓ Initializes OP-TEE</div>
-<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL32 · OP-TEE (S-EL1)</strong></div>
-<div>↓ Returns control to BL31</div>
-<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL31 · Secure monitor (EL3)</strong></div>
-<div>↓ Enters the normal world</div>
-<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL33 · U-Boot (NS-EL2)</strong></div>
-<div>↓ Verifies the signed FIT configuration and images</div>
-<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Linux kernel (NS-EL1 or NS-EL2)</strong></div>
-<div>↓ Starts user space</div>
-<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Applications (NS-EL0)</strong></div>
-</div>
+#### Complete boot flow
 
-#### 2. Responsibility of each stage
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/explain-armv8-secure-boot-1.svg" alt="Power ON / Reset · BL1 – Boot ROM – EL3, BL2 – Trusted Boot Firmware – S-EL1, BL31 – Secure Monitor – EL3, BL32 – OP-TEE – S-EL1, BL33 – U-Boot – NS-EL2, Linux Kernel – NS-EL1 or EL2, Root Filesystem, Userspace – EL0"></div>
 
-| Stage | Exception level | Responsibility |
+#### Step 1. Power ON / Reset — EL3
+
+**Function:** `reset_handler()` *(illustrative)*
+
+- CPU starts execution from the reset address specified by `RVBAR_EL3`.
+- MMU is disabled and interrupts are masked.
+- Initializes stack pointer and exception vector table.
+- Starts Boot ROM execution.
+
+```asm
+ldr x0, =stack_top
+mov sp, x0
+ldr x0, =vector_table
+msr VBAR_EL3, x0
+isb
+bl bl1_main
+```
+
+#### Step 2. BL1 — Boot ROM (EL3)
+
+**Function:** `bl1_main()`
+
+- Performs minimal hardware initialization.
+- Identifies the boot device.
+- Loads BL2 into SRAM.
+- Authenticates BL2 using the hardware root of trust.
+- Transfers control to BL2.
+
+```c
+bl1_main()
+{
+    platform_init();
+    load_auth_image(BL2_IMAGE_ID);
+    run_bl2();
+}
+```
+
+#### Step 3. BL2 — Trusted Boot Firmware (Secure EL1)
+
+**Functions:** `bl2_main()`, `bl2_load_images()`
+
+- Initializes DDR and required peripherals, depending on the platform.
+- Reads the Firmware Image Package (FIP).
+- Loads and authenticates BL31, BL32 and BL33.
+- Returns control to BL1 through an SMC call to launch BL31.
+
+```c
+bl2_main()
+{
+    platform_init();
+    bl2_load_images();
+    smc_to_bl1();
+}
+```
+
+#### Step 4. BL31 — Secure Monitor (EL3)
+
+**Functions:** `bl31_main()`, `bl31_prepare_next_image_entry()`
+
+- Initializes EL3 runtime services.
+- Configures secure and non-secure execution contexts.
+- Initializes PSCI for CPU power management.
+- Handles SMC calls and world switching.
+- Starts BL32 and subsequently transfers control to BL33.
+
+```c
+bl31_main()
+{
+    runtime_svc_init();
+    initialize_bl32();
+    bl31_prepare_next_image_entry();
+}
+```
+
+Uses `ERET` to transition to a lower exception level.
+
+#### Step 5. BL32 — OP-TEE (Secure EL1)
+
+**Functions:** `generic_boot_init_primary()`, `init_tee_runtime()` *(version-dependent)*
+
+- Initializes secure memory and MMU.
+- Initializes the Trusted Execution Environment.
+- Provides trusted applications and secure services.
+- Returns control to BL31 using SMC.
+
+BL32 is optional.
+
+#### Step 6. BL33 — U-Boot (Non-secure EL2)
+
+|Function|Functionality|
+|---|---|
+|`_start`|Assembly-level startup|
+|`board_init_f()`|Early board initialization|
+|`relocate_code()`|Relocates U-Boot into DDR|
+|`board_init_r()`|Initializes remaining drivers and services|
+|`main_loop()`|Executes boot commands|
+|`bootm`|Verifies and boots the signed FIT image|
+
+U-Boot authenticates the kernel, DTB and initramfs using the configured signed FIT verification policy.
+
+#### Step 7. Linux Kernel (Non-secure EL1/EL2)
+
+U-Boot passes control to Linux with the MMU disabled and the DTB physical address in `X0`.
+
+|Function|Functionality|
+|---|---|
+|`primary_entry`|ARM64 kernel entry point|
+|`__enable_mmu()`|Enables address translation|
+|`start_kernel()`|Initializes core kernel subsystems|
+|`setup_arch()`|Architecture-specific initialization|
+|`rest_init()`|Creates kernel initialization threads|
+|`kernel_init()`|Completes initialization and starts userspace|
+
+#### Step 8. Root filesystem and userspace (EL0)
+
+- Mounts the root filesystem.
+- Can use `dm-verity` to verify filesystem integrity.
+- Starts `/sbin/init` or another configured init program as PID 1.
+- Starts system services and applications.
+
+#### How does signature verification work?
+
+1. Manufacturer stores the root public key hash in OTP/eFuses.
+2. Firmware validates the trusted public key against that hash.
+3. Firmware verifies the signed image or certificate.
+4. Firmware compares the calculated image hash against the authenticated hash.
+5. If verification succeeds, execution continues. Otherwise, boot stops or enters authorized recovery.
+
+#### Quick revision table
+
+|Stage|Exception level|Main responsibility|
 |---|---|---|
-| BL1 | EL3 | Authenticates BL2 using the hardware root of trust. |
-| BL2 | Secure EL1 | Initializes DRAM and verifies BL31, BL32 and BL33. |
-| BL31 | EL3 | Handles world switches, secure monitor calls and power management. |
-| BL32 | Secure EL1 | Runs OP-TEE and hosts trusted applications. |
-| BL33 | Non-secure EL2 or EL1 | Runs U-Boot, verifies the OS images and starts Linux. |
-| Linux | Non-secure EL1 or EL2 | Initializes drivers and starts user space. |
+|Reset|EL3|Start CPU execution|
+|BL1|EL3|Authenticate BL2|
+|BL2|S-EL1|Initialize DDR and authenticate firmware|
+|BL31|EL3|Secure monitor and world switching|
+|BL32|S-EL1|Trusted execution environment|
+|BL33|NS-EL2|Authenticate and boot Linux|
+|Linux|NS-EL1/EL2|Initialize operating system|
+|Userspace|EL0|Run applications|
 
-#### 3. How signature verification works
+**Note:** This is the classic TF-A reference flow. Actual vendor implementations may use separate Boot ROM, SPL, XBL or other boot stages. Code snippets are simplified pseudocode.
 
-1. The manufacturer stores a hash of the root public key in one-time programmable memory (OTP) or eFuses.
-2. The firmware signer uses the corresponding private key to sign a certificate containing the expected hash of BL2.
-3. BL1 hashes the public key supplied in the certificate and compares it with the fused hash.
-4. BL1 verifies the certificate signature, then hashes BL2 and compares the result with the authenticated image hash.
-5. If all checks pass, BL1 runs BL2. If a check fails, the device halts or enters a trusted recovery mode.
+#### Interview-ready answer (30 seconds)
 
-#### 4. What happens after Linux boots?
-
-BL31 and OP-TEE remain resident. For example, a Linux application can request a cryptographic operation from a trusted application.
-
-<div style="text-align:center;margin:1em auto;max-width:30rem">
-<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Linux application</strong></div>
-<div>↓ Request through the TEE client library</div>
-<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Linux OP-TEE driver</strong></div>
-<div>↓ Secure Monitor Call (SMC)</div>
-<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>BL31 · Secure monitor</strong></div>
-<div>↓ Switches to the secure world</div>
-<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>OP-TEE</strong></div>
-<div>↓ Invokes the requested service</div>
-<div style="border:1px solid currentColor;border-radius:8px;padding:.5em"><strong>Trusted application</strong></div>
-</div>
-
-The result returns through OP-TEE, BL31 and the Linux driver to the calling application.
-
-#### 5. Common interview follow-ups
-
-**Why does BL31 remain in memory?**
-
-Linux still needs BL31 to start secondary CPUs, manage power through PSCI and switch between the normal and secure worlds.
-
-**Who verifies OP-TEE and U-Boot?**
-
-BL2 verifies both in this TF-A reference flow. BL31 then initializes OP-TEE and transfers control to U-Boot.
-
-**Who verifies Linux?**
-
-U-Boot can verify a signed FIT configuration and check the hashes of the kernel, device tree and optional initramfs.
-
-**What prevents booting older signed firmware?**
-
-Anti-rollback counters in trusted non-volatile storage set the minimum acceptable firmware version. An older image can have a valid signature and still fail this check.
-
-**What is the difference between SMC and ERET?**
-
-- `SMC` requests a secure monitor service.
-- `ERET` returns from an exception using the saved processor state and return address. BL31 uses it to enter the selected execution context.
-
-#### 6. AMD boot flow examples
-
-**Zynq UltraScale+**  
-CSU Boot ROM → FSBL → BL31 → optional OP-TEE initialization → BL31 → U-Boot → Linux
-
-**Versal**  
-PMC ROM → PLM → BL31 → optional OP-TEE initialization → BL31 → U-Boot → Linux
-
-When OP-TEE is omitted, BL31 transfers control directly to U-Boot.
-
-**Easy way to remember the stages**
-
-- **BL1** anchors trust in ROM.
-- **BL2** loads and verifies firmware.
-- **BL31** manages transitions between worlds.
-- **BL32** runs the secure OS.
-- **BL33** boots the normal-world OS.
+After power-on reset, the ARM64 processor starts at the highest implemented exception level, typically EL3. Immutable Boot ROM establishes the hardware root of trust and authenticates BL2. BL2 initializes DDR and authenticates BL31, BL32 and BL33. BL31 initializes the secure monitor and PSCI, BL32 initializes OP-TEE, and BL33 executes U-Boot in the non-secure world. U-Boot verifies the signed Linux boot images and transfers control to the kernel, which initializes hardware, mounts the root filesystem and starts userspace. This maintains the chain of trust throughout the boot process.
 
 ### Explain ARMv8 Secure Boot in brief {H}
 
@@ -1396,3 +1449,537 @@ Suppose a board has four UART controllers, but U-Boot only requires UART0.
 This saves boot time and memory through **lazy probing**.
 
 **Interview answer:** Binding establishes the software association between a device and its driver. Probing makes the device operational by initializing its hardware when required.
+
+### What happens immediately after power-on reset? {M}
+
+**Expert-level interview answer (ARMv8-A)**
+
+When power is applied to an SoC, the power management circuitry stabilizes the voltage and clocks. Once the required conditions are met, the reset controller deasserts the CPU reset signal.
+
+At this point, the following sequence occurs.
+
+#### 1. CPU enters the reset state
+
+The processor starts executing at the highest implemented exception level, typically EL3 in Secure state.
+
+|CPU parameter|Initial state (typical AArch64 system)|
+|---|---|
+|Exception level|EL3|
+|Security state|Secure|
+|Program counter|Reset address from `RVBAR_EL3`|
+|MMU|Disabled|
+|Instruction and data caches|Typically disabled|
+|IRQ, FIQ, SError, Debug|Masked (`DAIF = 1111`)|
+|Stack pointer|Requires initialization|
+|DDR|Typically uninitialized|
+|General-purpose registers|Cannot assume valid values|
+
+The reset address is implementation-defined and is not necessarily `0x00000000`.
+
+#### 2. CPU fetches its first instruction
+
+The CPU fetches its first instruction from the physical reset address, typically mapped to on-chip Boot ROM.
+
+Since the MMU is disabled, no virtual-to-physical address translation is required.
+
+#### 3. Early assembly initialization
+
+Before executing normal C code, firmware establishes the required execution environment.
+
+```asm
+reset_handler:
+    mrs x0, CurrentEL       // Read current exception level
+    msr DAIFSet, #0xf       // Mask asynchronous exceptions
+    ldr x0, =stack_top      // Stack in internal SRAM
+    mov sp, x0
+    ldr x0, =vector_table
+    msr VBAR_EL3, x0        // Configure exception vectors
+    isb
+    bl early_init           // Enter C initialization
+```
+
+Firmware also initializes `.bss` and `.data` as required before C code relies on them.
+
+#### 4. Primary and secondary core handling
+
+In a multicore system, firmware may read `MPIDR_EL1` to identify the executing core.
+
+- **Primary core** continues the boot process.
+- **Secondary cores** remain in reset, powered down, or parked in a waiting loop until released.
+
+#### 5. Boot ROM loads the next stage
+
+Boot ROM typically performs the following operations.
+
+- Reads boot configuration pins or eFuses.
+- Identifies the boot device, such as SPI NOR, eMMC or UFS.
+- Initializes the required peripherals.
+- Loads the next-stage bootloader into SRAM.
+- Authenticates the image if secure boot is enabled.
+- Transfers execution to the next stage.
+
+#### Complete boot flow
+
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/what-happens-immediately-after-power-on-reset-1.svg" alt="Power ON → Power and clock stabilization → CPU reset deasserted → PC initialized to reset address → Boot ROM execution → Stack and exception vector initialization → Boot device selection → Load and authenticate next stage → DDR initialization → TF-A and U-Boot → Linux Kernel"></div>
+
+The exact sequence depends on the SoC vendor.
+
+#### Important follow-up questions
+
+**Q. How does the CPU execute code when DDR is not initialized?**
+
+The CPU executes instructions directly from Boot ROM and uses internal SRAM for stack and writable data.
+
+**Q. Who initializes the program counter?**
+
+CPU hardware initializes it during reset based on the implementation-defined reset vector.
+
+**Q. What is the difference between RVBAR_EL3 and VBAR_EL3?**
+
+|`RVBAR_EL3`|`VBAR_EL3`|
+|---|---|
+|Reset Vector Base Address Register|Vector Base Address Register|
+|Determines where execution starts after reset|Determines where exception handlers are located|
+|Hardware-defined, read-only|Configured by software|
+|Used during reset|Used during exception handling|
+
+**Q. Does every ARMv8-A processor start at EL3?**
+
+No. It starts at the highest implemented exception level. EL3 and EL2 are optional.
+
+**For a senior or staff engineer interview, emphasize the distinction between hardware-controlled reset behavior, architecture-defined CPU state, and software-controlled firmware initialization.**
+
+### What exactly is Boot ROM and what code does it contain? {M}
+
+**Boot ROM is a small, immutable firmware program stored inside the SoC during chip manufacturing.** It contains the initial instructions required to bring up the system and load the next-stage bootloader.
+
+It is written by the SoC manufacturer, such as Qualcomm, NXP, or MediaTek, typically using **Assembly and C**.
+
+- Physically located inside the SoC.
+- Does not require DDR or external storage to execute.
+- Normally cannot be modified after manufacturing.
+- Executes directly from ROM.
+- Uses internal SRAM for stack and writable data.
+- Establishes the hardware root of trust for secure boot.
+
+#### 2. Where is Boot ROM located?
+
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/what-exactly-is-boot-rom-and-what-code-does-it-contain-1.svg" alt="ARM CPU inside the SoC · Boot ROM · Permanent boot code, Internal SRAM · Stack and temporary data, OTP / eFuses · Boot and security configuration, Storage Controller, eMMC / UFS / SPI Flash · Bootloader and OS, External DDR"></div>
+
+An illustrative physical memory map might look like this.
+
+|Physical address|Component|
+|---|---|
+|`0x00000000`|Boot ROM|
+|`0x00100000`|Internal SRAM|
+|`0x02000000`|Peripheral registers|
+|`0x80000000`|External DDR|
+
+Actual addresses depend on the SoC.
+
+#### 3. What code does Boot ROM contain?
+
+Boot ROM typically contains the following modules.
+
+|Module|Responsibility|
+|---|---|
+|`startup.S`|CPU reset and stack initialization|
+|`clock.c`|Basic clock initialization|
+|`pinmux.c`|Configure boot peripheral pins|
+|`fuse.c`|Read OTP and eFuse configuration|
+|`emmc.c`|Minimal eMMC driver|
+|`spi.c`|Minimal SPI flash driver|
+|`ufs.c`|Minimal UFS driver, if supported|
+|`secure_boot.c`|Authenticate the next boot image|
+|`image_loader.c`|Parse and load boot images|
+|`recovery.c`|USB/UART recovery, if supported|
+|`main.c`|Control the boot sequence|
+
+These are illustrative filenames. Actual vendor source code and implementations are generally proprietary.
+
+#### 4. How does Boot ROM code look?
+
+Let's assume we are developing Boot ROM for an ARMv8-A SoC.
+
+#### Step 1 — Reset handler (`startup.S`)
+
+This is where the CPU starts executing after reset in our example.
+
+```asm
+.global reset_handler
+
+reset_handler:
+    msr DAIFSet, #0xf
+    ldr x0, =0x00110000
+    mov sp, x0
+    ldr x0, =vector_table
+    msr VBAR_EL3, x0
+    isb
+    bl bootrom_main
+
+hang:
+    b hang
+```
+
+- Masks asynchronous exceptions.
+- Initializes the stack in internal SRAM.
+- Configures the exception vector table.
+- Calls the Boot ROM C function.
+
+For simplicity, C runtime initialization is omitted here.
+
+#### Step 2 — Boot ROM main function (`main.c`)
+
+```c
+void bootrom_main(void)
+{
+    int boot_device;
+
+    clock_init();
+    pinmux_init();
+
+    boot_device = read_boot_config();
+
+    switch (boot_device) {
+    case BOOT_EMMC:
+        emmc_init();
+        break;
+    case BOOT_SPI:
+        spi_init();
+        break;
+    case BOOT_USB:
+        usb_recovery();
+        return;
+    default:
+        boot_error();
+        return;
+    }
+
+    if (load_bootloader(boot_device, SRAM_BASE))
+        boot_error();
+
+    if (secure_boot_enabled()) {
+        if (!authenticate_image(SRAM_BASE))
+            boot_error();
+    }
+
+    jump_to_bootloader(SRAM_BASE);
+}
+```
+
+This is simplified pseudocode assuming `boot_error()` never returns and the image has been validated.
+
+#### Step 3 — Identify the boot device
+
+How does Boot ROM know whether to boot from eMMC, SPI or USB?
+
+It reads hardware boot configuration registers populated from boot straps or eFuses.
+
+```c
+#define BOOT_CFG_REG  0x02000000UL
+
+uint32_t read_boot_config(void)
+{
+    volatile uint32_t *reg =
+        (volatile uint32_t *)BOOT_CFG_REG;
+
+    return (*reg >> 4) & 0x3;
+}
+```
+
+Assume bits [5:4] represent the boot device.
+
+|Bits|Boot device|
+|---|---|
+|`00`|eMMC|
+|`01`|SPI Flash|
+|`10`|USB recovery|
+|`11`|SD Card|
+
+These register values are hypothetical.
+
+#### Step 4 — Load the next-stage bootloader
+
+Suppose the next-stage bootloader is U-Boot SPL, stored in eMMC.
+
+```c
+#define SPL_OFFSET  0x8000
+#define SPL_SIZE    (64 * 1024)
+#define SRAM_BASE   0x00100000UL
+
+int load_spl(void)
+{
+    return emmc_read_bytes(SPL_OFFSET,
+                           (void *)SRAM_BASE,
+                           SPL_SIZE);
+}
+```
+
+Boot ROM contains enough of an eMMC driver to communicate with the controller and read the required data.
+
+It copies SPL from eMMC into internal SRAM.
+
+Real implementations usually parse an image header containing the image size, load address, entry point and authentication information.
+
+#### Step 5 — Authenticate the bootloader
+
+If secure boot is enabled, Boot ROM verifies the boot image against the device's trusted key configuration.
+
+```c
+if (secure_boot_enabled()) {
+    if (!verify_image_signature(image))
+        halt_system();
+}
+```
+
+This establishes the first link in the secure boot chain.
+
+#### Step 6 — Jump to the bootloader
+
+```c
+void jump_to_bootloader(uintptr_t entry)
+{
+    void (*bootloader)(void);
+
+    bootloader = (void (*)(void))entry;
+
+    bootloader();
+}
+```
+
+Equivalent simplified ARM64 assembly:
+
+```asm
+ldr x0, =0x00100000
+br  x0
+```
+
+Now the CPU starts fetching instructions from SRAM, where SPL has been loaded. Production firmware also prepares the required CPU state and handoff parameters.
+
+#### 5. Complete execution flow
+
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/what-exactly-is-boot-rom-and-what-code-does-it-contain-2.svg" alt="Power ON · CPU Reset, Boot ROM startup.S, Initialize Stack in SRAM, bootrom_main, Read Boot Configuration, Initialize Storage Controller, Copy SPL into SRAM, Secure Boot Enabled?, Authenticate SPL, Execute SPL, Halt or Authorized Recovery, Initialize DDR, Load TF-A and U-Boot, Boot Linux"></div>
+
+#### 6. Real-world example — NXP i.MX8M Mini
+
+In a typical i.MX8M Mini boot sequence, Boot ROM loads U-Boot SPL into on-chip RAM (OCRAM). SPL initializes DDR and loads subsequent firmware components.
+
+|Stage|Stored in|Executes from|Responsibility|
+|---|---|---|---|
+|Boot ROM|Internal ROM|ROM|Load SPL|
+|U-Boot SPL|eMMC/SD|SRAM|Initialize DDR|
+|TF-A BL31|eMMC/SD|Typically SRAM|EL3 runtime services|
+|U-Boot proper|eMMC/SD|DDR|Load Linux|
+|Linux kernel|eMMC/SD|DDR|Start operating system|
+
+#### 7. Important interview follow-up questions
+
+**Q. Who writes Boot ROM?**
+
+The SoC manufacturer's firmware engineering team.
+
+**Q. Can we modify Boot ROM?**
+
+Generally no. Mask ROM is fixed during manufacturing. Some SoCs provide hardware-supported ROM patch mechanisms.
+
+**Q. Why do we need SPL if Boot ROM already exists?**
+
+Boot ROM has limited space and must support multiple board configurations. SPL handles board-specific initialization, particularly DDR initialization, and loads larger firmware images.
+
+**Q. Does Boot ROM contain device drivers?**
+
+Yes. It contains minimal bare-metal drivers for supported boot devices, clocks, pin multiplexing and other required hardware.
+
+**Q. Can Boot ROM execute C code without DDR?**
+
+Yes. Instructions execute from ROM, while the stack, global writable variables and temporary buffers reside in internal SRAM.
+
+**Q. What happens if eMMC is completely empty?**
+
+Boot ROM still executes because it resides inside the SoC. Depending on the platform configuration, it may attempt another boot device, enter recovery mode or halt.
+
+#### Expert-level interview answer
+
+Boot ROM is immutable, vendor-programmed, bare-metal firmware integrated into the SoC. After reset, the processor begins executing instructions from the reset vector mapped to Boot ROM in a typical implementation. It establishes a minimal execution environment using on-chip SRAM, reads boot configuration straps and eFuses, initializes the selected boot peripheral, loads and authenticates the next-stage bootloader, and transfers execution to its entry point. It also serves as the hardware root of trust in a secure boot architecture.
+
+### Why does U-Boot relocate itself? {M}
+
+U-Boot relocates itself from its initial execution address to a dynamically calculated address near the **top of available DDR memory**, allowing it to establish its full runtime environment and leave lower memory available for loading the Linux kernel, DTB and initramfs.
+
+#### Why is relocation required?
+
+- **Limited SRAM** – Early boot stages may have limited memory.
+- **Avoid memory conflicts** – Prevents the kernel or other images from overwriting running U-Boot.
+- **Dynamic DDR size** – Supports boards with different RAM capacities.
+- **Runtime environment** – Provides memory for heap, stack, global data and BSS.
+- **Writable memory** – Allows normal execution when initially running from read-only flash.
+
+#### Memory layout after relocation
+
+Assume DDR starts at `0x80000000` with 1 GB RAM.
+
+|Address (illustrative)|Memory usage|
+|---|---|
+|`0xBFFFFFFF`|Top of DDR|
+|`0xBFF00000`|Relocated U-Boot|
+|`0xBEF00000`|Heap / malloc|
+|`0xBEE00000`|Global data and stack|
+|`0x88000000`|Initramfs|
+|`0x83000000`|Device tree|
+|`0x82000000`|Linux kernel|
+|`0x80000000`|Start of DDR|
+
+#### How does U-Boot relocate itself?
+
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/why-does-u-boot-relocate-itself-1.svg" alt="_start → board_init_f → Determine DDR size → Calculate relocation address → Reserve memory → relocate_code → Copy U-Boot and fix addresses → Continue from relocated address → Clear BSS → board_init_r → main_loop"></div>
+
+#### Important functions
+
+|Function|Functionality|
+|---|---|
+|`board_init_f()`|Performs early initialization before relocation|
+|`dram_init()`|Determines available DDR size|
+|`setup_dest_addr()`|Calculates usable RAM top|
+|`reserve_uboot()`|Reserves memory for U-Boot|
+|`setup_reloc()`|Calculates relocation offset and prepares global data|
+|`relocate_code()`|Copies U-Boot and applies address fixups|
+|`board_init_r()`|Performs post-relocation initialization|
+
+U-Boot reserves memory from the top of RAM downwards.
+
+#### How is the relocation offset calculated?
+
+```c
+gd->reloc_off = gd->relocaddr - CONFIG_TEXT_BASE;
+```
+
+Example:
+
+```c
+CONFIG_TEXT_BASE = 0x80200000;
+gd->relocaddr    = 0xBFF00000;
+
+gd->reloc_off    = 0x3FD00000;
+```
+
+This offset is used to adjust address-dependent references so that the relocated code executes correctly.
+
+#### Important interview follow-up
+
+**Q. If SPL has already loaded U-Boot into DDR, why does U-Boot still relocate itself?**
+
+SPL typically loads U-Boot at a predefined address in DDR. U-Boot then determines the actual available RAM and relocates itself near the top of usable DDR to establish its runtime memory layout and free the lower address region for OS images.
+
+**Q. Where is ARM64 relocation implemented?**
+
+- `arch/arm/lib/crt0_64.S`
+- `arch/arm/lib/relocate_64.S`
+- `common/board_f.c`
+- `common/board_r.c`
+
+#### Interview-ready answer
+
+U-Boot relocates itself to the top of available DDR to establish a flexible runtime memory layout and avoid conflicts with OS image loading. During `board_init_f()`, it calculates the relocation address and reserves memory. Then `relocate_code()` copies the image and applies address fixups. Finally, execution continues from the relocated address, BSS is cleared, and `board_init_r()` performs the remaining initialization.
+
+### What happens if DDR initialization fails? {M}
+
+If DDR initialization fails, the processor can continue executing code from internal SRAM or ROM, but the normal boot sequence cannot proceed because external RAM is unavailable or unreliable.
+
+#### 1. At which stage does the failure occur?
+
+In a typical U-Boot SPL-based architecture:
+
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/what-happens-if-ddr-initialization-fails-1.svg" alt="Boot ROM · Load SPL into SRAM, Initialize DDR Controller, DDR PHY Training, DDR Initialization Successful?, Load U-Boot into DDR, U-Boot Relocation, Linux Kernel, Boot Failure, Hang / Reset / Recovery"></div>
+
+#### 2. What are the consequences?
+
+- U-Boot proper cannot be loaded into DDR.
+- U-Boot relocation cannot happen.
+- Linux kernel cannot be loaded normally.
+- CPU may hang while polling DDR controller status registers.
+- Invalid DDR access may cause a synchronous data abort or bus hang.
+- Watchdog may trigger repeated resets.
+- Partial DDR initialization may cause random crashes and memory corruption.
+
+#### 3. What happens inside the code?
+
+Simplified SPL pseudocode:
+
+```c
+void board_init_f(ulong dummy)
+{
+    clock_init();
+    uart_init();
+
+    if (ddr_init() != 0) {
+        printf("DDR initialization failed\n");
+        hang();
+    }
+
+    board_init_r(NULL, 0);
+}
+```
+
+Internally, DDR initialization involves:
+
+```c
+int ddr_init(void)
+{
+    ddr_clock_init();
+    ddr_controller_init();
+    ddr_phy_init();
+
+    if (ddr_training_failed())
+        return -1;
+
+    if (ddr_memory_test_failed())
+        return -1;
+
+    return 0;
+}
+```
+
+#### 4. What are the possible root causes?
+
+|Root cause|Explanation|
+|---|---|
+|Incorrect DDR timing|Wrong tRCD, tRP, tRAS parameters|
+|Clock configuration|Incorrect PLL or DDR frequency|
+|Power supply|Incorrect DDR voltage or sequencing|
+|DDR PHY training failure|Read/write timing calibration fails|
+|Incorrect configuration|Wrong memory density, ranks or bus width|
+|Hardware issue|PCB routing, soldering or signal integrity|
+|Firmware issue|Incorrect DDR training firmware or register values|
+
+#### 5. How would you debug it?
+
+As a board bring-up engineer, I would follow these steps.
+
+1. **Early UART** – Identify the last successful execution point.
+2. **JTAG/Trace32** – Halt the CPU and inspect PC, SP and DDR controller registers.
+3. **Power verification** – Check DDR voltage rails and reset sequencing.
+4. **Clock verification** – Check PLL lock and DDR clock frequency.
+5. **DDR PHY status** – Identify which training stage failed.
+6. **Timing verification** – Compare register settings against the DDR datasheet.
+7. **Reduce DDR frequency** – Check whether the issue is timing-related.
+8. **Memory testing** – Once training is complete, perform walking-one, walking-zero and address-line tests on a safe DDR region.
+
+For NXP i.MX8M platforms, the NXP DDR Tool supports training, calibration, stress testing and SPL configuration generation.
+
+#### 6. Important follow-up questions
+
+**Q. Can we print UART logs if DDR initialization fails?**
+
+Yes. Provided UART is initialized and the executing code, stack and required data reside in internal SRAM or ROM.
+
+**Q. Can DDR initialization succeed but Linux still crash due to DDR?**
+
+Yes. Marginal DDR timing or signal integrity problems may pass initial training but fail under heavy memory traffic or temperature changes.
+
+**Q. Can we debug DDR failure using JTAG without an OS?**
+
+Yes. JTAG can halt the processor and inspect accessible CPU registers, SRAM and memory-mapped DDR controller registers independently of Linux, provided debug access is enabled.
+
+#### Interview-ready answer
+
+If DDR initialization fails, the system typically gets stuck in SPL or early boot firmware because external RAM is unavailable. The processor can still execute from internal SRAM, but U-Boot loading, relocation and Linux boot cannot proceed normally. I would debug it using early UART and Trace32, checking DDR power rails, PLL configuration, controller registers, PHY training status and timing parameters. I would also reduce the DDR frequency and perform memory stress tests once initialization succeeds.

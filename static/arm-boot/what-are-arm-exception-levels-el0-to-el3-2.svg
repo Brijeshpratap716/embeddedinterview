@@ -1,0 +1,38 @@
+<svg width="210pt" height="211pt"
+ viewBox="0.00 0.00 210.04 211.04" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(11.52 199.52)">
+<title>Guest Virtual Address – VA</title>
+<polygon fill="#f6f9fd" stroke="transparent" points="-11.52,11.52 -11.52,-199.52 198.52,-199.52 198.52,11.52 -11.52,11.52"/>
+<g id="node1" class="node">
+<title>0</title>
+<path fill="#dceafd" stroke="#54899b" d="M108,-188C108,-188 30,-188 30,-188 24,-188 18,-182 18,-176 18,-176 18,-164 18,-164 18,-158 24,-152 30,-152 30,-152 108,-152 108,-152 114,-152 120,-158 120,-164 120,-164 120,-176 120,-176 120,-182 114,-188 108,-188"/>
+<text text-anchor="middle" x="69" y="-173.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Guest Virtual</text>
+<text text-anchor="middle" x="69" y="-159.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Address – VA</text>
+</g>
+<g id="node2" class="node">
+<title>1</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M126,-119C126,-119 12,-119 12,-119 6,-119 0,-113 0,-107 0,-107 0,-81 0,-81 0,-75 6,-69 12,-69 12,-69 126,-69 126,-69 132,-69 138,-75 138,-81 138,-81 138,-107 138,-107 138,-113 132,-119 126,-119"/>
+<text text-anchor="middle" x="69" y="-104.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Intermediate</text>
+<text text-anchor="middle" x="69" y="-90.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Physical Address –</text>
+<text text-anchor="middle" x="69" y="-76.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">IPA</text>
+</g>
+<g id="edge1" class="edge">
+<title>0&#45;&gt;1</title>
+<path fill="none" stroke="#306080" d="M69,-151.84C69,-144.08 69,-134.67 69,-125.76"/>
+<polygon fill="#306080" stroke="#306080" points="71.28,-125.58 69,-119.08 66.73,-125.58 71.28,-125.58"/>
+<text text-anchor="middle" x="123.5" y="-132.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">Stage 1: Guest OS</text>
+</g>
+<g id="node3" class="node">
+<title>2</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M126,-36C126,-36 12,-36 12,-36 6,-36 0,-30 0,-24 0,-24 0,-12 0,-12 0,-6 6,0 12,0 12,0 126,0 126,0 132,0 138,-6 138,-12 138,-12 138,-24 138,-24 138,-30 132,-36 126,-36"/>
+<text text-anchor="middle" x="69" y="-21.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Physical Address –</text>
+<text text-anchor="middle" x="69" y="-7.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">PA</text>
+</g>
+<g id="edge2" class="edge">
+<title>1&#45;&gt;2</title>
+<path fill="none" stroke="#306080" d="M69,-68.77C69,-60.47 69,-51.2 69,-42.92"/>
+<polygon fill="#306080" stroke="#306080" points="71.28,-42.75 69,-36.25 66.73,-42.75 71.28,-42.75"/>
+<text text-anchor="middle" x="128" y="-49.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">Stage 2: Hypervisor</text>
+</g>
+</g>
+</svg>

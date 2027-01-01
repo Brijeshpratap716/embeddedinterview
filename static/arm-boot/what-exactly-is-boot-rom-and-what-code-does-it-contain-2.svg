@@ -1,0 +1,167 @@
+<svg width="278pt" height="752pt"
+ viewBox="0.00 0.00 278.04 752.04" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(11.52 740.52)">
+<title>Power ON</title>
+<polygon fill="#f6f9fd" stroke="transparent" points="-11.52,11.52 -11.52,-740.52 266.52,-740.52 266.52,11.52 -11.52,11.52"/>
+<g id="node1" class="node">
+<title>0</title>
+<path fill="#dceafd" stroke="#54899b" d="M186,-729C186,-729 123,-729 123,-729 118.5,-729 114,-724.5 114,-720 114,-720 114,-711 114,-711 114,-706.5 118.5,-702 123,-702 123,-702 186,-702 186,-702 190.5,-702 195,-706.5 195,-711 195,-711 195,-720 195,-720 195,-724.5 190.5,-729 186,-729"/>
+<text text-anchor="middle" x="154.5" y="-712.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Power ON</text>
+</g>
+<g id="node2" class="node">
+<title>1</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M187.5,-681C187.5,-681 121.5,-681 121.5,-681 117,-681 112.5,-676.5 112.5,-672 112.5,-672 112.5,-663 112.5,-663 112.5,-658.5 117,-654 121.5,-654 121.5,-654 187.5,-654 187.5,-654 192,-654 196.5,-658.5 196.5,-663 196.5,-663 196.5,-672 196.5,-672 196.5,-676.5 192,-681 187.5,-681"/>
+<text text-anchor="middle" x="154.5" y="-664.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">CPU Reset</text>
+</g>
+<g id="edge1" class="edge">
+<title>0&#45;&gt;1</title>
+<path fill="none" stroke="#306080" d="M154.5,-701.93C154.5,-697.57 154.5,-692.57 154.5,-687.8"/>
+<polygon fill="#306080" stroke="#306080" points="156.78,-687.55 154.5,-681.05 152.23,-687.55 156.78,-687.55"/>
+</g>
+<g id="node3" class="node">
+<title>2</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M219,-633C219,-633 90,-633 90,-633 85.5,-633 81,-628.5 81,-624 81,-624 81,-615 81,-615 81,-610.5 85.5,-606 90,-606 90,-606 219,-606 219,-606 223.5,-606 228,-610.5 228,-615 228,-615 228,-624 228,-624 228,-628.5 223.5,-633 219,-633"/>
+<text text-anchor="middle" x="154.5" y="-616.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Boot ROM startup.S</text>
+</g>
+<g id="edge2" class="edge">
+<title>1&#45;&gt;2</title>
+<path fill="none" stroke="#306080" d="M154.5,-653.93C154.5,-649.57 154.5,-644.57 154.5,-639.8"/>
+<polygon fill="#306080" stroke="#306080" points="156.78,-639.55 154.5,-633.05 152.23,-639.55 156.78,-639.55"/>
+</g>
+<g id="node4" class="node">
+<title>3</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M207.5,-585C207.5,-585 101.5,-585 101.5,-585 95.5,-585 89.5,-579 89.5,-573 89.5,-573 89.5,-561 89.5,-561 89.5,-555 95.5,-549 101.5,-549 101.5,-549 207.5,-549 207.5,-549 213.5,-549 219.5,-555 219.5,-561 219.5,-561 219.5,-573 219.5,-573 219.5,-579 213.5,-585 207.5,-585"/>
+<text text-anchor="middle" x="154.5" y="-570.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Initialize Stack in</text>
+<text text-anchor="middle" x="154.5" y="-556.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">SRAM</text>
+</g>
+<g id="edge3" class="edge">
+<title>2&#45;&gt;3</title>
+<path fill="none" stroke="#306080" d="M154.5,-605.76C154.5,-601.59 154.5,-596.83 154.5,-592.11"/>
+<polygon fill="#306080" stroke="#306080" points="156.78,-591.82 154.5,-585.32 152.23,-591.82 156.78,-591.82"/>
+</g>
+<g id="node5" class="node">
+<title>4</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M202,-528C202,-528 107,-528 107,-528 102.5,-528 98,-523.5 98,-519 98,-519 98,-510 98,-510 98,-505.5 102.5,-501 107,-501 107,-501 202,-501 202,-501 206.5,-501 211,-505.5 211,-510 211,-510 211,-519 211,-519 211,-523.5 206.5,-528 202,-528"/>
+<text text-anchor="middle" x="154.5" y="-511.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">bootrom_main</text>
+</g>
+<g id="edge4" class="edge">
+<title>3&#45;&gt;4</title>
+<path fill="none" stroke="#306080" d="M154.5,-548.9C154.5,-544.37 154.5,-539.44 154.5,-534.79"/>
+<polygon fill="#306080" stroke="#306080" points="156.78,-534.77 154.5,-528.27 152.23,-534.77 156.78,-534.77"/>
+</g>
+<g id="node6" class="node">
+<title>5</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M195.5,-480C195.5,-480 113.5,-480 113.5,-480 107.5,-480 101.5,-474 101.5,-468 101.5,-468 101.5,-456 101.5,-456 101.5,-450 107.5,-444 113.5,-444 113.5,-444 195.5,-444 195.5,-444 201.5,-444 207.5,-450 207.5,-456 207.5,-456 207.5,-468 207.5,-468 207.5,-474 201.5,-480 195.5,-480"/>
+<text text-anchor="middle" x="154.5" y="-465.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Read Boot</text>
+<text text-anchor="middle" x="154.5" y="-451.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Configuration</text>
+</g>
+<g id="edge5" class="edge">
+<title>4&#45;&gt;5</title>
+<path fill="none" stroke="#306080" d="M154.5,-500.76C154.5,-496.59 154.5,-491.83 154.5,-487.11"/>
+<polygon fill="#306080" stroke="#306080" points="156.78,-486.82 154.5,-480.32 152.23,-486.82 156.78,-486.82"/>
+</g>
+<g id="node7" class="node">
+<title>6</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M206.5,-423C206.5,-423 102.5,-423 102.5,-423 96.5,-423 90.5,-417 90.5,-411 90.5,-411 90.5,-399 90.5,-399 90.5,-393 96.5,-387 102.5,-387 102.5,-387 206.5,-387 206.5,-387 212.5,-387 218.5,-393 218.5,-399 218.5,-399 218.5,-411 218.5,-411 218.5,-417 212.5,-423 206.5,-423"/>
+<text text-anchor="middle" x="154.5" y="-408.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Initialize Storage</text>
+<text text-anchor="middle" x="154.5" y="-394.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Controller</text>
+</g>
+<g id="edge6" class="edge">
+<title>5&#45;&gt;6</title>
+<path fill="none" stroke="#306080" d="M154.5,-443.9C154.5,-439.49 154.5,-434.67 154.5,-429.98"/>
+<polygon fill="#306080" stroke="#306080" points="156.78,-429.78 154.5,-423.28 152.23,-429.78 156.78,-429.78"/>
+</g>
+<g id="node8" class="node">
+<title>7</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M220,-366C220,-366 89,-366 89,-366 84.5,-366 80,-361.5 80,-357 80,-357 80,-348 80,-348 80,-343.5 84.5,-339 89,-339 89,-339 220,-339 220,-339 224.5,-339 229,-343.5 229,-348 229,-348 229,-357 229,-357 229,-361.5 224.5,-366 220,-366"/>
+<text text-anchor="middle" x="154.5" y="-349.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Copy SPL into SRAM</text>
+</g>
+<g id="edge7" class="edge">
+<title>6&#45;&gt;7</title>
+<path fill="none" stroke="#306080" d="M154.5,-386.9C154.5,-382.37 154.5,-377.44 154.5,-372.79"/>
+<polygon fill="#306080" stroke="#306080" points="156.78,-372.77 154.5,-366.27 152.23,-372.77 156.78,-372.77"/>
+</g>
+<g id="node9" class="node">
+<title>8</title>
+<path fill="#ffe8ba" stroke="#54899b" d="M191.5,-318C191.5,-318 117.5,-318 117.5,-318 111.5,-318 105.5,-312 105.5,-306 105.5,-306 105.5,-294 105.5,-294 105.5,-288 111.5,-282 117.5,-282 117.5,-282 191.5,-282 191.5,-282 197.5,-282 203.5,-288 203.5,-294 203.5,-294 203.5,-306 203.5,-306 203.5,-312 197.5,-318 191.5,-318"/>
+<text text-anchor="middle" x="154.5" y="-303.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Secure Boot</text>
+<text text-anchor="middle" x="154.5" y="-289.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Enabled?</text>
+</g>
+<g id="edge8" class="edge">
+<title>7&#45;&gt;8</title>
+<path fill="none" stroke="#306080" d="M154.5,-338.76C154.5,-334.59 154.5,-329.83 154.5,-325.11"/>
+<polygon fill="#306080" stroke="#306080" points="156.78,-324.82 154.5,-318.32 152.23,-324.82 156.78,-324.82"/>
+</g>
+<g id="node10" class="node">
+<title>9</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M164.5,-249C164.5,-249 52.5,-249 52.5,-249 48,-249 43.5,-244.5 43.5,-240 43.5,-240 43.5,-231 43.5,-231 43.5,-226.5 48,-222 52.5,-222 52.5,-222 164.5,-222 164.5,-222 169,-222 173.5,-226.5 173.5,-231 173.5,-231 173.5,-240 173.5,-240 173.5,-244.5 169,-249 164.5,-249"/>
+<text text-anchor="middle" x="108.5" y="-232.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Authenticate SPL</text>
+</g>
+<g id="edge9" class="edge">
+<title>8&#45;&gt;9</title>
+<path fill="none" stroke="#306080" d="M141.93,-281.92C135.79,-273.58 128.4,-263.53 122.12,-255.01"/>
+<polygon fill="#306080" stroke="#306080" points="123.67,-253.28 117.99,-249.39 120.01,-255.98 123.67,-253.28"/>
+<text text-anchor="middle" x="143.5" y="-262.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">Yes</text>
+</g>
+<g id="node11" class="node">
+<title>10</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M239.5,-184.5C239.5,-184.5 159.5,-184.5 159.5,-184.5 155,-184.5 150.5,-180 150.5,-175.5 150.5,-175.5 150.5,-166.5 150.5,-166.5 150.5,-162 155,-157.5 159.5,-157.5 159.5,-157.5 239.5,-157.5 239.5,-157.5 244,-157.5 248.5,-162 248.5,-166.5 248.5,-166.5 248.5,-175.5 248.5,-175.5 248.5,-180 244,-184.5 239.5,-184.5"/>
+<text text-anchor="middle" x="199.5" y="-167.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Execute SPL</text>
+</g>
+<g id="edge10" class="edge">
+<title>8&#45;&gt;10</title>
+<path fill="none" stroke="#306080" d="M164.69,-281.88C169.98,-272.44 176.22,-260.35 180.5,-249 187.71,-229.9 192.94,-207.09 196.07,-191.28"/>
+<polygon fill="#306080" stroke="#306080" points="198.37,-191.36 197.36,-184.54 193.9,-190.5 198.37,-191.36"/>
+<text text-anchor="middle" x="197" y="-232.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">No</text>
+</g>
+<g id="edge11" class="edge">
+<title>9&#45;&gt;10</title>
+<path fill="none" stroke="#306080" d="M117.81,-221.8C123.69,-214.44 131.8,-205.38 140.5,-199 146.34,-194.71 152.97,-190.88 159.62,-187.53"/>
+<polygon fill="#306080" stroke="#306080" points="160.85,-189.47 165.72,-184.6 158.87,-185.37 160.85,-189.47"/>
+<text text-anchor="middle" x="165" y="-202.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">Success</text>
+</g>
+<g id="node12" class="node">
+<title>11</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M125,-189C125,-189 12,-189 12,-189 6,-189 0,-183 0,-177 0,-177 0,-165 0,-165 0,-159 6,-153 12,-153 12,-153 125,-153 125,-153 131,-153 137,-159 137,-165 137,-165 137,-177 137,-177 137,-183 131,-189 125,-189"/>
+<text text-anchor="middle" x="68.5" y="-174.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Halt or Authorized</text>
+<text text-anchor="middle" x="68.5" y="-160.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Recovery</text>
+</g>
+<g id="edge12" class="edge">
+<title>9&#45;&gt;11</title>
+<path fill="none" stroke="#306080" d="M85.83,-221.92C82.26,-219.07 78.95,-215.75 76.5,-212 73.33,-207.14 71.37,-201.29 70.17,-195.59"/>
+<polygon fill="#306080" stroke="#306080" points="72.39,-195.07 69.08,-189.03 67.9,-195.81 72.39,-195.07"/>
+<text text-anchor="middle" x="96.5" y="-202.4" font-family="DejaVu Sans" font-size="12.00" fill="#194871">Failure</text>
+</g>
+<g id="node13" class="node">
+<title>12</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M243,-132C243,-132 156,-132 156,-132 151.5,-132 147,-127.5 147,-123 147,-123 147,-114 147,-114 147,-109.5 151.5,-105 156,-105 156,-105 243,-105 243,-105 247.5,-105 252,-109.5 252,-114 252,-114 252,-123 252,-123 252,-127.5 247.5,-132 243,-132"/>
+<text text-anchor="middle" x="199.5" y="-115.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Initialize DDR</text>
+</g>
+<g id="edge13" class="edge">
+<title>10&#45;&gt;12</title>
+<path fill="none" stroke="#306080" d="M199.5,-157.26C199.5,-151.71 199.5,-145.09 199.5,-138.95"/>
+<polygon fill="#306080" stroke="#306080" points="201.78,-138.56 199.5,-132.06 197.23,-138.56 201.78,-138.56"/>
+</g>
+<g id="node14" class="node">
+<title>13</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M243,-84C243,-84 156,-84 156,-84 150,-84 144,-78 144,-72 144,-72 144,-60 144,-60 144,-54 150,-48 156,-48 156,-48 243,-48 243,-48 249,-48 255,-54 255,-60 255,-60 255,-72 255,-72 255,-78 249,-84 243,-84"/>
+<text text-anchor="middle" x="199.5" y="-69.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Load TF&#45;A and</text>
+<text text-anchor="middle" x="199.5" y="-55.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">U&#45;Boot</text>
+</g>
+<g id="edge14" class="edge">
+<title>12&#45;&gt;13</title>
+<path fill="none" stroke="#306080" d="M199.5,-104.76C199.5,-100.59 199.5,-95.83 199.5,-91.11"/>
+<polygon fill="#306080" stroke="#306080" points="201.78,-90.82 199.5,-84.32 197.23,-90.82 201.78,-90.82"/>
+</g>
+<g id="node15" class="node">
+<title>14</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M234,-27C234,-27 165,-27 165,-27 160.5,-27 156,-22.5 156,-18 156,-18 156,-9 156,-9 156,-4.5 160.5,0 165,0 165,0 234,0 234,0 238.5,0 243,-4.5 243,-9 243,-9 243,-18 243,-18 243,-22.5 238.5,-27 234,-27"/>
+<text text-anchor="middle" x="199.5" y="-10.1" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Boot Linux</text>
+</g>
+<g id="edge15" class="edge">
+<title>13&#45;&gt;14</title>
+<path fill="none" stroke="#306080" d="M199.5,-47.9C199.5,-43.37 199.5,-38.44 199.5,-33.79"/>
+<polygon fill="#306080" stroke="#306080" points="201.78,-33.77 199.5,-27.27 197.23,-33.77 201.78,-33.77"/>
+</g>
+</g>
+</svg>

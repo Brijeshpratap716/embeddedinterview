@@ -641,25 +641,182 @@ The three-instruction increment is not atomic. Two cores could load the same old
 
 ### What are ARM exception levels EL0 to EL3? {M}
 
-In ARMv8-A, **Exception Levels (EL)** define the privilege level at which software executes.
+ARMv8-A defines four **Exception Levels (ELs)** to provide privilege separation, security, virtualization and controlled access to hardware resources.
 
-| Level | Purpose | Example |
-|---|---|---|
-| **EL0** | Unprivileged application execution | User applications |
-| **EL1** | Operating system and hardware management | Linux kernel, OP-TEE (S-EL1) |
-| **EL2** | Virtualization and guest OS management | KVM, Xen |
-| **EL3** | Secure monitor and switching between Secure and Non-secure worlds | TF-A BL31 |
+EL0 has the lowest privilege, and EL3 has the highest privilege.
 
-##### How to switch between exception levels
+|Exception level|Privilege|Purpose|Example|
+|---|---|---|---|
+|EL0|Lowest|User applications|Android apps, user processes|
+|EL1|Privileged|Operating system|Linux kernel, OP-TEE (Secure EL1)|
+|EL2|Higher|Virtualization|KVM, Xen, hypervisor|
+|EL3|Highest|Secure monitor|TF-A BL31|
 
-| Instruction | Purpose |
+#### ARMv8-A architecture
+
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/what-are-arm-exception-levels-el0-to-el3-1.svg" alt="EL3 — Secure Monitor (TF-A BL31) · Non-secure EL2 — Hypervisor, Secure EL1 — OP-TEE, Non-secure EL1 — Linux Kernel, Non-secure EL0 — Applications, Secure EL0 — Trusted Applications"></div>
+
+#### 1. EL0 — User Application Level
+
+- Executes unprivileged applications.
+- Cannot directly access privileged system registers.
+- Must request kernel services through system calls.
+- Memory access is restricted by MMU permissions.
+
+**Example:** An application calls `read()`.
+
+```c
+read(fd, buffer, 100);
+```
+
+The system call wrapper executes:
+
+```asm
+svc #0
+```
+
+The CPU transitions from EL0 to EL1 in a conventional Linux configuration.
+
+#### 2. EL1 — Operating System Level
+
+- Executes the operating system kernel.
+- Manages memory, processes and scheduling.
+- Handles device drivers and interrupts.
+- Configures stage-1 address translation.
+
+**Important registers**
+
+|Register|Purpose|
 |---|---|
-| `SVC` | Supervisor call, typically EL0 → EL1 |
-| `HVC` | Hypervisor call, EL1 → EL2 |
-| `SMC` | Secure monitor call, typically EL1/EL2 → EL3 |
-| `ERET` | Return from an exception, potentially to a lower EL |
+|`SCTLR_EL1`|MMU and cache control|
+|`TTBR0_EL1`|Lower virtual address translation table|
+|`TTBR1_EL1`|Upper virtual address translation table|
+|`VBAR_EL1`|Exception vector base address|
+|`ESR_EL1`|Exception syndrome|
+|`FAR_EL1`|Fault address|
 
-**Privilege order:** EL3 > EL2 > EL1 > EL0.
+Linux normally runs at Non-secure EL1, while OP-TEE typically runs at Secure EL1.
+
+#### 3. EL2 — Hypervisor Level
+
+- Provides hardware-assisted virtualization.
+- Manages and isolates virtual machines.
+- Configures stage-2 address translation.
+- Traps selected guest privileged operations.
+- Supports virtual interrupt handling.
+
+**Important registers**
+
+|Register|Purpose|
+|---|---|
+|`HCR_EL2`|Hypervisor configuration and trapping|
+|`VTTBR_EL2`|Stage-2 translation table base|
+|`VTCR_EL2`|Stage-2 translation configuration|
+|`VBAR_EL2`|Hypervisor exception vector|
+
+**Example:** A guest OS requests a hypervisor service.
+
+```asm
+hvc #0
+```
+
+Typical transition: EL1 → EL2.
+
+In virtualization, memory translation happens in two stages.
+
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/what-are-arm-exception-levels-el0-to-el3-2.svg" alt="Guest Virtual Address – VA · Intermediate Physical Address – IPA, Physical Address – PA"></div>
+
+#### 4. EL3 — Secure Monitor Level
+
+- Executes secure monitor firmware such as TF-A BL31.
+- Manages transitions between Secure and Non-secure worlds.
+- Handles Secure Monitor Calls (SMCs).
+- Provides PSCI services for CPU power management.
+- Controls security configuration and exception routing.
+
+**Important registers**
+
+|Register|Purpose|
+|---|---|
+|`SCR_EL3`|Security state and exception routing|
+|`SPSR_EL3`|Saved processor state|
+|`ELR_EL3`|Exception return address|
+|`VBAR_EL3`|EL3 exception vector base address|
+|`RVBAR_EL3`|Reset vector base address|
+
+**Example:** Linux requests a secure service from OP-TEE through TF-A.
+
+```asm
+smc #0
+```
+
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/what-are-arm-exception-levels-el0-to-el3-3.svg" alt="Linux EL1 · TF-A EL3, OP-TEE S-EL1, TF-A EL3, Linux EL1"></div>
+
+#### 5. How does the CPU switch between exception levels?
+
+|Instruction|Full form|Typical transition|
+|---|---|---|
+|`SVC`|Supervisor Call|EL0 → EL1|
+|`HVC`|Hypervisor Call|EL1 → EL2|
+|`SMC`|Secure Monitor Call|EL1/EL2 → EL3|
+|`ERET`|Exception Return|Return to the saved execution context|
+
+Actual routing depends on architecture configuration and trapping controls.
+
+#### 6. How to check the current exception level?
+
+```asm
+mrs x0, CurrentEL
+lsr x0, x0, #2
+```
+
+Or in C, from privileged firmware:
+
+```c
+unsigned int get_current_el(void)
+{
+    unsigned long el;
+
+    asm volatile("mrs %0, CurrentEL" : "=r"(el));
+
+    return (el >> 2) & 0x3;
+}
+```
+
+|`CurrentEL` raw value|Exception level|
+|---|---|
+|`0x0`|EL0 (encoding only)|
+|`0x4`|EL1|
+|`0x8`|EL2|
+|`0xC`|EL3|
+
+Directly reading `CurrentEL` from EL0 is generally prohibited.
+
+#### 7. Important interview follow-up questions
+
+**Q. Can EL0 directly call EL3 using SMC?**
+
+No. EL0 must normally request a kernel service using `SVC`, and the kernel can then issue `SMC`.
+
+**Q. Can EL1 directly jump to EL3 using a branch instruction?**
+
+No. A normal branch does not change privilege levels. An appropriate exception mechanism such as SMC is required.
+
+**Q. Can Linux run at EL2?**
+
+Yes. With Virtualization Host Extensions (VHE), the Linux host kernel can run at EL2.
+
+**Q. Are EL2 and EL3 mandatory?**
+
+No. EL0 and EL1 are mandatory in ARMv8-A, while EL2 and EL3 are optional.
+
+**Q. Is EL2 more secure than Secure EL1?**
+
+Not necessarily. Exception level and security state are separate concepts. A Non-secure EL2 hypervisor cannot ordinarily access Secure EL1 protected memory.
+
+#### Interview-ready answer
+
+ARMv8-A provides four exception levels for privilege separation. EL0 executes user applications, EL1 runs operating systems and device drivers, EL2 provides hardware-assisted virtualization and stage-2 memory translation, and EL3 executes secure monitor firmware responsible for TrustZone world switching and secure services. Transitions between these levels are performed through exceptions such as SVC, HVC and SMC, while ERET restores the previous execution context.
 
 ### How does a system call work on ARM64 Linux? {M}
 **Short answer:** Userspace puts the syscall number in X8 and arguments in X0–X5, then executes SVC. The kernel handles the synchronous exception and returns a result in X0.
@@ -1511,196 +1668,200 @@ In Linux device drivers, prefer `readl()`, `writel()` and other appropriate MMIO
 
 ### Explain memory barrier in brief. {M}
 
-ARM processors use out-of-order execution, speculative execution, caches and write buffers to improve performance. These optimizations can cause memory operations to be observed in a different order than expected.
+**Explain DMB, DSB and ISB in ARM64.**
 
-ARM provides three main barrier instructions to control this behaviour.
+ARM processors support **out-of-order execution, speculative execution and memory access reordering** to improve performance. Memory barriers are used to enforce the required ordering and synchronization.
 
-| Instruction | Full form | Purpose |
+|Instruction|Full form|Purpose|
 |---|---|---|
-| `DMB` | Data Memory Barrier | Ensure memory access ordering |
-| `DSB` | Data Synchronization Barrier | Ensure ordering and completion |
-| `ISB` | Instruction Synchronization Barrier | Synchronize instruction execution |
+|`DMB`|Data Memory Barrier|Ensures memory access ordering|
+|`DSB`|Data Synchronization Barrier|Ensures completion of preceding memory operations|
+|`ISB`|Instruction Synchronization Barrier|Ensures subsequent instructions execute with the updated processor context|
 
 #### 1. DMB — Data Memory Barrier
 
-DMB ensures that memory accesses before the barrier are observed before the relevant memory accesses after the barrier, within the specified scope.
+DMB ensures that memory accesses before the barrier are observed in the required order relative to memory accesses after the barrier.
 
-##### Example — Multicore data sharing
+It does not necessarily wait for all previous memory operations to complete before executing unrelated instructions.
 
-Suppose CPU0 writes data and informs CPU1 that the data is ready.
+#### Example — Multicore synchronization
 
-**CPU0 — Producer**
+Suppose CPU0 writes data and informs CPU1 through a flag.
 
-```asm
-STR W0, [X1]     // Write data
-DMB ISH          // Ensure memory ordering
-STR W2, [X3]     // Set ready flag
+```c
+// CPU0
+data = 100;
+flag = 1;
 ```
 
-**CPU1 — Consumer**
+Due to memory reordering, CPU1 might observe `flag = 1` before observing the updated data.
 
-```asm
-wait:
-    LDR W2, [X3]    // Read ready flag
-    CBZ W2, wait
+**Solution using DMB**
 
-    DMB ISH         // Ensure memory ordering
-    LDR W0, [X1]    // Read data
+```c
+// CPU0
+data = 100;
+
+asm volatile("dmb ish" ::: "memory");
+
+flag = 1;
 ```
 
-Without proper synchronization, CPU1 could observe the updated flag but read old data.
+```c
+// CPU1
+if (flag == 1) {
+    asm volatile("dmb ish" ::: "memory");
 
-DMB prevents this ordering problem when used correctly on both sides.
+    value = data;
+}
+```
 
-**[DMB](https://support.arm.com/documentation/ddi0602/latest/Base-Instructions/DMB--Data-memory-barrier-) guarantees ordering, but does not generally wait for all previous memory operations to complete.**
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/explain-memory-barrier-in-brief-1.svg" alt="Write data = 100 → DMB → Write flag = 1 → CPU1 observes flag → DMB → CPU1 reads updated data"></div>
+
+These snippets illustrate hardware ordering. Production C code should use atomics or appropriate kernel synchronization primitives to avoid data races.
+
+**Use cases**
+
+- Multicore communication.
+- Shared memory synchronization.
+- DMA descriptor ordering.
+- Producer-consumer synchronization.
 
 #### 2. DSB — Data Synchronization Barrier
 
-DSB ensures that preceding memory accesses covered by the barrier have completed before subsequent instructions can execute.
+DSB ensures that preceding memory accesses and relevant maintenance operations covered by the barrier complete before subsequent instructions execute.
 
-It is [stronger than DMB with the same scope](https://support.arm.com/documentation/102336/0101/Data-Synchronization-Barrier?lang=en).
+DSB provides stronger synchronization than DMB.
 
-##### Example — Cache cleaning before DMA
+#### Example — Cache maintenance
 
 ```asm
-DC CVAC, X0      // Clean cache line
-DSB SY           // Wait for cache cleaning to complete
-STR W1, [X2]     // Start DMA
+dc cvac, x0       // Clean cache line to point of coherency
+dsb sy            // Wait for completion
 ```
 
-Without DSB, DMA could start before cache maintenance completes and read stale data.
+Here, DSB ensures that the cache clean operation completes before execution continues.
 
-##### Common use cases
+#### Example — Before entering low-power mode
+
+```asm
+str w0, [x1]      // Write configuration register
+dsb sy            // Ensure required accesses complete
+wfi               // Wait for interrupt
+```
+
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/explain-memory-barrier-in-brief-2.svg" alt="Memory Write → DSB → Wait for Completion → Execute Next Instruction"></div>
+
+**Use cases**
 
 - Cache maintenance.
 - TLB invalidation.
-- MMU configuration.
-- Power management.
-- Synchronization before certain hardware operations.
+- MMU configuration sequences.
+- Before entering low-power states.
+- Hardware register synchronization where required.
+
+A DSB does not guarantee that a peripheral has finished its internal operation. A status register check may still be required.
 
 #### 3. ISB — Instruction Synchronization Barrier
 
-ISB synchronizes the CPU instruction pipeline so that subsequent instructions are fetched and executed using the updated processor context.
+ISB synchronizes the instruction stream so that subsequent instructions are fetched and executed using the updated processor context.
 
-##### Example — Enable MMU
+It is commonly described as flushing the instruction pipeline.
 
-Assuming page tables and required registers are already configured:
+#### Example — Enabling MMU
 
 ```asm
-MRS X0, SCTLR_EL1
-ORR X0, X0, #1       // Set MMU enable bit
-MSR SCTLR_EL1, X0    // Update system register
-ISB                   // Apply new execution context
+mrs x0, SCTLR_EL1
+orr x0, x0, #1
+msr SCTLR_EL1, x0
+isb
 ```
 
-The CPU may have already fetched subsequent instructions using the previous configuration.
+|Instruction|Functionality|
+|---|---|
+|`mrs`|Read system control register|
+|`orr`|Set MMU enable bit|
+|`msr`|Update system control register|
+|`isb`|Ensure subsequent instructions use the updated configuration|
 
-[ISB](https://documentation-service.arm.com/static/6245c734b059dc5ff9a8bdab#page=765) ensures that subsequent instructions execute with the updated configuration.
+This assumes page tables and other required MMU settings are already configured and synchronized.
 
-##### Common use cases
+#### Example — Updating exception vector table
+
+```asm
+ldr x0, =vector_table
+msr VBAR_EL1, x0
+isb
+```
+
+**Use cases**
 
 - Enabling or disabling MMU.
 - Changing system registers.
 - Updating exception vector base address.
 - Instruction cache maintenance.
-- Self-modifying code.
+- Context synchronization after TLB maintenance.
 
-#### 4. Practical example — DMB vs DSB
+#### 4. Real-world example — TLB invalidation
 
-Consider these three instructions:
-
-```asm
-STR W0, [X1]     // Memory operation
-ADD X2, X3, X4   // Arithmetic operation
-STR W5, [X6]     // Memory operation
-```
-
-##### With DMB
+This is an important example for kernel and BSP interviews.
 
 ```asm
-STR W0, [X1]
-DMB SY
-ADD X2, X3, X4
-STR W5, [X6]
+dsb ishst
+tlbi vmalle1is
+dsb ish
+isb
 ```
 
-- Ensures ordering between the two stores.
-- Independent arithmetic can execute without waiting for the first store to complete.
+|Instruction|Purpose|
+|---|---|
+|`dsb ishst`|Ensure preceding page table writes complete|
+|`tlbi vmalle1is`|Invalidate relevant EL1 stage-1 TLB entries across the inner-shareable domain|
+|`dsb ish`|Wait for TLB invalidation to complete|
+|`isb`|Synchronize subsequent instruction execution on the current CPU|
 
-##### With DSB
+#### 5. What are SY, ISH, OSH and ST?
 
-```asm
-STR W0, [X1]
-DSB SY
-ADD X2, X3, X4
-STR W5, [X6]
-```
+These specify barrier scope or access type.
 
-- Ensures memory ordering.
-- Subsequent instructions must wait for the required completion of the first store.
-
-#### 5. What do SY, ISH, OSH and ST mean?
-
-| Option | Meaning | Scope |
-|---|---|---|
-| `SY` | Full System | Entire system |
-| `ISH` | Inner Shareable | Inner shareability domain |
-| `OSH` | Outer Shareable | Outer shareability domain |
-| `NSH` | Non-shareable | Local processing element |
-| `ST` | Stores | Store-related ordering |
-| `LD` | Loads | Load-related ordering |
-| `ISHST` | Inner Shareable Stores | Store ordering within inner shareable domain |
+|Option|Meaning|
+|---|---|
+|`SY`|Full system, loads and stores|
+|`ISH`|Inner shareable domain|
+|`OSH`|Outer shareable domain|
+|`NSH`|Non-shareable domain|
+|`ST`|Store-only barrier|
+|`LD`|Load barrier|
 
 Examples:
 
 ```asm
-DMB ISH       // Inner-shareable memory ordering
-DMB ISHST     // Inner-shareable store ordering
-DSB SY        // Full-system synchronization
-ISB           // Instruction synchronization
+dmb ish     // Inner-shareable memory ordering
+dmb oshst   // Outer-shareable store ordering
+dsb sy      // Full-system synchronization
+isb         // Instruction synchronization
 ```
 
-#### 6. Why are DSB and ISB used together during TLB invalidation?
+#### 6. DMB vs DSB vs ISB
 
-```asm
-DSB ISHST
-TLBI VMALLE1IS
-DSB ISH
-ISB
-```
-
-| Instruction | Purpose |
-|---|---|
-| `DSB ISHST` | Ensure preceding page table writes are visible |
-| `TLBI VMALLE1IS` | Invalidate relevant TLB entries |
-| `DSB ISH` | Wait for TLB invalidation to complete |
-| `ISB` | Synchronize subsequent instruction execution |
-
-#### 7. DMB vs DSB vs ISB
-
-| Feature | DMB | DSB | ISB |
+|Feature|DMB|DSB|ISB|
 |---|---|---|---|
-| Memory ordering | Yes | Yes | No general guarantee |
-| Waits for required memory completion | No | Yes | No |
-| Synchronizes instruction pipeline | No | No | Yes |
-| Prevents subsequent independent instruction execution until completion | No | Yes | Context synchronization |
-| Multicore synchronization | Yes | Yes | Local CPU |
-| Cache maintenance completion | No | Yes | No |
-| System register context synchronization | No | No | Yes |
+|Memory access ordering|Yes|Yes|No|
+|Waits for covered memory operations to complete|No, in general|Yes|No|
+|Synchronizes instruction stream|No|No|Yes|
+|Used in shared memory synchronization|Yes|Possible|No|
+|Used in cache maintenance|Limited|Yes|Yes, for instruction synchronization|
+|Used in MMU configuration|Sometimes|Yes|Yes|
 
-**Important:** DMB, DSB and ISB do not themselves clean or invalidate data caches.
+#### Interview-ready answer (30 seconds)
 
-#### Interview answer
-
-- **DMB** ensures memory access ordering.
-- **DSB** ensures memory access ordering and completion before subsequent instructions execute.
-- **ISB** ensures subsequent instructions execute using the updated processor context.
+DMB, DSB and ISB are ARM barrier instructions. DMB ensures ordering between memory accesses and is commonly used for multicore synchronization. DSB ensures completion of preceding memory and maintenance operations before subsequent instructions execute, making it useful for cache and TLB maintenance. ISB synchronizes the instruction pipeline so subsequent instructions execute with updated processor settings, such as after changing MMU configuration or system registers.
 
 **Easy way to remember:**
 
-- **DMB = Ordering**
-- **DSB = Ordering + Completion**
-- **ISB = Instruction synchronization**
+- **DMB → Ordering**
+- **DSB → Completion**
+- **ISB → Instruction synchronization**
 
 ### What is acquire and release ordering? {M}
 **Short answer:** Release orders earlier accesses before publication; acquire orders later accesses after observing publication. Together they support safe producer-consumer communication.
@@ -5540,187 +5701,239 @@ The actual service number is commonly passed through registers.
 
 ### How does virtual-to-physical address translation work in ARMv8-A? {M}
 
-Virtual-to-physical address translation is the process by which the **MMU (Memory Management Unit)** converts a virtual address generated by the CPU into a physical address used by the memory system.
+Virtual-to-physical address translation is performed by the **MMU (Memory Management Unit)** using page tables configured by the operating system and a hardware cache called the **TLB (Translation Lookaside Buffer)**.
 
-#### 1. Why do we need virtual addresses?
+The CPU generates a virtual address (VA), and the MMU translates it into a physical address (PA) before accessing physical memory.
 
-- Process memory isolation.
-- Memory protection.
-- Efficient physical memory utilization.
-- Contiguous virtual memory backed by non-contiguous physical memory.
-- Shared memory support.
+#### 1. Complete translation flow
 
-For example:
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/how-does-virtual-to-physical-address-translation-work-in-armv8-a-1.svg" alt="CPU generates Virtual Address · MMU checks TLB, TLB Hit?, Get cached translation, Hardware Page Table Walk, Valid Mapping?, Translation Fault, OS Page Fault Handler, Update TLB, Access Permitted?, Permission Fault, Generate Physical Address, Access Cache or Physical Memory"></div>
 
-| Process | Virtual address | Physical address |
-|---|---|---|
-| Process A | `0x40001000` | `0x80001000` |
-| Process B | `0x40001000` | `0x90001000` |
+#### 2. Important registers involved
 
-Both processes use the same virtual address but access different physical memory locations.
+|Register|Functionality|
+|---|---|
+|`TTBR0_EL1`|Base address of translation tables typically used for userspace|
+|`TTBR1_EL1`|Base address of translation tables typically used for kernel space|
+|`TCR_EL1`|Configures address size, page size and translation parameters|
+|`MAIR_EL1`|Defines memory attributes such as Normal and Device memory|
+|`SCTLR_EL1`|Enables or disables MMU and caches|
+|`FAR_EL1`|Holds the faulting virtual address when valid|
+|`ESR_EL1`|Provides exception and fault information|
 
-#### 2. How address translation works
+#### 3. How does the page table walk work?
 
-<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">CPU generates virtual address</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">MMU checks TLB</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">TLB Hit → Check permissions</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">TLB Miss → Hardware page table walk<br>Valid mapping? → No → Translation fault<br>Yes → Update TLB → Check permissions</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Allowed → Physical address → Memory system</div><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Denied → Permission fault</div></div></div>
+Assume an ARM64 system with:
 
-- **MMU** — Performs address translation and permission checks.
-- **TLB** — Caches recently used address translations.
-- **Page table** — Stores virtual-to-physical memory mappings.
-- **Page table walk** — Hardware searches translation tables to find a mapping.
-
-#### 3. How is a virtual address divided?
-
-Assume:
-
-- ARMv8-A architecture.
-- 48-bit virtual address.
+- 48-bit virtual addresses.
 - 4 KB page size.
-- Four-level page table.
+- Four levels of page tables.
+- 8-byte page table entries.
+- 512 entries per table.
 
-| Virtual address bits | Number of bits | Purpose |
-|---|---:|---|
-| `[47:39]` | 9 | Level 0 index |
-| `[38:30]` | 9 | Level 1 index |
-| `[29:21]` | 9 | Level 2 index |
-| `[20:12]` | 9 | Level 3 index |
-| `[11:0]` | 12 | Page offset |
+A 48-bit virtual address is divided as follows.
 
-Arm defines these index ranges for a [4 KB translation granule](https://support.arm.com/documentation/101811/0102/Translation-granule).
+|Bits|Size|ARM level|Linux name|Coverage per entry|
+|---|---|---|---|---|
+|`[47:39]`|9 bits|L0|PGD|512 GB|
+|`[38:30]`|9 bits|L1|PUD|1 GB|
+|`[29:21]`|9 bits|L2|PMD|2 MB|
+|`[20:12]`|9 bits|L3|PTE|4 KB|
+|`[11:0]`|12 bits|Offset|Page offset|4096 bytes|
 
-##### Why 12 bits for page offset?
+**Why 9 bits per level?**
 
-```c
+```text
+Page table size = 4096 bytes
+Entry size      = 8 bytes
+
+Total entries   = 4096 / 8 = 512
+Index bits      = log2(512) = 9
+```
+
+**Why 12 bits for offset?**
+
+```text
 4 KB = 4096 bytes = 2^12
 ```
 
-Therefore, 12 bits are required to address every byte within a page.
-
-##### Why 9 bits for each page table index?
-
-```c
-Page table size = 4096 bytes
-Each entry      = 8 bytes
-
-Total entries   = 4096 / 8
-                = 512
-                = 2^9
-```
-
-Therefore, each table requires 9 index bits.
+Therefore, 12 bits are required to locate a byte within a page.
 
 #### 4. Step-by-step address translation example
 
-Suppose the CPU executes:
+Suppose the CPU generates:
 
-```asm
-LDR X0, [X1]
+```text
+Virtual Address = 0x0000123456789ABC
 ```
 
-Where:
-
-```asm
-X1 = 0x0000000040001234
-```
-
-The MMU needs to translate this virtual address.
-
-##### Step 1 — Extract page table indexes
+The MMU extracts the following indices.
 
 ```c
-uint64_t va = 0x40001234;
+L0 = (VA >> 39) & 0x1FF;
+L1 = (VA >> 30) & 0x1FF;
+L2 = (VA >> 21) & 0x1FF;
+L3 = (VA >> 12) & 0x1FF;
 
-L0 = (va >> 39) & 0x1FF; // 0
-L1 = (va >> 30) & 0x1FF; // 1
-L2 = (va >> 21) & 0x1FF; // 0
-L3 = (va >> 12) & 0x1FF; // 1
-
-offset = va & 0xFFF;      // 0x234
+offset = VA & 0xFFF;
 ```
 
-##### Step 2 — Read TTBR0_EL1
+|Field|Calculated value|
+|---|---|
+|L0 index|36|
+|L1 index|209|
+|L2 index|179|
+|L3 index|393|
+|Page offset|`0xABC`|
 
-Suppose:
+#### Hardware page table walk
 
-```asm
-TTBR0_EL1 = 0x10000000
-```
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/how-does-virtual-to-physical-address-translation-work-in-armv8-a-2.svg" alt="TTBR0_EL1 · L0 Page Table, L1 Page Table, L2 Page Table, L3 Page Table, Physical Page Base: 0x85000000, Add Offset: 0xABC, Physical Address: 0x85000ABC"></div>
 
-This contains the base address of the initial translation table in this example.
+#### Step 1 — L0 lookup
 
-##### Step 3 — Hardware page table walk
-
-Assuming a TLB miss and valid table descriptors:
-
-| Level | Calculation | Descriptor address | Next base address |
-|---|---|---|---|
-| L0 | `0x10000000 + 0×8` | `0x10000000` | `0x20000000` |
-| L1 | `0x20000000 + 1×8` | `0x20000008` | `0x30000000` |
-| L2 | `0x30000000 + 0×8` | `0x30000000` | `0x40000000` |
-| L3 | `0x40000000 + 1×8` | `0x40000008` | `0x80005000` |
-
-The final descriptor contains the physical page base address along with permissions and memory attributes.
-
-##### Step 4 — Add page offset
+The MMU reads the page table base address from `TTBR0_EL1`.
 
 ```c
-Physical Address = Physical Page Base + Offset
-
-                 = 0x80005000 + 0x234
-
-                 = 0x80005234
+L0_entry_addr = L0_base + (36 * 8);
 ```
 
-##### Final translation
+The entry provides the base address of the L1 table.
 
-| Address type | Value |
+#### Step 2 — L1 lookup
+
+```c
+L1_entry_addr = L1_base + (209 * 8);
+```
+
+The entry provides the L2 table address.
+
+#### Step 3 — L2 lookup
+
+```c
+L2_entry_addr = L2_base + (179 * 8);
+```
+
+The entry provides the L3 table address.
+
+#### Step 4 — L3 lookup
+
+```c
+L3_entry_addr = L3_base + (393 * 8);
+```
+
+Assume the final page table entry contains the physical page base address `0x85000000`.
+
+#### Step 5 — Generate physical address
+
+```text
+PA = Physical_Page_Base + Page_Offset;
+
+PA = 0x85000000 + 0xABC;
+
+PA = 0x85000ABC;
+```
+
+**Final result**
+
+|Address type|Address|
 |---|---|
-| Virtual address | `0x40001234` |
-| Physical address | `0x80005234` |
+|Virtual address|`0x0000123456789ABC`|
+|Physical address|`0x85000ABC`|
 
-**Notice that the page offset `0x234` remains unchanged.**
+The page offset remains unchanged during translation.
 
-#### 5. Page table walk diagram
+#### 5. What does a page table entry contain?
 
-<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Virtual Address 0x40001234</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">TTBR0_EL1 = 0x10000000</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L0 Table Index 0</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L1 Table Index 1</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L2 Table Index 0</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">L3 Table Index 1</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Physical Page Base 0x80005000</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Add Offset 0x234</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Final PA = 0x80005234</div></div></div>
+A page table entry (PTE) contains the physical page address along with access permissions and memory attributes.
 
-#### 6. Important ARM registers
-
-| Register | Purpose |
+|Field|Functionality|
 |---|---|
-| `TTBR0_EL1` | Typically user-space page table base |
-| `TTBR1_EL1` | Typically kernel-space page table base |
-| `TCR_EL1` | Virtual address size and translation configuration |
-| `MAIR_EL1` | Memory attributes |
-| `SCTLR_EL1` | MMU enable and control |
-| `FAR_EL1` | Faulting virtual address |
-| `ESR_EL1` | Exception cause and fault information |
+|Valid|Indicates whether the descriptor is valid|
+|Output Address|Physical page base address|
+|AP|Read/write and privilege permissions|
+|AF|Access flag|
+|SH|Shareability attributes|
+|AttrIndx|Selects memory attributes from MAIR|
+|UXN|Prevents unprivileged execution|
+|PXN|Prevents privileged execution|
+|nG|Identifies non-global mappings|
 
-#### 7. What happens on a TLB miss?
+#### 6. What is the role of TLB?
 
-The MMU automatically performs a hardware page table walk.
+A four-level page table walk can require four page table memory accesses before the actual data access.
 
-- If a valid permitted mapping exists, the translation can be cached in the TLB and execution continues.
-- If the mapping is invalid, a translation fault occurs.
-- If accessibility permissions are violated, a permission fault occurs.
+To improve performance, the MMU caches recently used translations in the TLB.
 
-**A TLB miss does not necessarily cause a page fault.**
+|TLB hit|TLB miss|
+|---|---|
+|Translation already available|Translation unavailable in TLB|
+|No full page table walk required|Hardware performs a page table walk|
+|Faster access|Relatively slower access|
+|Permissions checked|Mapping and permissions checked|
 
-#### 8. What happens when virtualization is enabled?
+**Important:** A TLB miss is not a page fault. A TLB miss is normally handled by hardware on ARM64. A page fault requires exception handling when translation or access cannot proceed.
 
-ARM supports two-stage address translation.
+#### 7. What happens if translation fails?
 
-<div style="margin:1.2em auto;max-width:580px;text-align:center;line-height:1.4"><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Virtual Address - VA</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Stage 1 MMU - Guest OS</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Intermediate Physical Address - IPA</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Stage 2 MMU - Hypervisor</div></div><div style="font-weight:600;padding:3px">↓ </div><div style="display:flex;gap:6px;justify-content:center"><div style="flex:1;border:1px solid #429698;border-radius:8px;padding:7px 4px;background:rgba(48,160,160,.09);overflow-wrap:anywhere">Physical Address - PA</div></div></div>
+For example, an application accesses an unmapped virtual address.
 
-| Translation | Controlled by | Registers |
+```c
+int *ptr = NULL;
+*ptr = 100;
+```
+
+Assuming the compiler emits the access and the null page is unmapped:
+
+1. MMU fails to find a valid mapping.
+2. CPU generates a synchronous Data Abort.
+3. CPU records fault information in `ESR_EL1` and `FAR_EL1`.
+4. Linux page fault handler executes.
+5. If the fault is recoverable, Linux establishes the mapping and retries the instruction.
+6. Otherwise, Linux may send `SIGSEGV` to the application.
+
+#### 8. How does translation work in virtualization?
+
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/how-does-virtual-to-physical-address-translation-work-in-armv8-a-3.svg" alt="Guest Virtual Address – VA → Stage 1 Translation → Intermediate Physical Address – IPA → Stage 2 Translation → Host Physical Address – PA"></div>
+
+|Property|Stage 1|Stage 2|
 |---|---|---|
-| Stage 1 — VA → IPA | Guest OS | TTBR0_EL1, TTBR1_EL1 |
-| Stage 2 — IPA → PA | Hypervisor | VTTBR_EL2, VTCR_EL2 |
+|Managed by|Guest OS|Hypervisor|
+|Exception level|EL1|EL2|
+|Translation|VA → IPA|IPA → PA|
+|Base register|`TTBR0_EL1`, `TTBR1_EL1`|`VTTBR_EL2`|
+|Configuration|`TCR_EL1`|`VTCR_EL2`|
+|Purpose|Process isolation|Virtual machine isolation|
 
-This is similar to Intel's Extended Page Tables (EPT).
+#### 9. Important interview follow-up questions
 
-#### Interview answer
+**Q. Who creates page tables, hardware or software?**
 
-Virtual-to-physical address translation is performed by the MMU using page tables. First, the MMU checks the TLB for an existing translation. On a TLB miss, hardware performs a page table walk using the base address stored in TTBR. Once the physical page base is obtained, the original page offset is combined with it to generate the final physical address.
+Software creates and manages page tables. The ARM64 MMU walks them in hardware.
+
+**Q. Where are page tables stored?**
+
+Typically in physical RAM.
+
+**Q. Can two processes have the same virtual address?**
+
+Yes. Each process can have different page tables mapping the same virtual address to different physical pages.
+
+**Q. How does the TLB distinguish between processes?**
+
+Using an ASID (Address Space Identifier) for non-global mappings.
+
+**Q. Can translation finish before reaching L3?**
+
+Yes. With a 4 KB translation granule, an L1 block descriptor can map 1 GB, and an L2 block descriptor can map 2 MB.
+
+**Q. What happens when the MMU is disabled?**
+
+Without another active translation stage, CPU-generated addresses are treated as physical addresses.
+
+#### Interview-ready answer (30 seconds)
+
+In ARM64, the MMU translates virtual addresses into physical addresses using translation tables and a TLB. When the CPU generates a virtual address, the MMU first checks the TLB. On a miss, it performs a hardware page table walk starting from TTBR0_EL1 or TTBR1_EL1. For a 48-bit virtual address with 4 KB pages, four levels of translation are typically used. The final descriptor provides the physical page base and access permissions. The MMU combines the physical page base with the unchanged page offset to generate the physical address and caches the translation in the TLB. If the mapping is invalid or permissions fail, the CPU generates a synchronous exception.
 
 ### What data structure is used for MMU page tables? {M}
 
@@ -5801,3 +6014,256 @@ No sequential searching or key comparison is required.
 
 **Interview answer:** ARM MMU page tables use a multilevel radix tree, where each node is an array of descriptors indexed using specific bits of the virtual address. Intermediate descriptors point to lower-level tables, while leaf descriptors map physical memory pages or blocks.
 
+### Explain ARMv8-A architecture in very brief. {E}
+
+**ARMv8-A** is a 64-bit ARM architecture designed for high-performance application processors used in smartphones, embedded Linux systems, and servers.
+
+#### Key features
+
+- **Execution states**
+    - AArch64 – 64-bit execution.
+    - AArch32 – 32-bit execution, where supported.
+- **Registers** – 31 general-purpose 64-bit registers (`X0–X30`), along with SP, PC and PSTATE.
+- **MMU** – Provides virtual-to-physical address translation and memory protection.
+- **Cache** – Supports multiple cache levels such as L1, L2 and L3.
+- **TrustZone** – Separates Secure and Non-secure worlds.
+- **Virtualization** – Provides hardware support for hypervisors such as KVM.
+- **Exception handling** – Supports synchronous exceptions, IRQ, FIQ and SError.
+
+#### Exception levels
+
+|Level|Purpose|Example|
+|---|---|---|
+|EL0|User applications|Android apps|
+|EL1|Operating system|Linux kernel, OP-TEE (Secure EL1)|
+|EL2|Hypervisor|KVM|
+|EL3|Secure monitor|TF-A BL31|
+
+#### Interview-ready answer
+
+ARMv8-A is an application-profile ARM architecture that introduced 64-bit execution while supporting 32-bit compatibility. It provides four exception levels for privilege separation, an MMU for memory management, TrustZone for security, and hardware-assisted virtualization.
+
+### What happens if an interrupt arrives during boot? {H}
+
+In ARMv8-A, the behavior depends on the **current boot stage, interrupt masking, GIC configuration, exception routing and exception vector table initialization**.
+
+#### 1. Interrupt behavior at different boot stages
+
+|Boot stage|What happens if an interrupt arrives?|
+|---|---|
+|Power-on reset|IRQ and FIQ are masked by default.|
+|Boot ROM|Interrupts are usually masked. Polling is commonly used.|
+|SPL / DDR initialization|Interrupts are generally masked to avoid unexpected execution during hardware initialization.|
+|TF-A (BL31)|Can handle configured secure interrupts at EL3.|
+|U-Boot|Typically uses polling, although interrupt support depends on configuration.|
+|Early Linux boot|Interrupts remain masked until the interrupt infrastructure is initialized.|
+|Linux runtime|Enabled interrupts are handled by registered interrupt handlers.|
+
+#### 2. How does ARM mask interrupts?
+
+ARM64 uses the `DAIF` bits in the `PSTATE` register.
+
+|Bit|Meaning|Reset value|
+|---|---|---|
+|D|Debug exception mask|1|
+|A|SError mask|1|
+|I|IRQ mask|1|
+|F|FIQ mask|1|
+
+**Disable IRQ and FIQ**
+
+```asm
+msr DAIFSet, #0x3
+```
+
+**Enable IRQ and FIQ**
+
+```asm
+msr DAIFClr, #0x3
+```
+
+**Disable all four exception classes**
+
+```asm
+msr DAIFSet, #0xf
+```
+
+A mask bit of `1` means masked, while `0` means unmasked. Interrupts routed to a higher exception level have different masking rules.
+
+#### 3. What happens to an interrupt when it is masked?
+
+Suppose a UART interrupt arrives during DDR initialization.
+
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/what-happens-if-an-interrupt-arrives-during-boot-1.svg" alt="UART Interrupt Generated · GIC Detects Interrupt, Delivery Enabled and CPU Unmasked?, Interrupt May Remain Pending, Boot Execution Continues, Interrupts Enabled Later, Still Pending and Eligible?, CPU Takes IRQ, Continue Execution, Execute Interrupt Handler, ERET, Resume Interrupted Code"></div>
+
+The interrupt is not necessarily lost.
+
+- **Edge-triggered interrupt:** An edge captured by the GIC can remain pending until acknowledged or cleared.
+- **Level-triggered interrupt:** Generally remains pending while the peripheral keeps the interrupt line asserted.
+- **GIC not initialized:** There is no guarantee that an early interrupt will be captured and delivered later.
+
+#### 4. What if interrupts are enabled before the vector table is initialized?
+
+This is a critical boot failure scenario.
+
+If an eligible interrupt arrives, the CPU:
+
+1. Saves the return address in `ELR_ELx`.
+2. Saves the previous processor state in `SPSR_ELx`.
+3. Calculates the exception handler address using `VBAR_ELx`.
+4. Branches to the corresponding exception vector.
+
+If `VBAR_ELx` is uninitialized, the CPU may execute invalid instructions, enter an exception loop or hang.
+
+#### 5. What is the correct initialization sequence?
+
+```c
+void early_boot(void)
+{
+    disable_interrupts();
+
+    init_stack();
+    setup_exception_vectors();
+    gic_init();
+    register_interrupt_handlers();
+    clear_pending_interrupts();
+    enable_peripheral_interrupts();
+
+    enable_interrupts();
+}
+```
+
+Simplified pseudocode. The actual initialization order depends on the platform.
+
+#### 6. What if a secure interrupt arrives while U-Boot is executing at EL2?
+
+If the interrupt is configured and routed to EL3:
+
+- CPU suspends U-Boot execution.
+- CPU enters EL3 through the appropriate exception vector.
+- TF-A handles the configured secure interrupt.
+- TF-A executes `ERET` to resume U-Boot.
+
+Interrupt routing is controlled by registers such as `SCR_EL3` and `HCR_EL2`. Masking interrupts at EL2 does not necessarily prevent an interrupt routed to EL3.
+
+#### Important interview follow-up
+
+**Q. Can an exception occur even if all interrupts are disabled?**
+
+Yes. Synchronous exceptions can still occur, including:
+
+- Data abort.
+- Instruction abort.
+- Undefined instruction.
+- Alignment fault.
+- SVC, HVC and SMC exceptions, where applicable.
+
+For example, accessing an invalid memory address during DDR initialization can generate a synchronous data abort even when `DAIF = 1111`.
+
+#### Interview-ready answer (30 seconds)
+
+During early ARM64 boot, IRQ and FIQ are masked by default. If an interrupt arrives, it may remain pending in the GIC while the CPU continues executing boot code. Once the exception vector table, stack, interrupt controller and handlers are initialized, interrupts can be safely enabled. If an interrupt is taken before proper initialization, the processor may jump to an invalid handler and hang. Additionally, secure interrupts routed to EL3 can preempt lower exception levels even when local interrupts are masked.
+
+### When does GIC get enabled during ARM64 boot? {H}
+
+In a typical ARM64 Secure Boot architecture using TF-A and GICv3, **GIC is initially configured during BL31 (EL3)** for secure interrupts. Later, Linux configures and enables non-secure interrupt handling during kernel initialization.
+
+#### 1. GIC initialization at different boot stages
+
+|Boot stage|Exception level|GIC status|
+|---|---|---|
+|Power-on reset|EL3|Interrupt delivery generally disabled|
+|Boot ROM (BL1)|EL3|Usually polling-based|
+|BL2|S-EL1|Usually polling-based|
+|**BL31 (TF-A)**|**EL3**|**Initializes GIC and secure interrupts**|
+|BL32 (OP-TEE)|S-EL1|Configures required secure interrupts|
+|BL33 (U-Boot)|NS-EL2|Usually polling-based|
+|**Linux kernel**|**NS-EL1/EL2**|**Initializes non-secure interrupts**|
+|Device drivers|Kernel space|Enable individual device interrupts|
+
+The exact initialization stage depends on the SoC and firmware implementation.
+
+#### 2. GIC initialization in TF-A (BL31)
+
+During BL31 initialization, the typical function flow is:
+
+```text
+bl31_main()
+    └── bl31_platform_setup()
+          ├── plat_arm_gic_driver_init()
+          └── plat_arm_gic_init()
+                ├── gicv3_distif_init()
+                ├── gicv3_rdistif_init()
+                └── gicv3_cpuif_enable()
+```
+
+|Function|Functionality|
+|---|---|
+|`gicv3_distif_init()`|Initializes Distributor and shared interrupt configuration|
+|`gicv3_rdistif_init()`|Initializes per-CPU Redistributor, SGIs and PPIs|
+|`gicv3_cpuif_enable()`|Enables the CPU interface for interrupt delivery|
+
+TF-A also configures interrupt security groups, priorities and routing.
+
+#### 3. GIC initialization in Linux
+
+During Linux boot, the typical function flow is:
+
+```text
+start_kernel()
+    ├── early_irq_init()
+    ├── init_IRQ()
+    │     └── irqchip_init()
+    │           └── gic_of_init()
+    │                 └── gic_init_bases()
+    │                       ├── gic_dist_init()
+    │                       └── gic_cpu_init()
+    └── local_irq_enable()
+```
+
+|Function|Functionality|
+|---|---|
+|`early_irq_init()`|Initializes IRQ descriptor infrastructure|
+|`init_IRQ()`|Initializes architecture-specific interrupt handling|
+|`irqchip_init()`|Discovers interrupt controllers from device tree|
+|`gic_of_init()`|Initializes GIC using device tree information|
+|`gic_dist_init()`|Configures non-secure Distributor settings|
+|`gic_cpu_init()`|Initializes per-CPU interrupt handling|
+|`local_irq_enable()`|Enables local CPU IRQ handling|
+
+Relevant Linux source files:
+
+- `init/main.c`
+- `arch/arm64/kernel/irq.c`
+- `drivers/irqchip/irq-gic-v3.c`
+
+#### 4. Which registers enable GIC interrupts?
+
+|Register|Purpose|
+|---|---|
+|`GICD_CTLR`|Enables interrupt groups at Distributor level|
+|`GICD_ISENABLERn`|Enables individual shared interrupts|
+|`GICR_ISENABLER0`|Enables individual SGIs and PPIs|
+|`ICC_IGRPEN0_EL1`|Enables Group 0 interrupt delivery|
+|`ICC_IGRPEN1_EL1`|Enables Group 1 interrupt delivery for the current security state|
+|`ICC_PMR_EL1`|Controls interrupt priority masking|
+|`PSTATE.DAIF`|Controls CPU exception masking|
+
+#### 5. Does enabling GIC mean the CPU immediately receives interrupts?
+
+**No.** Multiple conditions must be satisfied.
+
+For example, consider a UART interrupt targeting Linux.
+
+<div style="overflow-x:auto"><img loading="lazy" style="display:block;margin:1em auto;max-width:100%;height:auto;border-radius:12px" src="/static/arm-boot/when-does-gic-get-enabled-during-arm64-boot-1.svg" alt="UART generates interrupt → UART interrupt enabled → GIC Distributor group enabled → Individual interrupt enabled → Priority and routing permit delivery → GIC CPU interface group enabled → CPU IRQ unmasked → CPU enters IRQ vector → UART interrupt handler"></div>
+
+Even if the GIC is initialized, normal Linux IRQ delivery can remain masked at the CPU.
+
+```asm
+msr DAIFSet, #2    // Mask IRQ
+msr DAIFClr, #2    // Unmask IRQ
+```
+
+#### Interview-ready answer
+
+In a typical ARM64 secure boot system, GIC initialization happens in stages. TF-A BL31 initializes the GIC Distributor, Redistributor and CPU interface at EL3 and configures secure interrupts. Later, Linux initializes non-secure Group 1 interrupts through `init_IRQ()` and the GIC driver. Finally, `local_irq_enable()` enables local IRQ handling, and individual device drivers enable their respective interrupts through APIs such as `request_irq()`.

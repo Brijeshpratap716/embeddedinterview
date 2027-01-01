@@ -1,0 +1,80 @@
+<svg width="423pt" height="266pt"
+ viewBox="0.00 0.00 422.90 266.04" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(11.52 254.52)">
+<title>ARM CPU inside the SoC</title>
+<polygon fill="#f6f9fd" stroke="transparent" points="-11.52,11.52 -11.52,-254.52 411.38,-254.52 411.38,11.52 -11.52,11.52"/>
+<g id="node1" class="node">
+<title>0</title>
+<path fill="#dceafd" stroke="#54899b" d="M257.86,-243C257.86,-243 135.86,-243 135.86,-243 129.86,-243 123.86,-237 123.86,-231 123.86,-231 123.86,-219 123.86,-219 123.86,-213 129.86,-207 135.86,-207 135.86,-207 257.86,-207 257.86,-207 263.86,-207 269.86,-213 269.86,-219 269.86,-219 269.86,-231 269.86,-231 269.86,-237 263.86,-243 257.86,-243"/>
+<text text-anchor="middle" x="196.86" y="-228.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">ARM CPU inside the</text>
+<text text-anchor="middle" x="196.86" y="-214.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">SoC</text>
+</g>
+<g id="node2" class="node">
+<title>1</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M164.86,-181C164.86,-181 28.86,-181 28.86,-181 22.86,-181 16.86,-175 16.86,-169 16.86,-169 16.86,-157 16.86,-157 16.86,-151 22.86,-145 28.86,-145 28.86,-145 164.86,-145 164.86,-145 170.86,-145 176.86,-151 176.86,-157 176.86,-157 176.86,-169 176.86,-169 176.86,-175 170.86,-181 164.86,-181"/>
+<text text-anchor="middle" x="96.86" y="-166.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Boot ROM ·</text>
+<text text-anchor="middle" x="96.86" y="-152.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Permanent boot code</text>
+</g>
+<g id="edge4" class="edge">
+<title>0&#45;&gt;1</title>
+<path fill="none" stroke="#306080" d="M168.47,-206.97C156.86,-200 143.32,-191.88 131.16,-184.58"/>
+<polygon fill="#306080" stroke="#306080" points="132.06,-182.47 125.31,-181.08 129.72,-186.37 132.06,-182.47"/>
+</g>
+<g id="node3" class="node">
+<title>2</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M387.86,-188C387.86,-188 255.86,-188 255.86,-188 249.86,-188 243.86,-182 243.86,-176 243.86,-176 243.86,-150 243.86,-150 243.86,-144 249.86,-138 255.86,-138 255.86,-138 387.86,-138 387.86,-138 393.86,-138 399.86,-144 399.86,-150 399.86,-150 399.86,-176 399.86,-176 399.86,-182 393.86,-188 387.86,-188"/>
+<text text-anchor="middle" x="321.86" y="-173.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Internal SRAM ·</text>
+<text text-anchor="middle" x="321.86" y="-159.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Stack and temporary</text>
+<text text-anchor="middle" x="321.86" y="-145.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">data</text>
+</g>
+<g id="edge5" class="edge">
+<title>0&#45;&gt;2</title>
+<path fill="none" stroke="#306080" d="M232.34,-206.97C242.79,-201.95 254.49,-196.34 265.89,-190.86"/>
+<polygon fill="#306080" stroke="#306080" points="266.94,-192.88 271.82,-188.02 264.97,-188.78 266.94,-192.88"/>
+</g>
+<g id="node4" class="node">
+<title>3</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M157.86,-119C157.86,-119 35.86,-119 35.86,-119 29.86,-119 23.86,-113 23.86,-107 23.86,-107 23.86,-81 23.86,-81 23.86,-75 29.86,-69 35.86,-69 35.86,-69 157.86,-69 157.86,-69 163.86,-69 169.86,-75 169.86,-81 169.86,-81 169.86,-107 169.86,-107 169.86,-113 163.86,-119 157.86,-119"/>
+<text text-anchor="middle" x="96.86" y="-104.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">OTP / eFuses · Boot</text>
+<text text-anchor="middle" x="96.86" y="-90.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">and security</text>
+<text text-anchor="middle" x="96.86" y="-76.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">configuration</text>
+</g>
+<g id="edge6" class="edge">
+<title>0&#45;&gt;3</title>
+<path fill="none" stroke="#306080" d="M123.55,-219.32C77.59,-214.68 24.38,-205.59 9.86,-188 -4.3,-170.87 -1.87,-156.88 9.86,-138 13.32,-132.42 17.75,-127.54 22.77,-123.28"/>
+<polygon fill="#306080" stroke="#306080" points="24.25,-125.01 27.97,-119.22 21.45,-121.43 24.25,-125.01"/>
+</g>
+<g id="node5" class="node">
+<title>4</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M363.86,-107.5C363.86,-107.5 243.86,-107.5 243.86,-107.5 239.36,-107.5 234.86,-103 234.86,-98.5 234.86,-98.5 234.86,-89.5 234.86,-89.5 234.86,-85 239.36,-80.5 243.86,-80.5 243.86,-80.5 363.86,-80.5 363.86,-80.5 368.36,-80.5 372.86,-85 372.86,-89.5 372.86,-89.5 372.86,-98.5 372.86,-98.5 372.86,-103 368.36,-107.5 363.86,-107.5"/>
+<text text-anchor="middle" x="303.86" y="-90.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Storage Controller</text>
+</g>
+<g id="edge7" class="edge">
+<title>0&#45;&gt;4</title>
+<path fill="none" stroke="#306080" d="M201.9,-206.91C208.04,-188.32 219.88,-158.53 237.86,-138 247.38,-127.12 260.29,-117.9 272.17,-110.81"/>
+<polygon fill="#306080" stroke="#306080" points="273.4,-112.73 277.89,-107.51 271.13,-108.79 273.4,-112.73"/>
+</g>
+<g id="node7" class="node">
+<title>6</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M185.86,-38.5C185.86,-38.5 99.86,-38.5 99.86,-38.5 95.36,-38.5 90.86,-34 90.86,-29.5 90.86,-29.5 90.86,-20.5 90.86,-20.5 90.86,-16 95.36,-11.5 99.86,-11.5 99.86,-11.5 185.86,-11.5 185.86,-11.5 190.36,-11.5 194.86,-16 194.86,-20.5 194.86,-20.5 194.86,-29.5 194.86,-29.5 194.86,-34 190.36,-38.5 185.86,-38.5"/>
+<text text-anchor="middle" x="142.86" y="-21.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">External DDR</text>
+</g>
+<g id="edge9" class="edge">
+<title>0&#45;&gt;6</title>
+<path fill="none" stroke="#306080" d="M197.56,-206.95C198.16,-177.57 196.66,-116.01 176.86,-69 173.03,-59.91 166.73,-51.14 160.59,-43.91"/>
+<polygon fill="#306080" stroke="#306080" points="161.98,-42.06 155.97,-38.71 158.58,-45.08 161.98,-42.06"/>
+</g>
+<g id="node6" class="node">
+<title>5</title>
+<path fill="#e1f5f3" stroke="#54899b" d="M360.36,-50C360.36,-50 247.36,-50 247.36,-50 241.36,-50 235.36,-44 235.36,-38 235.36,-38 235.36,-12 235.36,-12 235.36,-6 241.36,0 247.36,0 247.36,0 360.36,0 360.36,0 366.36,0 372.36,-6 372.36,-12 372.36,-12 372.36,-38 372.36,-38 372.36,-44 366.36,-50 360.36,-50"/>
+<text text-anchor="middle" x="303.86" y="-35.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">eMMC / UFS / SPI</text>
+<text text-anchor="middle" x="303.86" y="-21.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">Flash · Bootloader</text>
+<text text-anchor="middle" x="303.86" y="-7.6" font-family="DejaVu Sans" font-size="13.00" fill="#113754">and OS</text>
+</g>
+<g id="edge8" class="edge">
+<title>4&#45;&gt;5</title>
+<path fill="none" stroke="#306080" d="M303.86,-80.4C303.86,-73.76 303.86,-65.31 303.86,-57.06"/>
+<polygon fill="#306080" stroke="#306080" points="306.13,-56.71 303.86,-50.21 301.58,-56.71 306.13,-56.71"/>
+</g>
+</g>
+</svg>
